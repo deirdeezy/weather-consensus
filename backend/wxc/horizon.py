@@ -30,6 +30,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from . import consensus as cs
 from . import eccc
 from . import openmeteo as om
 from .daily import hourly_to_daily
@@ -44,12 +45,42 @@ PCP_NORMAL_FROM_LEAD = 10  # precip amount: the normal only helps from day 10
 POP_MIX_FROM_LEAD = 8      # chance of precip = average of the sources' share and
                            # the normal wet-day share (sources alone worse than
                            # climatology from day 9)
+RAIN_TEST_FROM_LEAD = 10
+RAIN_MIN_DAYS = 20
 RUN_HOUR = "T00:00"
 NORMAL_YEARS = (1991, 2020)
 NORMAL_HALF_WINDOW = 7
 PACE_S = 0.25  # stay well under 600 calls a minute
 GONE_AFTER_DAYS = 2  # a run Open-Meteo still lacks after this is not coming
 GONE_PHRASES = ("not available", "No data is available")
+
+
+def model_wet_vote(amounts: pd.DataFrame) -> pd.Series:
+    """Fraction of available deterministic models predicting a wet day."""
+    return amounts.ge(cs.WET_MM).where(amounts.notna()).mean(axis=1)
+
+
+def fit_rain_vote_share(vote: pd.Series, normal: pd.Series, observed_mm: pd.Series,
+                        issue: dt.date) -> float | None:
+    """Brier-optimal mix for one lead over matched, completed climate days.
+
+    Inputs use target dates. For a midnight UTC run the preceding climate
+    day ends six hours after initialization. Exclude it even when its
+    eventual total is in the historical file.
+    """
+    hist = pd.concat({"vote": vote, "normal": normal, "obs": observed_mm}, axis=1).dropna()
+    cutoff = issue - dt.timedelta(days=1)
+    first = cutoff - dt.timedelta(days=cs.WEIGHT_DAYS)
+    hist = hist[(hist.index >= first) & (hist.index < cutoff)]
+    if len(hist) < RAIN_MIN_DAYS:
+        return None
+    delta = hist.vote - hist.normal
+    denominator = delta.pow(2).sum()
+    if denominator == 0:
+        return None
+    wet = hist.obs.ge(cs.WET_MM).astype(float)
+    share = (delta * (wet - hist.normal)).sum() / denominator
+    return float(share.clip(0, 1))
 
 
 def utc_today() -> dt.date:

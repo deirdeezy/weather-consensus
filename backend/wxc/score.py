@@ -167,7 +167,8 @@ def fetch_long(place: dict, cfg: dict, store: Path, issue: dt.date, get=om.get_j
 # --- habit fixes and weights ------------------------------------------------
 
 def build_scores(obs: pd.DataFrame, prev: dict, pool: list[str], issue: dt.date,
-                 long: dict | None = None, normal: pd.DataFrame | None = None) -> dict:
+                 long: dict | None = None, normal: pd.DataFrame | None = None,
+                 rain_chance_mode: str | None = None) -> dict:
     """Stats per lead and variable as known on the issue date.
     Days 1 to 7 from Previous Runs, days 8 to 14 from Single Runs, plus the
     normal as one more source from NORMAL_FROM_LEAD."""
@@ -209,6 +210,11 @@ def build_scores(obs: pd.DataFrame, prev: dict, pool: list[str], issue: dt.date,
                                             "mae": _num(st["mae"][m]), "days": _int(st["days"][m]),
                                             "bias_days": _int(st["bias_days"][m])}
                                         for m in names}}
+        if rain_chance_mode == "learned" and lead >= hz.RAIN_TEST_FROM_LEAD and N is not None:
+            rain = pd.DataFrame({m: daily[lead]["pcp"] for m, daily in models.items()
+                                 if lead in daily and "pcp" in daily[lead]})
+            out["pcp"]["vote_share"] = hz.fit_rain_vote_share(
+                hz.model_wet_vote(rain), N["wet_share"], obs["pcp"], issue)
         leads_out[str(lead)] = out
     seen = obs[(obs.index < issue)].dropna(how="all")
     targets = [issue + dt.timedelta(days=L) for L in ALL_LEADS]
@@ -216,6 +222,12 @@ def build_scores(obs: pd.DataFrame, prev: dict, pool: list[str], issue: dt.date,
     if N is not None:
         normal_out = {d.isoformat(): {k: _num(N.at[d, k]) for k in ("tmax", "tmin", "pcp", "wet_share")}
                       for d in targets}
+    pop_note = ("from pop_mix_from_lead, chance of precip = (share of sources "
+                "with 1 mm or more + normal wet_share) / 2")
+    if N is not None and rain_chance_mode in ("normal", "learned"):
+        description = ("normal wet-day share" if rain_chance_mode == "normal" else
+                       "past-data fitted vote share, falling back to half the vote")
+        pop_note += f". From day {hz.RAIN_TEST_FROM_LEAD} the experiment uses {description}."
     return {
         "format": SCORES_FORMAT,
         "issue_date": issue.isoformat(),
@@ -231,8 +243,7 @@ def build_scores(obs: pd.DataFrame, prev: dict, pool: list[str], issue: dt.date,
                    "normal_from_lead": hz.NORMAL_FROM_LEAD if N is not None else None,
                    "pcp_normal_from_lead": hz.PCP_NORMAL_FROM_LEAD if N is not None else None,
                    "pop_mix_from_lead": hz.POP_MIX_FROM_LEAD if N is not None else None,
-                   "pop_note": "from pop_mix_from_lead, chance of precip = (share of sources "
-                               "with 1 mm or more + normal wet_share) / 2",
+                   "pop_note": pop_note,
                    "ensembles": "pulled, stored and scored every refresh; no weight until 60+ "
                                 "days of our own record and a backtest shows they help",
                    "weight_note": "weight = share if every source has a forecast; "
@@ -505,7 +516,8 @@ def score(place: dict, cfg: dict, store: Path, issue: dt.date | None = None,
         raise RuntimeError("no station observations, scores not updated")
     obs = eccc.parse_daily(obs_payload)
     long, normal = fetch_long(place, cfg, store, issue, get, fetch_normal, log, echo, stale)
-    scores = build_scores(obs, prev, cfg["deterministic_pool"], issue, long, normal)
+    scores = build_scores(obs, prev, cfg["deterministic_pool"], issue, long, normal,
+                          rain_chance_mode=place.get("experimental_long_rain_chance"))
     live = live_scores(store, pid, obs)
     ours = consensus_scores(store, pid, obs)
     issues = ledger_scores(store, pid, obs)

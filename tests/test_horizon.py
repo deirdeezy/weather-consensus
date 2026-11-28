@@ -74,3 +74,34 @@ def test_runs_open_meteo_does_not_have_are_not_asked_for_again(tmp_path):
         hz.fetch_single_runs(place, ["a"], [old, recent], tmp_path, get=get,
                              sleep=lambda s: None, echo=lambda *a: None)
     assert len(calls) == 3  # old run asked once; the recent one may still arrive
+
+
+def test_learned_rain_share_masks_issue_day_and_uses_calendar_window():
+    issue = dt.date(2026, 11, 1)
+    dates = pd.date_range(issue - dt.timedelta(days=65), issue + dt.timedelta(days=10)).date
+    vote = pd.Series(1., index=dates)
+    normal = pd.Series(0., index=dates)
+    obs = pd.Series(0., index=dates)
+    obs.iloc[:4] = 2  # before the training window
+    obs.iloc[4:19] = 1  # exactly 1 mm counts as wet
+    obs.iloc[64:] = 2  # preceding climate day still open at initialization
+    assert hz.fit_rain_vote_share(vote, normal, obs, issue) == pytest.approx(0.25)
+    obs.iloc[4:44] = float("nan")
+    assert hz.fit_rain_vote_share(vote, normal, obs, issue) == 0
+    obs.iloc[44] = float("nan")
+    assert hz.fit_rain_vote_share(vote, normal, obs, issue) is None
+
+
+def test_rain_fit_bounds_and_missing_votes():
+    issue = dt.date(2026, 11, 1)
+    dates = pd.date_range(issue - dt.timedelta(days=60), periods=60).date
+    vote = pd.Series(0.6, index=dates)
+    normal = pd.Series(0.5, index=dates)
+    obs = pd.Series(3., index=dates)
+    assert hz.fit_rain_vote_share(vote, normal, obs, issue) == 1
+    assert hz.fit_rain_vote_share(vote, normal, obs * 0, issue) == 0
+    assert hz.fit_rain_vote_share(normal, normal, obs, issue) is None
+    forecast = pd.DataFrame({"a": [1., 0, None], "b": [None, 3, None]})
+    votes = hz.model_wet_vote(forecast)
+    assert votes.iloc[:2].tolist() == [1, 0.5]
+    assert pd.isna(votes.iloc[2])
