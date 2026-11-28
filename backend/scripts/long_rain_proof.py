@@ -49,7 +49,17 @@ def produce(tree: Path, scratch: Path, snapshot: Path) -> None:
     long = {m: {lead: truth.assign(pcp=2.5) for lead in score.LONG_LEADS} for m in pool}
     normal = publish.load_normal(store, place)
     trained = score.build_scores(truth, prev, pool, fixtures["ISSUE"], long, normal)
-    (out / "scores.json").write_text(json.dumps(trained, separators=(",", ":")))
+    (out / "score-ingredients.json").write_text(json.dumps(trained, separators=(",", ":")))
+    # Run the normal nightly entry point, including the stored live score files.
+    # Every download is injected locally, with a fixed clock.
+    score.hz.PACE_S = 0
+    nightly = scratch / "nightly"
+    fake_get = fixtures["fake_get"]
+    score.score(fixtures["PLACE"], fixtures["CFG"], nightly, issue=fixtures["ISSUE"],
+                get=fake_get, fetch_obs=fixtures["obs_payload"], fetch_normal=lambda cid: [],
+                echo=lambda *args: None, now=PUBLICATION_TIME)
+    for name in ("scores.json", "live_scores.csv", "live_consensus.csv", "live_issues.csv"):
+        shutil.copyfile(nightly / "kitimat" / name, out / name)
     backtest = runpy.run_path(str(tree / "backend/scripts/backtest.py"))["scores"]
     suite = backtest.__globals__
     (scratch / "data/backtest").mkdir(parents=True)
@@ -78,7 +88,8 @@ def main() -> None:
         extract(SNAPSHOT, ["kitimat"], store)
         for label, tree in (("before", before), ("after", ROOT)):
             subprocess.run([sys.executable, __file__, "--produce", tree, work / label, store], check=True)
-        for path in ("kitimat.json", "backtest/kitimat.json", "scores.json", "rebuilt-test-backtest.json"):
+        for path in ("kitimat.json", "backtest/kitimat.json", "scores.json", "score-ingredients.json",
+                     "live_scores.csv", "live_consensus.csv", "live_issues.csv", "rebuilt-test-backtest.json"):
             first, second = [(work / label / "public" / path).read_bytes() for label in ("before", "after")]
             print(path, len(second), hashlib.sha256(second).hexdigest(), "equal" if first == second else "DIFFERENT")
             if first != second:
