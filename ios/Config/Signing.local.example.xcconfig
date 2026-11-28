@@ -1,0 +1,6 @@
+// Copy to Signing.local.xcconfig (same folder). That copy is git-ignored.
+// Never commit a real team ID: the repo is public.
+//
+// Your team ID: Xcode > Settings > Apple Accounts > select the team,
+// or developer.apple.com > Account > Membership details.
+DEVELOPMENT_TEAM = YOUR_TEAM_ID

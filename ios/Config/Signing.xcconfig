@@ -1,0 +1,5 @@
+// Signing.xcconfig: base build configuration for Debug and Release (committed).
+// Holds nothing account-specific. Your team ID goes in Signing.local.xcconfig,
+// which is git-ignored. Copy Signing.local.example.xcconfig to start.
+// If the local file is missing, builds still work for the simulator.
+#include? "Signing.local.xcconfig"

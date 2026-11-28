@@ -27,3 +27,6 @@ ios/screenshots/
 # Published files: written by publish.py and deployed to Pages by the workflows; never committed (docs/HOSTING.md)
 public/*.json
 public/backtest/
+
+# Signing: account-specific, never committed (ios/Config/Signing.local.example.xcconfig is the template)
+ios/Config/Signing.local.xcconfig
