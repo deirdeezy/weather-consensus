@@ -35,7 +35,10 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--place")
     ap.add_argument("--now-only", action="store_true", help="leave the consensus log and issue ledger alone")
+    ap.add_argument("--hourly-wind-fit", type=Path, metavar="JSON",
+                    help="experimental station wind correction for feels like")
     args = ap.parse_args()
+    wind_fit = json.loads(args.hourly_wind_fit.read_text()) if args.hourly_wind_fit else None
 
     cfg = json.loads((ROOT / "config" / "sources.json").read_text())
     places = json.loads((ROOT / "config" / "places.json").read_text())["places"]
@@ -49,7 +52,7 @@ def main() -> int:
         print(f"{place['name']}:")
         try:
             doc = publish(place, cfg, STORE, OUT, backtest_dir=ROOT / "data" / "backtest",
-                          now_only=args.now_only)
+                          now_only=args.now_only, hourly_wind_fit=wind_fit)
         except Exception as e:
             print(f"  not published: {e}")
             ok = False

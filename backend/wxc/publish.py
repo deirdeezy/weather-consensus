@@ -267,7 +267,8 @@ BETA_BLOCKS = ["days.condition", "today", "hourly", "blocks", "now.condition"]
 def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, now_block) -> None:
     """Additive beta fields (28 Nov 2026), all unverified."""
     srcs = inputs["sources"]
-    b = hr.build(srcs, scores, inputs.get("hourly_scores") or {}, now, issue, now_block, doc["days"])
+    b = hr.build(srcs, scores, inputs.get("hourly_scores") or {}, now, issue, now_block, doc["days"],
+                 wind_bias_kmh=inputs.get("wind_bias_kmh"))
     for d in doc["days"]:
         dc = hr.day_condition(srcs, dt.date.fromisoformat(d["date"]), d["precip_chance"], d["high"], d["low"])
         d["condition"] = dc["class"]
@@ -524,7 +525,8 @@ def _with_normal(F: pd.Series, N, T, var: str, lead: int,
 # --- the job ----------------------------------------------------------------
 
 def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None = None,
-            echo=print, backtest_dir: Path | None = None, now_only: bool = False) -> dict:
+            echo=print, backtest_dir: Path | None = None, now_only: bool = False,
+            hourly_wind_fit: dict | None = None) -> dict:
     """Write public/<place>.json and the logs. now_only (the light run at about
     minute 55): the same file and the now log, but the consensus log and the
     issue ledger are left alone (they belong to the hourly refresh)."""
@@ -550,7 +552,8 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
     now_pub = nowblend.apply(now_station, blended) if blended else now_station
     doc = build(place, cfg, scores, pulls, load_normal(store, place), now,
                 now_pub, backtest, used_out=used,
-                hourly_inputs={"sources": sources, "hourly_scores": hscores},
+                hourly_inputs={"sources": sources, "hourly_scores": hscores,
+                               "wind_bias_kmh": hr.wind_bias(hourly_wind_fit, place, now)},
                 station_block=now_station)
     if backtest:  # written first, so the pointer never names a file that is not there yet
         path = out_dir / BACKTEST_DIR / f"{pid}.json"
