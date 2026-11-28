@@ -132,6 +132,8 @@ def live_replay(store, ref, pool):
             hscores = hr.load_scores(work.parent, PLACE)
             station = read_json(work / "now.json")
             h0 = issued.floor("h")
+            hr._WEIGHTS.clear()
+            offset, observed_at = hr.nudge_offset(station, sources, issue, scores, hscores)
             # Use the production builder, including the observation nudge and final display rounding.
             beta = hr.build(sources, scores, hscores, now, issue, station, [])
             daily = hr.build(sources, scores, {}, now, issue, station, [])
@@ -146,6 +148,9 @@ def live_replay(store, ref, pool):
                     continue  # its valid time is already in the past at publication
                 when = h0 + pd.Timedelta(hours=h)
                 key = nowcast.hour_key(when)
+                valid_dt = when.tz_localize(None).to_pydatetime()
+                blended = hr.blend_temp(sources, key, valid_dt, hr._lead(valid_dt, issue), scores, hscores)
+                full_temp = hr.nudged(blended, valid_dt, offset, observed_at)
                 raw = {m: s["temp"].get(key) for m, s in sources.items()}
                 vals = [v for v in raw.values() if v is not None]
                 wind = hr._median([s["wind"].get(key) for s in sources.values()])
@@ -154,7 +159,7 @@ def live_replay(store, ref, pool):
                              "temp": entry["temp"], "daily_fix": fallback["temp"],
                              "median": statistics.median(vals) if vals else None,
                              "p": entry["precip_chance"] / 100 if entry["precip_chance"] is not None else None,
-                             "wind": wind, "rh": rh, "feels": entry["feels_like"], **raw})
+                             "wind": wind, "rh": rh, "feels": entry["feels_like"], "full_temp": full_temp, **raw})
     return pd.DataFrame(rows), {"issues": len(issues), "logged_issues_all_methods": log_count,
                                 "logged_hour_pairs_reproduced": checked}
 
@@ -180,19 +185,25 @@ def wind_trial(data):
         for row in group.dropna(subset=["wind", "obs_wind", "temp", "obs", "rh", "obs_rh", "feels"]).itertuples():
             corrected = hr.corrected_wind(row.wind, fit["median_error_kmh"])
             target = hr.feels_like(row.obs, row.obs_wind, row.obs_rh)
-            # Use the same published temperature for both wind-only proxy errors.
-            raw_proxy = hr.feels_like(row.temp, row.wind, row.rh)
-            fixed_proxy = hr.feels_like(row.temp, corrected, row.rh)
+            # Apply the production display rounding after evaluating feels like with unrounded temperature.
+            fixed_proxy = hr._r(hr.feels_like(row.full_temp, corrected, row.rh))
             rows.append({"issue": issue, "valid": row.valid, "obs": row.obs, "wind_raw": abs(row.wind-row.obs_wind),
-                         "wind_fixed": abs(corrected-row.obs_wind), "feels_raw": abs(raw_proxy-target),
+                         "wind_fixed": abs(corrected-row.obs_wind), "feels_raw": abs(row.feels-target),
                          "feels_fixed": abs(fixed_proxy-target), "bias_raw": row.wind-row.obs_wind,
                          "bias_fixed": corrected-row.obs_wind})
     if not rows:
         return {"n": 0}
     frame = pd.DataFrame(rows)
-    return {"n": len(frame), "unique_hours": frame.valid.nunique(), "issues": frame.issue.nunique(),
-            "freezing_targets": int((frame.obs <= 0).sum()),
-            **{c: round(frame[c].mean(), 4) for c in frame.columns if c.startswith(("wind_", "feels_", "bias_"))}}
+    stats = {"n": len(frame), "unique_hours": frame.valid.nunique(), "issues": frame.issue.nunique(),
+             "freezing_targets": int((frame.obs <= 0).sum())}
+    for metric in ["wind_raw", "wind_fixed", "bias_raw", "bias_fixed", "feels_raw", "feels_fixed"]:
+        value = frame[metric].mean()
+        stats[metric] = round(value, 4)
+        if metric.startswith("feels_"):
+            stats[metric + "_f"] = round(value * 1.8, 4)
+        else:
+            stats[metric + "_mph"] = round(value / 1.609344, 4)
+    return stats
 
 
 def fixed_runs(store, truth, pool):
@@ -221,7 +232,7 @@ def fixed_runs(store, truth, pool):
                 pairs = [series.get(k, (None, None)) for k in keys]
                 if all(t is not None for t, _ in pairs):
                     temps[model] = statistics.mean(t for t, _ in pairs)
-                # The beta votes each source's available block amounts; gauge truth requires the complete block.
+                # The beta sums available amounts per source. Gauge truth requires the complete block.
                 amounts = [p for _, p in pairs if p is not None]
                 if amounts:
                     totals.append(sum(amounts))
