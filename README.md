@@ -11,7 +11,8 @@ Saved state for the hourly and nightly jobs on `main` (`.github/workflows/`). Th
 - `<place>/now.json`: the latest observation at the place's approved station (ECCC real-time SWOB), replaced every hour; places without an approved station have none.
 - `<place>/hourly/<YYYY-MM-DD>/<HHMMSS>Z_<source>.json`: shadow collection (from 27 Nov 2026), the extra hourly variables (wind, gusts, cloud, weather code, snowfall, humidity, visibility) for lead 0 to 144 h of each deterministic run pulled. Not used by the forecast yet.
 - `<place>/swob/`: shadow collection (from 27 Nov 2026), every field of every hourly record from the place's approved station (ECCC real-time SWOB keeps only about 30 days). `fields.json` plus `hourly-<YYYY-MM>.jsonl`; format in `docs/JSON_SCHEMA.md` on `main`.
-- `<place>/now_log.jsonl`, `<place>/live_now.csv`, `<place>/now_scores.json` (from 28 Nov 2026): what the place file said "now" and a shadow 6-hour strip on every run, matched nightly to the station's hourly records and scored. Not shown in the app until verified.
+- `<place>/bc_air/` (from 28 Nov 2026): the approved nearby BC air network stations (owner decision; `config/places.json` `nearby_stations`). `hourly-<YYYY-MM>.jsonl`: each station's meteorological columns from the Province's current-hour file, as sent, one line per station and hour (`t` = end of the hour, UTC). `checks.json`: the quality-check state between runs (recent readings, pass or fail per hour for 7 days, daily sums of buddy-check gaps for 30 days). Used for the blended "now"; format in `docs/JSON_SCHEMA.md` on `main`.
+- `<place>/now_log.jsonl`, `<place>/live_now.csv`, `<place>/now_scores.json` (from 28 Nov 2026): what the place file said "now" and a shadow 6-hour strip on every run, matched nightly to the station's hourly records and scored; from 28 Nov 2026 evening also the blend's readings and a nightly hide-a-station score. Not shown in the app until verified.
 - `<place>/live_scores.csv`: every stored pull scored against the station by lead (the shadow-run record).
 - `refusals.jsonl`: every refused or failed call, one line each.
 
@@ -20,3 +21,6 @@ Downloads the nightly job fetches again every night (Previous Runs, station obse
 ## Credits and licences
 - Weather data by Open-Meteo.com, licensed CC BY 4.0: https://open-meteo.com/ and https://creativecommons.org/licenses/by/4.0/
 - Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada: https://eccc-msc.github.io/open-data/licence/readme_en/
+- Contains information licensed under the Open Government Licence – British Columbia: https://www2.gov.bc.ca/gov/content/data/policy-standards/open-data/open-government-licence-bc (the `bc_air/` station readings, from the BC Data Catalogue record "Air Quality and Climate Monitoring: Unverified Hourly Air Quality and Meteorological Data")
+
+Not stored here, by owner decision (not openly licensed): BC Wildfire Service and BC Ministry of Transportation station data, and NAV CANADA observations.
