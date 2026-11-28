@@ -86,6 +86,11 @@ struct AboutScreen: View {
                 RowDivider()
                 creditRow(String(localized: "Checked against")) { Paragraph(text: checked) }
             }
+            RowDivider()
+            creditRow(String(localized: "Nearby stations")) {
+                Paragraph(text: AboutText.nearbyStations)
+                CardLink(title: AboutText.oglBCTitle, url: AboutText.oglBCURL)
+            }
             if let forecast, AboutText.hasNormal(forecast) {
                 RowDivider()
                 creditRow(String(localized: "Normals")) { Paragraph(text: AboutText.normals) }
@@ -210,6 +215,12 @@ nonisolated enum AboutText {
                             comment: "About, Why it exists")
     static let deliveredBy = String(localized: "Open-Meteo, under CC\u{00A0}BY\u{00A0}4.0")
     static let normals = String(localized: "ECCC climate normals, 1991 to 2020")
+    /// The Open Government Licence – British Columbia's own attribution statement (licence page, checked 28 Nov 2026:
+    /// https://www2.gov.bc.ca/gov/content/data/policy-standards/open-data/open-government-licence-bc), after what it covers.
+    static let nearbyStations = String(localized: "BC Ministry of Environment air monitoring stations, for the current temperature and humidity. Contains information licensed under the Open Government Licence – British Columbia.",
+                                       comment: "About, Data and credits: the BC air stations. The second sentence is the licence's required statement; keep its meaning exact.")
+    static let oglBCTitle = String(localized: "Open Government Licence – BC")
+    static let oglBCURL = URL(string: "https://www2.gov.bc.ca/gov/content/data/policy-standards/open-data/open-government-licence-bc")!
     static let madeIn = String(localized: "Made in Kitimat, BC", comment: "About footer")
 
     static let openMeteoURL = URL(string: "https://open-meteo.com/")!

@@ -162,6 +162,17 @@
         }
       }
     },
+    "%lld to %lld min old" : {
+      "comment" : "Now card, ages of the blended readings. Values: newest and oldest, minutes",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld to %2$lld min old"
+          }
+        }
+      }
+    },
     "%lld%% closer than %@ alone on day 1 highs, and %lld%% on lows." : {
       "comment" : "Tested card. Values: percent closer on highs, model name, percent on lows.",
       "localizations" : {
@@ -169,6 +180,20 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$lld%% closer than %2$@ alone on day 1 highs, and %3$lld%% on lows."
+          }
+        }
+      }
+    },
+    "%lld min old" : {
+      "comment" : "Now card, ages of the blended readings: all the same. Value: minutes"
+    },
+    "%lld min to %lld h old" : {
+      "comment" : "Now card, ages of the blended readings. Values: newest in minutes, oldest in whole hours",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld min to %2$lld h old"
           }
         }
       }
@@ -266,6 +291,9 @@
         }
       }
     },
+    "BC Ministry of Environment air monitoring stations, for the current temperature and humidity. Contains information licensed under the Open Government Licence – British Columbia." : {
+      "comment" : "About, Data and credits: the BC air stations. The second sentence is the licence's required statement; keep its meaning exact."
+    },
     "Beta" : {
       "comment" : "Pill on parts of the app that are new and not yet checked"
     },
@@ -350,6 +378,9 @@
 
     },
     "Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada. Station observations (the real-time latest observation and the records we check forecasts against) and the 1991 to 2020 climate normals come from ECCC. Weather Consensus is not an official ECCC product, and ECCC does not endorse it." : {
+
+    },
+    "Contains information licensed under the Open Government Licence – British Columbia. The current temperature and humidity blend readings from the BC Ministry of Environment's air monitoring stations near the place (the Province's unverified data) with the ECCC station. Weather Consensus is not an official Government of British Columbia product, and the Province does not endorse it." : {
 
     },
     "Could not load the forecast." : {
@@ -491,6 +522,9 @@
 
     },
     "GitHub hosts these files and, like any web host, may keep standard server logs. GitHub says that when a GitHub Pages site is visited, the visitor's IP address is logged and stored for security purposes. Your phone's internet address is part of every request it makes." : {
+
+    },
+    "Government of British Columbia" : {
 
     },
     "High" : {
@@ -649,6 +683,9 @@
     "NOAA GFS" : {
       "comment" : "Source name, do not translate"
     },
+    "Nearby stations" : {
+
+    },
     "New. Each hour blends the same sources as the days." : {
       "comment" : "Hourly card note: a beta, no accuracy claim"
     },
@@ -788,6 +825,12 @@
     },
     "One model alone (%@)" : {
       "comment" : "Tested card tile. Value: the model's display name."
+    },
+    "Open Government Licence – BC" : {
+
+    },
+    "Open Government Licence – British Columbia" : {
+
     },
     "Open-Meteo, under CC BY 4.0" : {
 
@@ -999,6 +1042,20 @@
           }
         }
       }
+    },
+    "Temperature from %lld nearby stations, %@" : {
+      "comment" : "Now card: temperature, dew point and humidity blended from nearby stations. Values: count, ages, e.g. 2 to 72 min old",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Temperature from %1$lld nearby stations, %2$@"
+          }
+        }
+      }
+    },
+    "Temperature from 1 nearby station, %@" : {
+      "comment" : "Now card: temperature blended from one station. Value: ages, e.g. 2 min old"
     },
     "Temperature not available" : {
 
@@ -1232,6 +1289,9 @@
     },
     "inches of mercury" : {
 
+    },
+    "just now" : {
+      "comment" : "Now card, ages of the blended readings: all under a minute"
     },
     "kilometres per hour" : {
 

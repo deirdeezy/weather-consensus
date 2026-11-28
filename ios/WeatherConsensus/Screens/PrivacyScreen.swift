@@ -117,6 +117,13 @@ struct AcknowledgementsScreen: View {
                 }
                 .padding(.vertical, 6)
             }
+            SectionCard(title: String(localized: "Government of British Columbia")) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Paragraph(text: AcknowledgementText.bcAir)
+                    CardLink(title: String(localized: "Open Government Licence – British Columbia"), url: AboutText.oglBCURL)
+                }
+                .padding(.vertical, 6)
+            }
         }
         .navigationTitle(Text("Acknowledgements"))
         .modifier(NavyBar())
@@ -128,7 +135,9 @@ nonisolated enum AcknowledgementText {
     /// https://eccc-msc.github.io/open-data/licence/readme_en/ (attribution sentence, section 3; the licence covers
     /// all information from ECCC's data servers, real-time observations included; section 5: no use that suggests
     /// official status or endorsement),
-    /// https://openfontlicense.org/ (OFL 1.1).
+    /// https://openfontlicense.org/ (OFL 1.1),
+    /// https://www2.gov.bc.ca/gov/content/data/policy-standards/open-data/open-government-licence-bc (checked 28 Nov 2026:
+    /// the attribution statement; no use that suggests official status or endorsement).
     static let ecccLicenceURL = URL(string: "https://eccc-msc.github.io/open-data/licence/readme_en/")!
 
     static var interCopyright: String {
@@ -139,6 +148,7 @@ nonisolated enum AcknowledgementText {
 
     static let interLicence = String(localized: "The Inter typeface is used under the SIL Open Font License, Version 1.1. The licence ships inside the app.")
     static let openMeteo = String(localized: "Weather data by Open-Meteo.com, under the Creative Commons Attribution 4.0 International licence (CC BY 4.0). We change the data: each source's forecasts are corrected for local habits and blended into one consensus.")
+    static let bcAir = String(localized: "Contains information licensed under the Open Government Licence – British Columbia. The current temperature and humidity blend readings from the BC Ministry of Environment's air monitoring stations near the place (the Province's unverified data) with the ECCC station. Weather Consensus is not an official Government of British Columbia product, and the Province does not endorse it.")
     static let eccc = String(localized: "Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada. Station observations (the real-time latest observation and the records we check forecasts against) and the 1991 to 2020 climate normals come from ECCC. Weather Consensus is not an official ECCC product, and ECCC does not endorse it.")
 
     /// The OFL text bundled with the font (`Fonts/Inter-OFL.txt`).

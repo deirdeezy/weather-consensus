@@ -9,6 +9,9 @@ import SwiftUI
 ///
 /// - Always labelled "Observed at <station>, X min ago", X counted from the oldest value shown. When some values
 ///   come from a newer minute record, a second line names them and their age ("Newer: temperature and humidity, 2 min ago").
+/// - When temperature, dew point and humidity are blended from nearby stations (`now.blend`, from 28 Nov 2026 evening),
+///   a first line says so, with the count and the readings' ages ("Temperature from 7 nearby stations, 2 to 72 min old").
+///   The card dims and hides by the oldest reading used.
 /// - Over 3 h old: values dimmed, "Last observation X h ago". Over 12 h: values hidden, label only.
 /// - Units follow Settings. Clock times use the phone's own time zone.
 /// - Feels like: ECCC wind chill or humidex (`FeelsLike`), otherwise the air temperature.
@@ -24,8 +27,9 @@ struct NowCard: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        // The card's age is its oldest value's (minute and hourly records can differ by up to an hour).
-        let age = ObservationAge(observedAt: observation.shownAsOf, now: now)
+        // The card's age is its oldest value's (minute and hourly records can differ by up to an hour; a blend's
+        // readings can be older still).
+        let age = ObservationAge(observedAt: observation.cardAsOf, now: now)
         VStack(alignment: .leading, spacing: 14) {
             header(age: age)
             if age.state != .hidden {
@@ -62,7 +66,10 @@ struct NowCard: View {
                 .tracking(0.9)
                 .foregroundStyle(Color(Palette.textSecondary))
                 .accessibilityAddTraits(.isHeader)
-            ForEach(NowText.label(observation, age: age) + NowText.newerLine(observation, now: now, age: age), id: \.self) { line in
+            let stationAge = ObservationAge(observedAt: observation.shownAsOf, now: now)
+            ForEach(NowText.blendLine(observation, now: now, age: age)
+                    + NowText.label(observation, age: stationAge) + NowText.newerLine(observation, now: now, age: stationAge),
+                    id: \.self) { line in
                 Text(verbatim: line)
                     .font(.inter(13.5, .semibold, relativeTo: .subheadline))
                     .foregroundStyle(Color(Palette.textBody))
@@ -325,6 +332,33 @@ nonisolated enum NowText {
         }
     }
 
+    /// "Temperature from 7 nearby stations, 2 to 72 min old": the blend's station count and the ages of its newest and
+    /// oldest readings. Empty when the values are the station's own, or hidden.
+    static func blendLine(_ observation: StationObservation, now: Date, age: ObservationAge) -> [String] {
+        guard age.state != .hidden, observation.isBlended, let blend = observation.blend,
+              let count = blend.stationCount else { return [] }
+        let newest = ObservationAge(observedAt: blend.newestAt ?? observation.observedAt, now: now).minutes
+        let oldest = ObservationAge(observedAt: blend.oldestAt ?? observation.observedAt, now: now).minutes
+        let ages: String
+        if oldest < 1 {
+            ages = String(localized: "just now", comment: "Now card, ages of the blended readings: all under a minute")
+        } else if newest == oldest {
+            ages = String(localized: "\(oldest)\u{00A0}min old", comment: "Now card, ages of the blended readings: all the same. Value: minutes")
+        } else if oldest < 120 {
+            ages = String(localized: "\(newest) to \(oldest)\u{00A0}min old",
+                          comment: "Now card, ages of the blended readings. Values: newest and oldest, minutes")
+        } else {
+            ages = String(localized: "\(newest)\u{00A0}min to \(oldest / 60)\u{00A0}h old",
+                          comment: "Now card, ages of the blended readings. Values: newest in minutes, oldest in whole hours")
+        }
+        if count == 1 {
+            return [String(localized: "Temperature from 1 nearby station, \(ages)",
+                           comment: "Now card: temperature blended from one station. Value: ages, e.g. 2 min old")]
+        }
+        return [String(localized: "Temperature from \(count) nearby stations, \(ages)",
+                       comment: "Now card: temperature, dew point and humidity blended from nearby stations. Values: count, ages, e.g. 2 to 72 min old")]
+    }
+
     /// "Newer: temperature and humidity, 2 min ago": the values from a minute record newer than the oldest
     /// value on the card. Empty when every value is as old as the label says, or the values are hidden.
     static func newerLine(_ observation: StationObservation, now: Date, age: ObservationAge) -> [String] {
@@ -529,6 +563,21 @@ nonisolated enum NowText {
     ScrollView {
         if let forecast = model.forecast, let now = forecast.now {
             NowCard(observation: now, place: forecast.place, now: now.observedAt.addingTimeInterval(40 * 60))
+                .padding(16)
+        }
+    }
+    .background(SkyView(style: SkyStyle(time: .day, weather: nil)))
+}
+
+/// Temperature, dew point and humidity blended from Kitimat Forest Ave and 6 BC air stations: a real file published
+/// by the backend at 28 Nov 2026 20:10 UTC (`PreviewContent/preview-blend-kitimat-2026-11-28T2010Z.json`), seen 5 min later.
+#Preview("Now card, blended from nearby stations") {
+    let url = Bundle.main.url(forResource: "preview-blend-kitimat-2026-11-28T2010Z", withExtension: "json")!
+    let forecast = try! ForecastDecoder.decode(Data(contentsOf: url))
+    ScrollView {
+        if let now = forecast.now {
+            NowCard(observation: now, place: forecast.place, now: forecast.issuedAt.addingTimeInterval(5 * 60),
+                    today: forecast.today)
                 .padding(16)
         }
     }

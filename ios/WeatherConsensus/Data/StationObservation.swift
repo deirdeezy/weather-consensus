@@ -45,6 +45,51 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
     let valuesFrom: ValuesFrom?
     /// Added 28 Nov 2026: precipitation measured now, cloud from the forecast (Data/BetaForecast.swift).
     var condition: NowCondition? = nil
+    /// Added 28 Nov 2026 evening: temperature, dew point and humidity blended from nearby stations (`now.blend`).
+    /// nil in older files and for places without nearby stations.
+    var blend: NowBlend? = nil
+
+    /// True when temperature, dew point and humidity are the stations' blend, not the station's own reading.
+    var isBlended: Bool { blend?.isBlended == true }
+
+    /// The age the card dims and hides by: `shownAsOf`, or the blend's oldest reading when that is older.
+    var cardAsOf: Date {
+        guard isBlended, let oldest = blend?.oldestAt else { return shownAsOf }
+        return min(shownAsOf, oldest)
+    }
+
+    /// `now.blend` (docs/JSON_SCHEMA.md): how many stations went into the blended values and how old their readings
+    /// were. Read leniently; any other status, or no station used, means the values are the station's own.
+    nonisolated struct NowBlend: Codable, Equatable, Sendable {
+        let status: String?
+        let stationCount: Int?
+        let oldestAt: Date?
+        let newestAt: Date?
+
+        var isBlended: Bool { status == "blended" && (stationCount ?? 0) > 0 }
+
+        init(status: String?, stationCount: Int?, oldestAt: Date?, newestAt: Date?) {
+            self.status = status
+            self.stationCount = stationCount
+            self.oldestAt = oldestAt
+            self.newestAt = newestAt
+        }
+
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            status = c.lenient(String.self, .status)
+            stationCount = c.lenient(Int.self, .stationCount)
+            oldestAt = c.lenient(Date.self, .oldestAt)
+            newestAt = c.lenient(Date.self, .newestAt)
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case status
+            case stationCount = "station_count"
+            case oldestAt = "oldest_at"
+            case newestAt = "newest_at"
+        }
+    }
 
     /// `values_from`: the minute record's and the newest hourly record's times, and per current value which
     /// one it came from. Readers must accept other source names (docs/JSON_SCHEMA.md).
@@ -185,7 +230,7 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
         case soFarSince = "so_far_since"
         case soFarHours = "so_far_hours"
         case valuesFrom = "values_from"
-        case condition
+        case condition, blend
     }
 
     init(observedAt: Date, fetchedAt: Date? = nil, source: String? = nil, station: Station? = nil,
@@ -194,7 +239,7 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
          pressureTendency: String? = nil, pressureChange3hKPA: Double? = nil, precip1hMM: Double? = nil,
          highSoFar: Double? = nil, lowSoFar: Double? = nil, precipSoFarMM: Double? = nil,
          soFarSince: Date? = nil, soFarHours: Int? = nil, valuesFrom: ValuesFrom? = nil,
-         condition: NowCondition? = nil) {
+         condition: NowCondition? = nil, blend: NowBlend? = nil) {
         self.observedAt = observedAt
         self.fetchedAt = fetchedAt
         self.source = source
@@ -216,6 +261,7 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
         self.soFarHours = soFarHours
         self.valuesFrom = valuesFrom
         self.condition = condition
+        self.blend = blend
     }
 
     init(from decoder: any Decoder) throws {
@@ -241,6 +287,7 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
         soFarHours = c.lenient(Int.self, .soFarHours)
         valuesFrom = c.lenient(ValuesFrom.self, .valuesFrom)
         condition = c.lenient(NowCondition.self, .condition)
+        blend = c.lenient(NowBlend.self, .blend)
     }
 }
 
