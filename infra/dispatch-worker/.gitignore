@@ -1,0 +1,4 @@
+# Wrangler state and caches (may name the account): never committed
+.wrangler/
+node_modules/
+.dev.vars

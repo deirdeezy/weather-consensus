@@ -1,0 +1,21 @@
+// Cloudflare Worker that starts the GitHub workflows on time (README.md).
+// No account id here: wrangler uses the logged-in account. The GitHub token is
+// the Worker secret GH_TOKEN, set once with `wrangler secret put GH_TOKEN`;
+// it is never in this repo.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "wxc-dispatch",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-26",
+  // No public address: no workers.dev route and no preview URLs.
+  "workers_dev": false,
+  "preview_urls": false,
+  // Every 5 minutes; the slots are in worker.js.
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": true },
+    "traces": { "enabled": false, "persist": true, "head_sampling_rate": 1 }
+  }
+}
