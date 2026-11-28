@@ -213,7 +213,10 @@ def test_partner_or_nav_canada_station_is_not_shown(tmp_path):
 def test_real_config_approves_only_kitimat_forest_ave():
     places = json.loads((ROOT / "config" / "places.json").read_text())["places"]
     approved = {p["id"]: p["obs_station"] for p in places if p.get("obs_station")}
-    assert approved == {"kitimat": STATION}
+    assert list(approved) == ["kitimat"]
+    # identity as approved; position (ECCC's SWOB station list) added for the blend, 28 Nov 2026
+    assert {k: approved["kitimat"][k] for k in STATION} == STATION
+    assert (approved["kitimat"]["lat"], approved["kitimat"]["lon"]) == (54.056434, -128.604077)
 
 
 def test_saved_block_for_another_station_is_not_published(tmp_path):

@@ -206,9 +206,53 @@
           }
         },
         "basis": {
-          "description": "Added 28 Nov 2026. For each value of this block that has one, \"measured\" (the station) or \"forecast\". Keys are this block's field names, and condition's: condition, falling, phase, cloud_pct.",
+          "description": "Added 28 Nov 2026. For each value of this block that has one, \"measured\" (the station), \"blended\" (several stations and the forecast, see blend) or \"forecast\". Keys are this block's field names, and condition's: condition, falling, phase, cloud_pct.",
           "type": "object",
-          "additionalProperties": {"enum": ["measured", "forecast"]}
+          "additionalProperties": {"enum": ["measured", "blended", "forecast"]}
+        },
+        "station_values": {
+          "description": "Added 28 Nov 2026 evening. The place's own station's temp, dew_point and humidity before the blend. Only when blend.status is blended.",
+          "type": "object",
+          "required": ["temp", "dew_point", "humidity"],
+          "properties": {"temp": {"type": ["number", "null"]}, "dew_point": {"type": ["number", "null"]},
+                         "humidity": {"type": ["number", "null"]}}
+        },
+        "blend": {
+          "description": "Added 28 Nov 2026 evening. How temp, dew_point and humidity were made from nearby stations (backend/wxc/nowblend.py). status blended: those three values are the blend (basis says blended); station_only: they are the place's own station's, and reason says why. Readers must accept other status values.",
+          "type": "object",
+          "required": ["status", "reason", "method", "at", "first_guess", "station_count", "oldest_at", "newest_at", "stations", "credit"],
+          "properties": {
+            "status": {"type": "string"},
+            "reason": {"type": ["string", "null"]},
+            "method": {"type": "string"},
+            "at": {"$ref": "#/$defs/utc"},
+            "first_guess": {"type": ["number", "null"]},
+            "station_count": {"type": "integer", "minimum": 0},
+            "oldest_at": {"anyOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}]},
+            "newest_at": {"anyOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}]},
+            "credit": {"type": "string"},
+            "stations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["id", "name", "network", "role", "distance_km", "observed_at", "age_min", "temp",
+                             "dew_point", "status", "checks_failed", "weight", "used_for_dew_point"],
+                "properties": {
+                  "id": {"type": "string"}, "name": {"type": "string"}, "network": {"type": "string"},
+                  "role": {"type": "string"},
+                  "distance_km": {"type": "number", "minimum": 0},
+                  "observed_at": {"anyOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}]},
+                  "age_min": {"type": ["integer", "null"]},
+                  "temp": {"type": ["number", "null"]},
+                  "dew_point": {"type": ["number", "null"]},
+                  "status": {"type": "string"},
+                  "checks_failed": {"type": "array", "items": {"type": "string"}},
+                  "weight": {"type": ["number", "null"]},
+                  "used_for_dew_point": {"type": "boolean"}
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -330,7 +374,7 @@
     "utc": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"},
     "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
     "percent": {"type": ["integer", "null"], "minimum": 0, "maximum": 100},
-    "record": {"type": "string", "description": "minute or hourly; readers must accept other values."},
+    "record": {"type": "string", "description": "minute, hourly or blend (from 28 Nov 2026: the value is the stations' blend, see now.blend); readers must accept other values."},
     "lead": {"type": "integer", "minimum": 1, "maximum": 14},
     "count": {"type": ["integer", "null"], "minimum": 0},
     "window": {

@@ -134,6 +134,17 @@ In the app as a beta first, verification after (owner decision, 27 Nov 2026). Ev
 - **No hourly Certainty.**
 - **Logged**: the now log records the first 6 published hours with each source's values (`published_beta_v1`), scored nightly against the station.
 
+## Now from several stations (live from 28 Nov 2026; no accuracy claim in the app)
+Owner decision 28 Nov 2026. Code: `backend/wxc/nowblend.py` (blend and checks), `backend/wxc/bcair.py` (the Province's file). Research, sources and every test: `docs/research/NOW_STATIONS.md` (scripts in `docs/research/now_stations/`).
+- **Stations**: Kitimat Forest Ave (ECCC) and the 6 BC air network stations in Kitimat (Whitesail, Riverlodge, Industrial Ave, Haul Road, Yacht Club, Haisla Village; `config/places.json` `nearby_stations`), openly licensed only.
+- **Checks** (MADIS surface QC): range, internal consistency (dew point not above temperature), step (8 deg C in an hour), stuck (6 hours unchanged while the first guess moved 1.5 deg C), buddy (leave one out against the others: 3 times the station's 30-day typical gap and at least 3 deg C), weekly rule (75% failed in 7 days sets a station aside until under 25%), age (over 3 h not used).
+- **Temperature**: first guess = our blended forecast for the place at each reading's time (the hourly temperature before the nudge), shifted -6.5 deg C per km of height; departures blended by optimal interpolation (correlation exp(-(d/25 km)^2 - (dz/500 m)^2); error share 0.05 x track record x (1 + hours of age); no per-station offset); answer = first guess now + weighted departures. Typical weights at the place point: Forest Ave about half (49% at minute 10, 43% at minute 55), Whitesail 21 to 29%, the rest 3 to 9% each.
+- **Dew point**: plain average of the stations that pass (Forest Ave, Whitesail, Industrial Ave); humidity from the blended temperature and dew point.
+- **Unchanged**: wind (Forest Ave; no test showed a better choice), gusts, pressure, precipitation, rain or snow now (Forest Ave's gauges), the so-far values. The hourly forecast's nudge and today's high and low keep using Forest Ave's own reading, so every forecast is the same as without the blend.
+- **Fallback**: the Province's file missing or late (newest row over 2.5 h old), or no first guess: Forest Ave alone; `now.blend.status` `station_only` with the reason.
+- **Evidence** (hide a station, live configuration, tuned on 2023, tested Jan 2024 to Nov 2026, about 25,000 hours a station): blend 0.65 deg C typical miss, within 2 deg C 96% of hours; Forest Ave alone 0.90 at the other stations; models alone 1.17. Dew point: plain average 0.49 to 0.75 by station, small network. Research figures, not shown in the app.
+- **Live score**: the now log keeps every reading with its first guess, age and error share; the nightly hides each used station in turn and estimates it from the others exactly as the run did (`now_scores.json` `hide_a_station`, last 30 days), next to "Forest Ave only" on the same readings. Not shown in the app until the owner decides.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).

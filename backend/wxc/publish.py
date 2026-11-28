@@ -51,7 +51,7 @@ from . import consensus as cs
 from . import eccc
 from . import horizon as hz
 from . import hourly as hr
-from . import nowcast, obs
+from . import bcair, nowblend, nowcast, obs
 from .daily import CLIMATE_DAY_OFFSET_H
 from .refresh import _write_json, iso, load_state, refusal_logger
 from .score import ALL_LEADS, LEDGER, LIVE_MIN_DAYS, NORMAL, _daily_from_pull
@@ -148,13 +148,17 @@ def _precip(F: pd.Series, st: dict):
 
 def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFrame | None,
           now: int, now_block: dict | None = None, backtest: dict | None = None,
-          used_out: dict | None = None, hourly_inputs: dict | None = None) -> dict:
+          used_out: dict | None = None, hourly_inputs: dict | None = None,
+          station_block: dict | None = None) -> dict:
     """The public document for one place. Pure: no reading or writing.
     used_out, if given, gets the weights used per lead and variable (for the
     issue ledger). hourly_inputs ({"sources", "hourly_scores"}, from
     publish()) adds the beta blocks: today, hourly, blocks, each day's
     condition and the verification marker (backend/wxc/hourly.py). Without
-    it the document is as before 28 Nov 2026."""
+    it the document is as before 28 Nov 2026. station_block: the place's own
+    station's block before the blend (backend/wxc/nowblend.py); the hourly
+    nudge and today's so-far values use it, so a blended "now" leaves every
+    forecast unchanged. Default: now_block."""
     pool = cfg["deterministic_pool"]
     issue = issue_date_at(now)
     newest_run = max((p["run_unix"] for p in pulls.values()), default=None)
@@ -237,7 +241,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         "units": {"temperature": "degC", "precipitation": "mm", "chance": "percent"},
         "sources": sources,
         "days": days,
-        "credits": [OPEN_METEO, ECCC],
+        "credits": [OPEN_METEO, ECCC] + ([bcair.CREDIT] if (now_block or {}).get("blend") else []),
     }
     if used_out is not None:
         used_out.update(used_weights)
@@ -249,7 +253,9 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
     if now_block:  # only for a place with an approved station (backend/wxc/obs.py)
         doc["now"] = now_block
     if hourly_inputs and hourly_inputs.get("sources"):
-        add_beta(doc, hourly_inputs, scores, now, issue, now_block)
+        add_beta(doc, hourly_inputs, scores, now, issue, station_block if station_block is not None else now_block)
+        if ((now_block or {}).get("blend") or {}).get("status") == "blended":
+            doc["verification"]["unverified"].append("now.blend")
     return doc
 
 
@@ -518,7 +524,10 @@ def _with_normal(F: pd.Series, N, T, var: str, lead: int,
 # --- the job ----------------------------------------------------------------
 
 def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None = None,
-            echo=print, backtest_dir: Path | None = None) -> dict:
+            echo=print, backtest_dir: Path | None = None, now_only: bool = False) -> dict:
+    """Write public/<place>.json and the logs. now_only (the light run at about
+    minute 55): the same file and the now log, but the consensus log and the
+    issue ledger are left alone (they belong to the hourly refresh)."""
     now = int(time.time() if now is None else now)
     pid = place["id"]
     log = refusal_logger(store, pid, echo)
@@ -535,10 +544,14 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
     used: dict = {}
     sources = nowcast.load_sources(store, pid, cfg["deterministic_pool"], now)
     now_block = obs.load_now(store, place)
-    now_pub = nowcast.with_condition(now_block, sources, now) if now_block else None
+    now_station = nowcast.with_condition(now_block, sources, now) if now_block else None
+    hscores = hr.load_scores(store, pid)
+    blended = nowblend.run(place, store, now_station, sources, scores, hscores, now, issue_date_at(now))
+    now_pub = nowblend.apply(now_station, blended) if blended else now_station
     doc = build(place, cfg, scores, pulls, load_normal(store, place), now,
                 now_pub, backtest, used_out=used,
-                hourly_inputs={"sources": sources, "hourly_scores": hr.load_scores(store, pid)})
+                hourly_inputs={"sources": sources, "hourly_scores": hscores},
+                station_block=now_station)
     if backtest:  # written first, so the pointer never names a file that is not there yet
         path = out_dir / BACKTEST_DIR / f"{pid}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -546,7 +559,9 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
         tmp.write_bytes(backtest_bytes(backtest))
         tmp.replace(path)
     _write_json(out_dir / f"{pid}.json", doc)
-    log_consensus(store, pid, doc)
-    log_issue(store, pid, ledger_line(doc, used, pulls, now))
-    nowcast.log_now(store, pid, nowcast.log_line(now_pub, sources, now, doc.get("hourly")))
+    if not now_only:
+        log_consensus(store, pid, doc)
+        log_issue(store, pid, ledger_line(doc, used, pulls, now))
+    nowcast.log_now(store, pid, nowcast.log_line(now_pub, sources, now, doc.get("hourly"),
+                                                 blend_detail=nowblend.log_detail(blended)))
     return doc

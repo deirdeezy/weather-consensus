@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# "Now only" job body (.github/workflows/now.yml), the light run at about
+# minute 55 (started by the Cloudflare Worker). Run from the repo root with the
+# data branch checked out at data/store. No model is pulled: 0 Open-Meteo calls.
+# 1. obs.py: the station's newest observation (ECCC SWOB, 2 requests), its
+#    hourly record archive (1 request) and the Province's air station file
+#    (1 request; backend/wxc/bcair.py).
+# 2. publish.py --now-only: rewrite public/<place>.json and the now log from
+#    the saved pulls; the consensus log and the issue ledger are left alone.
+# 3. Save data/store to the data branch.
+# A station or file that could not be read is a warning, not a failure. The
+# job fails only if publishing or saving fails.
+set -uo pipefail
+start="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+summary="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
+py() { uv run --no-sync python "$@"; }
+source backend/ci/runner_info.sh
+
+if ! py backend/scripts/obs.py; then
+  echo "::warning::No new station observation this run (see refusals below)"
+fi
+
+py backend/scripts/publish.py --now-only
+published=$?
+
+bash backend/ci/save_data.sh "Now $start" || exit 1
+
+{ echo "## Now only $start"; py backend/scripts/refusals.py --since "$start"; } >> "$summary"
+exit $published

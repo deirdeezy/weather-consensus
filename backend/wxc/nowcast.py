@@ -267,10 +267,14 @@ def published_strip(hourly: dict, sources: dict, now: int, hours: int = STRIP_HO
     return out
 
 
-def log_line(now_pub: dict | None, sources: dict, now: int, published_hourly: dict | None = None) -> dict:
+def log_line(now_pub: dict | None, sources: dict, now: int, published_hourly: dict | None = None,
+             blend_detail: dict | None = None) -> dict:
     """What the file said "now" and the next 6 hours. From 28 Nov 2026 the
     hours are the published hourly block (method "published_<its method>");
-    before it existed, the shadow median strip (METHOD)."""
+    before it existed, the shadow median strip (METHOD). With a blended now
+    (backend/wxc/nowblend.py) also the place's own station's values, the
+    published blend block and blend_detail (every reading, its first guess,
+    age and error share) for the nightly hide-a-station score."""
     n = now_pub or {}
     strip_ = (published_strip(published_hourly, sources, now) if published_hourly
               else strip(sources, now))
@@ -281,7 +285,10 @@ def log_line(now_pub: dict | None, sources: dict, now: int, published_hourly: di
         "now": None if not now_pub else {
             "observed_at": n.get("observed_at"), "temp": n.get("temp"),
             "precip_1h_mm": n.get("precip_1h_mm"),
-            "precip_now": n.get("precip_now"), "condition": n.get("condition"), "basis": n.get("basis")},
+            "precip_now": n.get("precip_now"), "condition": n.get("condition"), "basis": n.get("basis"),
+            **({"dew_point": n.get("dew_point"), "humidity": n.get("humidity"),
+                "station_values": n.get("station_values"), "blend": n.get("blend"),
+                "blend_detail": blend_detail} if n.get("blend") else {})},
         "strip": strip_,
     }
 
@@ -378,9 +385,14 @@ def summary(rows: pd.DataFrame) -> list[dict]:
     return out
 
 
-def score(store: Path, place_id: str, now: int) -> dict | None:
+HIDE_DAYS = 30
+
+
+def score(store: Path, place_id: str, now: int, place: dict | None = None) -> dict | None:
     """Nightly: match the now log to the station; write live_now.csv and
-    now_scores.json. None when there is no log yet."""
+    now_scores.json. None when there is no log yet. With `place` (its
+    stations' positions), also the hide-a-station score of the blended now
+    over the last HIDE_DAYS days (backend/wxc/nowblend.py)."""
     rows = matched(store, place_id)
     if rows.empty:
         return None
@@ -390,5 +402,10 @@ def score(store: Path, place_id: str, now: int) -> dict | None:
            "since": lines[0]["issued_at"] if lines else None, "issues": len(lines),
            "truth": "station hourly records (swob/), wet at 0.2 mm or more in the hour",
            "shown_in_app": False, "leads": summary(rows)}
+    if place is not None:
+        from .nowblend import hide_a_station
+        has = hide_a_station(lines, place, iso(now - HIDE_DAYS * 86400))
+        if has is not None:
+            out["hide_a_station"] = has
     _write_json(store / place_id / SCORES, out)
     return out

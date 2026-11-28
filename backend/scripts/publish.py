@@ -3,6 +3,12 @@
 Run from the repo root, after refresh.py (and score.py at least once):
     uv run python backend/scripts/publish.py                 # all live places
     uv run python backend/scripts/publish.py --place kitimat
+    uv run python backend/scripts/publish.py --now-only      # light run: "now" only
+
+--now-only (the light "now only" run, .github/workflows/now.yml): rewrite the
+file and the now log from saved pulls, after obs.py has refreshed the
+stations. No model is pulled, and the consensus log and the issue ledger are
+left alone.
 
 File format: docs/JSON_SCHEMA.md. How: backend/wxc/publish.py.
 Problems are logged to data/store/refusals.jsonl. Exit code 1 if a place
@@ -28,6 +34,7 @@ LIVE = {"stage1"}
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--place")
+    ap.add_argument("--now-only", action="store_true", help="leave the consensus log and issue ledger alone")
     args = ap.parse_args()
 
     cfg = json.loads((ROOT / "config" / "sources.json").read_text())
@@ -41,7 +48,8 @@ def main() -> int:
     for place in places:
         print(f"{place['name']}:")
         try:
-            doc = publish(place, cfg, STORE, OUT, backtest_dir=ROOT / "data" / "backtest")
+            doc = publish(place, cfg, STORE, OUT, backtest_dir=ROOT / "data" / "backtest",
+                          now_only=args.now_only)
         except Exception as e:
             print(f"  not published: {e}")
             ok = False
@@ -53,6 +61,12 @@ def main() -> int:
         print(f"  day 1 ({d1['date']}): high {d1['high']}, low {d1['low']}, "
               f"precip {d1['precip_mm']} mm ({d1['precip_chance']}%), "
               f"Certainty {d1['certainty']}% {d1['tier']}")
+        n = doc.get("now") or {}
+        b = n.get("blend")
+        if b:
+            print(f"  now: {n.get('temp')} deg C ({b['status']}, {b['station_count']} stations"
+                  + (f"; {b['reason']}" if b.get("reason") else "")
+                  + f"), station alone {(n.get('station_values') or {}).get('temp', n.get('temp'))}")
         print(f"  wrote public/{place['id']}.json ({size:,} bytes)")
     return 0 if ok else 1
 

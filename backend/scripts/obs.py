@@ -12,6 +12,12 @@ Also saves the station's hourly records to data/store/<place>/swob/ (shadow
 only, never published; backend/wxc/swob_archive.py). A refused archive
 request is logged and does not change the exit code: it is filled in on a
 later run.
+
+Also fetches the Province's current-hour air station file once and saves the
+approved nearby stations' rows to data/store/<place>/bc_air/ (owner decision
+28 Nov 2026; backend/wxc/bcair.py), for the blended "now" (publish.py). A
+refused file is logged and does not change the exit code: "now" then falls
+back to the station alone.
 """
 from __future__ import annotations
 
@@ -23,6 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
+from wxc import bcair  # noqa: E402
 from wxc.obs import fetch_now  # noqa: E402
 from wxc.swob_archive import archive  # noqa: E402
 
@@ -48,6 +55,12 @@ def main() -> int:
             continue
         b = fetch_now(place, STORE)
         a = archive(place, STORE)
+        if place.get("nearby_stations"):
+            n = bcair.fetch(place, STORE)
+            print(f"{place['name']}: nearby stations (Province file): "
+                  + (f"{n['rows']} rows, newest {n['newest']}, added {n['added']}, changed {n['changed']}"
+                     + (f", missing {', '.join(n['missing'])}" if n["missing"] else "")
+                     if n else "not received (logged); now falls back to the station alone"))
         print(f"{place['name']}: hourly record archive (shadow): "
               + (f"asked from {a['asked_from']}, received {a['received']}, "
                  f"added {a['added']}, changed {a['changed']}" if a else "request refused (logged)"))

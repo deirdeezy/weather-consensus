@@ -59,7 +59,7 @@ def score_now_log(place: dict) -> None:
     """The "now" log against the station (backend/wxc/nowcast.py): every night,
     whether or not the forecast scores are due. Never fails the run."""
     try:
-        r = nowcast.score(STORE, place["id"], int(time.time()))
+        r = nowcast.score(STORE, place["id"], int(time.time()), place)
     except Exception as e:
         print(f"  now log not scored: {e}")
         return
@@ -70,6 +70,11 @@ def score_now_log(place: dict) -> None:
         t, w = L["temp"], L["rain_or_snow"]
         print(f"  now log lead {L['lead']} h: temp miss {t['miss']} ({t['n']}), rain or snow "
               f"hit {w['hit_rate']} false alarm {w['false_alarm_ratio']} ({w['n']}, {w['wet_hours']} wet)")
+    h = r.get("hide_a_station")
+    if h:
+        a = h["all"]
+        print(f"  now blend, hide a station (since {h['since'][:10]}): miss {a['miss']} deg C ({a['n']}), "
+              f"station only {a['station_only_miss']} vs blend {a['miss_same_readings']} on the same {a['n_vs_station_only']}")
 
 
 def score_hourly(place: dict, cfg: dict, issue) -> None:
