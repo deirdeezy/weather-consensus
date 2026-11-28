@@ -1,7 +1,8 @@
 # Now only: refresh the stations and "now" without pulling any model
 # (0 Open-Meteo calls), publish, save data, deploy Pages. Started by the
-# Cloudflare Worker at about minute 55, after the Province's air station file
-# has posted the hour just ended (backend/wxc/bcair.py). No GitHub cron: the
+# Cloudflare Worker at about minute 55, by when the Province's air station
+# file has posted the hour just ended (4 to 50 minutes after the hour seen
+# so far; backend/wxc/bcair.py). No GitHub cron: the
 # hourly refresh (refresh.yml) keeps "now" current if this run is missed.
 # Design, limits and sources: docs/HOSTING.md.
 name: Now only

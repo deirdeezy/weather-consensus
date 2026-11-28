@@ -22,9 +22,11 @@ One row per station, its newest hour (about 46 KB for every station in BC).
 - TEMP (TEMP_UNIT "Deg.C"), HUMIDITY ("% RH"), WSPD_SCLR ("m/s", scalar mean
   wind), WDIR_VEC ("Deg."). Units are checked; a value with another unit is
   dropped.
-- Updated about 50 minutes after the hour (file Last-Modified 16:50 and 19:49
-  UTC, 28 Nov 2026), so an hourly job at minute 10 sees the hour that ended
-  70 minutes earlier, and a run at minute 55 sees the hour just ended.
+- Updated 4 to 50 minutes after the hour (three checks, 28 Nov 2026: file
+  Last-Modified 16:50, 19:49 and 20:04 UTC for the hours ending 16:00, 19:00
+  and 20:00; at 20:16 one station still showed the hour before). So the
+  hourly job at minute 10 sometimes has the hour just ended and sometimes
+  the one before; a run at minute 55 has the hour just ended.
 
 Saved each run, like the SWOB archive (backend/wxc/swob_archive.py):
 data/store/<place>/bc_air/hourly-<YYYY-MM>.jsonl, one line per station and

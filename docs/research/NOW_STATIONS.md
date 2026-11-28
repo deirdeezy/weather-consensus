@@ -10,7 +10,7 @@ Units: temperature misses in °C with °F in brackets (a 1 °C miss is a 1.8 °F
 - **Dew point: a tie.** Blend 0.68 °C, plain average 0.68 °C, Forest Ave only 0.71 °C on the spots it can be scored. Humidity derived from blended temperature and dew point was best at Forest Ave (miss 4.3 % points vs 5.3 to 6.1 for the alternatives).
 - **Rain or snow now: Kitimat's own gauge stays the source.** If it were gone, the nearest other gauge (KITPARK, 13 km) caught 72% of wet hours (32% of its wet calls false), no better than the models (86% caught, 34% false). Only 2 gauges: **small network**.
 - **Cheapest is also best: 0 extra Open-Meteo calls.** The first guess at every station can be the place's own forecast hour shifted for elevation. That beat per-station model pulls (0.67 vs 0.75 °C).
-- **A second "now" run late in the hour** would use newer readings: 0.67 → 0.60 °C (1.1 °F) if every station's current hour were available at once. Correction (28 Nov 2026 evening, while building): the Province's file posts about 50 minutes after the hour, so a run at minute 55 sees hourly means that ended about 55 minutes earlier; expect close to the real-latency figure, the gain being mainly a fresher Forest Ave reading (section 3f).
+- **A second "now" run late in the hour** would use newer readings: 0.67 → 0.60 °C (1.1 °F) if every station's current hour were available at once. Correction (28 Nov 2026 evening, while building): the Province's file posts 4 to 50 minutes after the hour (three checks), so a run at minute 55 sees hourly means that ended about 55 minutes earlier; expect close to the real-latency figure, the gain being mainly a fresher Forest Ave reading (section 3f).
 - **MK Bay Marina gets a truth station for temperature and wind:** Haisla Village is 0.9 km away (if the marina is at 53.981 N, 128.651 W). **Terrace and Lakelse Lake get none** that we can use in real time under an open licence; Terrace Skeena Middle School (6 km from Terrace) is the best open one.
 - **Licences decide the rest:** BC Wildfire (KITPARK) data is "access only", BC highways (Onion Lake) has no licence we could find, NAV CANADA stays out. Internal checks only (owner decision, section 5).
 - **Live configuration (open stations only, section 3f):** temperature blend miss **0.65 °C (1.2 °F)** vs 0.90 °C (1.6 °F) for Forest Ave only; within 2 °C on 96% of hours.
@@ -47,21 +47,21 @@ Kitimat's distance uses the place point in `config/places.json` (54.0536 N, 128.
 | Station (owner) | Elevation | Measures (real time) | Interval, ready | History | Up, 2023 to 2026 |
 |---|---|---|---|---|---|
 | Kitimat Forest Ave, ECCC 1064324 (ECCC) | 106 m (348 ft) | temperature, dew point, humidity, wind 10 m, gust, pressure, weighing gauge and tipping bucket, snow depth | minute and hourly; hourly 0 to 6 min after the hour | climate-hourly from Mar 2020; SWOB 30 days | 99.7% |
-| Whitesail Met (industry, BC air network) | 94 m (308 ft) | temperature, humidity, dew point, wind | hourly mean; about 30 min (Datamart), 50 min (Province file) | opened 1996; verified to 2024, unverified 2025 on | 97.7% |
-| Riverlodge (industry) | 18 m (59 ft) | temperature, wind | hourly mean; about 30 min (Datamart), 50 min (Province file) | opened 1995 | 97.2% |
-| Industrial Ave (industry) | 21 m (69 ft) | temperature (sensor at 10 m, "TEMP 10M"), humidity, wind 10 m | hourly mean; about 30 min (Datamart), 50 min (Province file) | opened 2020 | 96.0% |
-| Haul Road Met (industry) | 11 m (36 ft) | temperature, wind | hourly mean; about 30 min (Datamart), 50 min (Province file) | opened 1996 | 97.8% |
-| Yacht Club (industry) | 2 m (7 ft) | temperature, wind | hourly mean; about 30 min (Datamart), 50 min (Province file) | opened 2011 | 97.8% |
-| Haisla Village (industry) | 5 m (16 ft) | temperature, wind (direction missing in parts) | hourly mean; about 30 min (Datamart), 50 min (Province file) | opened 2010 | 97.5% |
+| Whitesail Met (industry, BC air network) | 94 m (308 ft) | temperature, humidity, dew point, wind | hourly mean; about 30 min (Datamart), 4 to 50 min (Province file) | opened 1996; verified to 2024, unverified 2025 on | 97.7% |
+| Riverlodge (industry) | 18 m (59 ft) | temperature, wind | hourly mean; about 30 min (Datamart), 4 to 50 min (Province file) | opened 1995 | 97.2% |
+| Industrial Ave (industry) | 21 m (69 ft) | temperature (sensor at 10 m, "TEMP 10M"), humidity, wind 10 m | hourly mean; about 30 min (Datamart), 4 to 50 min (Province file) | opened 2020 | 96.0% |
+| Haul Road Met (industry) | 11 m (36 ft) | temperature, wind | hourly mean; about 30 min (Datamart), 4 to 50 min (Province file) | opened 1996 | 97.8% |
+| Yacht Club (industry) | 2 m (7 ft) | temperature, wind | hourly mean; about 30 min (Datamart), 4 to 50 min (Province file) | opened 2011 | 97.8% |
+| Haisla Village (industry) | 5 m (16 ft) | temperature, wind (direction missing in parts) | hourly mean; about 30 min (Datamart), 4 to 50 min (Province file) | opened 2010 | 97.5% |
 | KITPARK, BCWS 106 (BC Wildfire) | 55 m (180 ft; 75 m in ECCC's list) | temperature, humidity, rain gauge, wind about 10 m, gust, snow depth | hourly; 45 to 51 min after | BCWS data mart from 1987 folders; 2023 on downloaded | 99.2% |
-| Terrace Skeena Middle School (BC ENV) | 81 m (266 ft) | temperature, humidity, dew point, wind 10.2 m | hourly mean; about 30 min (Datamart), 50 min (Province file) | opened 2014 | 97.8% |
+| Terrace Skeena Middle School (BC ENV) | 81 m (266 ft) | temperature, humidity, dew point, wind 10.2 m | hourly mean; about 30 min (Datamart), 4 to 50 min (Province file) | opened 2014 | 97.8% |
 | Terrace, BCWS 3851 (BC Wildfire) | 199 m (653 ft) | temperature, humidity, rain, wind | hourly, but **no real-time feed found** (not on ECCC's Datamart; BCWS data mart posts a day's file the next morning) | from mid-2024 | 60% of 2023 to 2026 (started mid-2024) |
 | Onion Lake, MoTI 52093 (BC highways) | 220 m (722 ft) | temperature, humidity, dew point, pressure, 1 h precipitation, snowfall, precipitation detector, snow depth, wind 5.3 m | hourly; about 35 min after | PCIC from 2023 (UTC times); May 2025 almost empty | 93.0% |
 | Shames, MoTI 52401 (BC highways) | 740 m (2,428 ft) | temperature, snow depth, wind; humidity and pressure missing on 28 Nov | hourly; about 35 min | PCIC | not tested |
 | Terrace A, 1068134 (NAV CANADA) | 217 m (712 ft) | full aviation report | hourly | long | excluded (rights unconfirmed) |
 | Terrace PCC, Kitimat 2, Kitimat Hatchery (ECCC volunteer) | 11 to 67 m | daily only | daily | Kitimat 2 ended Dec 2023, Hatchery Jul 2024 | not real time |
 
-"Ready" = file time on ECCC's Datamart for the 16 UTC hour on 28 Nov 2026 (one day's check). The Province's own current-hour file (below, the one we use) is later: Last-Modified 16:50 and 19:49 UTC on 28 Nov 2026, about 50 minutes after the hour.
+"Ready" = file time on ECCC's Datamart for the 16 UTC hour on 28 Nov 2026 (one day's check). The Province's own current-hour file (below, the one we use) varies: 4 to 50 minutes after the hour (three checks, 28 Nov 2026: Last-Modified 16:50, 19:49 and 20:04 UTC for the hours ending 16:00, 19:00 and 20:00; at 20:16 one station still showed the hour before).
 
 Siting notes:
 - Forest Ave is sheltered: calm (under 2 km/h, 1.2 mph) 37% of hours, mean wind 4.0 km/h (2.5 mph).
@@ -116,7 +116,7 @@ From MADIS surface QC (docs: https://madis.ncep.noaa.gov/madis_sfc_qc_notes.shtm
 
 Hourly, 2023 to 27 Nov 2026. Tuned on 2023, scored on Jan 2024 to Nov 2026: three winters (Dec to Feb) and three summers. Each of 8 stations is hidden in turn and estimated from the others; each method is scored on the same hours (about 25,000 per station). The hidden station's value must pass checks 1 to 4 to count as truth.
 
-"Real latency" = what the hourly job would have (at minute 17 when this was written; the Worker starts it at minute 10): Forest Ave's current hour, every partner station's previous hour. "Current hour" = every station's current hour at once, an upper bound: no run gets it, because the Province's file posts about 50 minutes after the hour.
+"Real latency" = what the hourly job would have (at minute 17 when this was written; the Worker starts it at minute 10): Forest Ave's current hour, every partner station's previous hour. "Current hour" = every station's current hour at once, an upper bound: no run gets it, because the Province's file posts 4 to 50 minutes after the hour and the values are means of the hour before.
 
 Methods: **Forest Ave only** (today's method; scored only where Forest Ave is not the hidden one), **nearest** station, **plain average** of the others, **first guess** alone, **blend**.
 
@@ -272,7 +272,7 @@ Recomputed nightly by hiding each station in turn over the last 30 days, never t
 2. **BC air stations** (the 6 Kitimat stations and Terrace Skeena Middle School): used under the Open Government Licence – British Columbia with its standard attribution statement. No email to BC ENV.
 3. **BC Wildfire (KITPARK, Terrace 3851) and BC highways (Onion Lake, Shames)**: not openly licensed, so never stored in the repo or the `data` branch and never published. Internal checks only.
 4. **NAV CANADA** stays out.
-5. **Build the blend into "now" for Kitimat** with a light "now only" run at about minute 50 (built at minute 55, after the Province's file posts; no model pulls). No accuracy claims in the app yet.
+5. **Build the blend into "now" for Kitimat** with a light "now only" run at about minute 50 (built for minute 55, when the Province's file has posted the hour; no model pulls). No accuracy claims in the app yet.
 6. Still open: MK Bay Marina's coordinates and Haisla Village as its station (a daily-high test first: hourly means read low).
 
 ## Data used
