@@ -1,5 +1,7 @@
 # Location, data access and provider terms
 
+> **Review (29 Nov 2026, merge audit).** Written by ChatGPT on `chatgpt/29-places-location` (`856f7f7`). Provider terms, prices and Apple rules as read on 28 Nov 2026; not rechecked in this review. Recheck at the source before coding against any of them (project rule).
+
 Checked 28 November 2026. Evidence is first-party documentation and the provider's live monthly price selector. Prices and service limits are inputs to the scenario model, not measurements of this app.
 
 ## Open-Meteo

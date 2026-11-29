@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 
-RESEARCH = Path(__file__).resolve().parents[1] / "backend/scripts/research"
+RESEARCH = Path(__file__).resolve().parents[1] / "docs/research/places_location"
 sys.path.insert(0, str(RESEARCH))
 import place_scaling as cost
 

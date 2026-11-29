@@ -1,5 +1,11 @@
 # Forecasts for new places in Canada and the United States
 
+> **Review (29 Nov 2026, merge audit).** Written by ChatGPT on `chatgpt/29-places-location` (`856f7f7`), research only: no production code changed.
+> - Checked: every headline number below recomputes from `places_location/transfer_pairs.csv` (784 rows; pooled errors; 136/392 and 120/392 lead wins; 12/56 and 18/56 directional wins; the Kitimat and Banff and Seattle tables; 11 of 28).
+> - Rerun: Seattle Tacoma and Boeing Field downloaded again (86 weighted calls, header-confirmed). Input digests identical; all 28 pair rows within 0.000000005 deg C; the 7-day block intervals identical.
+> - Limits: one season (1 Jul to 31 Oct 2026), 8 stations, a 4-model equal-weight engine on Previous Runs fixed-lead (hour-mixed) inputs, not the production 9-model blend. It shows transfer often hurts, lows most; it cannot set or rule out a radius. "Kitimat corrections improved on the raw blend at Banff" is one pair with no interval. The small distance bands hold 2 to 4 directions each.
+> - The 395 weighted calls a place a day is the upper bound in `docs/HOSTING.md`, not a measured average.
+
 **Recommendation.** Keep the calibrated Python engine on the server and the first release limited to validated station areas. To expand, test a shared forecast grid with on-device area selection, server-side station calibration and an explicit uncalibrated fallback. A Canadian or American coordinate can have a model forecast long before anyone knows its local accuracy. Preserve that distinction in the app. Owner approval is needed for a broader pilot, paying for service or changing the app.
 
 ## Four ways to serve a location
@@ -11,7 +17,7 @@
 | Server computes a regional grid | Reuses Python, builds one versioned result per cell and serves many users from cache. Coastal pixels, ridge crossings and altitude mismatches can create systematic error. Bound each region by exposure as well as distance. | Client selects a tile locally. Server receives its ID. Shared grids amortize computation over readers. Production distribution would need measured caching, storage and egress capacity. |
 | Hybrid | Begin with individually calibrated stations. Within validated areas, use shared cells. In remote areas publish an unverified model blend with source count, forecast time and age. Withhold local accuracy claims until tested. | One server-side algorithm and issue ledger. The same client decodes both station and cell forecasts. Uses no account, trip history or device identifier. Keep exact location on the device. |
 
-The scaling model in `backend/scripts/research/place_scaling.py` compares 1,000 through 1 million users and networks of 100, 1,000 and 5,000 stations. Inputs must distinguish the number of readers, distinct active cells, forecast updates and station training calls. At the current estimate of up to 395 weighted units per place per day, 12 named places fit a 5,000-unit operating budget. The 48-scenario comparison includes calls, paid tiers, runner time, current site size, transfer and assumptions. [Scaling comparison](29-scaling.md) · [Provider and Apple guidance](29-sources.md)
+The scaling model in `docs/research/places_location/place_scaling.py` compares 1,000 through 1 million users and networks of 100, 1,000 and 5,000 stations. Inputs must distinguish the number of readers, distinct active cells, forecast updates and station training calls. At the current estimate of up to 395 weighted units per place per day, 12 named places fit a 5,000-unit operating budget. The 48-scenario comparison includes calls, paid tiers, runner time, current site size, transfer and assumptions. [Scaling comparison](PLACES_SCALING.md) · [Provider and Apple guidance](PLACES_SOURCES.md)
 
 ## Station network
 
@@ -40,13 +46,13 @@ The experiment compares four models at eight stations, three in Canada and five 
 Run from the task checkout with the locked environment:
 
 ```sh
-uv run python backend/scripts/research/transfer.py inventory
-uv run python backend/scripts/research/transfer.py plan
-uv run python backend/scripts/research/transfer.py fetch --budget 490
-uv run python backend/scripts/research/transfer.py score > data/cache/transfer/paired.csv
-uv run python backend/scripts/research/transfer.py summary --by distance --pairs data/cache/transfer/paired.csv
-uv run python backend/scripts/research/transfer.py summary --by elevation --pairs data/cache/transfer/paired.csv
-uv run python backend/scripts/research/transfer.py hashes
+uv run python docs/research/places_location/transfer.py inventory
+uv run python docs/research/places_location/transfer.py plan
+uv run python docs/research/places_location/transfer.py fetch --budget 490
+uv run python docs/research/places_location/transfer.py score > data/cache/transfer/paired.csv
+uv run python docs/research/places_location/transfer.py summary --by distance --pairs data/cache/transfer/paired.csv
+uv run python docs/research/places_location/transfer.py summary --by elevation --pairs data/cache/transfer/paired.csv
+uv run python docs/research/places_location/transfer.py hashes
 ```
 
 The plan reserves 43 weighted units per station, 344 in total for eight successful full downloads. A missing response after a timeout still consumes its reservation. If a long request times out, select a smaller date range per request, e.g. `transfer.py fetch --station 5023262 --chunk-days 28 --budget 490`. This starts with date chunks immediately. Successful full files are reused. Completed chunks are validated and cached per station. Each retry checks the UTC-day ledger before sending and reconciles the reservation with the response cost header when available. The completed file is written only when time coverage, per-field Celsius units, schema, value counts, UTC offset and grid metadata agree. Change the budget to the amount allocated for the task, including earlier attempts on that day. Inputs cover April through October 2026 plus the next day's hourly padding. Scoring begins 1 July. The completed run used 47 serial forecast requests. Cost headers on 36 successful responses totalled 344 weighted units. Eleven unsuccessful attempts had no confirmed cost. Charging their full reservations adds 251 units, for a conservative total of 595 against the coordinated task allocation of 730 on 29 November UTC. Daily station observations used separate government endpoints. The software caches exact provider responses under ignored data/cache. Avoid simultaneous downloads by multiple operators. The Kitimat and Banff comparison uses 123 target dates per lead, 861 paired lead-days per variable and direction. The seven leads repeat the same weather dates. Values are mean absolute error in °C (multiply by 1.8 for a °F difference).
@@ -78,7 +84,7 @@ For the nearest pair, the table below reports the change in mean absolute error 
 | Boeing to Tacoma | High | +0.013 [−0.044, +0.071] | −0.044 [−0.097, +0.009] |
 | Boeing to Tacoma | Low | −0.062 [−0.156, +0.039] | +0.045 [−0.002, +0.110] |
 
-The observed 0.062°C improvement in Tacoma's lows over the raw blend is small enough that the seven- and fourteen-day intervals both include zero (fourteen-day interval −0.170 to +0.055°C). Transferring to Boeing raised high-temperature error versus both raw and local at either block length. Reproduce using `transfer.py intervals --station USW00024233 --station USW00024234 --block-days 7` and again with `14`. The [per-pair scores](29-transfer-pairs.csv) contain every evaluated lead, high and low, both baselines, component estimates, dates and matched-day counts. The [input digests](29-transfer-inputs.csv) identify the normalized forecast fields and decoded daily observations for each scored station.
+The observed 0.062°C improvement in Tacoma's lows over the raw blend is small enough that the seven- and fourteen-day intervals both include zero (fourteen-day interval −0.170 to +0.055°C). Transferring to Boeing raised high-temperature error versus both raw and local at either block length. Reproduce using `transfer.py intervals --station USW00024233 --station USW00024234 --block-days 7` and again with `14`. The [per-pair scores](places_location/transfer_pairs.csv) contain every evaluated lead, high and low, both baselines, component estimates, dates and matched-day counts. The [input digests](places_location/transfer_inputs.csv) identify the normalized forecast fields and decoded daily observations for each scored station.
 
 ## Eight-station results
 
@@ -111,7 +117,7 @@ No general transfer radius is supported by these sites. Preserve local calibrati
 
 ## Rollout decision
 
-Keep the present Kitimat publisher. Use the eight-station results to design a larger held-out trial stratified by target, distance, elevation and terrain. If transfer improves held-out forecasts over the raw equal blend and retains skill in an independent season, trial a few calibrated regions and shadow-score what each user would have received. Without local evidence, show the area's raw forecast and mark the local track record unavailable. Define a separate station registry adapter, licence record, time-zone mapping, normals source and validation cohort before adding another country. The location flow and provider pricing are detailed in [29-sources.md](29-sources.md).
+Keep the present Kitimat publisher. Use the eight-station results to design a larger held-out trial stratified by target, distance, elevation and terrain. If transfer improves held-out forecasts over the raw equal blend and retains skill in an independent season, trial a few calibrated regions and shadow-score what each user would have received. Without local evidence, show the area's raw forecast and mark the local track record unavailable. Define a separate station registry adapter, licence record, time-zone mapping, normals source and validation cohort before adding another country. The location flow and provider pricing are detailed in [PLACES_SOURCES.md](PLACES_SOURCES.md).
 
 ## Verification inputs and default forecast
 
@@ -136,10 +142,10 @@ A second compatibility check compared the same base with the completed research 
 These commands reproduce the four-file transcript from this task checkout, with the project environment and the data and hourly-verifier commits available locally. The final command prints the per-file equality, byte count and hash as JSON.
 
 ```sh
-mkdir -p ../pilot-validation/29-four-output/input
-git archive 9621709 kitimat | tar -x -C ../pilot-validation/29-four-output/input
+mkdir -p data/cache/29-four-output/input
+git archive 9621709 kitimat | tar -x -C data/cache/29-four-output/input
 git show c1ca101:backend/scripts/hourly_diff.py > data/cache/compat.py
-../../../../.venv/bin/python data/cache/compat.py --base 088938db02eb09fc67a5df690be4ed2f288881e6 --store ../pilot-validation/29-four-output/input
+uv run python data/cache/compat.py --base 088938db02eb09fc67a5df690be4ed2f288881e6 --store data/cache/29-four-output/input
 ```
 
 With the validated annual daily and nine-model Previous Runs cache available under `data/cache`, the locked environment passed **292 tests** in 233.88 seconds. This included the annual card replay, live-versus-backtest parity, transfer leakage checks, resumable hourly input validation, block sampling and scaling scenarios. Rerunning the scorer reproduced all 784 rows to the committed eight-decimal precision. All eight stations' input digests matched, and every Seattle interval point estimate matched the independently summarized per-pair scores.
