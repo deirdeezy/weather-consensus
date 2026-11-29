@@ -129,3 +129,14 @@ def test_date_chunks_resume_around_a_timeout_and_reconcile_cost_headers(tmp_path
     obj["hourly"]["time"][24] = obj["hourly"]["time"][23]
     with pytest.raises(ValueError, match="UTC forecast hours"):
         transfer.validate_model(obj, station, start, end)
+
+
+def test_bootstrap_retains_consecutive_target_dates_and_handles_whole_window():
+    samples = transfer.block_indices(10, 4, repeats=20)
+    assert samples.shape == (20, 10)
+    for start, stop in ((0, 4), (4, 8), (8, 10)):
+        assert np.all(np.diff(samples[:, start:stop], axis=1) % 10 == 1)
+    full = transfer.block_indices(10, 10, repeats=20)
+    assert np.all(np.sort(full, axis=1) == np.arange(10))
+    with pytest.raises(ValueError, match="Block size"):
+        transfer.block_indices(3, 4)

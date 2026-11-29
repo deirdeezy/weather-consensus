@@ -260,14 +260,14 @@ def donor_at_issue(stats, donor, target):
     return stats
 
 
-def compare(forecast, truth, own, donor, first=EVAL_START):
+def absolute_errors(forecast, truth, own, donor, first=EVAL_START):
     own_bias, own_mse = own
     bias, mse = donor
     present = (forecast.notna() & bias.notna() & own_bias.notna() & mse.gt(0) & own_mse.gt(0)
                & np.isfinite(mse) & np.isfinite(own_mse))
     mask = present.sum(axis=1).ge(3) & truth.notna() & (forecast.index >= first)
     if not mask.any():
-        return {"days": 0}
+        return pd.DataFrame()
     f = forecast[mask].where(present)
     w = consensus.apply_guardrails((1/mse.loc[f.index]).where(f.notna()))
     local_w = consensus.apply_guardrails((1/own_mse.loc[f.index]).where(f.notna()))
@@ -278,9 +278,15 @@ def compare(forecast, truth, own, donor, first=EVAL_START):
         "transfer_weights_only": (f*w).sum(axis=1),
         "transfer_bias_only": (f-bias.loc[f.index]).mean(axis=1),
     }
-    summary = {"days": len(f), "first": str(f.index.min()), "last": str(f.index.max())}
-    for name, series in estimates.items():
-        miss = float((series-truth.loc[f.index]).abs().mean())
+    return pd.DataFrame(estimates).sub(truth.loc[f.index], axis=0).abs()
+
+
+def compare(forecast, truth, own, donor, first=EVAL_START):
+    errors = absolute_errors(forecast, truth, own, donor, first)
+    if errors.empty:
+        return {"days": 0}
+    summary = {"days": len(errors), "first": str(errors.index.min()), "last": str(errors.index.max())}
+    for name, miss in errors.mean().items():
         summary[f"{name}_mae_c"], summary[f"{name}_mae_f"] = miss, miss*1.8
     return summary
 
@@ -341,6 +347,48 @@ def summarize(rows, by, pool_leads=False):
     return pd.DataFrame(result)
 
 
+def block_indices(length, block_days, repeats=10000, seed=29):
+    """Resample consecutive days, wrapping the series to give each date equal weight."""
+    if not 1 <= block_days <= length:
+        raise ValueError("Block size exceeds available dates or is not positive")
+    blocks = math.ceil(length / block_days)
+    starts = np.random.default_rng(seed).integers(length, size=(repeats, blocks, 1))
+    return ((starts + np.arange(block_days)) % length).reshape(repeats, -1)[:, :length]
+
+
+def pair_intervals(cache, stations, block_days):
+    """Conditional paired uncertainty with all seven leads kept together for each date."""
+    a, b = stations
+    dates = pd.Index(pd.date_range(START, END, freq="D").date)
+    scored_dates = pd.Index(pd.date_range(EVAL_START, END, freq="D").date)
+    truth = {s.id: read_obs(cache, s).reindex(dates) for s in stations}
+    forecasts = {s.id: read_forecasts(cache, s) for s in stations}
+    samples = block_indices(len(scored_dates), block_days)
+    rows = []
+    for donor, target in ((a, b), (b, a)):
+        for variable in ("tmax", "tmin"):
+            daily_deltas = []
+            for lead in LEADS:
+                target_forecast = forecasts[target.id][lead, variable].reindex(dates)
+                donor_forecast = forecasts[donor.id][lead, variable].reindex(dates)
+                own = train(target_forecast, truth[target.id][variable], lead)
+                transferred = train(donor_forecast, truth[donor.id][variable], lead)
+                errors = absolute_errors(target_forecast, truth[target.id][variable], own,
+                                         donor_at_issue(transferred, donor, target))
+                if not errors.index.equals(scored_dates):
+                    raise ValueError("Block comparison needs complete shared dates at every lead")
+                daily_deltas.append(pd.DataFrame({baseline: errors.transfer - errors[baseline]
+                                                  for baseline in ("equal", "own")}))
+            day_means = sum(daily_deltas) / len(LEADS)
+            for baseline, delta in day_means.items():
+                boot = delta.to_numpy()[samples].mean(axis=1)
+                low, high = np.quantile(boot, [.025, .975])
+                rows.append(dict(donor=donor.id, target=target.id, variable=variable, baseline=baseline,
+                                 days=len(delta), block_days=block_days, mean_delta_c=delta.mean(),
+                                 lower_95_c=low, upper_95_c=high))
+    return pd.DataFrame(rows)
+
+
 def input_hashes(cache, stations=STATIONS):
     """Hash scientific inputs independently of API generation times and formatting."""
     rows = []
@@ -357,9 +405,10 @@ def input_hashes(cache, stations=STATIONS):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action", choices=["plan","fetch","score","summary","inventory","hashes"])
+    p.add_argument("action", choices=["plan","fetch","score","summary","inventory","hashes","intervals"])
     p.add_argument("--cache", type=Path, default=CACHE)
     p.add_argument("--budget", type=int, default=490)
+    p.add_argument("--block-days", type=int, default=7, help="Target dates per bootstrap block for intervals")
     p.add_argument("--chunk-days", type=int, help="Fetch missing forecasts in cached date chunks instead of one call")
 
     p.add_argument("--pairs", type=Path, help="Paired CSV previously written by score")
@@ -369,8 +418,10 @@ def main():
                    help="Limit forecast downloads, comparisons or input hashes to these station ids (repeatable)")
     args = p.parse_args()
     stations = [s for s in STATIONS if not args.station_ids or s.id in args.station_ids]
-    if args.station_ids and args.action not in {"score", "fetch", "hashes"}:
-        p.error("--station is supported by fetch, score and hashes")
+    if args.station_ids and args.action not in {"score", "fetch", "hashes", "intervals"}:
+        p.error("--station is supported by fetch, score, hashes and intervals")
+    if args.action == "intervals" and len(stations) != 2:
+        p.error("intervals needs exactly two distinct --station IDs")
     if args.action == "score" and len(stations) < 2:
         p.error("score needs at least two stations")
     if args.chunk_days is not None and (args.action != "fetch" or args.chunk_days < 1):
@@ -383,7 +434,9 @@ def main():
         print(summarize(rows, args.by, args.pool_leads).to_csv(index=False), end="")
         return
 
-    if args.action == "hashes":
+    if args.action == "intervals":
+        print(pair_intervals(args.cache, stations, args.block_days).to_csv(index=False), end="")
+    elif args.action == "hashes":
         print(input_hashes(args.cache, stations).to_csv(index=False), end="")
     elif args.action == "plan":
         for name,url,units in requests():
