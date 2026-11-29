@@ -1,0 +1,67 @@
+var,method,block,sites_resampled,gain,lo,hi,width
+tmax,local,1,False,0.159,0.103,0.213,0.110
+tmax,local,1,True,0.159,0.035,0.311,0.276
+tmax,local,3,False,0.159,0.104,0.216,0.113
+tmax,local,3,True,0.159,0.038,0.310,0.273
+tmax,local,7,False,0.159,0.100,0.224,0.124
+tmax,local,7,True,0.159,0.036,0.314,0.278
+tmax,local,14,False,0.159,0.102,0.213,0.111
+tmax,local,14,True,0.159,0.036,0.318,0.282
+tmax,local,21,False,0.159,0.104,0.204,0.100
+tmax,local,21,True,0.159,0.035,0.308,0.273
+tmax,local,site t,True,0.159,0.025,0.294,0.269
+tmax,half_terrain,1,False,0.083,0.058,0.108,0.050
+tmax,half_terrain,1,True,0.083,0.028,0.149,0.122
+tmax,half_terrain,3,False,0.083,0.057,0.113,0.056
+tmax,half_terrain,3,True,0.083,0.029,0.150,0.121
+tmax,half_terrain,7,False,0.083,0.052,0.118,0.066
+tmax,half_terrain,7,True,0.083,0.024,0.154,0.130
+tmax,half_terrain,14,False,0.083,0.046,0.116,0.070
+tmax,half_terrain,14,True,0.083,0.023,0.153,0.130
+tmax,half_terrain,21,False,0.083,0.048,0.114,0.066
+tmax,half_terrain,21,True,0.083,0.023,0.152,0.129
+tmax,half_terrain,site t,True,0.083,0.024,0.143,0.120
+tmin,local,1,False,0.608,0.512,0.703,0.191
+tmin,local,1,True,0.608,0.339,0.909,0.570
+tmin,local,3,False,0.608,0.474,0.725,0.252
+tmin,local,3,True,0.608,0.350,0.910,0.561
+tmin,local,7,False,0.608,0.481,0.737,0.256
+tmin,local,7,True,0.608,0.357,0.910,0.552
+tmin,local,14,False,0.608,0.540,0.698,0.158
+tmin,local,14,True,0.608,0.357,0.898,0.540
+tmin,local,21,False,0.608,0.541,0.685,0.144
+tmin,local,21,True,0.608,0.361,0.884,0.523
+tmin,local,site t,True,0.608,0.332,0.885,0.553
+tmin,half_terrain,1,False,0.263,0.222,0.304,0.082
+tmin,half_terrain,1,True,0.263,0.096,0.442,0.346
+tmin,half_terrain,3,False,0.263,0.210,0.317,0.108
+tmin,half_terrain,3,True,0.263,0.087,0.439,0.352
+tmin,half_terrain,7,False,0.263,0.205,0.324,0.118
+tmin,half_terrain,7,True,0.263,0.093,0.443,0.350
+tmin,half_terrain,14,False,0.263,0.215,0.311,0.096
+tmin,half_terrain,14,True,0.263,0.102,0.436,0.333
+tmin,half_terrain,21,False,0.263,0.218,0.315,0.097
+tmin,half_terrain,21,True,0.263,0.103,0.442,0.338
+tmin,half_terrain,site t,True,0.263,0.081,0.445,0.363
+pcp,local,1,False,0.052,0.040,0.064,0.024
+pcp,local,1,True,0.052,0.020,0.097,0.077
+pcp,local,3,False,0.052,0.037,0.067,0.029
+pcp,local,3,True,0.052,0.019,0.103,0.084
+pcp,local,7,False,0.052,0.038,0.065,0.027
+pcp,local,7,True,0.052,0.019,0.098,0.079
+pcp,local,14,False,0.052,0.043,0.060,0.017
+pcp,local,14,True,0.052,0.021,0.098,0.077
+pcp,local,21,False,0.052,0.044,0.060,0.015
+pcp,local,21,True,0.052,0.021,0.097,0.076
+pcp,local,site t,True,0.052,0.012,0.091,0.079
+pcp,half_terrain,1,False,0.010,0.007,0.014,0.007
+pcp,half_terrain,1,True,0.010,0.004,0.020,0.016
+pcp,half_terrain,3,False,0.010,0.007,0.015,0.008
+pcp,half_terrain,3,True,0.010,0.004,0.021,0.017
+pcp,half_terrain,7,False,0.010,0.007,0.014,0.007
+pcp,half_terrain,7,True,0.010,0.005,0.020,0.015
+pcp,half_terrain,14,False,0.010,0.008,0.012,0.004
+pcp,half_terrain,14,True,0.010,0.005,0.020,0.015
+pcp,half_terrain,21,False,0.010,0.009,0.012,0.003
+pcp,half_terrain,21,True,0.010,0.005,0.019,0.014
+pcp,half_terrain,site t,True,0.010,0.003,0.018,0.014
