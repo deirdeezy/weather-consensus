@@ -156,8 +156,12 @@ def fetch_history(place: dict, cfg: dict, store: Path, issue: dt.date,
             key = om.previous_runs_url(place["lat"], place["lon"], place["elevation_m"], model,
                                        "START", "END", leads=LEADS)
             cached = previous_history.read_saved(path, key)
+            # On a refusal, use the verified copy; before one exists (first enabled
+            # night), use the unsigned copy exactly as the default path would.
             p = _fetch_or_stale(m, path, lambda: previous_history.update(cached, key, start, end, request),
-                                log, stale, "previous_runs", read_saved=lambda: cached)
+                                log, stale, "previous_runs",
+                                read_saved=lambda: cached if cached is not None
+                                else previous_history.read_legacy(path))
         else:
             p = _fetch_or_stale(m, path, lambda: request(start, end), log, stale, "previous_runs")
         if p is not None:

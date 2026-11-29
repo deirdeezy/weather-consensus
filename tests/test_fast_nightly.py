@@ -138,6 +138,22 @@ def test_refused_tail_never_escalates_to_large_request(tmp_path):
     assert night.stale[-1]["why"] == "limit"
 
 
+def test_first_enabled_night_refusal_falls_back_like_default(tmp_path):
+    night = Night(tmp_path)
+    legacy = night.run(fast=False)["gem_seamless"]
+    def refuse(*args):
+        raise openmeteo.LimitRefused("daily limit", limit=True)
+
+    night.reply = refuse
+    night.calls.clear()
+    assert night.run(ISSUE + DAY)["gem_seamless"] == legacy
+    assert len(night.calls) == 1
+    assert night.stale[-1]["used"]
+    path = tmp_path / "kitimat/history/prev_gem_seamless.json"
+    path.write_bytes(b"{")
+    assert "gem_seamless" not in night.run(ISSUE + DAY)
+
+
 def test_default_still_uses_full_plain_response_after_enabled_run(tmp_path):
     night = Night(tmp_path)
     night.run()

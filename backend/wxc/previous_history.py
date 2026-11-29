@@ -53,6 +53,15 @@ def read_saved(path: Path, request_key: str):
     return None
 
 
+def read_legacy(path: Path):
+    """An unsigned copy from the default path, for a refusal fallback only (never warm reuse)."""
+    try:
+        payload = json.loads(path.read_bytes())
+    except (OSError, ValueError):
+        return None
+    return payload if isinstance(payload, dict) and isinstance(payload.get("hourly"), dict) else None
+
+
 def update(cached, request_key, start: str, end: str, get_range):
     first, last = dt.date.fromisoformat(start), dt.date.fromisoformat(end)
     split = last - (OVERLAP_DAYS - 1) * DAY

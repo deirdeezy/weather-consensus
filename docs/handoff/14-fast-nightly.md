@@ -15,10 +15,10 @@ The weights use the provider's public calculator for Previous Runs and the proje
 
 ## How recovery works
 
-- The nightly keeps `--freshest-day`. The separate `--fast-nightly` flag defaults off. Setting `FAST_NIGHTLY=1` in the job body's environment opts in. The proposed code needs no workflow edit. A repository variable would need to reach the job environment to take effect.
+- The nightly keeps `--freshest-day`. The separate `--fast-nightly` flag defaults off. Setting `FAST_NIGHTLY=1` in the job environment opts in. Both nightly jobs in `.github/workflows/nightly.yml` set their `env:` explicitly, so turning it on needs a workflow edit (owner approval): add `FAST_NIGHTLY: ${{ vars.FAST_NIGHTLY }}` to the score step and the retry step, then set the repository variable.
 - A full, valid response seeds the cache for a model. The request signature includes the endpoint, requested place coordinates, elevation, API model ID, fields and timezone. A digest covers the grid, units, hourly time axis and all hourly data, including provider-supplied nulls. The cache and its signature are written together through the existing atomic writer.
 - A warm run keeps the prefix that overlaps the target training window. It replaces every field in the tail, including corrections to null, discards expired hours and refreshes ECCC observations across the full station window. The hourly scorer reads the same model files as before.
-- A legacy cache, damaged file, missing hour or field, changed request, or gap beyond the seven-day request triggers a full fetch for that model. A short response with a broken time axis, changed grid or changed units also triggers a full fetch. A transport refusal uses the last verified copy, marks the result stale and preserves the existing retry signal. A model with no verified history cannot supply a stale fallback on its first flagged run.
+- A legacy cache, damaged file, missing hour or field, changed request, or gap beyond the seven-day request triggers a full fetch for that model. A short response with a broken time axis, changed grid or changed units also triggers a full fetch. A transport refusal uses the last verified copy, marks the result stale and preserves the existing retry signal. On the first flagged run, before a verified copy exists, a refusal falls back to the unsigned copy exactly as the default path does (audit fix).
 - A model provider could revise an old, previously valid archived forecast outside the seven-day window. A short request cannot detect that revision. The full ECCC station refresh does pick up older station corrections within the training window. An intentional unflagged full rebuild also refreshes old model values.
 
 ## Evidence
@@ -67,3 +67,11 @@ The isolated warm audit uses the 29 November issue and the preceding store snaps
 The scoring night used **21.6 units**. Including archive preparation, all 27 attempts cost **41.3999982 units**. All returned HTTP 200. All nine histories passed validation, scoring reported no stale downloads, and the hourly scorer completed. The measured warm night cost 167.4 fewer units than the production full night (88.6% less). This compares two actual request windows for one place on one issue date. The four-file and late-correction replays provide the controlled, identical-input comparison. Header rows apply to each of the nine configured deterministic models.
 
 Weather data by Open-Meteo.com (CC BY 4.0). Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada. [Forecast licence](https://open-meteo.com/en/licence) · [Station licence](https://eccc-msc.github.io/open-data/licence/readme_en/)
+
+## Audit (Claude Code, 29 November 2026)
+
+- Branch base 64e1950 confirmed; no rebase needed.
+- Flag off: a real Kitimat scoring night (issue 31 October, pinned snapshot 9621709) run from main and from this branch produced byte-identical store files (2,178) and an identical echoed log. `hourly_diff.py --base 64e1950` reproduced the four hashes above. `backtest.py` output and `data/backtest/kitimat.json` matched main byte for byte (day 1 high 1.004).
+- Flag on: `replay.py` reproduced identical bytes for all five outputs with the late 13 October station correction; full night 189.9 estimated units, warm night 21.6.
+- Cost check: the production log of run 46249771866 shows 9 × 20.0 + 9 × 1.0 = 189.0, matching the table. The 21.6 measurement headers (`headers.jsonl`) were written outside the repo and are not committed; the figures match the provider formula (1.4 per seven-day Previous Runs request with 14 fields, 1.0 per Single Run).
+- Fix: first enabled night now falls back to the unsigned saved copy on a refusal instead of dropping the model (`read_legacy`, new test).
