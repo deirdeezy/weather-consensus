@@ -211,17 +211,17 @@ def compare(forecast, truth, own, donor, first=EVAL_START):
     return summary
 
 
-def score(cache):
+def score(cache, stations=STATIONS):
     dates = pd.Index(pd.date_range(START, END, freq="D").date)
-    obs = {s.id: read_obs(cache, s).reindex(dates) for s in STATIONS}
-    models = {s.id: read_forecasts(cache, s) for s in STATIONS}
+    obs = {s.id: read_obs(cache, s).reindex(dates) for s in stations}
+    models = {s.id: read_forecasts(cache, s) for s in stations}
     rows = []
     for lead in LEADS:
         for variable in ("tmax", "tmin"):
-            frames = {s.id: models[s.id][lead, variable].reindex(dates) for s in STATIONS}
-            stats = {s.id: train(frames[s.id], obs[s.id][variable], lead) for s in STATIONS}
-            for b in STATIONS:
-                for a in STATIONS:
+            frames = {s.id: models[s.id][lead, variable].reindex(dates) for s in stations}
+            stats = {s.id: train(frames[s.id], obs[s.id][variable], lead) for s in stations}
+            for b in stations:
+                for a in stations:
                     if a == b:
                         continue
                     d = distance(a,b)
@@ -265,7 +265,13 @@ def main():
     p.add_argument("--budget", type=int, default=490)
     p.add_argument("--pairs", type=Path, help="Paired CSV previously written by score")
     p.add_argument("--by", choices=["all", "distance", "elevation"], default="all")
+    p.add_argument("--station", dest="station_ids", choices=[s.id for s in STATIONS], action="append",
+                   help="Limit an offline score to a set of stations (repeat for each station)")
     args = p.parse_args()
+    stations = [s for s in STATIONS if not args.station_ids or s.id in args.station_ids]
+    if args.station_ids and (args.action != "score" or len(stations) < 2):
+        p.error("--station requires score and at least two unique station ids")
+
     if args.action == "summary":
         if args.pairs is None:
             p.error("summary needs --pairs")
@@ -286,7 +292,7 @@ def main():
         print("Station pairs range km", min(distance(a,b) for a in STATIONS for b in STATIONS if a!=b),
               "to", max(distance(a,b) for a in STATIONS for b in STATIONS))
     else:
-        print(score(args.cache).to_csv(index=False), end="")
+        print(score(args.cache, stations).to_csv(index=False), end="")
 
 
 if __name__ == "__main__":

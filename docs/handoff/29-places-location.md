@@ -38,3 +38,14 @@ The plan reserves 43 weighted units per station, 344 in total. Inputs cover Apri
 ## Rollout decision
 
 Start with the present Kitimat publisher and the eight-station experiment. Inspect paired results by target, distance, elevation and terrain. If transfer improves held-out forecasts over the raw equal blend and retains skill in an independent season, trial a few calibrated regions and shadow-score what each user would have received. Without local evidence, show the area's raw forecast and mark the local track record unavailable. Define a separate station registry adapter, licence record, time-zone mapping, normals source and validation cohort before adding another country. The location flow and provider pricing are detailed in [29-sources.md](29-sources.md).
+
+## Verification inputs and default forecast
+
+The downloaded daily archive contains 215 rows per Canadian station, including the extra padding date, and 214 dates per US station. All 1,070 US rows have both high and low. The NOAA source flag is `1` (NWS CF6 daily summary) at Seattle Tacoma, Olympia, Denver and Fargo and `d` (NWS Daily Summary Message) at Boeing Field. Every returned US high/low quality flag was clear. Canadian flags and missing readings are excluded per variable. The forecast request uses the US station coordinates and elevations from NCEI's station details. These ASOS sites use a fixed standard-day UTC start of 08 for the Washington stations, 07 for Denver and 06 for Fargo. [NOAA source flags](https://www.ncei.noaa.gov/pub/data/ghcn/daily/readme.txt) · [NWS climate product guidance](https://www.weather.gov/media/directives/010_pdfs_archived/pd01010004b.pdf)
+
+Replayed the default publisher on independent copies of store revision `9621709` at `2026-11-28T22:10:48Z` for base `088938d` and the task branch. Both outputs exactly matched in a recursive comparison. This check invoked the existing `wxc.publish.publish` with each revision's Kitimat place, source config, backtest directory and an explicit issue time. No production Python, Swift, workflows, infrastructure or configuration changed on this branch.
+
+| Published file | Bytes | SHA-256, both runs |
+| --- | ---: | --- |
+| kitimat.json | 22,584 | 48d090d23a153bf506d7e5cd848f22a7b4bbd1b9e045c6c1bf0c4d44e7ff1268 |
+| backtest/kitimat.json | 13,045 | f9e8a90b62bbea8b4003d20a5d3fd6b2b26a53f5efb014c515b9464cc1e8131d |
