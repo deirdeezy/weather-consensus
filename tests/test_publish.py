@@ -324,3 +324,24 @@ def test_every_publish_appends_one_now_log_line(tmp_path):
     lines = [json.loads(x) for x in (store / PLACE["id"] / "now_log.jsonl").read_text().splitlines()]
     assert [x["issued_at"] for x in lines] == [pb.iso(NOW), pb.iso(NOW + 3600)]
     assert all(len(x["strip"]) == 6 and x["now"] is None for x in lines)  # no station in this place
+
+
+@pytest.mark.parametrize("mode, fitted, chance", [
+    ("normal", None, 60), ("learned", 0.25, 45), ("learned", 0, 60), ("learned", None, 30),
+    (None, 0, 30),
+])
+def test_experimental_long_rain_chance(mode, fitted, chance):
+    place = {**PLACE, "experimental_long_rain_chance": mode}
+    trained = scores()
+    for value in trained["leads"].values():
+        if fitted is not None:
+            value["pcp"]["vote_share"] = fitted
+    baseline = pb.build(PLACE, CFG, trained, _pulls(), normal_table(), NOW)
+    candidate = pb.build(place, CFG, trained, _pulls(), normal_table(), NOW)
+    assert candidate["days"][:9] == baseline["days"][:9]
+    for day, old in zip(candidate["days"][9:], baseline["days"][9:]):
+        assert day == {**old, "precip_chance": chance}
+    no_pulls = pb.build(place, CFG, trained, {}, normal_table(), NOW)
+    assert no_pulls["days"][-1]["precip_chance"] is None
+    no_normal = pb.build(place, CFG, trained, _pulls(), None, NOW)
+    assert no_normal["days"][-1]["precip_chance"] == 0

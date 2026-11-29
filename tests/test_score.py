@@ -224,3 +224,20 @@ def test_already_scored_only_when_yesterdays_station_day_is_in(tmp_path):
     s["obs_through"] = "2026-11-23"  # ECCC had not posted yesterday yet
     p.write_text(json.dumps(s))
     assert not sc.already_scored(tmp_path, "kitimat", ISSUE)
+
+
+def test_learned_rain_share_in_nightly_scores_only_when_enabled():
+    obs = sc.eccc.parse_daily(obs_payload())
+    normal = pd.DataFrame({"tmax": 8., "tmin": 2., "pcp": 1., "wet_share": 0.25, "n": 30},
+                          index=range(1, 367))
+    daily = obs.copy()
+    daily["pcp"] = 2
+    long = {"steady": {lead: daily for lead in (9, 10, 14)}}
+    args = (obs, {}, ["steady"], ISSUE, long, normal)
+    default = sc.build_scores(*args)
+    candidate = sc.build_scores(*args, rain_chance_mode="learned")
+    for lead in ("10", "14"):
+        assert candidate["leads"][lead]["pcp"].pop("vote_share") == 1
+    assert "fitted vote share" in candidate["method"].pop("pop_note")
+    default["method"].pop("pop_note")
+    assert candidate == default

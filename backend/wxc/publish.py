@@ -186,7 +186,17 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         models_pcp = row["pcp"].dropna()
         pop = float((models_pcp >= cs.WET_MM).mean()) if len(models_pcp) else float("nan")
         if N is not None and L >= hz.POP_MIX_FROM_LEAD and not math.isnan(pop):
-            pop = (pop + float(N.at[T, "wet_share"])) / 2
+            wet_normal = float(N.at[T, "wet_share"])
+            share = 0.5
+            if L >= hz.RAIN_TEST_FROM_LEAD:
+                mode = place.get("experimental_long_rain_chance")
+                if mode == "normal":
+                    share = 0.0
+                elif mode == "learned":
+                    fitted = (scores.get("leads", {}).get(str(L), {}).get("pcp") or {}).get("vote_share")
+                    if fitted is not None and 0 <= fitted <= 1:
+                        share = fitted
+            pop = share * pop + (1 - share) * wet_normal
 
         # Certainty is about the high: no high, no Certainty (review finding 3).
         c = None
