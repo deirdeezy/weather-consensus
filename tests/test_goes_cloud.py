@@ -53,7 +53,7 @@ def test_hdf_packing_descending_y_and_quality(limit, scale, raw):
     sites = [{"id": "center", "lat": 0, "lon": -137}, {"id": "north", "lat": 54, "lon": -128}]
     result = goes.pixels(out.getvalue(), sites)
     assert result["center"]["cloud_pct"] == 50
-    assert result["north"] == {"cloud_pct": None, "dqf": 1, "x": 1, "y": 0}
+    assert [result["north"][k] for k in ("cloud_pct", "dqf", "x", "y")] == [None, 1, 1, 0]
 
 
 def test_select_first_scan_and_latest_revision(monkeypatch):
@@ -97,3 +97,42 @@ def test_scores_require_colocated_good_truth_and_future_valid_time(tmp_path, mon
     assert result["scores"]["condition/kitimat/JJA/logged_published_beta_v1/1h"]["agreement_pct"] == 100.
     assert all("2h" not in key for key in result["scores"])
     assert result["airport_hours_supplied"] == 0
+
+
+def test_full_cloud_boundary_is_sensitivity_only(tmp_path):
+    hour = "2024-07-18T12:00:00+00:00"
+    yes = {"dqf": 0, "cloud_pct": None, "tcf_raw": 65531, "tcf_valid_max": 65530,
+           "tcf_fill": 65535, "tcf_decoded": 1.0000031}
+    no = dict(yes, dqf=2)
+    goes.save_scan(tmp_path / "month/file.json", {"hour": hour, "pixels": {"kitimat": yes, "terrace": no}})
+    strict, quality = score.read_points(tmp_path)
+    sensitivity, _ = score.read_points(tmp_path, rounded_full=True)
+    key = dt.datetime.fromisoformat(hour)
+    assert strict[key] == {"kitimat": None, "terrace": None}
+    assert sensitivity[key] == {"kitimat": 100., "terrace": None}
+    assert quality["JJA/kitimat/rounded_full"] == 1
+
+
+def test_supplemental_hours_get_frozen_cutoff(tmp_path):
+    day = dt.date(2024, 7, 17)
+    log = tmp_path / "log"
+    log.write_text(json.dumps({"strip": [{"valid": "2024-07-17T01:00:00Z"}, {"valid": "2024-07-17T02:00:00Z"}]}))
+    cutoff = dt.datetime(2024, 7, 17, 1, tzinfo=dt.UTC)
+    assert goes.sample_hours(day, day, False, log, cutoff) == [cutoff]
+    with pytest.raises(ValueError, match="cutoff"):
+        goes.sample_hours(day, day, False, log)
+
+
+def test_point_bundle_reproduces_scores_and_drops_unrelated_data(tmp_path):
+    hour = dt.datetime(2024, 7, 18, 12, tzinfo=dt.UTC)
+    pixel = {"x": 5, "y": 3, "dqf": 0, "cloud_pct": 60., "ignored": 1}
+    row = {"hour": hour.isoformat(), "key": "public-scan-key",
+           "pixels": {"kitimat": pixel, "terrace": pixel}, "unused": False}
+    goes.save_scan(tmp_path / "2024-07/18-12.json", row)
+    bundle = tmp_path / "public.jsonl.gz"
+    goes.pack(tmp_path, [hour], bundle)
+    assert score.read_points(bundle) == score.read_points(tmp_path)
+    import gzip
+    record = json.loads(gzip.decompress(bundle.read_bytes()))
+    assert set(record) == {"hour", "key", "pixels"}
+    assert "ignored" not in record["pixels"]["kitimat"]

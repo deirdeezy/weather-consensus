@@ -16,11 +16,11 @@ Extract the frozen store into an ignored local directory from a checkout with th
 
 ```sh
 mkdir -p data/cache/cloud-inputs
-git archive 9621709 data/store | tar -x -C data/cache/cloud-inputs
+git archive 9621709 kitimat | tar -x -C data/cache/cloud-inputs
 uv run --with h5py python backend/research/goes_cloud.py plan --end 2026-11-28
 uv run --with h5py python backend/research/goes_cloud.py fetch --end 2026-11-28
 uv run --with h5py python backend/research/goes_cloud.py fetch --start 2026-11-28 --end 2026-11-29 --every-day
-uv run python backend/research/score_goes_cloud.py --cache data/cache/goes --store data/cache/cloud-inputs/data/store
+uv run python backend/research/score_goes_cloud.py --cache data/cache/goes --store data/cache/cloud-inputs
 uv run --with h5py pytest -q tests/test_goes_cloud.py
 ```
 
@@ -33,7 +33,7 @@ The unchanged production path was executed against the review base using the sam
 ```sh
 mkdir -p data/cache
 git show c1ca101:backend/scripts/hourly_diff.py > data/cache/compat.py
-uv run python data/cache/compat.py --store data/cache/cloud-inputs/data/store
+uv run python data/cache/compat.py --store data/cache/cloud-inputs
 ```
 
 | File | Bytes | SHA-256, both sides |

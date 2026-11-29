@@ -3,6 +3,7 @@
 import argparse
 import csv
 import datetime as dt
+import gzip
 import json
 import math
 import sys
@@ -10,7 +11,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import mean
 
-from goes_cloud import PLACES, ROOT, season
+from airport_cloud import reference
+from goes_cloud import PLACES, ROOT, schedule, season
 
 sys.path.insert(0, str(ROOT / "backend"))
 from wxc import nowcast
@@ -27,16 +29,37 @@ def finite(percent):
     return isinstance(percent, (int, float)) and not isinstance(percent, bool) and math.isfinite(percent)
 
 
-def read_points(cache):
+def read_points(cache, planned_only=False, rounded_full=False):
     points = {}
-    for path in sorted(cache.glob("*/*.json")):
-        row = json.loads(path.read_text())
+    counts = Counter()
+    if cache.is_file():
+        with gzip.open(cache, "rt") as stream:
+            rows = [json.loads(line) for line in stream]
+    else:
+        rows = (json.loads(path.read_text()) for path in sorted(cache.glob("*/*.json")))
+    for row in rows:
         hour = record_time(row["hour"])
+        if planned_only and hour not in schedule(hour.date(), hour.date()):
+            continue
         if hour in points:
             raise ValueError("Duplicate point scan")
-        points[hour] = {name: values["cloud_pct"] if values["dqf"] == 0 else None
-                        for name, values in row["pixels"].items()}
-    return points
+        points[hour] = {}
+        for name, vals in row["pixels"].items():
+            cloud = vals["cloud_pct"] if vals["dqf"] == 0 else None
+            status = "quality_" + str(vals["dqf"])
+            if vals["dqf"] == 0:
+                if cloud is not None:
+                    status = "strict_valid"
+                elif (vals.get("tcf_valid_max") == 65530 and vals.get("tcf_raw") == 65531
+                      and vals.get("tcf_fill", 65535) != 65531 and 1 <= vals["tcf_decoded"] <= 1.00001):
+                    status = "rounded_full"
+                    if rounded_full:
+                        cloud = 100.
+                else:
+                    status = "missing_value"
+            counts[f"{season(hour)}/{name}/{status}"] += 1
+            points[hour][name] = cloud
+    return points, counts
 
 
 def airport_observations(path):
@@ -54,7 +77,7 @@ def airport_observations(path):
                 pct = float(row["cloud_pct"])
                 if not 0 <= pct <= 100:
                     raise ValueError("Invalid sky amount")
-                out[hour] = pct
+                out[hour] = (pct, True)
     return out
 
 
@@ -118,18 +141,20 @@ def pair_metrics(pairs):
     right = sum(counts[cls] for cls, counts in by_class.items())
     result = {"n": len(pairs), "right": right, "agreement_pct": round(100 * right / len(pairs), 2),
               "class_counts_observed_by_forecast": dict(by_class)}
+    result["majority_class_agreement_pct"] = round(100 * max(sum(v.values()) for v in by_class.values()) / len(pairs), 2)
     if misses:
         result["mae_percentage_points"] = round(mean(misses), 3)
     return result
 
 
-def analyze(cache, store, airport=None):
-    points = read_points(cache)
-    references = airport_observations(airport)
+def analyze(cache, store, airport=None, iem=None, planned_only=False, rounded_full=False):
+    points, quality = read_points(cache, planned_only, rounded_full)
+    references = reference(iem) if iem else airport_observations(airport)
     groups = defaultdict(list)
     counts = Counter()
     eligible = Counter()
     site_rows = {}
+    airport_coverage = Counter()
     for valid, obs in points.items():
         label = season(valid)
         for place in PLACES:
@@ -137,8 +162,16 @@ def analyze(cache, store, airport=None):
             if obs.get(place) is not None:
                 counts[f"{label}/{place}/good"] += 1
         terrace, kitimat = obs.get("terrace"), obs.get("kitimat")
+        if valid in references:
+            sky = nowcast.sky_class(references[valid][0])
+            airport_coverage[f"{label}/{sky}/reported"] += 1
+            if terrace is not None:
+                airport_coverage[f"{label}/{sky}/scored"] += 1
         if terrace is not None and valid in references:
-            groups[f"airport_agreement/terrace/{label}"].append((references[valid], terrace))
+            amount, unambiguous = references[valid]
+            groups[f"airport_agreement/terrace/{label}"].append((amount, terrace))
+            if unambiguous:
+                groups[f"airport_unambiguous/terrace/{label}"].append((amount, terrace))
         if terrace is not None and kitimat is not None:
             groups[f"spatial_difference/terrace_to_kitimat/{label}"].append((terrace, kitimat))
     for place in PLACES:
@@ -167,7 +200,8 @@ def analyze(cache, store, airport=None):
                     groups["condition/" + key].append((obs, condition))
         site_rows[place] = {"forecast_rows": n, "distinct_valid_hours": len(hours),
                             "series": sorted(models)}
-    return {"coverage": dict(counts), "satellite_hours": len(points),
+    return {"coverage": dict(counts), "pixel_status": dict(quality), "satellite_hours": len(points),
+            "airport_reported_vs_scored": dict(airport_coverage),
             "airport_hours_supplied": len(references), "forecast_inputs": site_rows,
             "eligible_forecast_rows_by_season": dict(eligible),
             "scores": {key: pair_metrics(rows) for key, rows in sorted(groups.items())}}
@@ -177,6 +211,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", required=True, type=Path)
     parser.add_argument("--store", required=True, type=Path)
-    parser.add_argument("--airport", type=Path, help="Optional private normalized hourly airport CSV")
+    parser.add_argument("--planned-only", action="store_true", help="Exclude extra dates used to match short forecast logs")
+    parser.add_argument("--rounded-full", action="store_true", help="Sensitivity only: treat DQF 0 packed 65531 as overcast when its decoded value rounds to 1")
+    sources = parser.add_mutually_exclusive_group()
+    sources.add_argument("--iem", type=Path, help="Directory of private IEM CYXT CSV files")
+    sources.add_argument("--airport", type=Path, help="Optional private normalized hourly airport CSV")
     args = parser.parse_args()
-    print(json.dumps(analyze(args.cache, args.store, args.airport), indent=2, sort_keys=True))
+    print(json.dumps(analyze(args.cache, args.store, args.airport, args.iem, args.planned_only, args.rounded_full), indent=2, sort_keys=True))
