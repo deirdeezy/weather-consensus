@@ -90,7 +90,7 @@ struct BetaDisplayTests {
     @Test func dayAndMomentWords() {
         // The app's six condition words, the same everywhere, day or night (owner, 29 Nov 2026).
         let all: [WeatherCondition] = [.clear, .partly, .cloudy, .rain, .snow, .mixed]
-        let words = ["Clear", "Partly cloudy", "Cloudy", "Rain", "Snow", "Mixed"]
+        let words = ["Clear", "Partly cloudy", "Cloudy", "Rain", "Snow", "Rain and snow"]
         #expect(all.map(ConditionText.day) == words)
         for night in [false, true] {
             #expect(all.map { ConditionText.moment($0, night: night) } == words)
@@ -155,7 +155,9 @@ struct BetaDisplayTests {
         #expect(SkyLook.from(.rain, cloudPct: 100, rate: 7.5) == .rain)
         #expect(SkyLook.from(.rain, cloudPct: 100, rate: 7.6) == .heavyRain)
         #expect(SkyLook.from(.rain) == .rain)
-        #expect(SkyLook.from(.rain, cloudPct: 50, rate: 1) == .showers)
+        // Rain is the rain cloud alone, never a sun or moon, whatever the cloud (owner, 29 Nov 2026).
+        #expect(SkyLook.from(.rain, cloudPct: 50, rate: 1) == .lightRain)
+        #expect(SkyLook.from(.rain, cloudPct: 20) == .rain)
         #expect(SkyLook.from(.snow, cloudPct: 100, rate: 9) == .snow)
         #expect(SkyLook.from(.mixed) == .mixed)
     }

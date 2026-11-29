@@ -140,15 +140,15 @@ nonisolated enum NormalText {
                       comment: "Opened day: the high and low compared with the normal. Values: '3° above normal', 'near normal'")
     }
 
-    /// "1991 to 2020 average from Environment Canada daily records, Kitimat Townsite" (owner's wording, 29 Nov 2026),
+    /// "1991 to 2020 average from Environment Canada station records, Kitimat Townsite" (owner's wording, 29 Nov 2026),
     /// for the opened day and About.
     static func source(_ info: NormalsInfo?) -> String {
         let years = info.flatMap { $0.years.count == 2 ? "\($0.years[0]) to \($0.years[1])" : nil } ?? "1991 to 2020"
         if let name = info?.station.name {
-            return String(localized: "\(years) average from Environment Canada daily records, \(name)",
+            return String(localized: "\(years) average from Environment Canada station records, \(name)",
                           comment: "Where the normal comes from. Values: years ('1991 to 2020'), ECCC station name")
         }
-        return String(localized: "\(years) average from Environment Canada daily records",
+        return String(localized: "\(years) average from Environment Canada station records",
                       comment: "Where the normal comes from, no station name. Value: years ('1991 to 2020')")
     }
 }

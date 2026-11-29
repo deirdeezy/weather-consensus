@@ -7,7 +7,8 @@ import SwiftUI
 
 nonisolated enum ConditionText {
     /// The app's six condition words, the same everywhere (owner, 29 Nov 2026): "Clear", "Partly cloudy", "Cloudy",
-    /// "Rain", "Snow", "Mixed". No other sky words ("sunny", "mostly cloudy") anywhere in the app.
+    /// "Rain", "Snow", "Rain and snow" (the `mixed` condition, owner 29 Nov 2026). No other sky words ("sunny",
+    /// "mostly cloudy") anywhere in the app.
     static func day(_ c: WeatherCondition) -> String {
         switch c {
         case .clear: String(localized: "Clear", comment: "Condition: clear sky")
@@ -15,7 +16,7 @@ nonisolated enum ConditionText {
         case .cloudy: String(localized: "Cloudy", comment: "Condition: cloudy")
         case .rain: String(localized: "Rain", comment: "Condition: rain")
         case .snow: String(localized: "Snow", comment: "Condition: snow")
-        case .mixed: String(localized: "Mixed", comment: "Condition: rain and snow mixed")
+        case .mixed: String(localized: "Rain and snow", comment: "Condition: rain and snow mixed (the mixed condition)")
         }
     }
 
@@ -48,10 +49,10 @@ nonisolated enum Daylight {
 /// - Rain rate, mm in an hour: light 2.5 or less, moderate 2.6 to 7.5, heavy 7.6 or more, as ECCC defines
 ///   rain intensity by rate of fall (MANOBS 8th ed., amendment 3, section 6.6.2.5.2, checked 28 Nov 2026:
 ///   https://www.canada.ca/en/environment-climate-change/services/weather-manuals-documentation/manobs-surface-observations.html).
-///   Rain with under 70% cloud reads as showers (sun or moon behind).
+///   Rain is always the rain cloud alone, no sun or moon, whatever the cloud cover (owner, 29 Nov 2026).
 nonisolated enum SkyLook: Equatable, Sendable {
     case sunny, mostlySunny, partly, overcast
-    case lightRain, rain, heavyRain, showers
+    case lightRain, rain, heavyRain
     case snow, mixed
 
     static let lightRainMax = 2.5   // mm/h, MANOBS 6.6.2.5.2
@@ -68,7 +69,6 @@ nonisolated enum SkyLook: Equatable, Sendable {
         case .cloudy:
             return .overcast
         case .rain:
-            if let cloudPct, cloudPct < 70 { return .showers }
             guard let rate else { return .rain }
             if rate >= heavyRainMin { return .heavyRain }
             if rate <= lightRainMax { return .lightRain }
@@ -144,10 +144,6 @@ struct ConditionIcon: View {
         case .heavyRain:
             Image(systemName: "cloud.heavyrain.fill").symbolRenderingMode(.palette)
                 .foregroundStyle(Color(Self.greyCloud), Color(Self.drop))
-        case .showers:
-            Image(systemName: night ? "cloud.moon.rain.fill" : "cloud.sun.rain.fill")
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(Color(Self.cloud), Color(night ? Self.moon : Self.sun), Color(Self.drop))
         case .snow:
             Image(systemName: "cloud.snow.fill").symbolRenderingMode(.palette)
                 .foregroundStyle(Color(Self.cloud), .white)

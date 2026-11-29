@@ -95,11 +95,11 @@ nonisolated enum DaySummary {
         return text
     }
 
-    /// "Light rain", "Rain", "Heavy rain at times", "Snow", "Mixed rain and snow", by ECCC's rain rate bands (`SkyLook`).
+    /// "Light rain", "Rain", "Heavy rain at times", "Snow", "Rain and snow", by ECCC's rain rate bands (`SkyLook`).
     static func kindWords(_ wet: [ForecastHour]) -> String {
         let snow = wet.filter { $0.condition == .snow }.count
         let mixed = wet.contains { $0.condition == .mixed } || (snow > 0 && snow < wet.count)
-        if mixed { return String(localized: "Mixed rain and snow", comment: "Summary line: kind, the Mixed condition") }
+        if mixed { return String(localized: "Rain and snow", comment: "Condition: rain and snow mixed (the mixed condition)") }
         if snow == wet.count { return String(localized: "Snow", comment: "Summary line: kind") }
         let peak = wet.compactMap { HourlyText.rate($0) }.max() ?? 0
         if peak >= SkyLook.heavyRainMin { return String(localized: "Heavy rain at times", comment: "Summary line: kind") }

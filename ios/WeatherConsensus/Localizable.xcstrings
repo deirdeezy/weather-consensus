@@ -23,6 +23,9 @@
         }
       }
     },
+    "%@ above normal" : {
+      "comment" : "Opened day: degrees above the 1991 to 2020 normal, one decimal ('1.2°')"
+    },
     "%@ and %@" : {
       "comment" : "About, Forecasts: a list of agencies, then the last one",
       "localizations" : {
@@ -33,6 +36,23 @@
           }
         }
       }
+    },
+    "%@ average from Environment Canada station records" : {
+      "comment" : "Where the normal comes from, no station name. Value: years ('1991 to 2020')"
+    },
+    "%@ average from Environment Canada station records, %@" : {
+      "comment" : "Where the normal comes from. Values: years ('1991 to 2020'), ECCC station name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ average from Environment Canada station records, %2$@"
+          }
+        }
+      }
+    },
+    "%@ below normal" : {
+      "comment" : "Opened day: degrees below the 1991 to 2020 normal, one decimal ('0.5°')"
     },
     "%@ from %@ to %@, %@." : {
       "comment" : "Summary line. Values: kind ('Light rain'), start time, end time, amount words",
@@ -51,22 +71,11 @@
     "%@ high / low" : {
       "comment" : "Places card tile label. The value is a short weekday."
     },
-    "%@ normal" : {
-      "comment" : "Opened day: where the normal comes from, no station name"
+    "%@ last night" : {
+      "comment" : "Now card: the station's day began yesterday evening. Value: '11 PM'"
     },
     "%@ normal (1991 to 2020)" : {
       "comment" : "Source name: the place's 1991 to 2020 climate normal. The value is the place name."
-    },
-    "%@ normal, %@" : {
-      "comment" : "Opened day: where the normal comes from. Values: years, ECCC station name",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ normal, %2$@"
-          }
-        }
-      }
     },
     "%@ of rain and snow." : {
       "comment" : "VoiceOver, hour tile: amount"
@@ -282,12 +291,6 @@
         }
       }
     },
-    "%lld° above normal" : {
-      "comment" : "Opened day: degrees above the 1991 to 2020 normal"
-    },
-    "%lld° below normal" : {
-      "comment" : "Opened day: degrees below the 1991 to 2020 normal"
-    },
     "1 day" : {
 
     },
@@ -450,7 +453,7 @@
       "comment" : "Source name: China Meteorological Administration"
     },
     "Clear" : {
-      "comment" : "Condition at night: clear sky"
+      "comment" : "Condition: clear sky"
     },
     "Closer than every single source on highs and lows at days 1 to %lld." : {
       "comment" : "Tested card: the consensus beat every source from day 1 to this lead only"
@@ -539,15 +542,12 @@
       "comment" : "Day row: the forecast precipitation is exactly zero\nNext 24 hours: no precipitation in this part\nRain ribbon: a day group with no precipitation\nRain ribbon: no precipitation in the shown hours"
     },
     "Dry for the next 12 hours, %@." : {
-      "comment" : "Summary line when no hour is wet. Value: sky words such as 'mostly cloudy'"
+      "comment" : "Summary line when no hour is wet. Value: one of the app's sky words, 'clear', 'partly cloudy' or 'cloudy'"
     },
     "ECCC Data Servers End-use Licence" : {
 
     },
     "ECCC End-use Licence" : {
-
-    },
-    "ECCC climate normals, 1991 to 2020" : {
 
     },
     "ECMWF" : {
@@ -567,9 +567,6 @@
     },
     "Env. Canada" : {
       "comment" : "Source name: Environment and Climate Change Canada's GEM model"
-    },
-    "Environment Canada forecast, issued %@" : {
-      "comment" : "Fog lines: whose forecast it is and when it was issued. Value: local time"
     },
     "Environment Canada forecast: %@" : {
       "comment" : "VoiceOver: fog or mist sentences from Environment Canada's forecast"
@@ -753,6 +750,9 @@
     },
     "In short" : {
 
+    },
+    "Issued %@" : {
+      "comment" : "Fog lines: when Environment Canada issued the forecast. Value: local time"
     },
     "Japan JMA" : {
       "comment" : "Source name: Japan Meteorological Agency"
@@ -1090,7 +1090,7 @@
       }
     },
     "Partly cloudy" : {
-      "comment" : "Condition at night: partly cloudy"
+      "comment" : "Condition: partly cloudy"
     },
     "Places" : {
       "comment" : "Places tab title"
@@ -1126,16 +1126,13 @@
       "comment" : "Condition: rain\nSummary line: kind\nTrack record picker: precipitation amount"
     },
     "Rain and snow" : {
-      "comment" : "Condition: rain and snow mixed\nSummary line: kind"
+      "comment" : "Condition: rain and snow mixed (the mixed condition)"
     },
     "Rain and snow amount" : {
       "comment" : "VoiceOver: the Rain option (precipitation, snow as water)"
     },
     "Rain has no habit fix: amounts are weighted as they are." : {
 
-    },
-    "Raining" : {
-      "comment" : "Now: rain is falling at the station"
     },
     "Read the alert on weather.gc.ca" : {
       "comment" : "Fog advisory: opens Environment Canada's page for the alert"
@@ -1172,6 +1169,9 @@
     "Show less" : {
 
     },
+    "Shows Environment Canada's fog forecast" : {
+      "comment" : "VoiceOver hint, Now card Fog chip"
+    },
     "Shows how the sources reached this day's forecast" : {
 
     },
@@ -1183,9 +1183,6 @@
     },
     "Snow" : {
       "comment" : "Condition: snow\nRain ribbon key\nSummary line: kind"
-    },
-    "Snowing" : {
-      "comment" : "Now: snow is falling at the station"
     },
     "So far since %@" : {
       "comment" : "Now card: start of the climate day on the phone's clock"
@@ -1222,17 +1219,11 @@
     "Sun" : {
       "comment" : "Now card tile title, narrow tile: sunrise and sunset"
     },
-    "Sun and cloud" : {
-      "comment" : "Day condition: partly cloudy"
-    },
     "Sun down all day" : {
 
     },
     "Sun up all day" : {
 
-    },
-    "Sunny" : {
-      "comment" : "Day condition: clear sky"
     },
     "Sunrise %@" : {
 
@@ -1519,8 +1510,14 @@
     "average miss, day 1 highs" : {
       "comment" : "Tested card tile caption; day and 1 kept together"
     },
+    "clear" : {
+      "comment" : "Summary line: sky, the Clear condition"
+    },
     "cloud unknown" : {
       "comment" : "Summary line: no cloud data"
+    },
+    "cloudy" : {
+      "comment" : "Summary line: sky, the Cloudy condition"
     },
     "consensus" : {
       "comment" : "Small label under the blended bar in the hero diagram"
@@ -1598,12 +1595,6 @@
     "moderate at times" : {
       "comment" : "Rain ribbon summary: kind"
     },
-    "mostly clear" : {
-      "comment" : "Summary line: sky"
-    },
-    "mostly cloudy" : {
-      "comment" : "Summary line: sky"
-    },
     "near normal" : {
       "comment" : "Opened day: the forecast is within half a degree of the normal"
     },
@@ -1629,7 +1620,7 @@
 
     },
     "partly cloudy" : {
-      "comment" : "Summary line: sky"
+      "comment" : "Summary line: sky, the Partly cloudy condition"
     },
     "snow" : {
       "comment" : "Rain ribbon summary: kind"

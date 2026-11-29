@@ -64,7 +64,7 @@ struct NextDayTests {
         #expect(DaySummary.kindWords(hours([3.0])) == "Rain")
         #expect(DaySummary.kindWords(hours([8.0])) == "Heavy rain at times")
         #expect(DaySummary.kindWords(hours([1.0], condition: .snow)) == "Snow")
-        #expect(DaySummary.kindWords(hours([1.0], condition: .mixed)) == "Mixed rain and snow")
+        #expect(DaySummary.kindWords(hours([1.0], condition: .mixed)) == "Rain and snow")
         #expect(DaySummary.amountWords(3.4, snow: true, unit: .millimetres) == "about 3\u{00A0}cm")
         #expect(DaySummary.amountWords(4.4, snow: false, unit: .millimetres) == "about 4\u{00A0}mm")
     }

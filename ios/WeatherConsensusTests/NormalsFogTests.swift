@@ -67,7 +67,7 @@ struct NormalsTests {
         let forecast = try NormalsFogFixture.forecast()
         #expect(forecast.days.allSatisfy { $0.normal != nil })
         #expect(forecast.days[0].normal == DayNormal(high: 2.0, low: -2.3))
-        #expect(NormalText.source(forecast.normals) == "1991 to 2020 average from Environment Canada daily records, Kitimat Townsite")
+        #expect(NormalText.source(forecast.normals) == "1991 to 2020 average from Environment Canada station records, Kitimat Townsite")
     }
 
     /// The stated difference is the difference of the two numbers the opened day shows (one decimal, chosen unit);
