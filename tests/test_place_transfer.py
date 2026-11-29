@@ -78,3 +78,54 @@ def test_later_donor_utc_midnight_cannot_leak_across_target_issue():
     assert at_target.iloc[2, 0] == 2
     previous = transfer.donor_at_issue((frame, frame), canada, pacific)[0]
     pd.testing.assert_frame_equal(previous, frame)
+
+
+def test_date_chunks_resume_around_a_timeout_and_reconcile_cost_headers(tmp_path, monkeypatch):
+    import io
+    import urllib.parse
+
+    station = transfer.STATIONS[0]
+    start, end = transfer.START, transfer.START + dt.timedelta(days=2)
+    calls = []
+    refused = False
+    def fake_urlopen(url, timeout):
+        nonlocal refused
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+        day = query["start_date"][0]
+        calls.append(day)
+        if day == str(start + dt.timedelta(days=1)) and not refused:
+            refused = True
+            raise TimeoutError()
+        times = [f"{day}T{h:02d}:00" for h in range(24)]
+        fields = {f"temperature_2m_previous_day{lead}_{model}": [1.0] * 24
+                  for lead in transfer.LEADS for model in transfer.MODELS}
+        payload = dict(hourly={"time": times, **fields},
+                       hourly_units={"time": "iso8601", **dict.fromkeys(fields, "°C")},
+                       latitude=station.lat, longitude=station.lon, elevation=station.height,
+                       utc_offset_seconds=0, timezone="GMT", generationtime_ms=1)
+        resp = io.BytesIO(json.dumps(payload).encode())
+        resp.headers = {"X-RateLimit-Cost": "2.8"}
+        return resp
+
+    monkeypatch.setattr(transfer.time, "sleep", lambda _: None)
+    monkeypatch.setattr(transfer.urllib.request, "urlopen", fake_urlopen)
+    dest = tmp_path / f"models_{station.id}.json"
+    with pytest.raises(TimeoutError):
+        transfer.fetch_chunks(tmp_path, station, 1, 20, start, end)
+    assert not dest.exists()
+    with pytest.raises(SystemExit, match="exceed remaining budget"):
+        transfer.fetch_chunks(tmp_path, station, 1, 6, start, end)
+    transfer.fetch_chunks(tmp_path, station, 1, 20, start, end)
+    assert calls == ["2026-04-01", "2026-04-02", "2026-04-02", "2026-04-03"]
+    obj = json.loads(dest.read_text())
+    assert len(obj["hourly"]["time"]) == 72
+    used = sum(json.loads(line)["units"] for line in (tmp_path / "usage.jsonl").read_text().splitlines())
+    assert used == pytest.approx(3.0 + 3 * 2.8)
+    bad = next(key for key in obj["hourly"] if key != "time")
+    obj["hourly_units"][bad] = "°F"
+    with pytest.raises(ValueError, match="units"):
+        transfer.validate_model(obj, station, start, end)
+    obj["hourly_units"][bad] = "°C"
+    obj["hourly"]["time"][24] = obj["hourly"]["time"][23]
+    with pytest.raises(ValueError, match="UTC forecast hours"):
+        transfer.validate_model(obj, station, start, end)

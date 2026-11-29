@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 import datetime as dt
 import hashlib
 import json
 import math
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
@@ -68,48 +71,130 @@ def requests():
                  startDate=str(START), endDate=str(END), includeAttributes="true")
     yield "truth_us.json", "https://www.ncei.noaa.gov/access/services/data/v1?" + urllib.parse.urlencode(query), 0
     for s in STATIONS:
-        query = dict(latitude=s.lat, longitude=s.lon, elevation=s.height, timezone="GMT",
-                     hourly=",".join(f"temperature_2m_previous_day{i}" for i in LEADS),
-                     models=",".join(MODELS), start_date=str(START), end_date=str(PAD_END))
-        reserve = math.ceil(max(1, len(LEADS)*len(MODELS)/10) * ((PAD_END-START).days+1)/14)
-        yield f"models_{s.id}.json", openmeteo.PREVIOUS_RUNS + "?" + urllib.parse.urlencode(query), reserve
+        url, units = model_request(s, START, PAD_END)
+        yield f"models_{s.id}.json", url, units
 
 
-def fetch(cache: Path, budget: int):
-    """Fetch serially. Reserve before sending even if an error hides the server's cost."""
-    import time
-    cache.mkdir(exist_ok=True, parents=True)
-    ledger = cache / "usage.jsonl"
+def model_request(station, start, end):
+    query = dict(latitude=station.lat, longitude=station.lon, elevation=station.height, timezone="GMT",
+                 hourly=",".join(f"temperature_2m_previous_day{i}" for i in LEADS),
+                 models=",".join(MODELS), start_date=str(start), end_date=str(end))
+    duration = (end - start).days + 1
+    units = math.ceil(max(1, len(LEADS) * len(MODELS) / 10 * max(1, duration / 14)))
+    return openmeteo.PREVIOUS_RUNS + "?" + urllib.parse.urlencode(query), units
+
+
+def validate_model(payload, station, start, end):
+    if payload.get("error"):
+        raise ValueError(f"Forecast refused for {station.id}: {payload.get('reason')}")
+    if payload["utc_offset_seconds"] != 0 or not math.isclose(payload["elevation"], station.height, abs_tol=.15):
+        raise ValueError(f"Unexpected time zone or elevation for {station.id}")
+    expected_times = pd.date_range(start, end + dt.timedelta(days=1), inclusive="left", freq="h")
+    fields = {f"temperature_2m_previous_day{lead}_{model}" for lead in LEADS for model in MODELS}
+    hourly = payload["hourly"]
+    units = payload["hourly_units"]
+    if set(hourly) != fields | {"time"} or set(units) != set(hourly):
+        raise ValueError("Unexpected model, variable or unit fields")
+    if units["time"] != "iso8601" or not pd.DatetimeIndex(pd.to_datetime(hourly["time"])).equals(expected_times):
+        raise ValueError("Missing, duplicate or out-of-order UTC forecast hours")
+    for field in fields:
+        if units[field] != "°C" or len(hourly[field]) != len(expected_times):
+            raise ValueError(f"Incorrect units or hourly length for {field}")
+        if any(v is not None and (type(v) not in (float, int) or not math.isfinite(v)) for v in hourly[field]):
+            raise ValueError(f"Invalid temperature in {field}")
+
+
+def validate_truth(payload):
+    if isinstance(payload, list):
+        if not payload:
+            raise ValueError("Empty US daily response")
+    elif (not payload.get("features") or payload.get("error")
+          or any(x.get("rel") == "next" for x in payload.get("links", []))):
+        raise ValueError("Empty, incomplete or refused station response")
+
+
+def download(dest: Path, ledger: Path, url: str, reserve: int, budget: int, validate: Callable):
+    if dest.exists():
+        obj = json.loads(dest.read_bytes())
+        validate(obj)
+        return obj
     day = dt.datetime.now(dt.timezone.utc).date().isoformat()
-    used = 0
-    if ledger.exists():
-        used = sum(r["units"] for r in map(json.loads, ledger.read_text().splitlines()) if r["utc_day"] == day)
-    for name, url, reserve in requests():
-        dest = cache / name
-        if dest.exists():
-            continue
-        if reserve:
-            if used + reserve > budget:
-                raise SystemExit("Forecast request exceeds remaining daily task budget")
-            used += reserve
-            with ledger.open("a") as f:
-                print(json.dumps(dict(utc_day=day, file=name, units=reserve, basis="reservation")), file=f)
-            time.sleep(1)
+    def record(units, basis):
+        with ledger.open("a") as f:
+            print(json.dumps(dict(utc_day=day, file=str(dest.relative_to(ledger.parent)), units=units, basis=basis)), file=f)
+    if reserve:
+        used = sum(r["units"] for r in map(json.loads, ledger.read_text().splitlines())
+                   if r["utc_day"] == day) if ledger.exists() else 0
+        if used + reserve > budget:
+            raise SystemExit(f"{dest.name}: {reserve} units exceed remaining budget {budget - used:g}")
+        record(reserve, "reservation before request")
+        time.sleep(1)
+    def reconcile(headers):
+        actual = headers.get("X-RateLimit-Cost")
+        if reserve and actual is not None:
+            record(float(actual) - reserve, f"header cost {actual}")
+    try:
         with urllib.request.urlopen(url, timeout=150) as response:
-            payload = response.read()
-            actual = response.headers.get("X-RateLimit-Cost")
-        obj = json.loads(payload)
-        if isinstance(obj, dict) and (obj.get("error") or any(x.get("rel") == "next" for x in obj.get("links", []))):
-            raise ValueError(f"Incomplete or refused data: {name}")
-        if reserve and actual:
-            correction = float(actual) - reserve
-            with ledger.open("a") as f:
-                print(json.dumps(dict(utc_day=day, file=name, units=correction, basis="header adjustment")), file=f)
-            used += correction
-        temp = dest.with_suffix(".part")
-        temp.write_bytes(payload)
-        temp.replace(dest)
-        print(name, "bytes", len(payload), "weighted charge", actual or "unreported", flush=True)
+            reconcile(response.headers)
+            raw = response.read()
+    except urllib.error.HTTPError as error:
+        reconcile(error.headers)
+        raise
+    obj = json.loads(raw)
+    validate(obj)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    temp = dest.with_suffix(".part")
+    temp.write_bytes(raw)
+    temp.replace(dest)
+    print(dest.name, "bytes", len(raw), flush=True)
+    return obj
+
+
+def fetch_chunks(cache, station, days, budget, start=START, end=PAD_END):
+    """Validate and cache each dated response. Publish a full file only after validation."""
+    first = start
+    joined = None
+    while first <= end:
+        last = min(end, first + dt.timedelta(days=days - 1))
+        url, units = model_request(station, first, last)
+        path = cache / "chunks" / station.id / f"{first}_{last}.json"
+        payload = download(path, cache / "usage.jsonl", url, units, budget,
+                           lambda data: validate_model(data, station, first, last))
+        if joined is None:
+            joined = payload
+        else:
+            for key in ("latitude", "longitude", "elevation", "utc_offset_seconds", "timezone", "hourly_units"):
+                if joined[key] != payload[key]:
+                    raise ValueError(f"{station.id}: incompatible {key} in chunk starting {first}")
+            for key, values in payload["hourly"].items():
+                joined["hourly"][key].extend(values)
+            joined["generationtime_ms"] = joined.get("generationtime_ms", 0) + payload.get("generationtime_ms", 0)
+        first = last + dt.timedelta(days=1)
+    validate_model(joined, station, start, end)
+    dest = cache / f"models_{station.id}.json"
+    temp = dest.with_suffix(".part")
+    temp.write_text(json.dumps(joined, separators=(",", ":")))
+    temp.replace(dest)
+
+
+def fetch(cache: Path, budget: int, stations, chunk_days=None):
+    """One downloader per cache; overlapping processes would share the same allowance."""
+    import fcntl
+    cache.mkdir(exist_ok=True, parents=True)
+    by_name = {f"models_{s.id}.json": s for s in stations}
+    with (cache / "fetch.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        for name, url, reserve in requests():
+            dest = cache / name
+            if reserve == 0:
+                download(dest, cache / "usage.jsonl", url, 0, budget, validate_truth)
+            elif name in by_name:
+                station = by_name[name]
+                if chunk_days and not dest.exists():
+                    fetch_chunks(cache, station, chunk_days, budget)
+                else:
+                    download(dest, cache / "usage.jsonl", url, reserve, budget,
+                             lambda data: validate_model(data, station, START, PAD_END))
 
 
 def read_obs(cache, station):
@@ -144,26 +229,14 @@ def read_obs(cache, station):
 
 def read_forecasts(cache, station):
     obj = json.loads((cache / f"models_{station.id}.json").read_text())
+    validate_model(obj, station, START, PAD_END)
     hourly = obj["hourly"]
-    # The service returns a grid centre, which can differ from the input coordinates.
-    # With an explicit elevation it echoes the requested height in metres.
-    if not math.isclose(obj["elevation"], station.height, abs_tol=0.15):
-        raise ValueError(f"Elevation does not match the request for {station.id}")
-    expected_hours = pd.date_range(START, PAD_END + dt.timedelta(days=1), inclusive="left", freq="h")
-    if not pd.DatetimeIndex(pd.to_datetime(hourly["time"])).equals(expected_hours):
-        raise ValueError("Missing, duplicate or out-of-order UTC forecast hours")
-    if obj.get("utc_offset_seconds") != 0:
-        raise ValueError("Expected UTC hour labels")
     outputs = {}
     for lead in LEADS:
         high, low = {}, {}
         for model in MODELS:
             key = f"temperature_2m_previous_day{lead}_{model}"
-            values = hourly.get(key)
-            if obj["hourly_units"].get(key) != "°C":
-                raise ValueError(f"Expected degrees Celsius for {key}")
-            if values is None:
-                raise ValueError(f"Missing {key}")
+            values = hourly[key]
             frame = daily.hourly_to_daily(hourly["time"], values, offset_h=-station.start_utc)
             high[model], low[model] = frame.tmax, frame.tmin
         outputs[lead,"tmax"] = pd.DataFrame(high)
@@ -287,15 +360,22 @@ def main():
     p.add_argument("action", choices=["plan","fetch","score","summary","inventory","hashes"])
     p.add_argument("--cache", type=Path, default=CACHE)
     p.add_argument("--budget", type=int, default=490)
+    p.add_argument("--chunk-days", type=int, help="Fetch missing forecasts in cached date chunks instead of one call")
+
     p.add_argument("--pairs", type=Path, help="Paired CSV previously written by score")
     p.add_argument("--by", choices=["all", "distance", "elevation", "pair"], default="all")
     p.add_argument("--pool-leads", action="store_true", help="Pool paired errors across leads 1 to 7")
     p.add_argument("--station", dest="station_ids", choices=[s.id for s in STATIONS], action="append",
-                   help="Limit an offline score to a set of stations (repeat for each station)")
+                   help="Limit forecast downloads or comparisons to these station ids (repeatable)")
     args = p.parse_args()
     stations = [s for s in STATIONS if not args.station_ids or s.id in args.station_ids]
-    if args.station_ids and (args.action != "score" or len(stations) < 2):
-        p.error("--station requires score and at least two unique station ids")
+    if args.station_ids and args.action not in {"score", "fetch"}:
+        p.error("--station is supported by fetch and score")
+    if args.action == "score" and len(stations) < 2:
+        p.error("score needs at least two stations")
+    if args.chunk_days is not None and (args.action != "fetch" or args.chunk_days < 1):
+        p.error("--chunk-days requires fetch and must be positive")
+
 
     if args.action == "summary":
         if args.pairs is None:
@@ -310,7 +390,7 @@ def main():
         for name,url,units in requests():
             print(name, units, url)
     elif args.action == "fetch":
-        fetch(args.cache,args.budget)
+        fetch(args.cache, args.budget, stations, args.chunk_days)
     elif args.action == "inventory":
         found = [name for name,_,_ in requests() if (args.cache/name).is_file()]
         print("Present", len(found), "of", len(list(requests())), "planned public data files.")

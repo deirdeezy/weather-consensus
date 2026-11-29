@@ -22,7 +22,18 @@ The scaling model in `backend/scripts/research/place_scaling.py` compares 1,000 
 
 ## Pilot and reproducibility
 
-The experiment compares four models at eight stations, three in Canada and five in the US. There are 56 directed station pairs. For daily highs and lows at leads 1 through 7, apply station A's trailing error weights and habit corrections to station B's model predictions. Compare with station B's own calibration and the raw equal-weight mean, on matching target days and model columns (at least three). Weights-only and bias-only estimates distinguish which component travels. Output includes distance, elevation difference, source/target terrain, valid days and mean absolute error. Lead-specific training windows exclude observations from the issue date onward. When a donor climate day closes later in UTC than the target climate day, its calibration uses the last complete donor day at the target cutoff. Historical arrival times of daily reports were unavailable. The historical source is Open-Meteo Previous Runs: each hour has a fixed lead, so the day's extrema can combine different issue times. The result tests transfer under that convention. Actual issued forecasts need a separate replay. [Previous Runs definition](https://open-meteo.com/en/docs/previous-runs-api)
+The experiment compares four models at eight stations, three in Canada and five in the US. There are 56 directed station pairs. For daily highs and lows at leads 1 through 7, apply station A's trailing error weights and habit corrections to station B's model predictions. Compare with station B's own calibration and the raw equal-weight mean, on matching target days and model columns (at least three). Weights-only and bias-only estimates distinguish which component travels. Output includes distance, elevation difference, source/target terrain, valid days and mean absolute error. The first 91 calendar days are reserved for training. Each bias window needs ten valid days, and the squared-error window needs twenty. Lead-specific training windows exclude observations from the issue date onward. When a donor climate day closes later in UTC than the target climate day, its calibration uses the last complete donor day at the target cutoff. Historical arrival times of daily reports were unavailable. Open-Meteo Previous Runs assigns a fixed lead to each hour. A day's extrema can therefore combine different issue times. The result tests transfer under that convention. Actual issued forecasts need a separate replay. [Previous Runs definition](https://open-meteo.com/en/docs/previous-runs-api)
+
+| Place and daily truth ID | Terrain | Forecast elevation (m) | Start of climate day (UTC) |
+| --- | --- | ---: | ---: |
+| Kitimat Forest Ave, 1064324 | Coastal valley | 98.0 | 06 |
+| Banff CS, 3050519 | Mountain valley | 1,396.9 | 06 |
+| Winnipeg The Forks, 5023262 | Urban prairie | 230.0 | 06 |
+| Seattle Tacoma, USW00024233 | Coastal metro | 112.5 | 08 |
+| Seattle Boeing Field, USW00024234 | Coastal metro | 7.6 | 08 |
+| Olympia, USW00024227 | Coastal lowland | 60.9 | 08 |
+| Denver International, USW00003017 | High plains | 1,647.2 | 07 |
+| Fargo Hector, USW00014914 | Prairie | 272.8 | 06 |
 
 Run from the task checkout with the locked environment:
 
@@ -36,7 +47,7 @@ uv run python backend/scripts/research/transfer.py summary --by elevation --pair
 uv run python backend/scripts/research/transfer.py hashes
 ```
 
-The plan reserves 43 weighted units per station, 344 in total. Inputs cover April through October 2026 plus the next day's hourly padding. Scoring begins 1 July. The software caches exact provider responses under ignored data/cache. Avoid simultaneous downloads by multiple operators. The first matched replay covers Kitimat and Banff. This comparison uses 123 target dates per lead, 861 paired lead-days per variable and direction. The seven leads repeat the same weather dates. Values are mean absolute error in °C (multiply by 1.8 for a °F difference).
+The plan reserves 43 weighted units per station, 344 in total for eight successful full downloads. A missing response after a timeout still consumes its reservation. If a long request times out, select a smaller date range per request, e.g. `transfer.py fetch --station 5023262 --chunk-days 28 --budget 490`. This starts with date chunks immediately. Successful full files are reused. Completed chunks are validated and cached per station. Each retry checks the UTC-day ledger before sending and reconciles the reservation with the response cost header when available. The completed file is written only when time coverage, per-field Celsius units, schema, value counts, UTC offset and grid metadata agree. Change the budget to the amount allocated for the task, including earlier attempts on that day. Inputs cover April through October 2026 plus the next day's hourly padding. Scoring begins 1 July. The software caches exact provider responses under ignored data/cache. Avoid simultaneous downloads by multiple operators. The first matched replay covers Kitimat and Banff. This comparison uses 123 target dates per lead, 861 paired lead-days per variable and direction. The seven leads repeat the same weather dates. Values are mean absolute error in °C (multiply by 1.8 for a °F difference).
 
 | Donor to target | Variable | Transferred bias + weights | Local bias + weights | Raw equal blend |
 | --- | --- | ---: | ---: | ---: |
