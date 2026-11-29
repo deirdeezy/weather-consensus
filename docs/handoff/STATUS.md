@@ -23,3 +23,7 @@ The branches are stacked in table order. Each branch contains its numbered repor
 1. Review the stacked branches in order. The measured warm night used 21.6 units against 189.0 on the production full night. The combined four-place planning estimate is 350.6 units per day.
 2. To activate the backend, review the exact workflow variable proposal in `docs/handoff/30-places.md`. Enable `FAST_NIGHTLY` for nightly scoring and `PLACE_CATALOGUE` for the hourly, now and nightly jobs including retries. Run an hourly refresh first so the three new places have pulls to publish.
 3. Review the iOS feature with **Settings → Places → Place search and location**. Before distribution, publish the updated privacy policy and confirm the proposed App Store disclosures in `docs/handoff/31-32-location.md`, including the host's treatment of retained IP addresses. Reassess the free endpoint if monetization or expected usage changes.
+
+## No-station research
+
+The previous batch was merged and closed. The current study on `chatgpt/37-40-no-station` compares local calibration, gridded analyses, neighbour pooling and hourly air-station temperatures. Input collection and held-out scoring are in progress.
