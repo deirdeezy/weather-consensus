@@ -92,6 +92,10 @@
             "description": "Optional (added 28 Nov 2026, beta, unverified: see verification). The day's general weather over its climate day (the same 24 hours as high, low and precipitation). backend/wxc/hourly.py.",
             "$ref": "#/$defs/condition"
           },
+          "snow_share": {
+            "description": "Optional (added 29 Nov 2026, beta, unverified: see verification). On a wet day (condition rain, snow or mixed from snowfall data): the share of precip_mm falling as snow, 0 to 1, the median over the wet sources of each source's snowfall (cm / 0.7 = water mm) over its precipitation, the same number that picks the condition. Absent on dry days and when no source has snowfall data.",
+            "type": "number", "minimum": 0, "maximum": 1
+          },
           "normal": {
             "description": "Optional (added 29 Nov 2026). The 1991 to 2020 normal high and low for the date (see normals), deg C. For comparison only; the same values the forecast uses as a source from day 8.",
             "type": "object", "required": ["high", "low"],

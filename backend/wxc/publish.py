@@ -306,7 +306,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
 
 VERIFICATION_NOTE = ("Beta. Not yet checked against station history. No accuracy claim is made "
                      "for these values (docs/BUILD_PLAN.md).")
-BETA_BLOCKS = ["days.condition", "today", "hourly", "blocks", "now.condition"]
+BETA_BLOCKS = ["days.condition", "days.snow_share", "today", "hourly", "blocks", "now.condition"]
 
 
 def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, now_block) -> None:
@@ -317,6 +317,8 @@ def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, no
     for d in doc["days"]:
         dc = hr.day_condition(srcs, dt.date.fromisoformat(d["date"]), d["precip_chance"], d["high"], d["low"])
         d["condition"] = dc["class"]
+        if dc.get("snow_share") is not None:
+            d["snow_share"] = dc["snow_share"]
     meta = {"method": hr.METHOD, "verified": False}
     doc["today"] = b["today"]
     doc["hourly"] = {"from": b["hourly"][0]["time"], "step_h": 1, **meta, **hr._columns(b["hourly"])}

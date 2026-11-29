@@ -178,6 +178,20 @@ def test_day_condition_summarizes_the_climate_day():
     assert wet["class"] == "rain"
 
 
+def test_day_condition_gives_the_snow_share_it_was_picked_from():
+    day = dt.date(2026, 11, 29)
+    # 0.2 mm an hour; snowfall 0.07 cm an hour = 0.1 mm water: half snow
+    mixed = hr.day_condition({k: source(precip=0.2, snow=0.07) for k in "abc"}, day, 80, 2.0, -1.0)
+    assert mixed["class"] == "mixed" and mixed["snow_share"] == 0.5
+    assert hr.day_condition({k: source(precip=0.2, snow=0.0) for k in "abc"}, day, 80, 5.0, 1.0)["snow_share"] == 0.0
+    # dry day, or no snowfall data: no share
+    assert hr.day_condition({k: source(precip=0.2, snow=0.07) for k in "abc"}, day, 20, 2.0, -1.0)["snow_share"] is None
+    srcs = {k: source(precip=0.2) for k in "abc"}
+    for s in srcs.values():
+        s["snowfall"] = {}
+    assert hr.day_condition(srcs, day, 80, 3.0, -1.0)["snow_share"] is None
+
+
 def test_day_condition_without_snowfall_uses_the_mean_temperature():
     srcs = {k: source(precip=0.2) for k in "abc"}
     for s in srcs.values():
@@ -235,7 +249,7 @@ def test_published_file_has_the_beta_blocks_marked_unverified(tmp_path):
     assert len(doc["blocks"]["time"]) == 16 and doc["blocks"]["step_h"] == 3
     assert doc["today"]["verified"] is False
     assert doc["verification"]["verified"] == [] and doc["verification"]["conditions_verified"] == []
-    assert set(doc["verification"]["unverified"]) >= {"days.condition", "hourly", "blocks", "today"}
+    assert set(doc["verification"]["unverified"]) >= {"days.condition", "days.snow_share", "hourly", "blocks", "today"}
     assert all("condition" in d for d in doc["days"])
 
 

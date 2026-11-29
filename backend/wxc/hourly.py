@@ -542,6 +542,7 @@ def day_condition(sources: dict, date: dt.date, chance_pct, high, low) -> dict:
         if len(pr) >= 20 and len(sn) >= 20 and sum(pr) >= WET_DAY_MM:
             shares.append(min(1.0, sum(sn) / 0.7 / sum(pr)))
     cloud = _median(clouds)
+    share = None
     if chance_pct is not None and chance_pct >= 50:
         share = _median(shares)
         if share is not None:
@@ -552,5 +553,7 @@ def day_condition(sources: dict, date: dt.date, chance_pct, high, low) -> dict:
             cls = None
     else:
         cls = sky_class(cloud)
+    # snow_share: the same median the class came from, only on a wet day with
+    # snowfall data (published as days[].snow_share, beta, 29 Nov 2026).
     return {"class": cls, "cloud_pct": None if cloud is None else int(round(cloud)),
-            "sources": len(clouds)}
+            "sources": len(clouds), "snow_share": None if share is None else round(share, 2)}
