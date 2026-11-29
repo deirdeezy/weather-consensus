@@ -13,19 +13,35 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from wxc import consensus as cs, eccc, horizon as hz, publish  # noqa: E402
+from wxc import consensus as cs, horizon as hz, publish  # noqa: E402
+
+
+def load_station_rain(observations: Path, climate_id: str) -> pd.Series:
+    if observations.suffix == ".csv":
+        rows = pd.read_csv(observations)
+    else:
+        payload = json.loads(observations.read_text())
+        if any(link.get("rel") == "next" for link in payload.get("links", [])):
+            raise ValueError("station response is paginated; supply the full period")
+        records = []
+        for feature in payload["features"]:
+            props = feature["properties"]
+            station = props.get("CLIMATE_IDENTIFIER") or str(feature.get("id", "")).split(".")[0]
+            if station != climate_id:
+                raise ValueError(f"expected station {climate_id}, received {station}")
+            records.append({"date": props["LOCAL_DATE"], "pcp": props["TOTAL_PRECIPITATION"]})
+        rows = pd.DataFrame(records)
+    truth = pd.Series(pd.to_numeric(rows["pcp"]).to_numpy(), index=pd.to_datetime(rows["date"]).dt.date)
+    if truth.index.has_duplicates:
+        raise ValueError("duplicate station target dates")
+    return truth.sort_index()
 
 
 def evaluate(store: Path, observations: Path, start: dt.date, end: dt.date) -> pd.DataFrame:
     place = next(p for p in json.loads((ROOT / "config/places.json").read_text())["places"]
                  if p["id"] == "kitimat")
-    if observations.suffix == ".csv":
-        truth = pd.read_csv(observations, parse_dates=["date"]).set_index("date")["pcp"]
-        truth.index = truth.index.date
-    else:
-        truth = eccc.parse_daily(json.loads(observations.read_text()))["pcp"]
-    if truth.index.has_duplicates:
-        raise ValueError("duplicate station target dates")
+    truth = load_station_rain(observations, place["truth"]["climate_id"])
+    print(f"Station targets: {len(truth)} dates, {truth.isna().sum()} missing precipitation totals")
     pool = json.loads((ROOT / "config/sources.json").read_text())["deterministic_pool"]
     leads = range(hz.RAIN_TEST_FROM_LEAD, 15)
     models = {m: hz.single_runs_daily(store, place["id"], m, leads) for m in pool}
@@ -57,8 +73,9 @@ def evaluate(store: Path, observations: Path, start: dt.date, end: dt.date) -> p
     return pd.DataFrame(rows)
 
 
-def report(rows: pd.DataFrame, start: dt.date, end: dt.date) -> None:
-    split = start + dt.timedelta(days=((end - start).days + 2) // 2)
+def report(rows: pd.DataFrame, start: dt.date, end: dt.date, split: dt.date | None = None) -> None:
+    if split is None:
+        split = start + dt.timedelta(days=((end - start).days + 2) // 2)
     width = 7
     groups = {"first": rows[rows.date < split], "second": rows[rows.date >= split], "all": rows}
     rng = np.random.default_rng(43014)
@@ -99,5 +116,9 @@ if __name__ == "__main__":
     parser.add_argument("--truth", type=Path, default=ROOT / "docs/handoff/fixtures/04-forest-precip.csv")
     parser.add_argument("--start", type=dt.date.fromisoformat, default=dt.date(2026, 7, 1))
     parser.add_argument("--end", type=dt.date.fromisoformat, default=dt.date(2026, 11, 23))
+    parser.add_argument("--split", type=dt.date.fromisoformat,
+                        help="First date in the second group (default: calendar midpoint)")
     args = parser.parse_args()
-    report(evaluate(args.store, args.truth, args.start, args.end), args.start, args.end)
+    if args.start > args.end or (args.split and not args.start < args.split <= args.end):
+        parser.error("Expected start <= end with any explicit split inside the period.")
+    report(evaluate(args.store, args.truth, args.start, args.end), args.start, args.end, args.split)

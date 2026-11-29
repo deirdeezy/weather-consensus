@@ -9,6 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
+from scripts.long_rain_test import load_station_rain  # noqa: E402
 from wxc import horizon as hz  # noqa: E402
 
 
@@ -105,3 +106,18 @@ def test_rain_fit_bounds_and_missing_votes():
     votes = hz.model_wet_vote(forecast)
     assert votes.iloc[:2].tolist() == [1, 0.5]
     assert pd.isna(votes.iloc[2])
+    assert votes.dtype.kind == "f"
+
+
+def test_rain_replay_reads_projected_geomet_fields_and_checks_station(tmp_path):
+    feature = {"id": "1064324.2026.4.1",
+               "properties": {"LOCAL_DATE": "2026-04-01 00:00:00", "TOTAL_PRECIPITATION": None}}
+    path = tmp_path / "daily.json"
+    path.write_text(json.dumps({"features": [feature]}))
+    rain = load_station_rain(path, "1064324")
+    assert rain.index.tolist() == [dt.date(2026, 4, 1)] and pd.isna(rain.iloc[0])
+    with pytest.raises(ValueError, match="expected station"):
+        load_station_rain(path, "0")
+    path.write_text(json.dumps({"features": [feature], "links": [{"rel": "next"}]}))
+    with pytest.raises(ValueError, match="paginated"):
+        load_station_rain(path, "1064324")

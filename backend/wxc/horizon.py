@@ -57,7 +57,7 @@ GONE_PHRASES = ("not available", "No data is available")
 
 def model_wet_vote(amounts: pd.DataFrame) -> pd.Series:
     """Fraction of available deterministic models predicting a wet day."""
-    return amounts.ge(cs.WET_MM).where(amounts.notna()).mean(axis=1)
+    return amounts.ge(cs.WET_MM).astype(float).where(amounts.notna()).mean(axis=1)
 
 
 def fit_rain_vote_share(vote: pd.Series, normal: pd.Series, observed_mm: pd.Series,
@@ -80,7 +80,7 @@ def fit_rain_vote_share(vote: pd.Series, normal: pd.Series, observed_mm: pd.Seri
         return None
     wet = hist.obs.ge(cs.WET_MM).astype(float)
     share = (delta * (wet - hist.normal)).sum() / denominator
-    return float(share.clip(0, 1))
+    return max(0.0, min(float(share), 1.0))
 
 
 def utc_today() -> dt.date:
