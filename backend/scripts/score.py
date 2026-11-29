@@ -97,6 +97,8 @@ def score_hourly(place: dict, cfg: dict, issue) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--place")
+    ap.add_argument("--fast-nightly", action="store_true",
+                    help="reuse verified Previous Runs history and replace the final seven UTC days")
     ap.add_argument("--freshest-day", action="store_true",
                     help="experimental: request Previous Runs through the issue date so "
                          "yesterday's climate day is complete")
@@ -109,6 +111,7 @@ def main() -> int:
 
     cfg = json.loads((ROOT / "config" / "sources.json").read_text())
     cfg["freshest_day"], cfg["hour_ending_rain"] = args.freshest_day, args.hour_ending_rain
+    cfg["fast_nightly"] = args.fast_nightly
     places = json.loads((ROOT / "config" / "places.json").read_text())["places"]
     places = ([p for p in places if p["id"] == args.place] if args.place
               else [p for p in places if p.get("status") in LIVE])

@@ -26,6 +26,7 @@ source backend/ci/runner_info.sh
 # --freshest-day (owner decision 29 Nov 2026): train on yesterday's complete
 # climate day (docs/research/CLIMATE_DAY_SWITCHES.md). --hour-ending-rain stays off.
 flags=(--freshest-day)
+[ "${FAST_NIGHTLY:-0}" = "1" ] && flags+=(--fast-nightly)
 [ "${IF_NEEDED:-0}" = "1" ] && flags+=(--if-needed)
 py backend/scripts/score.py ${flags[@]+"${flags[@]}"}
 scored=$?
