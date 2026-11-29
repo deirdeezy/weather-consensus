@@ -24,16 +24,13 @@
     {
       "id": "terrace",
       "name": "Terrace",
-      "lat": 54.4686,
-      "lon": -128.5783,
-      "elevation_m": 217,
+      "lat": 54.52167,
+      "lon": -128.6075,
+      "elevation_m": 81,
       "timezone": "America/Vancouver",
-      "truth": {"network": "ECCC", "climate_id": "1068134", "station": "Terrace A"},
-      "nearby_stations": {"network": "BC-ENV-AQ", "stations": [
-        {"id": "E300350", "name": "Terrace Skeena Middle School", "lat": 54.52167, "lon": -128.6075, "elevation_m": 81}]},
-      "normal": {"climate_id": "1068130", "station": "Terrace A (old id)", "period": "1991-2020"},
-      "status": "later",
-      "open_question": "Forecast at the airport (station) or in town? Station keeps scoring honest."
+      "truth": null,
+      "comparison_station": {"id": "E300350", "name": "Terrace Skeena Middle School"},
+      "status": "catalogue"
     },
     {
       "id": "lakelse-lake",
@@ -43,19 +40,18 @@
       "elevation_m": 76,
       "timezone": "America/Vancouver",
       "truth": null,
-      "status": "later",
-      "open_question": "No active station (Lakelse Lake 1064497 closed 1999; coordinates above are that station's). Borrow Terrace A weights and label 'Consensus only'? CONFIRM"
+      "status": "catalogue"
     },
     {
       "id": "mk-bay-marina",
       "name": "MK Bay Marina",
-      "lat": null,
-      "lon": null,
-      "elevation_m": null,
+      "lat": 53.9806,
+      "lon": -128.6520,
+      "elevation_m": 2,
       "timezone": "America/Vancouver",
       "truth": null,
-      "status": "later",
-      "open_question": "CONFIRM coordinates. Likely borrows Kitimat Forest Ave weights."
+      "comparison_station": {"id": "E282711", "name": "Kitimat Haisla Village"},
+      "status": "catalogue"
     }
   ]
 }

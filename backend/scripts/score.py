@@ -26,12 +26,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
+from wxc import places as catalogue_places
 from wxc import openmeteo as om  # noqa: E402
 from wxc import hourly, nowcast  # noqa: E402
 from wxc.score import already_scored, issue_date_now, score  # noqa: E402
 
 STORE = ROOT / "data" / "store"
-LIVE = {"stage1"}
 
 
 def summary_lines(s: dict) -> list[str]:
@@ -112,15 +112,14 @@ def main() -> int:
     cfg = json.loads((ROOT / "config" / "sources.json").read_text())
     cfg["freshest_day"], cfg["hour_ending_rain"] = args.freshest_day, args.hour_ending_rain
     cfg["fast_nightly"] = args.fast_nightly
-    places = json.loads((ROOT / "config" / "places.json").read_text())["places"]
-    places = ([p for p in places if p["id"] == args.place] if args.place
-              else [p for p in places if p.get("status") in LIVE])
-    if not places:
-        sys.exit(f"unknown place: {args.place}")
+    places = catalogue_places.selected(args.place)
 
     ok = True
     for place in places:
         print(f"{place['name']}:")
+        if catalogue_places.plain(place):
+            print("  local track record unavailable")
+            continue
         score_now_log(place)
         issue = args.issue or issue_date_now()
         if args.if_needed and already_scored(STORE, place["id"], issue, freshest_day=args.freshest_day,

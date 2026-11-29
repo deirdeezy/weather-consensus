@@ -29,30 +29,25 @@ file shows no fog block.
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
+from wxc import places as catalogue_places
 from wxc import bcair, citypage  # noqa: E402
 from wxc.obs import fetch_now  # noqa: E402
 from wxc.swob_archive import archive  # noqa: E402
 
 STORE = ROOT / "data" / "store"
-LIVE = {"stage1"}
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--place")
     args = ap.parse_args()
-    places = json.loads((ROOT / "config" / "places.json").read_text())["places"]
-    places = ([p for p in places if p["id"] == args.place] if args.place
-              else [p for p in places if p.get("status") in LIVE])
-    if not places:
-        sys.exit(f"unknown place: {args.place}")
+    places = catalogue_places.selected(args.place)
 
     ok = True
     for place in places:

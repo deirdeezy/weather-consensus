@@ -32,6 +32,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from .places import plain
 from . import openmeteo as om
 from .retention import OMIT_SHADOW
 
@@ -216,6 +217,8 @@ def refresh(place: dict, cfg: dict, store: Path, now: int | None = None,
     log = refusal_logger(store, pid, echo)
 
     sources = sources_from_config(cfg)
+    if plain(place):
+        sources = [source for source in sources if not source.ensemble]
     meta = read_meta(sources, get, log)
     state = load_state(store, pid)
     todo = decide(sources, meta, state, now)
@@ -251,7 +254,7 @@ def refresh(place: dict, cfg: dict, store: Path, now: int | None = None,
         _write_json(store / pid / "state.json", state)  # save after each pull
         result["pulled"].append(s.id)
         echo(f"  pulled   {s.id} -> {path.relative_to(store)}")
-        if not s.ensemble:  # shadow collection: extra hourly variables
+        if not s.ensemble and not plain(place):  # shadow collection: extra hourly variables
             extra = pull_extra(place, s, ready, store, get, log, now, shadow_variables)
             result["extra" if extra else "extra_failed"].append(s.id)
             if extra:

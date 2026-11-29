@@ -52,6 +52,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from .places import UNVERIFIED, plain
 from . import certainty as cert
 from . import consensus as cs
 from . import eccc
@@ -137,6 +138,12 @@ def _stats(scores: dict, lead: int, var: str) -> dict:
     return (scores.get("leads", {}).get(str(lead)) or {}).get(var, {}).get("sources", {})
 
 
+def _mean(values):
+    available = values.dropna()
+    weights = pd.Series(1.0 / len(available), index=available.index) if len(available) else available
+    return available.mean(), weights
+
+
 def _temperature(F: pd.Series, st: dict):
     hf = pd.Series({m: v.get("habit_fix") for m, v in st.items()}, dtype=float)
     mse = pd.Series({m: v.get("mse") for m, v in st.items()}, dtype=float)
@@ -178,7 +185,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
     stale = fresh is None or now - fresh > STALE_AFTER_H * 3600
 
     targets = [issue + dt.timedelta(days=L) for L in ALL_LEADS]
-    N = hz.normal_for(normal, targets) if normal is not None else None
+    unverified = plain(place)
+    N = hz.normal_for(normal, targets) if normal is not None and not unverified else None
     labels = cfg.get("labels", {})
     shown = set()
     used_weights = {}
@@ -188,10 +196,15 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         for var in ("tmax", "tmin", "pcp"):
             row[var] = pd.Series({m: p["daily"][var].get(T, np.nan) if var in p["daily"] else np.nan
                                   for m, p in used.items()}, dtype=float)
-        hi, spread, w = _temperature(_with_normal(row["tmax"], N, T, "tmax", L), _stats(scores, L, "tmax"))
-        lo, _, w_lo = _temperature(_with_normal(row["tmin"], N, T, "tmin", L), _stats(scores, L, "tmin"))
-        mm, w_pcp = _precip(_with_normal(row["pcp"], N, T, "pcp", L, hz.PCP_NORMAL_FROM_LEAD),
-                            _stats(scores, L, "pcp"))
+        if unverified:
+            hi, w = _mean(row["tmax"])
+            lo, w_lo = _mean(row["tmin"])
+            mm, w_pcp = _mean(row["pcp"])
+        else:
+            hi, spread, w = _temperature(_with_normal(row["tmax"], N, T, "tmax", L), _stats(scores, L, "tmax"))
+            lo, _, w_lo = _temperature(_with_normal(row["tmin"], N, T, "tmin", L), _stats(scores, L, "tmin"))
+            mm, w_pcp = _precip(_with_normal(row["pcp"], N, T, "pcp", L, hz.PCP_NORMAL_FROM_LEAD),
+                                _stats(scores, L, "pcp"))
         used_weights[L] = {"tmax": w, "tmin": w_lo, "pcp": w_pcp}
         models_pcp = row["pcp"].dropna()
         pop = float((models_pcp >= cs.WET_MM).mean()) if len(models_pcp) else float("nan")
@@ -210,7 +223,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
 
         # Certainty is about the high: no high, no Certainty (review finding 3).
         c = None
-        if not math.isnan(hi):
+        if not unverified and not math.isnan(hi):
             st = (scores.get("leads", {}).get(str(L)) or {}).get("tmax", {})
             p = cert.certainty(pd.Series([st.get("consensus_mae")], dtype=float),
                                pd.Series([spread], dtype=float),
@@ -265,6 +278,9 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         "days": days,
         "credits": [OPEN_METEO, ECCC] + ([bcair.CREDIT] if (now_block or {}).get("blend") else []),
     }
+    if unverified:
+        doc["credits"] = [OPEN_METEO]
+        doc["place"]["verification_note"] = UNVERIFIED
     if N is not None:
         nm = place.get("normal") or {}
         doc["normals"] = {"station": {"network": "ECCC", "id": nm.get("climate_id"), "name": nm.get("station")},
@@ -279,7 +295,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         doc["backtest_file"] = backtest_pointer(place["id"], backtest_bytes(backtest))
     if now_block:  # only for a place with an approved station (backend/wxc/obs.py)
         doc["now"] = now_block
-    if hourly_inputs and hourly_inputs.get("sources"):
+    if not unverified and hourly_inputs and hourly_inputs.get("sources"):
         add_beta(doc, hourly_inputs, scores, now, issue, station_block if station_block is not None else now_block)
         if ((now_block or {}).get("blend") or {}).get("status") == "blended":
             doc["verification"]["unverified"].append("now.blend")
@@ -563,10 +579,10 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
     pid = place["id"]
     log = refusal_logger(store, pid, echo)
     path = store / pid / "scores.json"
-    if not path.exists():
+    if not path.exists() and not plain(place):
         log("publish", "publish", "no scores.json: run score.py first")
         raise RuntimeError("no scores.json, nothing published")
-    scores = json.loads(path.read_text())
+    scores = {} if plain(place) else json.loads(path.read_text())
     pulls = load_pulls(store, pid, cfg["deterministic_pool"], log,
                        hour_ending_rain=scores.get("method", {}).get("hour_ending_rain", False))
     if not pulls:
