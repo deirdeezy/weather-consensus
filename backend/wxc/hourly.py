@@ -140,6 +140,32 @@ def feels_like(t, wind_kmh, rh):
     return t
 
 
+WIND_MIN_HOURS = 12
+WIND_WINDOW = dt.timedelta(days=30)
+
+
+def wind_bias(fit: dict | None, place: dict, now: int) -> float | None:
+    """Accept an experimental fit only for its own station and validity window."""
+    if not isinstance(fit, dict) or fit.get("method") != "sheltered_wind_v1":
+        return None
+    station_id = (place.get("obs_station") or {}).get("climate_id")
+    if not station_id or fit.get("place") != place["id"] or fit.get("station") != station_id:
+        return None
+    n, bias = fit.get("hours"), fit.get("median_error_kmh")
+    if type(n) is not int or n < WIND_MIN_HOURS or type(bias) not in (float, int) or not math.isfinite(bias):
+        return None
+    try:
+        end = dt.datetime.fromisoformat(fit["available_at"])
+        age = dt.datetime.fromtimestamp(now, dt.timezone.utc) - end
+    except (TypeError, ValueError, KeyError):
+        return None
+    return bias if dt.timedelta(0) <= age <= WIND_WINDOW else None
+
+
+def corrected_wind(wind, bias):
+    return wind if wind is None or bias is None else max(0.0, wind - bias)
+
+
 def vector_dir(dirs, speeds):
     u = v = 0.0
     n = 0
@@ -378,13 +404,13 @@ def nudged(temp, t: dt.datetime, offset, obs_t):
 
 # --- the published blocks ------------------------------------------------------------------
 
-def _hour_entry(v: dict, t, offset, obs_t):
+def _hour_entry(v: dict, t, offset, obs_t, wind_bias_kmh=None):
     temp = nudged(v["temp"], t, offset, obs_t)
     return {
         "time": t.strftime("%Y-%m-%dT%H:00:00Z"),
         "condition": condition_of(v["chance"], v["snow_share"], temp, v["cloud"]),
         "temp": _r(temp),
-        "feels_like": _r(feels_like(temp, v["wind"], v["rh"])),
+        "feels_like": _r(feels_like(temp, corrected_wind(v["wind"], wind_bias_kmh), v["rh"])),
         "precip_chance": None if v["chance"] is None else int(round(100 * v["chance"])),
         "precip_mm": None if v["precip_mm"] is None else _r(max(v["precip_mm"], 0.0)),
         "cloud_pct": None if v["cloud"] is None else int(round(v["cloud"])),
@@ -402,7 +428,7 @@ def _columns(entries: list[dict]) -> dict:
 
 
 def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
-          now_block: dict | None, days: list[dict]) -> dict:
+          now_block: dict | None, days: list[dict], wind_bias_kmh=None) -> dict:
     """{"hourly", "blocks", "today", "day_conditions"} for publish.build.
     days: the published days (for the chance and high/low of each day)."""
     _WEIGHTS.clear()
@@ -413,7 +439,7 @@ def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
         t = base + dt.timedelta(hours=k)
         vals[t] = hour_values(sources, t, issue, scores, hscores)
 
-    hourly = [_hour_entry(vals[base + dt.timedelta(hours=k)], base + dt.timedelta(hours=k), offset, obs_t)
+    hourly = [_hour_entry(vals[base + dt.timedelta(hours=k)], base + dt.timedelta(hours=k), offset, obs_t, wind_bias_kmh)
               for k in range(HOURS)]
 
     blocks = []
@@ -441,7 +467,7 @@ def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
             "time": ts[0].strftime("%Y-%m-%dT%H:00:00Z"),
             "condition": condition_of(chance, _median(shares), temp, cloud),
             "temp": _r(temp),
-            "feels_like": _r(feels_like(temp, mid["wind"], mid["rh"])),
+            "feels_like": _r(feels_like(temp, corrected_wind(mid["wind"], wind_bias_kmh), mid["rh"])),
             "precip_chance": None if chance is None else int(round(100 * chance)),
             "precip_mm": _r(max(sum(amounts), 0.0)) if len(amounts) == BLOCK_H else None,
             "cloud_pct": None if cloud is None else int(round(cloud)),
