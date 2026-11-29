@@ -1,0 +1,421 @@
+station,name,terrain,lead,var,dates,truth_days
+1064324,Kitimat Forest Ave,coastal valley,1,tmax,55,55
+1064324,Kitimat Forest Ave,coastal valley,1,tmin,55,55
+1064324,Kitimat Forest Ave,coastal valley,1,pcp,55,55
+1064324,Kitimat Forest Ave,coastal valley,2,tmax,55,55
+1064324,Kitimat Forest Ave,coastal valley,2,tmin,55,55
+1064324,Kitimat Forest Ave,coastal valley,2,pcp,55,55
+1064324,Kitimat Forest Ave,coastal valley,3,tmax,55,55
+1064324,Kitimat Forest Ave,coastal valley,3,tmin,55,55
+1064324,Kitimat Forest Ave,coastal valley,3,pcp,55,55
+1064324,Kitimat Forest Ave,coastal valley,4,tmax,53,55
+1064324,Kitimat Forest Ave,coastal valley,4,tmin,53,55
+1064324,Kitimat Forest Ave,coastal valley,4,pcp,55,55
+1064324,Kitimat Forest Ave,coastal valley,5,tmax,36,55
+1064324,Kitimat Forest Ave,coastal valley,5,tmin,36,55
+1064324,Kitimat Forest Ave,coastal valley,5,pcp,55,55
+1064324,Kitimat Forest Ave,coastal valley,6,tmax,55,55
+1064324,Kitimat Forest Ave,coastal valley,6,tmin,55,55
+1064324,Kitimat Forest Ave,coastal valley,6,pcp,55,55
+1064324,Kitimat Forest Ave,coastal valley,7,tmax,55,55
+1064324,Kitimat Forest Ave,coastal valley,7,tmin,55,55
+1064324,Kitimat Forest Ave,coastal valley,7,pcp,55,55
+3050519,Banff CS,mountain valley,1,tmax,55,55
+3050519,Banff CS,mountain valley,1,tmin,55,55
+3050519,Banff CS,mountain valley,1,pcp,55,55
+3050519,Banff CS,mountain valley,2,tmax,55,55
+3050519,Banff CS,mountain valley,2,tmin,55,55
+3050519,Banff CS,mountain valley,2,pcp,55,55
+3050519,Banff CS,mountain valley,3,tmax,55,55
+3050519,Banff CS,mountain valley,3,tmin,55,55
+3050519,Banff CS,mountain valley,3,pcp,55,55
+3050519,Banff CS,mountain valley,4,tmax,55,55
+3050519,Banff CS,mountain valley,4,tmin,55,55
+3050519,Banff CS,mountain valley,4,pcp,55,55
+3050519,Banff CS,mountain valley,5,tmax,38,55
+3050519,Banff CS,mountain valley,5,tmin,38,55
+3050519,Banff CS,mountain valley,5,pcp,55,55
+3050519,Banff CS,mountain valley,6,tmax,55,55
+3050519,Banff CS,mountain valley,6,tmin,55,55
+3050519,Banff CS,mountain valley,6,pcp,55,55
+3050519,Banff CS,mountain valley,7,tmax,55,55
+3050519,Banff CS,mountain valley,7,tmin,55,55
+3050519,Banff CS,mountain valley,7,pcp,55,55
+5023262,Winnipeg The Forks,urban prairie,1,tmax,55,55
+5023262,Winnipeg The Forks,urban prairie,1,tmin,55,55
+5023262,Winnipeg The Forks,urban prairie,1,pcp,55,55
+5023262,Winnipeg The Forks,urban prairie,2,tmax,55,55
+5023262,Winnipeg The Forks,urban prairie,2,tmin,55,55
+5023262,Winnipeg The Forks,urban prairie,2,pcp,55,55
+5023262,Winnipeg The Forks,urban prairie,3,tmax,55,55
+5023262,Winnipeg The Forks,urban prairie,3,tmin,55,55
+5023262,Winnipeg The Forks,urban prairie,3,pcp,55,55
+5023262,Winnipeg The Forks,urban prairie,4,tmax,55,55
+5023262,Winnipeg The Forks,urban prairie,4,tmin,55,55
+5023262,Winnipeg The Forks,urban prairie,4,pcp,55,55
+5023262,Winnipeg The Forks,urban prairie,5,tmax,38,55
+5023262,Winnipeg The Forks,urban prairie,5,tmin,38,55
+5023262,Winnipeg The Forks,urban prairie,5,pcp,55,55
+5023262,Winnipeg The Forks,urban prairie,6,tmax,55,55
+5023262,Winnipeg The Forks,urban prairie,6,tmin,55,55
+5023262,Winnipeg The Forks,urban prairie,6,pcp,55,55
+5023262,Winnipeg The Forks,urban prairie,7,tmax,55,55
+5023262,Winnipeg The Forks,urban prairie,7,tmin,55,55
+5023262,Winnipeg The Forks,urban prairie,7,pcp,55,55
+USW00024233,Seattle Tacoma,coastal metro,1,tmax,55,55
+USW00024233,Seattle Tacoma,coastal metro,1,tmin,55,55
+USW00024233,Seattle Tacoma,coastal metro,1,pcp,55,55
+USW00024233,Seattle Tacoma,coastal metro,2,tmax,55,55
+USW00024233,Seattle Tacoma,coastal metro,2,tmin,55,55
+USW00024233,Seattle Tacoma,coastal metro,2,pcp,55,55
+USW00024233,Seattle Tacoma,coastal metro,3,tmax,55,55
+USW00024233,Seattle Tacoma,coastal metro,3,tmin,55,55
+USW00024233,Seattle Tacoma,coastal metro,3,pcp,55,55
+USW00024233,Seattle Tacoma,coastal metro,4,tmax,55,55
+USW00024233,Seattle Tacoma,coastal metro,4,tmin,55,55
+USW00024233,Seattle Tacoma,coastal metro,4,pcp,55,55
+USW00024233,Seattle Tacoma,coastal metro,5,tmax,38,55
+USW00024233,Seattle Tacoma,coastal metro,5,tmin,38,55
+USW00024233,Seattle Tacoma,coastal metro,5,pcp,55,55
+USW00024233,Seattle Tacoma,coastal metro,6,tmax,55,55
+USW00024233,Seattle Tacoma,coastal metro,6,tmin,55,55
+USW00024233,Seattle Tacoma,coastal metro,6,pcp,55,55
+USW00024233,Seattle Tacoma,coastal metro,7,tmax,55,55
+USW00024233,Seattle Tacoma,coastal metro,7,tmin,55,55
+USW00024233,Seattle Tacoma,coastal metro,7,pcp,55,55
+USW00024234,Seattle Boeing Field,coastal metro,1,tmax,55,55
+USW00024234,Seattle Boeing Field,coastal metro,1,tmin,55,55
+USW00024234,Seattle Boeing Field,coastal metro,1,pcp,55,55
+USW00024234,Seattle Boeing Field,coastal metro,2,tmax,55,55
+USW00024234,Seattle Boeing Field,coastal metro,2,tmin,55,55
+USW00024234,Seattle Boeing Field,coastal metro,2,pcp,55,55
+USW00024234,Seattle Boeing Field,coastal metro,3,tmax,55,55
+USW00024234,Seattle Boeing Field,coastal metro,3,tmin,55,55
+USW00024234,Seattle Boeing Field,coastal metro,3,pcp,55,55
+USW00024234,Seattle Boeing Field,coastal metro,4,tmax,55,55
+USW00024234,Seattle Boeing Field,coastal metro,4,tmin,55,55
+USW00024234,Seattle Boeing Field,coastal metro,4,pcp,55,55
+USW00024234,Seattle Boeing Field,coastal metro,5,tmax,38,55
+USW00024234,Seattle Boeing Field,coastal metro,5,tmin,38,55
+USW00024234,Seattle Boeing Field,coastal metro,5,pcp,55,55
+USW00024234,Seattle Boeing Field,coastal metro,6,tmax,55,55
+USW00024234,Seattle Boeing Field,coastal metro,6,tmin,55,55
+USW00024234,Seattle Boeing Field,coastal metro,6,pcp,55,55
+USW00024234,Seattle Boeing Field,coastal metro,7,tmax,55,55
+USW00024234,Seattle Boeing Field,coastal metro,7,tmin,55,55
+USW00024234,Seattle Boeing Field,coastal metro,7,pcp,55,55
+USW00024227,Olympia,coastal lowland,1,tmax,55,55
+USW00024227,Olympia,coastal lowland,1,tmin,55,55
+USW00024227,Olympia,coastal lowland,1,pcp,55,55
+USW00024227,Olympia,coastal lowland,2,tmax,55,55
+USW00024227,Olympia,coastal lowland,2,tmin,55,55
+USW00024227,Olympia,coastal lowland,2,pcp,55,55
+USW00024227,Olympia,coastal lowland,3,tmax,55,55
+USW00024227,Olympia,coastal lowland,3,tmin,55,55
+USW00024227,Olympia,coastal lowland,3,pcp,55,55
+USW00024227,Olympia,coastal lowland,4,tmax,55,55
+USW00024227,Olympia,coastal lowland,4,tmin,55,55
+USW00024227,Olympia,coastal lowland,4,pcp,55,55
+USW00024227,Olympia,coastal lowland,5,tmax,38,55
+USW00024227,Olympia,coastal lowland,5,tmin,38,55
+USW00024227,Olympia,coastal lowland,5,pcp,55,55
+USW00024227,Olympia,coastal lowland,6,tmax,55,55
+USW00024227,Olympia,coastal lowland,6,tmin,55,55
+USW00024227,Olympia,coastal lowland,6,pcp,55,55
+USW00024227,Olympia,coastal lowland,7,tmax,55,55
+USW00024227,Olympia,coastal lowland,7,tmin,55,55
+USW00024227,Olympia,coastal lowland,7,pcp,55,55
+USW00003017,Denver International,high plains,1,tmax,55,55
+USW00003017,Denver International,high plains,1,tmin,55,55
+USW00003017,Denver International,high plains,1,pcp,55,55
+USW00003017,Denver International,high plains,2,tmax,55,55
+USW00003017,Denver International,high plains,2,tmin,55,55
+USW00003017,Denver International,high plains,2,pcp,55,55
+USW00003017,Denver International,high plains,3,tmax,55,55
+USW00003017,Denver International,high plains,3,tmin,55,55
+USW00003017,Denver International,high plains,3,pcp,55,55
+USW00003017,Denver International,high plains,4,tmax,55,55
+USW00003017,Denver International,high plains,4,tmin,55,55
+USW00003017,Denver International,high plains,4,pcp,55,55
+USW00003017,Denver International,high plains,5,tmax,38,55
+USW00003017,Denver International,high plains,5,tmin,38,55
+USW00003017,Denver International,high plains,5,pcp,55,55
+USW00003017,Denver International,high plains,6,tmax,55,55
+USW00003017,Denver International,high plains,6,tmin,55,55
+USW00003017,Denver International,high plains,6,pcp,55,55
+USW00003017,Denver International,high plains,7,tmax,55,55
+USW00003017,Denver International,high plains,7,tmin,55,55
+USW00003017,Denver International,high plains,7,pcp,55,55
+USW00014914,Fargo Hector,prairie,1,tmax,55,55
+USW00014914,Fargo Hector,prairie,1,tmin,55,55
+USW00014914,Fargo Hector,prairie,1,pcp,55,55
+USW00014914,Fargo Hector,prairie,2,tmax,55,55
+USW00014914,Fargo Hector,prairie,2,tmin,55,55
+USW00014914,Fargo Hector,prairie,2,pcp,55,55
+USW00014914,Fargo Hector,prairie,3,tmax,55,55
+USW00014914,Fargo Hector,prairie,3,tmin,55,55
+USW00014914,Fargo Hector,prairie,3,pcp,55,55
+USW00014914,Fargo Hector,prairie,4,tmax,55,55
+USW00014914,Fargo Hector,prairie,4,tmin,55,55
+USW00014914,Fargo Hector,prairie,4,pcp,55,55
+USW00014914,Fargo Hector,prairie,5,tmax,38,55
+USW00014914,Fargo Hector,prairie,5,tmin,38,55
+USW00014914,Fargo Hector,prairie,5,pcp,55,55
+USW00014914,Fargo Hector,prairie,6,tmax,55,55
+USW00014914,Fargo Hector,prairie,6,tmin,55,55
+USW00014914,Fargo Hector,prairie,6,pcp,55,55
+USW00014914,Fargo Hector,prairie,7,tmax,55,55
+USW00014914,Fargo Hector,prairie,7,tmin,55,55
+USW00014914,Fargo Hector,prairie,7,pcp,55,55
+3053536,Jasper Warden,mountain valley,1,tmax,54,54
+3053536,Jasper Warden,mountain valley,1,tmin,54,54
+3053536,Jasper Warden,mountain valley,1,pcp,54,54
+3053536,Jasper Warden,mountain valley,2,tmax,54,54
+3053536,Jasper Warden,mountain valley,2,tmin,54,54
+3053536,Jasper Warden,mountain valley,2,pcp,54,54
+3053536,Jasper Warden,mountain valley,3,tmax,54,54
+3053536,Jasper Warden,mountain valley,3,tmin,54,54
+3053536,Jasper Warden,mountain valley,3,pcp,54,54
+3053536,Jasper Warden,mountain valley,4,tmax,54,54
+3053536,Jasper Warden,mountain valley,4,tmin,54,54
+3053536,Jasper Warden,mountain valley,4,pcp,54,54
+3053536,Jasper Warden,mountain valley,5,tmax,36,54
+3053536,Jasper Warden,mountain valley,5,tmin,36,54
+3053536,Jasper Warden,mountain valley,5,pcp,54,54
+3053536,Jasper Warden,mountain valley,6,tmax,54,54
+3053536,Jasper Warden,mountain valley,6,tmin,54,54
+3053536,Jasper Warden,mountain valley,6,pcp,54,54
+3053536,Jasper Warden,mountain valley,7,tmax,54,54
+3053536,Jasper Warden,mountain valley,7,tmin,54,54
+3053536,Jasper Warden,mountain valley,7,pcp,54,54
+3050778,Bow Valley,mountain valley,1,tmax,55,55
+3050778,Bow Valley,mountain valley,1,tmin,55,55
+3050778,Bow Valley,mountain valley,1,pcp,55,55
+3050778,Bow Valley,mountain valley,2,tmax,55,55
+3050778,Bow Valley,mountain valley,2,tmin,55,55
+3050778,Bow Valley,mountain valley,2,pcp,55,55
+3050778,Bow Valley,mountain valley,3,tmax,55,55
+3050778,Bow Valley,mountain valley,3,tmin,55,55
+3050778,Bow Valley,mountain valley,3,pcp,55,55
+3050778,Bow Valley,mountain valley,4,tmax,53,55
+3050778,Bow Valley,mountain valley,4,tmin,53,55
+3050778,Bow Valley,mountain valley,4,pcp,55,55
+3050778,Bow Valley,mountain valley,5,tmax,38,55
+3050778,Bow Valley,mountain valley,5,tmin,38,55
+3050778,Bow Valley,mountain valley,5,pcp,55,55
+3050778,Bow Valley,mountain valley,6,tmax,55,55
+3050778,Bow Valley,mountain valley,6,tmin,55,55
+3050778,Bow Valley,mountain valley,6,pcp,55,55
+3050778,Bow Valley,mountain valley,7,tmax,55,55
+3050778,Bow Valley,mountain valley,7,tmin,55,55
+3050778,Bow Valley,mountain valley,7,pcp,55,55
+502I001,Carman U of M CS,prairie,1,tmax,55,55
+502I001,Carman U of M CS,prairie,1,tmin,55,55
+502I001,Carman U of M CS,prairie,1,pcp,55,55
+502I001,Carman U of M CS,prairie,2,tmax,55,55
+502I001,Carman U of M CS,prairie,2,tmin,55,55
+502I001,Carman U of M CS,prairie,2,pcp,55,55
+502I001,Carman U of M CS,prairie,3,tmax,55,55
+502I001,Carman U of M CS,prairie,3,tmin,55,55
+502I001,Carman U of M CS,prairie,3,pcp,55,55
+502I001,Carman U of M CS,prairie,4,tmax,55,55
+502I001,Carman U of M CS,prairie,4,tmin,55,55
+502I001,Carman U of M CS,prairie,4,pcp,55,55
+502I001,Carman U of M CS,prairie,5,tmax,38,55
+502I001,Carman U of M CS,prairie,5,tmin,38,55
+502I001,Carman U of M CS,prairie,5,pcp,55,55
+502I001,Carman U of M CS,prairie,6,tmax,55,55
+502I001,Carman U of M CS,prairie,6,tmin,55,55
+502I001,Carman U of M CS,prairie,6,pcp,55,55
+502I001,Carman U of M CS,prairie,7,tmax,55,55
+502I001,Carman U of M CS,prairie,7,tmin,55,55
+502I001,Carman U of M CS,prairie,7,pcp,55,55
+5010490,Brandon RCS,prairie,1,tmax,55,55
+5010490,Brandon RCS,prairie,1,tmin,55,55
+5010490,Brandon RCS,prairie,1,pcp,55,55
+5010490,Brandon RCS,prairie,2,tmax,55,55
+5010490,Brandon RCS,prairie,2,tmin,55,55
+5010490,Brandon RCS,prairie,2,pcp,55,55
+5010490,Brandon RCS,prairie,3,tmax,55,55
+5010490,Brandon RCS,prairie,3,tmin,55,55
+5010490,Brandon RCS,prairie,3,pcp,55,55
+5010490,Brandon RCS,prairie,4,tmax,55,55
+5010490,Brandon RCS,prairie,4,tmin,55,55
+5010490,Brandon RCS,prairie,4,pcp,55,55
+5010490,Brandon RCS,prairie,5,tmax,38,55
+5010490,Brandon RCS,prairie,5,tmin,38,55
+5010490,Brandon RCS,prairie,5,pcp,55,55
+5010490,Brandon RCS,prairie,6,tmax,55,55
+5010490,Brandon RCS,prairie,6,tmin,55,55
+5010490,Brandon RCS,prairie,6,pcp,55,55
+5010490,Brandon RCS,prairie,7,tmax,55,55
+5010490,Brandon RCS,prairie,7,tmin,55,55
+5010490,Brandon RCS,prairie,7,pcp,55,55
+1077501,Smithers Airport Auto,mountain valley,1,tmax,55,55
+1077501,Smithers Airport Auto,mountain valley,1,tmin,55,55
+1077501,Smithers Airport Auto,mountain valley,1,pcp,55,55
+1077501,Smithers Airport Auto,mountain valley,2,tmax,55,55
+1077501,Smithers Airport Auto,mountain valley,2,tmin,55,55
+1077501,Smithers Airport Auto,mountain valley,2,pcp,55,55
+1077501,Smithers Airport Auto,mountain valley,3,tmax,55,55
+1077501,Smithers Airport Auto,mountain valley,3,tmin,55,55
+1077501,Smithers Airport Auto,mountain valley,3,pcp,55,55
+1077501,Smithers Airport Auto,mountain valley,4,tmax,55,55
+1077501,Smithers Airport Auto,mountain valley,4,tmin,55,55
+1077501,Smithers Airport Auto,mountain valley,4,pcp,55,55
+1077501,Smithers Airport Auto,mountain valley,5,tmax,38,55
+1077501,Smithers Airport Auto,mountain valley,5,tmin,38,55
+1077501,Smithers Airport Auto,mountain valley,5,pcp,55,55
+1077501,Smithers Airport Auto,mountain valley,6,tmax,55,55
+1077501,Smithers Airport Auto,mountain valley,6,tmin,55,55
+1077501,Smithers Airport Auto,mountain valley,6,pcp,55,55
+1077501,Smithers Airport Auto,mountain valley,7,tmax,55,55
+1077501,Smithers Airport Auto,mountain valley,7,tmin,55,55
+1077501,Smithers Airport Auto,mountain valley,7,pcp,55,55
+USW00024217,Bellingham,coastal lowland,1,tmax,55,55
+USW00024217,Bellingham,coastal lowland,1,tmin,55,55
+USW00024217,Bellingham,coastal lowland,1,pcp,55,55
+USW00024217,Bellingham,coastal lowland,2,tmax,55,55
+USW00024217,Bellingham,coastal lowland,2,tmin,55,55
+USW00024217,Bellingham,coastal lowland,2,pcp,55,55
+USW00024217,Bellingham,coastal lowland,3,tmax,55,55
+USW00024217,Bellingham,coastal lowland,3,tmin,55,55
+USW00024217,Bellingham,coastal lowland,3,pcp,55,55
+USW00024217,Bellingham,coastal lowland,4,tmax,55,55
+USW00024217,Bellingham,coastal lowland,4,tmin,55,55
+USW00024217,Bellingham,coastal lowland,4,pcp,55,55
+USW00024217,Bellingham,coastal lowland,5,tmax,38,55
+USW00024217,Bellingham,coastal lowland,5,tmin,38,55
+USW00024217,Bellingham,coastal lowland,5,pcp,55,55
+USW00024217,Bellingham,coastal lowland,6,tmax,55,55
+USW00024217,Bellingham,coastal lowland,6,tmin,55,55
+USW00024217,Bellingham,coastal lowland,6,pcp,55,55
+USW00024217,Bellingham,coastal lowland,7,tmax,55,55
+USW00024217,Bellingham,coastal lowland,7,tmin,55,55
+USW00024217,Bellingham,coastal lowland,7,pcp,55,55
+USW00024229,Portland International,coastal metro,1,tmax,55,55
+USW00024229,Portland International,coastal metro,1,tmin,55,55
+USW00024229,Portland International,coastal metro,1,pcp,55,55
+USW00024229,Portland International,coastal metro,2,tmax,55,55
+USW00024229,Portland International,coastal metro,2,tmin,55,55
+USW00024229,Portland International,coastal metro,2,pcp,55,55
+USW00024229,Portland International,coastal metro,3,tmax,55,55
+USW00024229,Portland International,coastal metro,3,tmin,55,55
+USW00024229,Portland International,coastal metro,3,pcp,55,55
+USW00024229,Portland International,coastal metro,4,tmax,55,55
+USW00024229,Portland International,coastal metro,4,tmin,55,55
+USW00024229,Portland International,coastal metro,4,pcp,55,55
+USW00024229,Portland International,coastal metro,5,tmax,38,55
+USW00024229,Portland International,coastal metro,5,tmin,38,55
+USW00024229,Portland International,coastal metro,5,pcp,55,55
+USW00024229,Portland International,coastal metro,6,tmax,55,55
+USW00024229,Portland International,coastal metro,6,tmin,55,55
+USW00024229,Portland International,coastal metro,6,pcp,55,55
+USW00024229,Portland International,coastal metro,7,tmax,55,55
+USW00024229,Portland International,coastal metro,7,tmin,55,55
+USW00024229,Portland International,coastal metro,7,pcp,55,55
+USW00094224,Astoria,coastal lowland,1,tmax,55,55
+USW00094224,Astoria,coastal lowland,1,tmin,55,55
+USW00094224,Astoria,coastal lowland,1,pcp,55,55
+USW00094224,Astoria,coastal lowland,2,tmax,55,55
+USW00094224,Astoria,coastal lowland,2,tmin,55,55
+USW00094224,Astoria,coastal lowland,2,pcp,55,55
+USW00094224,Astoria,coastal lowland,3,tmax,55,55
+USW00094224,Astoria,coastal lowland,3,tmin,55,55
+USW00094224,Astoria,coastal lowland,3,pcp,55,55
+USW00094224,Astoria,coastal lowland,4,tmax,54,55
+USW00094224,Astoria,coastal lowland,4,tmin,55,55
+USW00094224,Astoria,coastal lowland,4,pcp,55,55
+USW00094224,Astoria,coastal lowland,5,tmax,38,55
+USW00094224,Astoria,coastal lowland,5,tmin,38,55
+USW00094224,Astoria,coastal lowland,5,pcp,55,55
+USW00094224,Astoria,coastal lowland,6,tmax,55,55
+USW00094224,Astoria,coastal lowland,6,tmin,55,55
+USW00094224,Astoria,coastal lowland,6,pcp,55,55
+USW00094224,Astoria,coastal lowland,7,tmax,55,55
+USW00094224,Astoria,coastal lowland,7,tmin,55,55
+USW00094224,Astoria,coastal lowland,7,pcp,55,55
+USW00024131,Boise Air Terminal,high plains,1,tmax,55,55
+USW00024131,Boise Air Terminal,high plains,1,tmin,55,55
+USW00024131,Boise Air Terminal,high plains,1,pcp,55,55
+USW00024131,Boise Air Terminal,high plains,2,tmax,55,55
+USW00024131,Boise Air Terminal,high plains,2,tmin,55,55
+USW00024131,Boise Air Terminal,high plains,2,pcp,55,55
+USW00024131,Boise Air Terminal,high plains,3,tmax,55,55
+USW00024131,Boise Air Terminal,high plains,3,tmin,55,55
+USW00024131,Boise Air Terminal,high plains,3,pcp,55,55
+USW00024131,Boise Air Terminal,high plains,4,tmax,55,55
+USW00024131,Boise Air Terminal,high plains,4,tmin,55,55
+USW00024131,Boise Air Terminal,high plains,4,pcp,55,55
+USW00024131,Boise Air Terminal,high plains,5,tmax,38,55
+USW00024131,Boise Air Terminal,high plains,5,tmin,38,55
+USW00024131,Boise Air Terminal,high plains,5,pcp,55,55
+USW00024131,Boise Air Terminal,high plains,6,tmax,55,55
+USW00024131,Boise Air Terminal,high plains,6,tmin,55,55
+USW00024131,Boise Air Terminal,high plains,6,pcp,55,55
+USW00024131,Boise Air Terminal,high plains,7,tmax,55,55
+USW00024131,Boise Air Terminal,high plains,7,tmin,55,55
+USW00024131,Boise Air Terminal,high plains,7,pcp,55,55
+USW00024143,Great Falls,high plains,1,tmax,55,55
+USW00024143,Great Falls,high plains,1,tmin,55,55
+USW00024143,Great Falls,high plains,1,pcp,55,55
+USW00024143,Great Falls,high plains,2,tmax,55,55
+USW00024143,Great Falls,high plains,2,tmin,55,55
+USW00024143,Great Falls,high plains,2,pcp,55,55
+USW00024143,Great Falls,high plains,3,tmax,55,55
+USW00024143,Great Falls,high plains,3,tmin,55,55
+USW00024143,Great Falls,high plains,3,pcp,55,55
+USW00024143,Great Falls,high plains,4,tmax,55,55
+USW00024143,Great Falls,high plains,4,tmin,55,55
+USW00024143,Great Falls,high plains,4,pcp,55,55
+USW00024143,Great Falls,high plains,5,tmax,38,55
+USW00024143,Great Falls,high plains,5,tmin,38,55
+USW00024143,Great Falls,high plains,5,pcp,55,55
+USW00024143,Great Falls,high plains,6,tmax,55,55
+USW00024143,Great Falls,high plains,6,tmin,55,55
+USW00024143,Great Falls,high plains,6,pcp,55,55
+USW00024143,Great Falls,high plains,7,tmax,55,55
+USW00024143,Great Falls,high plains,7,tmin,55,55
+USW00024143,Great Falls,high plains,7,pcp,55,55
+USW00024033,Billings,high plains,1,tmax,55,55
+USW00024033,Billings,high plains,1,tmin,55,55
+USW00024033,Billings,high plains,1,pcp,55,55
+USW00024033,Billings,high plains,2,tmax,55,55
+USW00024033,Billings,high plains,2,tmin,55,55
+USW00024033,Billings,high plains,2,pcp,55,55
+USW00024033,Billings,high plains,3,tmax,55,55
+USW00024033,Billings,high plains,3,tmin,55,55
+USW00024033,Billings,high plains,3,pcp,55,55
+USW00024033,Billings,high plains,4,tmax,55,55
+USW00024033,Billings,high plains,4,tmin,55,55
+USW00024033,Billings,high plains,4,pcp,55,55
+USW00024033,Billings,high plains,5,tmax,38,55
+USW00024033,Billings,high plains,5,tmin,38,55
+USW00024033,Billings,high plains,5,pcp,55,55
+USW00024033,Billings,high plains,6,tmax,55,55
+USW00024033,Billings,high plains,6,tmin,55,55
+USW00024033,Billings,high plains,6,pcp,55,55
+USW00024033,Billings,high plains,7,tmax,55,55
+USW00024033,Billings,high plains,7,tmin,55,55
+USW00024033,Billings,high plains,7,pcp,55,55
+USW00024011,Bismarck,prairie,1,tmax,55,55
+USW00024011,Bismarck,prairie,1,tmin,55,55
+USW00024011,Bismarck,prairie,1,pcp,55,55
+USW00024011,Bismarck,prairie,2,tmax,55,55
+USW00024011,Bismarck,prairie,2,tmin,55,55
+USW00024011,Bismarck,prairie,2,pcp,55,55
+USW00024011,Bismarck,prairie,3,tmax,55,55
+USW00024011,Bismarck,prairie,3,tmin,55,55
+USW00024011,Bismarck,prairie,3,pcp,55,55
+USW00024011,Bismarck,prairie,4,tmax,55,55
+USW00024011,Bismarck,prairie,4,tmin,55,55
+USW00024011,Bismarck,prairie,4,pcp,55,55
+USW00024011,Bismarck,prairie,5,tmax,38,55
+USW00024011,Bismarck,prairie,5,tmin,38,55
+USW00024011,Bismarck,prairie,5,pcp,55,55
+USW00024011,Bismarck,prairie,6,tmax,55,55
+USW00024011,Bismarck,prairie,6,tmin,55,55
+USW00024011,Bismarck,prairie,6,pcp,55,55
+USW00024011,Bismarck,prairie,7,tmax,55,55
+USW00024011,Bismarck,prairie,7,tmin,55,55
+USW00024011,Bismarck,prairie,7,pcp,55,55
