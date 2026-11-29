@@ -123,3 +123,23 @@ Replayed the default publisher on independent copies of store revision `9621709`
 | --- | ---: | --- |
 | kitimat.json | 22,584 | 48d090d23a153bf506d7e5cd848f22a7b4bbd1b9e045c6c1bf0c4d44e7ff1268 |
 | backtest/kitimat.json | 13,045 | f9e8a90b62bbea8b4003d20a5d3fd6b2b26a53f5efb014c515b9464cc1e8131d |
+
+A second compatibility check compared the same base with the completed research code at `5e5e426`. It set publication time to the last Kitimat now-log issue in snapshot `9621709fdcc2c2323b2f0736e74232ea3776c6b8`, **2026-11-28T22:11:02Z**. The place file includes that issue time, accounting for its different hash from the 22:10:48Z replay above. The two public files came from the archived real store. The generated score and backtest files used the verifier's reproducible seeded fixture. All four files were byte-identical across the base and task revisions.
+
+| File | Bytes | SHA-256, both runs |
+| --- | ---: | --- |
+| public/kitimat.json | 22,584 | 34b12995b3aa1163e123492bbba4ce953cf90ab766002a58a53bd773aa255322 |
+| public/backtest/kitimat.json | 13,045 | f9e8a90b62bbea8b4003d20a5d3fd6b2b26a53f5efb014c515b9464cc1e8131d |
+| scores.json (generated) | 19,332 | b833f8f772d6c87cdf4f0f1b28c07030cf347c2891b097573be5999a606919eb |
+| data/backtest/kitimat.json (generated) | 24,125 | e56236849d2d959abbcb3482a0cf987733f4a56e24d0e745f742eb054d5cc86e |
+
+These commands reproduce the four-file transcript from this task checkout, with the project environment and the data and hourly-verifier commits available locally. The final command prints the per-file equality, byte count and hash as JSON.
+
+```sh
+mkdir -p ../pilot-validation/29-four-output/input
+git archive 9621709 kitimat | tar -x -C ../pilot-validation/29-four-output/input
+git show c1ca101:backend/scripts/hourly_diff.py > data/cache/compat.py
+../../../../.venv/bin/python data/cache/compat.py --base 088938db02eb09fc67a5df690be4ed2f288881e6 --store ../pilot-validation/29-four-output/input
+```
+
+With the validated annual daily and nine-model Previous Runs cache available under `data/cache`, the locked environment passed **292 tests** in 233.88 seconds. This included the annual card replay, live-versus-backtest parity, transfer leakage checks, resumable hourly input validation, block sampling and scaling scenarios. Rerunning the scorer reproduced all 784 rows to the committed eight-decimal precision. All eight stations' input digests matched, and every Seattle interval point estimate matched the independently summarized per-pair scores.
