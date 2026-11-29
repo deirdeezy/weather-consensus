@@ -297,6 +297,25 @@ struct FreshnessTests {
         #expect(Freshness(forecast: forecast, now: fresh.addingTimeInterval(-600)).hoursSinceUpdate == 0)
     }
 
+    /// The warning card shows only for offline or no-station places; age and staleness are in the 14-day header.
+    @MainActor @Test func statusCardOnlyWhenThereIsAWarning() throws {
+        let forecast = try Fixture.forecast()
+        let fresh = try #require(forecast.freshDataAt)
+        #expect(!StatusCard.isNeeded(forecast: forecast, now: fresh.addingTimeInterval(600), problemNote: nil))
+        #expect(StatusCard.isNeeded(forecast: forecast, now: fresh.addingTimeInterval(600), problemNote: "Offline"))
+        #expect(!StatusCard.isNeeded(forecast: forecast, now: fresh.addingTimeInterval(7 * 3600), problemNote: nil))
+    }
+
+    /// Stale is still said, calmly, in the header line.
+    @Test func headerSaysStaleCalmly() throws {
+        let forecast = try Fixture.forecast()
+        let fresh = try #require(forecast.freshDataAt)
+        #expect(Freshness(forecast: forecast, now: fresh.addingTimeInterval(600)).headerText == "Updated less than an hour ago")
+        let stale = Freshness(forecast: forecast, now: fresh.addingTimeInterval(8 * 3600 + 60))
+        #expect(stale.isStale)
+        #expect(stale.headerText == "Updated 8 hours ago. Waiting for newer data; it loads on its own.")
+    }
+
     @Test func freshDataAtWinsOverIssuedAtAndNewestRun() throws {
         var object = try Fixture.jsonObject()
         object["fresh_data_at"] = "2026-11-25T01:00:00Z"

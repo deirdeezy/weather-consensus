@@ -65,8 +65,9 @@ struct WeatherScreen: View {
                     if let observation = forecast.now {
                         NowCard(observation: observation, place: forecast.place, now: now, today: forecast.today)
                     }
-                    StatusCard(forecast: forecast, now: now, problemNote: model.problemNote)
-                    CertaintyExplainer(forecast: forecast, openConsensus: openConsensus)
+                    if StatusCard.isNeeded(forecast: forecast, now: now, problemNote: model.problemNote) {
+                        StatusCard(forecast: forecast, now: now, problemNote: model.problemNote)
+                    }
                 }
             }
             .frame(maxWidth: regular ? 380 : .infinity)
@@ -74,7 +75,7 @@ struct WeatherScreen: View {
             if let forecast = model.forecast {
                 VStack(spacing: 14) {
                     HourlyCard(forecast: forecast, now: now)
-                    ForecastCard(forecast: forecast, expandedDay: $expandedDay)
+                    ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus)
                     CreditsCard(credits: forecast.credits)
                 }
             }
@@ -208,21 +209,16 @@ struct StatusCard: View {
     let now: Date
     let problemNote: String?
 
+    /// Shown only when there is something to warn about. "Updated X ago" lives in the 14-day header
+    /// (owner, 28 Nov 2026).
+    /// Stale data is no longer a warning card: the 14-day header says it calmly (owner, 28 Nov 2026).
+    static func isNeeded(forecast: PlaceForecast, now: Date, problemNote: String?) -> Bool {
+        problemNote != nil || forecast.place.consensusOnly
+    }
+
     var body: some View {
-        let freshness = Freshness(forecast: forecast, now: now)
         Card(padding: EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14)) {
             VStack(alignment: .leading, spacing: 8) {
-                Label {
-                    Text(verbatim: freshness.updatedText)
-                } icon: {
-                    Image(systemName: "clock").foregroundStyle(Color(Palette.textSecondary))
-                }
-                .font(.inter(14, .semibold, relativeTo: .subheadline))
-
-                if freshness.isStale {
-                    note(icon: "exclamationmark.triangle.fill", tint: Palette.tierMedium,
-                         text: String(localized: "Stale: no new forecast data in over \(Int(forecast.staleAfterHours)) hours. Numbers may be out of date."))
-                }
                 if let problemNote {
                     note(icon: "wifi.slash", tint: Palette.textSecondary, text: problemNote)
                 }
@@ -246,18 +242,28 @@ struct StatusCard: View {
 }
 
 /// What Certainty means, with the first day's real value as the worked example.
+/// Since 28 Nov 2026 (owner) it opens from the info button on the 14-day card (`asCard: false`), since Certainty
+/// is a number for each of those days; it is no longer a card of its own on the Weather tab.
 struct CertaintyExplainer: View {
     let forecast: PlaceForecast
     let openConsensus: () -> Void
+    var asCard = true
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.unitChoice) private var units
 
     var body: some View {
+        if asCard {
+            Card { content }
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         let big = dynamicTypeSize.isAccessibilitySize
         let headerLayout = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
         let legendLayout = big ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
-        Card {
-            VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 10) {
                 headerLayout {
                     HStack(spacing: 8) {
                         CertaintyRing(certainty: 75, tier: .high).frame(width: 20, height: 20)
@@ -288,7 +294,6 @@ struct CertaintyExplainer: View {
                     legend(.medium, String(localized: "50% to 74%"))
                     legend(.low, String(localized: "under 50%"))
                 }
-            }
         }
     }
 

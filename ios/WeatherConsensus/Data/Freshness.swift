@@ -41,4 +41,12 @@ nonisolated struct Freshness: Equatable, Sendable {
         return String(localized: "Updated \(hoursSinceUpdate) hours ago",
                       comment: "How long ago the backend last got new forecast data. Plural by hour count.")
     }
+
+    /// The 14-day header line. Stale is said calmly and truthfully (owner, 28 Nov 2026): these are the latest
+    /// numbers we have, and the app picks up new ones on its own.
+    var headerText: String {
+        guard isStale else { return updatedText }
+        return String(localized: "\(updatedText). Waiting for newer data; it loads on its own.",
+                      comment: "14-day header when the forecast is stale. Value: 'Updated 8 hours ago'")
+    }
 }

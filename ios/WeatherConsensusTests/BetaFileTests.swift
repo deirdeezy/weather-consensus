@@ -138,9 +138,26 @@ struct BetaDisplayTests {
         #expect(NowText.today(nil, unit: .celsius) == nil)
     }
 
+    @Test func infoPopupNamesTheStationAndExplainsTheHighAndLow() throws {
+        let f = try BetaFixture.forecast()
+        let obs = try #require(f.now)
+        let observed = try #require(obs.cardAsOf)
+        let now = observed.addingTimeInterval(30 * 60)
+        let age = ObservationAge(observedAt: observed, now: now)
+        let vancouver = try #require(TimeZone(identifier: "America/Vancouver"))
+        let lines = NowText.infoLines(obs, now: now, age: age, hasTodayForecast: true,
+                                      timeZone: vancouver, locale: Locale(identifier: "en_CA"))
+        #expect(lines.first?.hasPrefix("Observed at ") == true)
+        let highLow = try #require(lines.last)
+        #expect(highLow.hasPrefix("Today's high and low mix what the station has measured since "))
+        #expect(!highLow.contains("midnight"))   // the station's day starts at 06 UTC, not midnight
+        let claim = try Regex(#"(?i)accura|verified|tested|checked against|reliable|precise"#)
+        for line in lines + [NowText.infoTitle] { #expect(line.firstMatch(of: claim) == nil, "\(line)") }
+    }
+
     @Test func noAccuracyClaimInTheBetaText() {
         let texts = ["New. Each hour blends the same sources as the days.", ConditionText.day(.rain),
-                     String(localized: "Today, observed so far and forecast")]
+                     String(localized: "Today, observed so far and forecast"), BetaText.title, BetaText.body]
         let claim = try! Regex(#"(?i)accura|verified|tested|checked against|reliable|precise"#)
         for t in texts { #expect(t.firstMatch(of: claim) == nil, "\(t)") }
     }

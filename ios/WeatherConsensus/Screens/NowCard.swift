@@ -7,11 +7,11 @@ import SwiftUI
 /// today's high and low (`today`: the station so far and the forecast for the rest of the day). Both are a
 /// beta with no accuracy claim. No summary line.
 ///
-/// - Always labelled "Observed at <station>, X min ago", X counted from the oldest value shown. When some values
-///   come from a newer minute record, a second line names them and their age ("Newer: temperature and humidity, 2 min ago").
-/// - When temperature, dew point and humidity are blended from nearby stations (`now.blend`, from 28 Nov 2026 evening),
-///   a first line says so, with the count and the readings' ages ("Temperature from 7 nearby stations, 2 to 72 min old").
-///   The card dims and hides by the oldest reading used.
+/// - One label line, "Observed at <station>, X min ago", X counted from the oldest value shown (including blended
+///   readings). The newer-record and nearby-station lines (`NowText.newerLine`, `NowText.blendLine`) are no longer
+///   shown on the card (owner, 28 Nov 2026: less backend detail on the Weather tab). The card dims and hides by the
+///   oldest reading used.
+/// - Tiles: Feels like and Wind always; Humidity, Pressure, Last hour and Sunrise/Sunset behind "More".
 /// - Over 3 h old: values dimmed, "Last observation X h ago". Over 12 h: values hidden, label only.
 /// - Units follow Settings. Clock times use the phone's own time zone.
 /// - Feels like: ECCC wind chill or humidex (`FeelsLike`), otherwise the air temperature.
@@ -25,6 +25,9 @@ struct NowCard: View {
     @Environment(\.unitChoice) private var units
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorSchemeContrast) private var contrast
+    // Kept per scene, so it survives folding and unfolding iPhone Duo.
+    @SceneStorage("nowTilesExpanded") private var tilesExpanded = false
+    @State private var showsInfo = false
 
     var body: some View {
         // The card's age is its oldest value's (minute and hourly records can differ by up to an hour; a blend's
@@ -59,24 +62,61 @@ struct NowCard: View {
 
     // MARK: Parts
 
+    /// "LATEST OBSERVATION" and an info button (owner, 28 Nov 2026). The station, its age, the nearby-station
+    /// blend and what the high and low mean are in the popup. Over 3 h old, the age line also shows on the card,
+    /// so old values are never passed off as fresh.
     private func header(age: ObservationAge) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: NowText.title)
-                .font(.inter(12.5, .extraBold, relativeTo: .caption))
-                .tracking(0.9)
-                .foregroundStyle(Color(Palette.textSecondary))
+            HStack(spacing: 6) {
+                Text(verbatim: NowText.title)
+                    .font(.inter(12.5, .extraBold, relativeTo: .caption))
+                    .tracking(0.9)
+                    .foregroundStyle(Color(Palette.textSecondary))
+                    .accessibilityAddTraits(.isHeader)
+                Button { showsInfo = true } label: {
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color(Palette.textSecondary))
+                        .frame(width: 44, height: 32)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, -12)
+                .accessibilityLabel(Text("About this observation"))
+                .popover(isPresented: $showsInfo) { infoPopup(age: age) }
+                Spacer(minLength: 0)
+            }
+            .frame(height: 20)
+            if age.state != .fresh {
+                ForEach(NowText.label(observation, age: age), id: \.self) { line in
+                    Text(verbatim: line)
+                        .font(.inter(13.5, .semibold, relativeTo: .subheadline))
+                        .foregroundStyle(Color(Palette.textBody))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private func infoPopup(age: ObservationAge) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(verbatim: NowText.infoTitle)
+                .font(.inter(17, .extraBold, relativeTo: .headline))
                 .accessibilityAddTraits(.isHeader)
-            let stationAge = ObservationAge(observedAt: observation.shownAsOf, now: now)
-            ForEach(NowText.blendLine(observation, now: now, age: age)
-                    + NowText.label(observation, age: stationAge) + NowText.newerLine(observation, now: now, age: stationAge),
+            ForEach(NowText.infoLines(observation, now: now, age: age, hasTodayForecast: NowText.today(today, unit: units.temperature) != nil),
                     id: \.self) { line in
                 Text(verbatim: line)
-                    .font(.inter(13.5, .semibold, relativeTo: .subheadline))
+                    .font(.inter(15, .regular, relativeTo: .body))
                     .foregroundStyle(Color(Palette.textBody))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.horizontal, 4)
+        .foregroundStyle(.white)
+        .padding(16)
+        .frame(idealWidth: 300, maxWidth: 340, alignment: .leading)
+        .presentationBackground(Color(Palette.card))
+        .presentationCompactAdaptation(.popover)
     }
 
     private var temperatureBlock: some View {
@@ -104,19 +144,27 @@ struct NowCard: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: NowText.spokenTemperature(observation.temp, unit: units.temperature)))
+            // Feels like sits under the big number (owner, 28 Nov 2026), no longer a tile.
+            let feels = FeelsLike.from(temp: observation.temp, windKMH: observation.windKMH, dewPoint: observation.dewPoint)
+            Text(verbatim: NowText.feelsLine(feels, unit: units.temperature))
+                .font(.inter(15, .semibold, relativeTo: .subheadline))
+                .foregroundStyle(Color(Palette.textBody))
             if let condition = observation.condition?.condition {
                 let word = ConditionText.now(condition, night: Daylight.isNight(now, place: place))
                 HStack(spacing: 8) {
-                    if dynamicTypeSize.isAccessibilitySize {
-                        ConditionIcon(condition: condition, night: Daylight.isNight(now, place: place))
+                    HStack(spacing: 8) {
+                        if dynamicTypeSize.isAccessibilitySize {
+                            ConditionIcon(condition: condition, night: Daylight.isNight(now, place: place))
+                        }
+                        Text(verbatim: word).font(.inter(19, .extraBold, relativeTo: .title3))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    Text(verbatim: word).font(.inter(19, .extraBold, relativeTo: .title3))
-                        .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: String(localized: "Now: \(word)",
+                                                             comment: "VoiceOver, Now card: the current condition (the Beta button follows)")))
+                    // Its own element, so VoiceOver can reach the Beta button.
                     BetaPill()
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: String(localized: "Now: \(word). Beta.",
-                                                         comment: "VoiceOver, Now card: the current condition, a beta")))
             }
             if let today = NowText.today(today, unit: units.temperature) {
                 let layout = dynamicTypeSize.isAccessibilitySize
@@ -127,9 +175,7 @@ struct NowCard: View {
                         arrowValue("arrow.up", Palette.warm, today.high)
                         arrowValue("arrow.down", Palette.link, today.low)
                     }
-                    Text(verbatim: today.since)
-                        .font(.inter(12.5, .regular, relativeTo: .caption))
-                        .foregroundStyle(Color(Palette.textSecondary))
+                    // No caption here (owner, 28 Nov 2026); the info popup explains the high and low.
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: today.spoken))
@@ -142,9 +188,7 @@ struct NowCard: View {
                         arrowValue("arrow.up", Palette.warm, soFar.high)
                         arrowValue("arrow.down", Palette.link, soFar.low)
                     }
-                    Text(verbatim: soFar.since)
-                        .font(.inter(12.5, .regular, relativeTo: .caption))
-                        .foregroundStyle(Color(Palette.textSecondary))
+                    // No caption here (owner, 28 Nov 2026); the info popup explains the high and low.
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: soFar.spoken))
@@ -162,32 +206,67 @@ struct NowCard: View {
     }
 
     private var tiles: some View {
-        let columns = dynamicTypeSize.isAccessibilitySize
-            ? [GridItem(.flexible())]
-            : [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
-        let feels = FeelsLike.from(temp: observation.temp, windKMH: observation.windKMH, dewPoint: observation.dewPoint)
         let sun = SolarTimes(date: now, latitude: place.lat, longitude: place.lon, timeZone: .current)
-        return LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
-            Tile(title: String(localized: "Feels like"), icon: "thermometer.medium", tint: Palette.warm,
-                 value: NowText.feelsValue(feels, unit: units.temperature), note: NowText.feelsNote(feels))
-            Tile(title: String(localized: "Wind"), icon: "wind", tint: Palette.windTint,
-                 value: NowText.windValue(observation, unit: units.wind),
-                 note: NowText.windNote(observation, unit: units.wind),
-                 arrowDegrees: NowText.arrowDegrees(observation, unit: units.wind),
-                 spoken: NowText.spokenWind(observation, unit: units.wind))
-            Tile(title: String(localized: "Humidity"), icon: "drop.fill", tint: Palette.rain,
-                 value: ValueText.percent(observation.humidity.map { Int($0.rounded()) }),
-                 note: NowText.dewNote(observation.dewPoint, unit: units.temperature))
-            Tile(title: String(localized: "Pressure"), icon: "gauge.with.dots.needle.50percent", tint: Palette.textBody,
-                 value: ValueText.pressure(observation.pressureKPA, in: units.pressure),
-                 note: NowText.tendency(observation.pressureTendency))
-            Tile(title: String(localized: "Last hour"), icon: "cloud.rain", tint: Palette.rain,
-                 value: ValueText.precipitation(observation.precip1hMM, in: units.rain),
-                 note: NowText.precipSoFarNote(observation, unit: units.rain),
-                 spoken: NowText.spokenPrecip(observation, unit: units.rain))
-            SunTile(lines: NowText.sun(sun))
+        let rain = Tile(title: String(localized: "Last hour"), icon: "cloud.rain", tint: Palette.rain,
+                        value: ValueText.precipitation(observation.precip1hMM, in: units.rain),
+                        note: NowText.precipSoFarNote(observation, unit: units.rain),
+                        spoken: NowText.spokenPrecip(observation, unit: units.rain))
+        let wind = Tile(title: String(localized: "Wind"), icon: "wind", tint: Palette.windTint,
+                        value: NowText.windValue(observation, unit: units.wind),
+                        note: NowText.windNote(observation, unit: units.wind),
+                        arrowDegrees: NowText.arrowDegrees(observation, unit: units.wind),
+                        spoken: NowText.spokenWind(observation, unit: units.wind))
+        let humidity = Tile(title: String(localized: "Humidity"), icon: "drop.fill", tint: Palette.rain,
+                            value: ValueText.percent(observation.humidity.map { Int($0.rounded()) }),
+                            note: NowText.dewNote(observation.dewPoint, unit: units.temperature))
+        let pressure = Tile(title: String(localized: "Pressure"), icon: "gauge.with.dots.needle.50percent", tint: Palette.textBody,
+                            value: ValueText.pressure(observation.pressureKPA, in: units.pressure),
+                            note: NowText.tendency(observation.pressureTendency))
+        let sunTile = SunTile(lines: NowText.sun(sun))
+        // Rain, wind and sun in one row; humidity and pressure open from "More" (owner, 28 Nov 2026).
+        // Grid, not LazyVGrid, so the tiles in a row share one height. One column at accessibility sizes.
+        return VStack(spacing: 8) {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: 8) {
+                    rain; wind; sunTile
+                    if tilesExpanded { humidity; pressure }
+                }
+            } else {
+                Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                    GridRow { rain; wind; sunTile }
+                }
+                .environment(\.tileCompact, true)
+                if tilesExpanded {
+                    Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                        GridRow { humidity; pressure }
+                    }
+                }
+            }
+            Button {
+                withAnimation(.snappy) { tilesExpanded.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Text(tilesExpanded ? "Show less" : "More")
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 12, weight: .bold))
+                        .rotationEffect(.degrees(tilesExpanded ? 180 : 0))
+                        .accessibilityHidden(true)
+                }
+                .font(.inter(14, .bold, relativeTo: .subheadline))
+                .foregroundStyle(Color(Palette.link))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text(tilesExpanded ? "Hides humidity and pressure"
+                                                  : "Shows humidity and pressure"))
         }
     }
+}
+
+extension EnvironmentValues {
+    /// Three tiles in a row: smaller value, chip and padding.
+    @Entry var tileCompact = false
 }
 
 /// One canvas tile: icon chip and title, big value, small note.
@@ -200,11 +279,13 @@ private struct Tile: View {
     var arrowDegrees: Double? = nil
     var spoken: String? = nil
 
+    @Environment(\.tileCompact) private var compact
+
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             TileTitle(title: title, icon: icon, tint: tint)
             Text(verbatim: value)
-                .font(.inter(24, .extraBold, relativeTo: .title2))
+                .font(.inter(compact ? 20 : 24, .extraBold, relativeTo: .title2))
                 .tracking(-0.24)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -216,13 +297,14 @@ private struct Tile: View {
                         .rotationEffect(.degrees(arrowDegrees))
                 }
                 Text(verbatim: note ?? " ")
-                    .font(.inter(12.5, .regular, relativeTo: .caption))
+                    .font(.inter(compact ? 11.5 : 12.5, .regular, relativeTo: .caption))
                     .foregroundStyle(Color(Palette.textSecondary))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(EdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12))
-        .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+        .padding(compact ? EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 8)
+                         : EdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12))
+        .frame(maxWidth: .infinity, minHeight: compact ? 0 : 88, maxHeight: .infinity, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.heroPanel)))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: spoken ?? [title, value, note].compactMap { $0 }.joined(separator: ", ")))
@@ -234,17 +316,20 @@ private struct TileTitle: View {
     let icon: String
     let tint: RGB
 
+    @Environment(\.tileCompact) private var compact
+
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: compact ? 6 : 8) {
             Image(systemName: icon)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: compact ? 11 : 13, weight: .semibold))
                 .foregroundStyle(Color(tint))
-                .frame(width: 28, height: 28)
+                .frame(width: compact ? 22 : 28, height: compact ? 22 : 28)
                 .background(Circle().fill(Color(tint).opacity(0.18)))
             Text(verbatim: title)
-                .font(.inter(12.5, .bold, relativeTo: .caption))
+                .font(.inter(compact ? 11.5 : 12.5, .bold, relativeTo: .caption))
                 .foregroundStyle(Color(Palette.textSecondary))
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
     }
 }
@@ -253,26 +338,32 @@ private struct TileTitle: View {
 private struct SunTile: View {
     let lines: [NowText.SunLine]
 
+    @Environment(\.tileCompact) private var compact
+
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            TileTitle(title: String(localized: "Sunrise/Sunset", comment: "Now card tile title, as on the canvas"), icon: "sunrise", tint: Palette.tierMedium)
+            // "Sun" when three share a row; "Sunrise/Sunset" does not fit there.
+            TileTitle(title: compact ? String(localized: "Sun", comment: "Now card tile title, narrow tile: sunrise and sunset")
+                                     : String(localized: "Sunrise/Sunset", comment: "Now card tile title, as on the canvas"),
+                      icon: "sun.max.fill", tint: Palette.tierMedium)
             ForEach(lines, id: \.text) { line in
-                HStack(spacing: 7) {
+                HStack(spacing: compact ? 4 : 7) {
                     if let symbol = line.symbol {
                         Image(systemName: symbol)
-                            .font(.system(size: 15))
+                            .font(.system(size: compact ? 12 : 15))
                             .symbolRenderingMode(.multicolor)
                             .foregroundStyle(Color(Palette.tierMedium))
                     }
                     Text(verbatim: line.text)
-                        .font(.inter(17, .extraBold, relativeTo: .headline))
+                        .font(.inter(compact ? 14 : 17, .extraBold, relativeTo: .headline))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
             }
         }
-        .padding(EdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12))
-        .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+        .padding(compact ? EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 8)
+                         : EdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12))
+        .frame(maxWidth: .infinity, minHeight: compact ? 0 : 88, maxHeight: .infinity, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.heroPanel)))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: lines.map(\.spoken).joined(separator: ", ")))
@@ -310,6 +401,27 @@ nonisolated enum NowText {
     static let dimOpacity = 0.72
 
     static let title = String(localized: "LATEST OBSERVATION", comment: "Now card heading, in capitals as on the canvas")
+    static let infoTitle = String(localized: "About this observation", comment: "Title of the Now card info popup")
+
+    /// The info popup: where and when the values were measured, the nearby-station blend when there is one,
+    /// and what the high and low are made of.
+    static func infoLines(_ observation: StationObservation, now: Date, age: ObservationAge, hasTodayForecast: Bool,
+                          timeZone: TimeZone = .current, locale: Locale = .autoupdatingCurrent) -> [String] {
+        var lines = label(observation, age: age) + blendLine(observation, now: now, age: age)
+        // The station's day starts at 06 UTC (`soFarSince`), so say the time, not "midnight".
+        let since = observation.soFarSince.map { clock($0, timeZone: timeZone, locale: locale) }
+        if hasTodayForecast {
+            lines.append(since.map {
+                String(localized: "Today's high and low mix what the station has measured since \($0) with the forecast for the rest of the day.",
+                       comment: "Now card info popup: today's high and low, a beta. Value: start of the station's day")
+            } ?? String(localized: "Today's high and low mix what the station has measured so far with the forecast for the rest of the day.",
+                        comment: "Now card info popup: today's high and low, a beta"))
+        } else if let since, observation.highSoFar != nil || observation.lowSoFar != nil {
+            lines.append(String(localized: "The high and low are what the station has measured since \(since).",
+                                comment: "Now card info popup: observed high and low so far. Value: start of the station's day"))
+        }
+        return lines
+    }
 
     /// "Observed at Kitimat Forest Ave, 40 min ago"; over 3 h old a second line, "Last observation 5 h ago".
     static func label(_ observation: StationObservation, age: ObservationAge) -> [String] {
@@ -449,6 +561,20 @@ nonisolated enum NowText {
         case .humidex: String(localized: "Humidex")
         case .air: String(localized: "Air temperature", comment: "Feels like: no wind chill or humidex, so the air temperature")
         case nil: nil
+        }
+    }
+
+    /// The line under the big number: "Feels like 4°", or with its source when it is not the air temperature,
+    /// "Feels like −6° · wind chill".
+    static func feelsLine(_ feels: FeelsLike?, unit: TemperatureUnit) -> String {
+        let value = feelsValue(feels, unit: unit)
+        switch feels {
+        case .windChill:
+            return String(localized: "Feels like \(value) · wind chill", comment: "Now card, under the temperature. Value: temperature")
+        case .humidex:
+            return String(localized: "Feels like \(value) · humidex", comment: "Now card, under the temperature. Value: temperature")
+        case .air, nil:
+            return String(localized: "Feels like \(value)", comment: "Now card, under the temperature. Value: temperature")
         }
     }
 

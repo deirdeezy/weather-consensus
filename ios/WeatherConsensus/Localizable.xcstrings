@@ -103,6 +103,9 @@
         }
       }
     },
+    "%@. Waiting for newer data; it loads on its own." : {
+      "comment" : "14-day header when the forecast is stale. Value: 'Updated 8 hours ago'"
+    },
     "%@: %lld sources blend into one consensus. %@." : {
       "comment" : "VoiceOver label for the Consensus tab hero diagram: weekday, number of sources, Certainty",
       "localizations" : {
@@ -251,6 +254,9 @@
     "About Weather Consensus" : {
 
     },
+    "About this observation" : {
+      "comment" : "Title of the Now card info popup"
+    },
     "Acknowledgements" : {
 
     },
@@ -365,8 +371,8 @@
     "Collapsed" : {
 
     },
-    "Condition: %@. Beta." : {
-      "comment" : "VoiceOver, opened day: the day's condition, a beta"
+    "Condition: %@" : {
+      "comment" : "VoiceOver, opened day: the day's condition (the Beta button follows)"
     },
     "Consensus" : {
       "comment" : "Track record chart: the row for our blended forecast"
@@ -469,14 +475,23 @@
     "Expanded" : {
 
     },
+    "Explains what Beta means" : {
+
+    },
     "Fahrenheit" : {
 
     },
     "Falling" : {
       "comment" : "Pressure tendency over 3 hours"
     },
-    "Feels like" : {
-
+    "Feels like %@" : {
+      "comment" : "Now card, under the temperature. Value: temperature"
+    },
+    "Feels like %@ · humidex" : {
+      "comment" : "Now card, under the temperature. Value: temperature"
+    },
+    "Feels like %@ · wind chill" : {
+      "comment" : "Now card, under the temperature. Value: temperature"
     },
     "Forecast range" : {
       "comment" : "VoiceOver: track record picker for day 1, 7 or 13"
@@ -525,6 +540,9 @@
 
     },
     "Government of British Columbia" : {
+
+    },
+    "Hides humidity and pressure" : {
 
     },
     "High" : {
@@ -747,8 +765,8 @@
     "Not recorded yet" : {
       "comment" : "Track record: our own consensus is not saved yet, so it has no live score"
     },
-    "Now: %@. Beta." : {
-      "comment" : "VoiceOver, Now card: the current condition, a beta"
+    "Now: %@" : {
+      "comment" : "VoiceOver, Now card: the current condition (the Beta button follows)"
     },
     "Numbers from" : {
       "comment" : "VoiceOver: track record picker, archived forecasts or our own record"
@@ -961,6 +979,9 @@
     "Show less" : {
 
     },
+    "Shows humidity and pressure" : {
+
+    },
     "Shows the Certainty breakdown and sources for this day" : {
 
     },
@@ -982,9 +1003,6 @@
     "Sources that have been closer lately count for more. Weights update as new scores come in, so the consensus leans toward whoever is doing best right now. Shares shown are for the high." : {
       "comment" : "Step 4 text"
     },
-    "Stale: no new forecast data in over %lld hours. Numbers may be out of date." : {
-
-    },
     "Station data through %@." : {
       "comment" : "Track record: the last day the station had reported"
     },
@@ -1004,6 +1022,9 @@
           }
         }
       }
+    },
+    "Sun" : {
+      "comment" : "Now card tile title, narrow tile: sunrise and sunset"
     },
     "Sun and cloud" : {
       "comment" : "Day condition: partly cloudy"
@@ -1086,6 +1107,9 @@
     "The fix takes %@ off" : {
 
     },
+    "The high and low are what the station has measured since %@." : {
+      "comment" : "Now card info popup: observed high and low so far. Value: start of the station's day"
+    },
     "The latest forecast file, and the test results behind it, are saved on the phone too, so they still show when you are offline. Each new file replaces the old one. Deleting the app deletes all of it." : {
 
     },
@@ -1095,6 +1119,9 @@
     "This forecast needs an app update." : {
 
     },
+    "This part of the app is new. Sky conditions like Cloudy and the hour by hour forecast come from the same forecast sources as the rest of the app, but we have not scored them yet, so they have no Certainty %." : {
+      "comment" : "Popup from the Beta pill"
+    },
     "Those logs are GitHub's. This app has no access to them." : {
 
     },
@@ -1103,6 +1130,12 @@
     },
     "Today" : {
 
+    },
+    "Today's high and low mix what the station has measured since %@ with the forecast for the rest of the day." : {
+      "comment" : "Now card info popup: today's high and low, a beta. Value: start of the station's day"
+    },
+    "Today's high and low mix what the station has measured so far with the forecast for the rest of the day." : {
+      "comment" : "Now card info popup: today's high and low, a beta"
     },
     "Today, observed so far and forecast" : {
       "comment" : "Now card: today's high and low, a beta"
@@ -1221,10 +1254,16 @@
     "What %@ looks like" : {
 
     },
+    "What Beta means" : {
+      "comment" : "Title of the popup from the Beta pill"
+    },
     "What GitHub may keep" : {
 
     },
     "What stays on your phone" : {
+
+    },
+    "What the Certainty rings mean" : {
 
     },
     "What the app downloads" : {

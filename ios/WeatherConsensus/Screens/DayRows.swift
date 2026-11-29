@@ -4,8 +4,15 @@ import SwiftUI
 struct ForecastCard: View {
     let forecast: PlaceForecast
     @Binding var expandedDay: Int?
+    /// When set, the header says how old the forecast is ("Updated 1 hour ago"). Moved here from its own card
+    /// (owner, 28 Nov 2026): it is the age of these 14 days. Stale is said calmly, in the same grey.
+    var now: Date? = nil
+    /// When set, an info button by the title explains the Certainty ring on each day, with "How it works"
+    /// opening the Consensus tab (owner, 28 Nov 2026: Certainty belongs with the days it rates).
+    var openConsensus: (() -> Void)? = nil
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var showsCertaintyInfo = false
 
     var body: some View {
         let names = SourceNames(forecast)
@@ -16,13 +23,51 @@ struct ForecastCard: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
         Card(padding: EdgeInsets(top: 16, leading: 12, bottom: 8, trailing: 12)) {
             VStack(alignment: .leading, spacing: 0) {
-                headerLayout {
-                    Text("14-day forecast").font(.inter(18, .extraBold, relativeTo: .headline))
-                        .accessibilityAddTraits(.isHeader)
-                    if !stacked { Spacer(minLength: 8) }
-                    Text("Tap a day for details").font(.inter(12.5, .regular, relativeTo: .caption))
+                VStack(alignment: .leading, spacing: 3) {
+                    headerLayout {
+                        HStack(spacing: 2) {
+                            Text("14-day forecast").font(.inter(18, .extraBold, relativeTo: .headline))
+                                .accessibilityAddTraits(.isHeader)
+                            if let openConsensus {
+                                Button { showsCertaintyInfo = true } label: {
+                                    Image(systemName: "info.circle")
+                                        .font(.system(size: 15, weight: .semibold))
+                                        .foregroundStyle(Color(Palette.textSecondary))
+                                        .frame(width: 40, height: 32)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(Text("What the Certainty rings mean"))
+                                .popover(isPresented: $showsCertaintyInfo) {
+                                    CertaintyExplainer(forecast: forecast, openConsensus: {
+                                        showsCertaintyInfo = false
+                                        openConsensus()
+                                    }, asCard: false)
+                                    .foregroundStyle(.white)
+                                    .padding(16)
+                                    .frame(idealWidth: 340, maxWidth: 360)
+                                    .presentationBackground(Color(Palette.card))
+                                    .presentationCompactAdaptation(.popover)
+                                }
+                            }
+                        }
+                        .frame(height: 24)
+                        if !stacked { Spacer(minLength: 8) }
+                        Text("Tap a day for details").font(.inter(12.5, .regular, relativeTo: .caption))
+                            .foregroundStyle(Color(Palette.textSecondary))
+                            .accessibilityHidden(true)
+                    }
+                    if let now {
+                        Label {
+                            Text(verbatim: Freshness(forecast: forecast, now: now).headerText)
+                        } icon: {
+                            Image(systemName: "clock")
+                        }
+                        .labelStyle(TightLabel())
+                        .font(.inter(12.5, .semibold, relativeTo: .caption))
                         .foregroundStyle(Color(Palette.textSecondary))
-                        .accessibilityHidden(true)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .padding(.horizontal, 4)
                 .padding(.bottom, 12)
@@ -230,15 +275,18 @@ struct DayPanel: View {
     /// The day's condition (beta): icon, word and the Beta pill. No accuracy claim.
     private func conditionLine(_ condition: WeatherCondition) -> some View {
         HStack(spacing: 10) {
-            ConditionIcon(condition: condition, size: 36)
-            Text(verbatim: ConditionText.day(condition))
-                .font(.inter(17, .extraBold, relativeTo: .headline))
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                ConditionIcon(condition: condition, size: 36)
+                Text(verbatim: ConditionText.day(condition))
+                    .font(.inter(17, .extraBold, relativeTo: .headline))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: String(localized: "Condition: \(ConditionText.day(condition))",
+                                                     comment: "VoiceOver, opened day: the day's condition (the Beta button follows)")))
+            // Its own element, so VoiceOver can reach the Beta button.
             BetaPill()
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: String(localized: "Condition: \(ConditionText.day(condition)). Beta.",
-                                                 comment: "VoiceOver, opened day: the day's condition, a beta")))
     }
 
     private var certaintyBox: some View {
@@ -358,5 +406,15 @@ private struct ShareBar: View {
             Capsule().fill(Color(colour)).frame(width: 46 * min(share / 0.35, 1))
         }
         .frame(width: 46, height: 8)
+    }
+}
+
+/// Icon and text 5 pt apart, for small caption lines.
+private struct TightLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            configuration.icon.accessibilityHidden(true)
+            configuration.title
+        }
     }
 }

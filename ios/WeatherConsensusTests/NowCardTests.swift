@@ -279,6 +279,13 @@ struct FeelsLikeTests {
         #expect(NowText.feelsValue(.windChill(-17.86), unit: .fahrenheit) == "0°")   // −0.15 °F, never "−0"
         #expect(NowText.feelsValue(.humidex(33.98), unit: .celsius) == "34°")
     }
+
+    @Test func feelsLineUnderTheBigNumber() {
+        #expect(NowText.feelsLine(.air(3.5), unit: .celsius) == "Feels like 4°")
+        #expect(NowText.feelsLine(.windChill(-6.2), unit: .celsius) == "Feels like −6° · wind chill")
+        #expect(NowText.feelsLine(.humidex(34), unit: .celsius) == "Feels like 34° · humidex")
+        #expect(NowText.feelsLine(nil, unit: .celsius) == "Feels like \(ValueText.missing)")
+    }
 }
 
 /// Review finding 10 (27 Nov 2026): temperature can come from a minute record and pressure from the hourly
