@@ -4,12 +4,20 @@ struct PlaceBrowser: View {
     let model: ForecastScreenModel
     let places: PlaceSelection
     let openWeather: () -> Void
-    @State private var query = ""
+    @State private var query: String
     @FocusState private var editing: Bool
+
+    init(model: ForecastScreenModel, places: PlaceSelection, openWeather: @escaping () -> Void, query: String = "") {
+        self.model = model
+        self.places = places
+        self.openWeather = openWeather
+        _query = State(initialValue: query)
+    }
 
     var body: some View {
         SkyPage(model: model) {
             SectionCard(title: String(localized: "Find a place")) {
+                BetaPill()
                 HStack {
                     Image(systemName: "magnifyingglass")
                     TextField("Town or city", text: $query,
@@ -81,7 +89,10 @@ struct PlainForecastCard: View {
 
     var body: some View {
         SectionCard(title: String(localized: "Model average")) {
-            Paragraph(text: String(localized: "local track record unavailable"))
+            HStack(alignment: .center, spacing: 8) {
+                Paragraph(text: String(localized: "Local track record unavailable."))
+                BetaPill()
+            }
             Paragraph(text: String(localized: "Each forecast uses the plain average of the models available for that value."))
             ForEach(forecast.days) { day in
                 Divider()
@@ -104,7 +115,72 @@ struct PlainForecastCard: View {
         Text("High \(ValueText.shortTemperature(day.high, in: units.temperature)) · Low \(ValueText.shortTemperature(day.low, in: units.temperature))")
     }
 
-    private func rain(_ day: PlaceForecast.Day) -> some View {
-        Text("Precipitation \(ValueText.rowPrecipitation(day.precipMM, in: units.rain))")
+    @ViewBuilder private func rain(_ day: PlaceForecast.Day) -> some View {
+        // "Dry" stands alone; "Precipitation Dry" reads wrong.
+        if day.precipMM == 0 {
+            Text(verbatim: ValueText.rowPrecipitation(0))
+        } else {
+            Text("Precipitation \(ValueText.rowPrecipitation(day.precipMM, in: units.rain))")
+        }
     }
 }
+
+#if DEBUG
+extension ForecastScreenModel {
+    /// A model-only file for previews: `preview-terrace-2026-11-29T1948Z.json` is Terrace as the backend
+    /// published it on 29 Nov 2026 19:48 UTC from a scratch store (real model data, no station check).
+    static func previewPlain() -> ForecastScreenModel {
+        let data = try! Data(contentsOf: Bundle.main.url(forResource: "preview-terrace-2026-11-29T1948Z", withExtension: "json")!)
+        let store = ForecastStore(directory: URL.temporaryDirectory.appending(path: "PreviewForecasts"))
+        return ForecastScreenModel(placeID: "terrace", forecast: try! ForecastDecoder.decode(data),
+                                   loader: ForecastLoader(store: store) { _ in data }, backtest: nil)
+    }
+
+    /// A current-location forecast for previews: a real phone-shaped Open-Meteo reply saved on 29 Nov 2026
+    /// for the rounded cell at Prince Rupert (54.31 N, 130.32 W), shown under the name "Current location".
+    static func previewPoint() -> ForecastScreenModel {
+        let data = try! Data(contentsOf: Bundle.main.url(forResource: "preview-point-prince-rupert-2026-11-29", withExtension: "json")!)
+        let point = ForecastChoice.cell(name: String(localized: "Current location"), latitude: 54.31, longitude: -130.32)!
+        let forecast = try! PointForecast.decode(data, point: point, now: PreviewClock.places)
+        let store = ForecastStore(directory: URL.temporaryDirectory.appending(path: "PreviewForecasts"))
+        return ForecastScreenModel(placeID: "point", forecast: forecast,
+                                   loader: ForecastLoader(store: store) { _ in throw URLError(.notConnectedToInternet) },
+                                   backtest: nil)
+    }
+}
+
+extension PreviewClock {
+    /// 12 minutes after the Terrace preview file was published.
+    static let places = ISO8601DateFormatter().date(from: "2026-11-29T20:00:00Z")!
+}
+
+#Preview("Places: search") {
+    // Sample search result: the name and rounded cell Apple Maps returned for this query in testing.
+    let town = ForecastChoice.cell(name: "Prince Rupert, BC", latitude: 54.3150, longitude: -130.3208)!
+    PlaceBrowser(model: .previewPlain(), places: .preview(towns: [town]), openWeather: {}, query: "Prince")
+        .environment(\.nowOverride, PreviewClock.places)
+}
+
+#Preview("Places: current location") {
+    let here = ForecastChoice.cell(name: String(localized: "Current location"), latitude: 54.31, longitude: -130.32)!
+    PlaceBrowser(model: .previewPoint(), places: .preview(choice: here, following: true,
+                                                         locationNote: String(localized: "Using your approximate area.")),
+                 openWeather: {})
+        .environment(\.nowOverride, PreviewClock.places)
+}
+
+#Preview("Weather: current location") {
+    WeatherScreen(model: .previewPoint())
+        .environment(\.nowOverride, PreviewClock.places)
+}
+
+#Preview("Weather: Terrace, no station check") {
+    WeatherScreen(model: .previewPlain())
+        .environment(\.nowOverride, PreviewClock.places)
+}
+
+#Preview("Consensus: Terrace, no station check") {
+    ConsensusScreen(model: .previewPlain())
+        .environment(\.nowOverride, PreviewClock.places)
+}
+#endif

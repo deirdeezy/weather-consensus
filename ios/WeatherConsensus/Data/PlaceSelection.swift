@@ -198,3 +198,28 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
         locationNote = String(localized: "Location is unavailable. Try again or choose a town.")
     }
 }
+
+#if DEBUG
+extension PlaceSelection {
+    /// A selection for previews only: its own throwaway defaults, the four published places, and any
+    /// search results or notes the preview wants to show. Never touches the network or Core Location.
+    static func preview(choice: ForecastChoice = .kitimat, following: Bool = false, towns: [ForecastChoice] = [],
+                        locationNote: String? = nil) -> PlaceSelection {
+        let suite = "places-preview"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        let selection = PlaceSelection(defaults: defaults)
+        selection.catalogue = [
+            .kitimat,
+            ForecastChoice(name: "Terrace", placeID: "terrace", latitude: 54.52167, longitude: -128.6075),
+            ForecastChoice(name: "Lakelse Lake", placeID: "lakelse-lake", latitude: 54.3958, longitude: -128.5236),
+            ForecastChoice(name: "MK Bay Marina", placeID: "mk-bay-marina", latitude: 53.9806, longitude: -128.652),
+        ]
+        selection.choice = choice
+        selection.following = following
+        selection.towns = towns
+        selection.locationNote = locationNote
+        return selection
+    }
+}
+#endif

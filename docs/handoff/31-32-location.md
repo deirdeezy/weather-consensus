@@ -45,3 +45,12 @@ The five reviewed PNGs are in the local, Git-ignored directory `ios/screenshots/
 | Step 3 total | 9 | 26.035713 estimated, including 20.249999 measured |
 
 The six instrumented responses each reported `X-RateLimit-Cost: 2.892857`. The first two simulator responses were confirmed in the network log, which did not retain their billing headers. Across all three steps the research ledger is approximately 2,144.51 weighted units. This count excludes the comparison production night, GitHub file requests and Apple Maps searches.
+
+## Audit (Claude Code, 29 November 2026)
+
+- Rebased onto main after steps 14 and 30 merged; no conflicts. Today's app fixes ("Rain and snow", plain rain cloud, "station records") are intact.
+- Built Info.plist: When In Use text only, `NSLocationDefaultAccuracyReduced` true, no Always text, no background modes. Location fixes use `requestLocation` (one fix) and are cancelled on entering the background.
+- Open-Meteo terms checked 29 Nov 2026: free use allowed for private or non-profit apps without subscriptions or advertising; troubleshooting logs can hold coordinates and are deleted after 90 days; not linked to user identities. The privacy page matches.
+- Fixes: Beta pill on the Settings toggle, Find a place and the model-average card (the app's rule: a Beta pill on each new part); "Local track record unavailable." in sentence case on screen (the published file keeps its lowercase value); a dry day reads "Dry", not "Precipitation Dry"; `#Preview`s for search, current location, and Terrace with no station check, from real files (`PreviewContent/preview-terrace-2026-11-29T1948Z.json`, published from a scratch store; `preview-point-prince-rupert-2026-11-29.json`, one phone-shaped reply).
+- Xcode previews could not launch on this Mac (preview simulator dyld error); the three cases were checked live in the iOS 27.2 simulator instead: Apple Maps search, model average with no Certainty, the permission prompt, current location, and Follow me picking up a new area after returning from the background.
+- All 248 Swift tests (263 runs) pass.

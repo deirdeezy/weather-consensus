@@ -1655,7 +1655,7 @@
     "light" : {
       "comment" : "Rain ribbon summary: kind"
     },
-    "local track record unavailable" : {
+    "Local track record unavailable." : {
 
     },
     "means about %lld of every 10 days like this land within %@" : {

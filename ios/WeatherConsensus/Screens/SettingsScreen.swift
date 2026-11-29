@@ -70,7 +70,12 @@ struct SettingsScreen: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint(Text("Opens the Places tab"))
-            Toggle("Place search and location", isOn: $expandedPlaces)
+            Toggle(isOn: $expandedPlaces) {
+                HStack(spacing: 8) {
+                    Text("Place search and location")
+                    BetaPill()
+                }
+            }
                 .frame(minHeight: 44)
         }
     }
