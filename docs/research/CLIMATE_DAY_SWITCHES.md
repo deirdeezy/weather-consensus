@@ -1,6 +1,6 @@
 # Climate-day switches: freshest day and hour-ending rain
 
-**Recommendation: turn on `--freshest-day`; leave `--hour-ending-rain` off.** Both switches were merged from `chatgpt/03-batch2` on 29 Nov 2026, off by default. Numbers below come from `climate_day/climate_day_backtest.py` (full output in `climate_day/output.txt`), on the Kitimat pilot backtest (Forest Ave, scored 1 Jan 2026 on, the same inputs as the Tested card).
+**Recommendation: turn on `--freshest-day`; leave `--hour-ending-rain` off.** Owner decision 29 Nov 2026: freshest day on in `backend/ci/nightly.sh`; hour-ending rain off. Both switches were merged from `chatgpt/03-batch2` on 29 Nov 2026, off by default. Numbers below come from `climate_day/climate_day_backtest.py` (full output in `climate_day/output.txt`), on the Kitimat pilot backtest (Forest Ave, scored 1 Jan 2026 on, the same inputs as the Tested card).
 
 ## What each switch does
 
@@ -37,7 +37,7 @@
 - One station, one pilot year, Previous Runs inputs (fixed lead per hour, hour-mixed runs). No intervals were computed for the switch comparison; the freshest-day case rests on 14 of 14 cells moving the same way plus the reason it should.
 - Days 8 to 14 are not affected by the freshest-day switch (Single Runs cover the whole day). Hour-ending rain at days 10 to 14 is in `RAIN_CHANCE.md` (normal still favoured).
 
-## To turn on freshest day (owner decision)
+## Turning on freshest day (done 29 Nov 2026)
 
 1. In `backend/ci/nightly.sh`, add `--freshest-day` to the `score.py` call (the `flags` array; no workflow file change).
 2. The first nightly after the change rescores even if already scored that day (`scores.json` records the mode).

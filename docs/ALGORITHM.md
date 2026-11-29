@@ -145,8 +145,8 @@ Owner decision 28 Nov 2026. Code: `backend/wxc/nowblend.py` (blend and checks), 
 - **Evidence** (hide a station, live configuration, tuned on 2023, tested Jan 2024 to Nov 2026, about 25,000 hours a station): blend 0.65 deg C typical miss, within 2 deg C 96% of hours; Forest Ave alone 0.90 at the other stations; models alone 1.17. Dew point: plain average 0.49 to 0.75 by station, small network. Research figures, not shown in the app.
 - **Live score**: the now log keeps every reading with its first guess, age and error share; the nightly hides each used station in turn and estimates it from the others exactly as the run did (`now_scores.json` `hide_a_station`, last 30 days), next to "Forest Ave only" on the same readings. Not shown in the app until the owner decides.
 
-## Experimental switches (off by default, merged 29 Nov 2026)
-None changes anything published until turned on. Evidence in `docs/research/`.
+## Experimental switches (merged 29 Nov 2026)
+Off by default in code. Turned on: `--freshest-day` in the nightly job (owner decision 29 Nov 2026). Evidence in `docs/research/`.
 - `score.py --freshest-day`: request Previous Runs through the issue date so yesterday's climate day is complete (today it has 18 of 24 hours and drops out of training). Pilot backtest: lower miss in all 14 high and low lead cells, day 1 high 1.015 to 1.004 deg C; the backtest and Tested card have always scored this way (`CLIMATE_DAY_SWITCHES.md`).
 - `score.py --hour-ending-rain`: count the 06 UTC precipitation hour in the day that closes then. Pilot backtest: rain amount miss 3.739 to 3.771 mm averaged over days 1 to 7, Brier 0.1391 to 0.1395; temperature unchanged. Not recommended.
 - Place key `experimental_long_rain_chance` (`normal` or `learned`): chance of precipitation from day 10. 146 dates: Brier 0.249 shipped, 0.232 normal only, 0.234 learned; interval for normal minus shipped -0.034 to -0.0005 (`RAIN_CHANCE.md`). Shadow trial suggested.

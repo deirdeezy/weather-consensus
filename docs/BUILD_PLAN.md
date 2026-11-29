@@ -243,7 +243,7 @@ Then:
   - Production code, all new behaviour off by default: `refresh.py --trim-shadow` (06), `publish.py --hourly-wind-fit` (02), per-place `experimental_long_rain_chance` (04), `score.py --freshest-day` and `--hour-ending-rain` (03; ChatGPT's single `--climate-day-fix` split in two). Offline `backend/scripts/retain.py` (06).
   - Proof: on frozen inputs (`data` at 9fc1e77, saved Previous Runs, pilot cache, fixed clock, no network), all 2,509 outputs (place file, backtest card, `scores.json`, live score CSVs, consensus log, issue ledger, now log, hourly scores, backtest and horizon output) byte-identical to main after every merge. Backend 339 pytest pass, 2 skip (satellite tests need h5py; 11 of 11 pass with it).
   - Reproduced: every report's headline numbers. New Open-Meteo use 194 weighted calls (29 Seattle pair 86, 05 model replay 108), header-confirmed.
-  - Climate-day switches on the pilot backtest (`docs/research/CLIMATE_DAY_SWITCHES.md`): freshest day lowers the miss in 14 of 14 lead and variable cells (day 1 high 1.015 to 1.004; the Tested card has always assumed it); hour-ending rain makes rain slightly worse. Recommendation: turn on freshest day, leave hour-ending rain off (owner decision).
+  - Climate-day switches on the pilot backtest (`docs/research/CLIMATE_DAY_SWITCHES.md`): freshest day lowers the miss in 14 of 14 lead and variable cells (day 1 high 1.015 to 1.004; the Tested card has always assumed it); hour-ending rain makes rain slightly worse. Owner decision (29 Nov 2026): freshest day on in the nightly job (`backend/ci/nightly.sh`), hour-ending rain off; no shadow build for the day 13 and 14 rain chance (scored later from saved publishes); `chatgpt/*` branches deleted once merged.
 - Warnings: ECCC alerts (Canada), NWS (US). Radar source.
 - Push alerts (CloudKit, TestFlight early), morning summary. TestFlight beta.
 
@@ -252,9 +252,6 @@ Then:
 - Open-Meteo concurrent-request limit (measured 27 Nov 2026, not in its docs): HTTP 429 "Too many concurrent requests" with about 10 calls in flight from one address. Paced since 27 Nov 2026; still possible when other users of a shared runner address are busy. Watch the refusal log for it.
 
 ## Open questions for the owner
-- Turn on `score.py --freshest-day` in `backend/ci/nightly.sh`? (Recommended; `docs/research/CLIMATE_DAY_SWITCHES.md`.)
-- Start a shadow comparison of the normal-only rain chance for days 13 and 14? (`docs/research/RAIN_CHANCE.md`; no new logging needed.)
-- Delete the `chatgpt/*` branches now that they are merged?
 - Version 1 of the JSON starts at tomorrow (day 1 = lead 1, the first day the backtest scores). Should the app also show today? That needs its own test first.
 - MK Bay Marina coordinates; Lakelse Lake truth station.
 - Terrace forecast at the airport (station) or in town.

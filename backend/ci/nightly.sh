@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Nightly job body (.github/workflows/nightly.yml). Run from the repo root with
 # the data branch checked out at data/store.
-# 1. score.py: station truth, habit fixes, weights (scores.json, live_scores.csv).
+# 1. score.py --freshest-day: station truth, habit fixes, weights (scores.json, live_scores.csv).
 #    With IF_NEEDED=1 (the scheduled runs) a place already scored today with
 #    yesterday's station data is skipped, so the later run only redoes the work
 #    if ECCC had not posted by the first.
@@ -23,7 +23,9 @@ summary="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 py() { uv run --no-sync python "$@"; }
 source backend/ci/runner_info.sh
 
-flags=()
+# --freshest-day (owner decision 29 Nov 2026): train on yesterday's complete
+# climate day (docs/research/CLIMATE_DAY_SWITCHES.md). --hour-ending-rain stays off.
+flags=(--freshest-day)
 [ "${IF_NEEDED:-0}" = "1" ] && flags+=(--if-needed)
 py backend/scripts/score.py ${flags[@]+"${flags[@]}"}
 scored=$?
