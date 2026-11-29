@@ -1,30 +1,41 @@
 # Satellite cloud verification
 
-Keep GOES-18 cloud cover provisional. The frozen data revision `9621709` contains 1,080 eligible Kitimat cloud forecast rows across 23 distinct valid hours. Terrace has zero forecast rows. The initial offline run had zero paired satellite and airport hours, so it supplies no independent seasonal accuracy estimate.
+Keep GOES-18 cloud cover provisional. Good-quality, in-range pixels omit many overcast scenes and some clear scenes. The preliminary archive evaluation uses a prespecified seasonal sample plus a separate replay on the frozen forecast log. The airport comparison uses private observations and reports only aggregates.
 
 ## Data and method
 
-The seasonal plan covers 632 UTC scan hours from May 2023 through November 2026. It samples every third hour on the 18th of each month, plus the 4th, 11th and 25th in summer. This gives 72 winter, 80 spring, 384 summer and 96 autumn hours. This is a sampling schedule. Achieved coverage and the number of good-quality pixels must be reported separately.
+The seasonal plan requests 632 UTC scan hours from May 2023 through November 2026. It samples every third hour on the 18th of each month, plus the 4th, 11th and 25th in summer. This gives 72 winter, 80 spring, 384 summer and 96 autumn hours. Hours on the same day may share a weather system. Summer is oversampled and season results are reported separately.
 
 For both configured place coordinates, the extractor reads NOAA's full-disk ABI-L2-CCLF scan, converts latitude and longitude to the file's fixed grid, and unpacks the nearest pixel's TCF. Only a valid fraction with DQF 0 enters scoring. A scan has a nominal UTC hour. The file key preserves the scan start, end and processing times. The pixel footprint is about 10 km [6.2 mi] at nadir and larger off-nadir. Cloud at one pixel and total sky seen from the ground have different spatial support. [NOAA product description](https://www.ncei.noaa.gov/metadata/geoportal/rest/metadata/item/gov.noaa.ncdc%3AC01573/html), [NOAA navigation](https://www.star.nesdis.noaa.gov/atmospheric-composition-training/satellite_data_goes_imager_projection.php), [NOAA data access and terms](https://registry.opendata.aws/noaa-goes/).
 
 Cloud scores use mean absolute error in percentage points, clear/partly/cloudy agreement, class counts and matched sample size. Airport agreement uses its colocated Terrace pixel only. The cross-site sky comparison measures spatial differences. Kitimat's beta condition additionally requires the station's hourly precipitation and a wet-bulb phase estimate in wet hours. Only a recorded derived condition is scored. Early shadow medians and published beta forecasts have distinct series labels. Results remain separate by lead and meteorological season.
 
+## Airport reference and packing sensitivity
+
+Routine CYXT METAR reports come from the Iowa Environmental Mesonet archive. The comparison uses only reports exactly on the nominal UTC hour. It excludes missing or obscured sky. The highest reported cumulative layer group gives the total-sky category. The estimated amounts are CLR or SKC 0%, FEW 18.75%, SCT 43.75%, BKN 75% and OVC 100%. BKN spans 5 to 7 oktas, which crosses the app’s 70% boundary. The scorer also provides an agreement table excluding BKN as the highest group. Automated CLR may miss cloud above the sensor range. These are visual sky categories, not precise area fractions. The source rows stay private. [IEM archive](https://mesonet.agron.iastate.edu/request/download.phtml?network=CA_BC_ASOS), [ECCC MANOBS sky reporting standard](https://www.canada.ca/en/environment-climate-change/services/weather-manuals-documentation/manobs-surface-observations.html).
+
+The November 28, 2026 12 UTC full-disk file has a packed upper limit of 65530, with 65535 reserved for fill. Code 65531 decodes to 1.00000309. Among 691,797 DQF-0 pixels, 542,670 carry that one out-of-range code. All 73,399 zero-cloud pixels have DQF 2 in this file. This is one full disk. Its counts do not establish how any flag behaves throughout the archive. The primary comparison honors the declared valid range and DQF. The separate sensitivity calculation treats only DQF 0, raw 65531, valid maximum 65530, non-fill and a decoded value between 1.0 and 1.00001 as 100%. The sensitivity requires review before any operational use. [NOAA product user guide](https://www.ospo.noaa.gov/resources/documents/PUG/GS%20Series%20416-R-PUG-L2%20Plus-0349%20Vol%205%20v3.0%20final.pdf).
+
 ## Reproduce
 
-Extract the frozen store into an ignored local directory from a checkout with the data reference. The sampler requires h5py in addition to the project dependencies. NOAA downloads are sequential and anonymous. An interrupted fetch retains completed point files and retries unfilled hours on rerun.
+Extract the frozen store from a checkout with the data and topic refs. To repeat the seasonal and operational sampling from NOAA, include the saved issue log and freeze its valid-hour cutoff. These commands make zero Open-Meteo requests. The sampler requires h5py. Up to four anonymous NOAA downloads run concurrently. It preserves completed point records on restart.
 
 ```sh
 mkdir -p data/cache/cloud-inputs
 git archive 9621709 kitimat | tar -x -C data/cache/cloud-inputs
-uv run --with h5py python backend/research/goes_cloud.py plan --end 2026-11-28
-uv run --with h5py python backend/research/goes_cloud.py fetch --end 2026-11-28
-uv run --with h5py python backend/research/goes_cloud.py fetch --start 2026-11-28 --end 2026-11-29 --every-day
-uv run python backend/research/score_goes_cloud.py --cache data/cache/goes --store data/cache/cloud-inputs
+store=data/cache/cloud-inputs
+log="$store/kitimat/now_log.jsonl"
+base=backend/research
+uv run --with h5py python "$base/goes_cloud.py" plan --end 2026-11-28 --log "$log" --last-valid 2026-11-29T01:00:00Z
+uv run --with h5py python "$base/goes_cloud.py" fetch --workers 4 --end 2026-11-28 --log "$log" --last-valid 2026-11-29T01:00:00Z
+uv run --with h5py python "$base/goes_cloud.py" audit --end 2026-11-28 --audit-hour 2026-11-28T12:00:00Z
+uv run python "$base/airport_cloud.py" --start 2023-05-17 --stop 2026-11-29
+uv run python "$base/score_goes_cloud.py" --cache data/cache/goes --store "$store" --iem data/cache/private-airport --planned-only
+uv run python "$base/score_goes_cloud.py" --cache data/cache/goes --store "$store" --iem data/cache/private-airport --planned-only --rounded-full
+uv run python "$base/score_goes_cloud.py" --cache data/cache/goes --store "$store"
+uv run python "$base/score_goes_cloud.py" --cache data/cache/goes --store "$store" --rounded-full
 uv run --with h5py pytest -q tests/test_goes_cloud.py
 ```
-
-For the private airport comparison, add `--airport` with a CSV path. The columns are `valid_utc` (UTC reporting hour) and `cloud_pct` (total sky amount as a percentage). Keep airport source observations and normalized records out of Git. Document the sky-amount conversion and missing/obscured-sky policy for each comparison. The scorer emits aggregates only. With the frozen archive, older Single Runs files contain temperature and precipitation only. Historical model cloud scores need matching archived fixed-run cloud fields.
 
 ## Default-output proof
 
