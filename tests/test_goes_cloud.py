@@ -144,3 +144,15 @@ def test_sky_categories_preserve_obscuration_and_broken_ambiguity():
     assert sky_amount(["VV ", "M"]) is None
     assert sky_amount(["FEW", "BKN"]) == (75., False)
     assert sky_amount(["FEW", "BKN", "OVC"]) == (100., True)
+
+
+def test_missing_raw_metadata_never_enters_sensitivity(tmp_path):
+    hour = dt.datetime(2024, 7, 18, 12, tzinfo=dt.UTC)
+    pixel = {"x": 1, "y": 2, "dqf": 0, "cloud_pct": None}
+    row = {"hour": hour.isoformat(), "key": "public-scan-key", "pixels": {"kitimat": pixel, "terrace": pixel}}
+    goes.save_scan(tmp_path / "2024-07/18-12.json", row)
+    bundle = tmp_path / "points.gz"
+    goes.pack(tmp_path, [hour], bundle)
+    points, counts = score.read_points(bundle, rounded_full=True)
+    assert points[hour]["kitimat"] is None
+    assert counts["JJA/kitimat/missing_value"] == 1
