@@ -26,4 +26,6 @@ The branches are stacked in table order. Each branch contains its numbered repor
 
 ## No-station research
 
-The previous batch was merged and closed. The current study on `chatgpt/37-40-no-station` compares local calibration, gridded analyses, neighbour pooling and hourly air-station temperatures. Input collection and held-out scoring are in progress.
+Completed on `chatgpt/37-40-no-station` at `22b0a04`. Across 20 stations in the summer holdout, local calibration reduced mean absolute error by 0.16 °C [0.29 °F] for highs, 0.61 °C [1.09 °F] for lows and 0.05 mm for precipitation. The offline replay reproduced the result tables. [Report, intervals and reproducible inputs](https://github.com/deirdeezy/weather-consensus/blob/22b0a04b589a03016e1d25617b57221b065f7299/docs/handoff/37-40-no-station.md)
+
+The owner decision is whether to trial a half-strength temperature correction from terrain-matched stations, CaPA/RDPA precipitation weights in Canada and URMA for US lows. Keep daily Certainty hidden at Terrace and MK Bay Marina until independent daily extrema verify it. Repeat the temperature comparison in winter before rollout.
