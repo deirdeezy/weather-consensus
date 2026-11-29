@@ -239,3 +239,13 @@
 {"time": "2026-11-28T23:11:13Z", "place": "kitimat", "source": "ecmwf_ifs025_ensemble", "kind": "limit", "detail": "try 3/8: Minutely API request limit exceeded. Please try again in one minute.", "runner": "AWS us-west-2 (runner setup record)"}
 {"time": "2026-11-28T23:11:22Z", "place": "kitimat", "source": "ecmwf_ifs025_ensemble", "kind": "limit", "detail": "try 4/8: Minutely API request limit exceeded. Please try again in one minute.", "runner": "AWS us-west-2 (runner setup record)"}
 {"time": "2026-11-29T09:57:59Z", "place": "kitimat", "source": "meteofrance_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure southcentralus (runner setup record)"}
+{"time": "2026-11-29T11:56:54Z", "place": "kitimat", "source": "eccc_swob", "kind": "network", "detail": "try 1/4: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-11-29T11:57:59Z", "place": "kitimat", "source": "eccc_swob", "kind": "network", "detail": "try 2/4: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-11-29T11:59:09Z", "place": "kitimat", "source": "eccc_swob", "kind": "network", "detail": "try 3/4: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-11-29T12:00:24Z", "place": "kitimat", "source": "eccc_swob", "kind": "network", "detail": "try 4/4: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-11-29T12:00:24Z", "place": "kitimat", "source": "eccc_swob", "kind": "gave_up", "detail": "no answer after 4 tries: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-11-29T12:01:25Z", "place": "kitimat", "source": "eccc_swob_archive", "kind": "network", "detail": "try 1/4: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-11-29T12:02:30Z", "place": "kitimat", "source": "eccc_swob_archive", "kind": "network", "detail": "try 2/4: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-11-29T12:03:40Z", "place": "kitimat", "source": "eccc_swob_archive", "kind": "network", "detail": "try 3/4: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-11-29T12:04:55Z", "place": "kitimat", "source": "eccc_swob_archive", "kind": "network", "detail": "try 4/4: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-11-29T12:04:55Z", "place": "kitimat", "source": "eccc_swob_archive", "kind": "gave_up", "detail": "no answer after 4 tries: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
