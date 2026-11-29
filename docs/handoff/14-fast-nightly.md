@@ -56,4 +56,14 @@ The 29 November production job recorded 9 Previous Runs charges of 20.0 and 9 Si
 
 The isolated warm audit uses the 29 November issue and the preceding store snapshot. The verified annual archive ends on 31 October. Nine bounded requests supply 1 through 22 November for the initial copy. The scoring path may then request nine seven-day tails and nine missing 28 November Single Runs. The offline preflight reserved at most 46.8 units, including preparation. The transport rejects any URL outside that list, redirects, duplicates, retries and a full fallback. The first unknown cost or failed request stops further dispatch. See `docs/research/fast_nightly/measure.py` for the exact request shapes. No production activation is required for the measurement.
 
+### Results for 29 November 2026
+
+| Phase | Successful responses | Each `X-RateLimit-Cost` | Subtotal |
+| --- | ---: | ---: | ---: |
+| Prepare isolated archive | 9 | 2.1999998 | 19.7999982 |
+| Warm Previous Runs | 9 | 1.4 | 12.6 |
+| Missing Single Runs | 9 | 1.0 | 9.0 |
+
+The scoring night used **21.6 units**. Including archive preparation, all 27 attempts cost **41.3999982 units**. All returned HTTP 200. All nine histories passed validation, scoring reported no stale downloads, and the hourly scorer completed. The measured warm night cost 167.4 fewer units than the production full night (88.6% less). This compares two actual request windows for one place on one issue date. The four-file and late-correction replays provide the controlled, identical-input comparison. Header rows apply to each of the nine configured deterministic models.
+
 Weather data by Open-Meteo.com (CC BY 4.0). Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada. [Forecast licence](https://open-meteo.com/en/licence) · [Station licence](https://eccc-msc.github.io/open-data/licence/readme_en/)
