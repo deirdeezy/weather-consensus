@@ -36,7 +36,16 @@ uv run python backend/scripts/research/transfer.py summary --by elevation --pair
 uv run python backend/scripts/research/transfer.py hashes
 ```
 
-The plan reserves 43 weighted units per station, 344 in total. Inputs cover April through October 2026 plus the next day's hourly padding. Scoring begins 1 July. The software caches exact provider responses under ignored data/cache. Avoid simultaneous downloads by multiple operators. At this checkpoint the measured transfer scores are pending. No distance threshold, donor correction, station calibration, app behavior or forecast output has been enabled.
+The plan reserves 43 weighted units per station, 344 in total. Inputs cover April through October 2026 plus the next day's hourly padding. Scoring begins 1 July. The software caches exact provider responses under ignored data/cache. Avoid simultaneous downloads by multiple operators. The first matched replay covers Kitimat and Banff. This comparison uses 123 target dates per lead, 861 paired lead-days per variable and direction. The seven leads repeat the same weather dates. Values are mean absolute error in °C (multiply by 1.8 for a °F difference).
+
+| Donor to target | Variable | Transferred bias + weights | Local bias + weights | Raw equal blend |
+| --- | --- | ---: | ---: | ---: |
+| Kitimat to Banff | High | 1.93 | 1.89 | 2.00 |
+| Kitimat to Banff | Low | 2.44 | 2.17 | 2.75 |
+| Banff to Kitimat | High | 1.60 | 1.46 | 1.51 |
+| Banff to Kitimat | Low | 1.62 | 1.06 | 1.20 |
+
+Kitimat corrections improved on the raw blend at Banff across the pooled leads. Sending Banff corrections back to Kitimat worsened both variables, including lows at every lead. The same distance and elevation difference therefore produced opposite results depending on the direction. Replicate with `score --station 1064324 --station 3050519` followed by `summary --by pair --pool-leads --pairs <paired CSV>`. The remaining station pairs are being evaluated. No transfer cutoff or live correction has been enabled.
 
 ## Rollout decision
 
