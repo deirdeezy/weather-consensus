@@ -61,7 +61,8 @@ nonisolated struct ForecastStore: Sendable {
     /// The saved forecast for a place, if a readable schema v1 file is there.
     func savedForecast(placeID: String) -> PlaceForecast? {
         guard let data = savedData(placeID: placeID) else { return nil }
-        return try? ForecastDecoder.decode(data)
+        guard let forecast = try? ForecastDecoder.decode(data), forecast.place.id == placeID else { return nil }
+        return forecast
     }
 
     /// Every file in the store folder (used by tests and by the clean-up).

@@ -137,13 +137,29 @@ struct StorageTests {
 
     @Test func oneFilePerPlace() async throws {
         let store = makeTemporaryStore()
-        let loader = ForecastLoader(store: store) { _ in try Fixture.data() }
+        let loader = ForecastLoader(store: store) { url in
+            var file = try #require(JSONSerialization.jsonObject(with: Fixture.data()) as? [String: Any])
+            var place = try #require(file["place"] as? [String: Any])
+            place["id"] = url.deletingPathExtension().lastPathComponent
+            file["place"] = place
+            return try JSONSerialization.data(withJSONObject: file)
+        }
         for _ in 1...5 {
             _ = await loader.load(placeID: "kitimat")
             _ = await loader.load(placeID: "terrace")
         }
         let names = Set(store.storedFiles().map(\.lastPathComponent))
         #expect(names == ["kitimat.json", "terrace.json"])
+    }
+
+    @Test func mismatchedPlaceIsRejectedOnDownloadAndFromCache() async throws {
+        let store = makeTemporaryStore()
+        try store.save(Fixture.data(), placeID: "terrace")
+        let loader = ForecastLoader(store: store) { _ in try Fixture.data() }
+        let result = await loader.load(placeID: "terrace")
+        #expect(result.forecast == nil)
+        #expect(result.problem != nil)
+        #expect(loader.savedForecast(placeID: "terrace") == nil)
     }
 
     @Test func savedFileKeepsTheRawBytes() async throws {

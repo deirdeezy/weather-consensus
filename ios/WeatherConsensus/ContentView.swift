@@ -9,6 +9,9 @@ struct ContentView: View {
     }
 
     @State private var model: ForecastScreenModel
+    @State private var places = PlaceSelection()
+    @State private var needsForegroundFix = true
+    @AppStorage("expandedPlaces") private var expandedPlaces = false
     @State private var settings: AppSettings
     // Kept per scene, so the open tab survives folding and unfolding iPhone Duo and app relaunches.
     @SceneStorage("selectedTab") private var selection: TabID = .weather
@@ -45,7 +48,13 @@ struct ContentView: View {
                 Label { Text("Consensus") } icon: { Image(uiImage: ConsensusGlyph.image) }
             }
             Tab(value: TabID.places) {
-                PlacesScreen(model: model, openWeather: { selection = .weather })
+                if expandedPlaces {
+                    PlaceBrowser(model: model, places: places, openWeather: {
+                        if selection == .places { selection = .weather }
+                    })
+                } else {
+                    PlacesScreen(model: model, openWeather: { selection = .weather })
+                }
             } label: {
                 Label("Places", systemImage: "mappin.and.ellipse")
             }
@@ -61,7 +70,21 @@ struct ContentView: View {
         .environment(\.livingSky, settings.livingSky)
         // On launch and whenever the app comes back to the foreground, on whichever tab is open.
         .onChange(of: scenePhase, initial: true) { _, phase in
-            if phase == .active { Task { await model.refreshIfDue() } }
+            if phase == .active {
+                if expandedPlaces && needsForegroundFix { places.enteredForeground() }
+                needsForegroundFix = false
+                Task { await model.refreshIfDue() }
+            } else if phase == .background {
+                needsForegroundFix = true
+                places.cancelFix()
+            }
+        }
+        .onChange(of: expandedPlaces) { _, enabled in
+            if !enabled { places.disable() }
+            applyChoice(enabled ? places.choice : .kitimat)
+        }
+        .onChange(of: places.choice, initial: true) { _, choice in
+            if expandedPlaces { applyChoice(choice) }
         }
         #if DEBUG
         .onAppear {
@@ -72,6 +95,18 @@ struct ContentView: View {
             }
         }
         #endif
+    }
+
+    private func applyChoice(_ choice: ForecastChoice) {
+        if let id = choice.placeID {
+            guard model.placeID != id else { return }
+            model = ForecastScreenModel(placeID: id, loader: .live(), backtests: .live())
+        } else {
+            model = ForecastScreenModel(placeID: "point", loader: .live(), point: choice)
+        }
+        model.showSavedCopy()
+        let selected = model
+        Task { await selected.refreshIfDue() }
     }
 
     static func makeModel() -> ForecastScreenModel {

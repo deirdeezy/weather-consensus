@@ -50,7 +50,9 @@ struct ConsensusScreen: View {
                     PlaceTitlePill(name: model.forecast?.place.name, style: style)
                     Spacer(minLength: 0)
                 }
-                if let forecast = model.forecast {
+                if let forecast = model.forecast, forecast.place.consensusOnly {
+                    PlainForecastCard(forecast: forecast)
+                } else if let forecast = model.forecast {
                     let facts = ConsensusFacts(forecast)
                     HeroCard(facts: facts)
                     GatherStep(facts: facts)
@@ -60,7 +62,7 @@ struct ConsensusScreen: View {
             }
             .frame(maxWidth: .infinity)
 
-            if let forecast = model.forecast {
+            if let forecast = model.forecast, !forecast.place.consensusOnly {
                 let facts = ConsensusFacts(forecast)
                 VStack(spacing: 14) {
                     WeightStep(facts: facts)
@@ -71,6 +73,8 @@ struct ConsensusScreen: View {
                     CreditsCard(credits: forecast.credits)
                 }
                 .frame(maxWidth: .infinity)
+            } else if let forecast = model.forecast {
+                CreditsCard(credits: forecast.credits)
             }
         }
     }
