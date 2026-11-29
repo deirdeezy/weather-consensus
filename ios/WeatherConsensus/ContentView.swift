@@ -24,6 +24,12 @@ struct ContentView: View {
         _settings = State(initialValue: settings)
     }
 
+    /// Settings, opened at About (the forecast screens' "Sources and licences").
+    private func openSources() {
+        settingsPath = [.about]
+        showSettings = true
+    }
+
     var body: some View {
         TabView(selection: $selection) {
             Tab(value: TabID.weather) {
@@ -32,7 +38,8 @@ struct ContentView: View {
                                   settingsPath = []
                                   showSettings = true
                               },
-                              openConsensus: { selection = .consensus })
+                              openConsensus: { selection = .consensus },
+                              openSources: openSources)
             } label: {
                 Label("Weather", systemImage: "cloud.sun")
             }
@@ -43,7 +50,7 @@ struct ContentView: View {
                 Label("Radar", systemImage: "map")
             }
             Tab(value: TabID.consensus) {
-                ConsensusScreen(model: model)
+                ConsensusScreen(model: model, openSources: openSources)
             } label: {
                 Label { Text("Consensus") } icon: { Image(uiImage: ConsensusGlyph.image) }
             }

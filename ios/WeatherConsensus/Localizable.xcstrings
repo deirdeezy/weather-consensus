@@ -512,9 +512,6 @@
     "DWD ICON" : {
       "comment" : "Source name, do not translate"
     },
-    "Data" : {
-
-    },
     "Data and credits" : {
 
     },
@@ -1107,6 +1104,9 @@
     "Open-Meteo, under CC BY 4.0" : {
 
     },
+    "Opens About" : {
+
+    },
     "Opens in your browser" : {
 
     },
@@ -1279,6 +1279,9 @@
     },
     "Sources" : {
 
+    },
+    "Sources and licences" : {
+      "comment" : "Forecast screens: opens About, which lists every data source and licence"
     },
     "Sources for the high: %@" : {
       "comment" : "VoiceOver label for the source bar; the list is source names with their share"
@@ -1531,6 +1534,9 @@
     },
     "Weather Consensus %@" : {
       "comment" : "Settings footer. The value is the version and build, e.g. 1.0 (1)."
+    },
+    "Weather data by Open-Meteo.com" : {
+      "comment" : "Forecast screens: the required Open-Meteo credit, a link"
     },
     "Weather data by Open-Meteo.com, under the Creative Commons Attribution 4.0 International licence (CC BY 4.0). Where local station records support it, each source is corrected and weighted. Other places show the average of the available forecasts." : {
 

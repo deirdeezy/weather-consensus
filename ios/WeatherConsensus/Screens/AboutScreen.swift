@@ -84,7 +84,10 @@ struct AboutScreen: View {
             }
             if let place = forecast?.place, let checked = AboutText.checkedAgainst(place) {
                 RowDivider()
-                creditRow(String(localized: "Checked against")) { Paragraph(text: checked) }
+                creditRow(String(localized: "Checked against")) {
+                    Paragraph(text: checked)
+                    CardLink(title: AboutText.ecccLicenceTitle, url: AboutText.ecccLicenceURL)
+                }
             }
             RowDivider()
             creditRow(String(localized: "Nearby stations")) {

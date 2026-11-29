@@ -6,6 +6,8 @@ import SwiftUI
 /// file (schema v1); what the canvas shows that the file does not have is left out (docs/BUILD_PLAN.md).
 struct ConsensusScreen: View {
     let model: ForecastScreenModel
+    /// Opens Settings at About, where every source and licence is listed.
+    var openSources: () -> Void = {}
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -70,11 +72,11 @@ struct ConsensusScreen: View {
                     if let backtest = model.backtest {
                         TestedCard(backtest: backtest, placeName: forecast.place.name, names: facts.names)
                     }
-                    CreditsCard(credits: forecast.credits)
+                    SourceLine(openSources: openSources)
                 }
                 .frame(maxWidth: .infinity)
             } else if let forecast = model.forecast {
-                CreditsCard(credits: forecast.credits)
+                SourceLine(openSources: openSources)
             }
         }
     }

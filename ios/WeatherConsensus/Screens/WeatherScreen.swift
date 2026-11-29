@@ -13,6 +13,8 @@ struct WeatherScreen: View {
     let model: ForecastScreenModel
     var openSettings: () -> Void = {}
     var openConsensus: () -> Void = {}
+    /// Opens Settings at About, where every source and licence is listed.
+    var openSources: () -> Void = {}
 
     @State private var expandedDay: Int?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -86,7 +88,7 @@ struct WeatherScreen: View {
                         HourlyCard(forecast: forecast, now: now)
                         ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus)
                     }
-                    CreditsCard(credits: forecast.credits)
+                    SourceLine(openSources: openSources)
                 }
             }
         }
@@ -351,31 +353,41 @@ struct CertaintyExplainer: View {
 }
 
 /// Data credits from the file. Required by the licences (CLAUDE.md); they move to About later.
-struct CreditsCard: View {
-    let credits: [PlaceForecast.Credit]
+/// The one credit that stays on the forecast screens (owner, 29 Nov 2026): Open-Meteo's licence asks for
+/// "a link next to any location Open-Meteo data are displayed" (https://open-meteo.com/en/licence, read
+/// 29 Nov 2026). Every other source and licence is in About and Acknowledgements, one tap away.
+struct SourceLine: View {
+    let openSources: () -> Void
 
     var body: some View {
-        Card(padding: EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14)) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Data").font(.inter(13, .extraBold, relativeTo: .footnote))
-                    .foregroundStyle(Color(Palette.textSecondary))
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(credits, id: \.text) { credit in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: credit.text)
-                            .font(.inter(12.5, .regular, relativeTo: .caption))
-                            .foregroundStyle(Color(Palette.textBody))
-                            .fixedSize(horizontal: false, vertical: true)
-                        if let url = URL(string: credit.url), url.scheme == "https" {
-                            Link(destination: url) {
-                                Text(verbatim: credit.licence).font(.inter(12.5, .bold, relativeTo: .caption))
-                                    .foregroundStyle(Color(Palette.link))
-                            }
-                        }
-                    }
-                }
+        // The navy pill used for notes on the sky, so both parts read on any sky colour.
+        SkyNote {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) { openMeteo; sources }
+                VStack(spacing: 2) { openMeteo; sources }
             }
+            .font(.inter(12.5, .semibold, relativeTo: .caption))
         }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 4)
+    }
+
+    private var openMeteo: some View {
+        Link(destination: AboutText.openMeteoURL) {
+            Text("Weather data by Open-Meteo.com", comment: "Forecast screens: the required Open-Meteo credit, a link")
+                .foregroundStyle(Color(Palette.link))
+        }
+    }
+
+    private var sources: some View {
+        Button(action: openSources) {
+            Text("Sources and licences", comment: "Forecast screens: opens About, which lists every data source and licence")
+                .foregroundStyle(Color(Palette.textSecondary))
+                .underline()
+        }
+        .buttonStyle(.plain)
+        .frame(minHeight: 44)
+        .accessibilityHint(Text("Opens About"))
     }
 }
 
