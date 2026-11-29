@@ -144,6 +144,7 @@ def pair_metrics(pairs):
               "class_counts_observed_by_forecast": dict(by_class)}
     result["majority_class_agreement_pct"] = round(100 * max(sum(v.values()) for v in by_class.values()) / len(pairs), 2)
     if misses:
+        result["always_cloudy_agreement_pct"] = round(100 * sum(by_class.get("cloudy", {}).values()) / len(pairs), 2)
         result["mae_percentage_points"] = round(mean(misses), 3)
     return result
 
