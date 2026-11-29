@@ -48,6 +48,7 @@ from . import consensus as cs
 from . import eccc
 from . import horizon as hz
 from . import openmeteo as om
+from . import previous_history
 from .retention import pull_paths, read_pull
 from .daily import CLIMATE_DAY_OFFSET_H, hourly_to_daily, previous_runs_daily
 from .refresh import _write_json, api_id, iso, refusal_logger
@@ -106,7 +107,7 @@ def _why(e: BaseException) -> str:
 
 
 def _fetch_or_stale(name: str, path: Path, fetch, log, stale: list | None = None,
-                    download: str = "") -> dict | None:
+                    download: str = "", *, read_saved=None) -> dict | None:
     """Download and save; on failure, fall back to the last saved copy.
     A failure is appended to stale (scores.json downloads_stale)."""
     try:
@@ -117,9 +118,11 @@ def _fetch_or_stale(name: str, path: Path, fetch, log, stale: list | None = None
         if stale is not None:
             stale.append(rec)
         if path.exists():
-            rec["used"] = f"saved copy from {iso(int(path.stat().st_mtime))}"
-            log(name, "used_stale", f"using {rec['used']}")
-            return json.loads(path.read_text())
+            saved = read_saved() if read_saved is not None else json.loads(path.read_text())
+            if read_saved is None or saved is not None:
+                rec["used"] = f"saved copy from {iso(int(path.stat().st_mtime))}"
+                log(name, "used_stale", f"using {rec['used']}")
+                return saved
         return None
     _write_json(path, payload)
     return payload
@@ -140,11 +143,23 @@ def fetch_history(place: dict, cfg: dict, store: Path, issue: dt.date,
                           lambda: fetch_obs(cid, start, issue.isoformat()), log, stale, "station")
     prev = {}
     for m in cfg["deterministic_pool"]:
-        url = om.previous_runs_url(place["lat"], place["lon"], place["elevation_m"], api_id(cfg, m),
-                                   start, end, leads=LEADS)
-        p = _fetch_or_stale(m, hist / f"prev_{m}.json",
-                            lambda: get(url, log=lambda k, d, m=m: log(m, k, d)), log, stale,
-                            "previous_runs")
+        model = api_id(cfg, m)
+        path = hist / f"prev_{m}.json"
+
+        def request(begin, finish):
+            url = om.previous_runs_url(place["lat"], place["lon"], place["elevation_m"], model,
+                                       begin, finish, leads=LEADS)
+            return get(url, log=lambda k, d: log(m, k, d))
+
+        if cfg.get("fast_nightly"):
+            # The signature also binds a stored copy to the query's model, grid and variables.
+            key = om.previous_runs_url(place["lat"], place["lon"], place["elevation_m"], model,
+                                       "START", "END", leads=LEADS)
+            cached = previous_history.read_saved(path, key)
+            p = _fetch_or_stale(m, path, lambda: previous_history.update(cached, key, start, end, request),
+                                log, stale, "previous_runs", read_saved=lambda: cached)
+        else:
+            p = _fetch_or_stale(m, path, lambda: request(start, end), log, stale, "previous_runs")
         if p is not None:
             prev[m] = p
     return obs, prev
