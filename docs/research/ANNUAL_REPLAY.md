@@ -1,5 +1,7 @@
 # Reproducing the annual Kitimat Tested card
 
+> **Review (29 Nov 2026, merge audit).** Written by ChatGPT on `chatgpt/03-batch2` (`68d1dd6`). Checked offline: all nine model fingerprints below match the original pilot cache already in `data/cache/prev`, and the regenerated card's SHA-256 (`78e0cd97...`) matches `data/backtest/kitimat.json`. The recovery itself was unnecessary for this repo (the inputs were never lost here, only absent from ChatGPT's environment) and cost up to 1,447 weighted calls by its own conservative count, 328.5 confirmed.
+
 **The regenerated Tested card is byte-identical to the committed card.** A fresh run of the baseline CLI returned the same SHA-256, `78e0cd97790d9780f7485e242a1d912382a9d2fc7fab9cf779cd27b04f5a2ee6`. Day-one high MAE was 1.004 °C [1.81 °F], low MAE was 1.008 °C [1.81 °F], and rain Brier was 0.092. Day-one high had 285 scored dates. The blend recorded lower temperature MAE than individual sources in all 108 reported comparisons. These are the historical hour-mixed inputs. The fixed-vintage experiment separately found 103 of 104 comparisons favoured the blend.
 
 With the recovered inputs, all **280 baseline backend tests passed**, with zero skips or failures. These include the live-score versus backtest check and the comparison of a regenerated card to the original tracked file. Both previously required a missing pilot cache. The branch helper's two fingerprint and input-integrity tests also passed.

@@ -1,5 +1,12 @@
 # Daily verification and the ECCC climate day
 
+> **Review (29 Nov 2026, merge audit).** Written by ChatGPT on `chatgpt/03-batch2` (`68d1dd6`).
+> - Corrected: the opening line called the card wording an "owner decision". It was ChatGPT's recommendation; the owner kept the Tested card wording exactly as it is.
+> - Checked from the committed tables: 103 of 104 fixed-run source comparisons won (87 intervals above zero) and 108 of 108 hour-mixed (96), day 1 high 1.030 (fixed) and 0.916 (mixed). Not rerun: that needs about 100 or more new weighted calls.
+> - Left out of the headline counts: the plain equal-weight average beat the blend on day 7 highs in both archives (and day 6 highs on fixed runs), within noise. The live backtest shows the same at day 7.
+> - The two switches were split at merge and measured on the pilot backtest: see `CLIMATE_DAY_SWITCHES.md` (freshest day helps slightly everywhere; hour-ending rain does not help).
+> - API use: up to 314.3 weighted calls, made from a browser without billing headers, so not confirmed.
+
 **ChatGPT's recommendation (not an owner decision; the owner kept the Tested card wording as it is, 29 Nov 2026).** Use “closer on average in testing” on the Tested card. A fixed-run replay at Kitimat favoured the blend for 103 of 104 temperature comparisons. GEM's day-seven highs had a slightly smaller average error than the blend. Run the climate-day change in shadow scoring before switching the public daily forecast.
 
 ## What was tested

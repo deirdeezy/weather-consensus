@@ -239,6 +239,11 @@ Then:
   - Checks: backend 193 pytest pass (30 new: 29 in `tests/test_shadow_collection.py` for compaction and exact rebuild, constant fields that change or arrive later, duplicates and changed records, other stations and partner networks, month files, paging, the 3-hour, 48-hour-repair and 29-day request windows, a refused request and the hours it missed, extra-call variables, window and folder, a refused extra call, scoring unchanged, pacing gaps and in-flight limit, the concurrent-request retry; 1 in `tests/test_publish.py`: shadow files leave the place file byte-identical). `local_test.sh` 32 of 32 on the new code (first hourly run 32 s with the 29-day station backfill of 696 records, the next 4 s). `actionlint` not rerun: no workflow changed.
   - First real runs on GitHub (28 Nov 2026, 00:10, 01:10 and 02:10 UTC): all succeeded, 0 refusals. 6 extra-variable calls at 1.1 weighted each (6.6 of the three runs' 19.7); the first run saved the 29-day station backfill (696 records), the next two 1 new hour each. The published `kitimat.json` kept the same fields and passes `docs/place-v1.schema.json`.
   - Per day (measured sizes and costs, times the 40 to 41 deterministic pulls a day counted on the `data` branch for 26 and 27 Nov 2026): 44 to 45 weighted Open-Meteo calls more (about 395 a day in all at the upper bound, under 4% of 10,000); 24 ECCC requests more (72 in all); `data` branch about 75 to 80 KB a day packed (about 2.4 MB a month), about 480 KB a day unpacked. Details: `docs/HOSTING.md`, "Expected growth".
+- ChatGPT branches, audit and merge (29 Nov 2026): to-do items 2 to 6 and 29, done by ChatGPT on `chatgpt/*` branches while Claude was out of usage, reviewed line by line and merged into `main` (branches left in place until the owner says to delete them). Reports and research scripts in `docs/research/` with a review note on each; index in `docs/research/README.md`.
+  - Production code, all new behaviour off by default: `refresh.py --trim-shadow` (06), `publish.py --hourly-wind-fit` (02), per-place `experimental_long_rain_chance` (04), `score.py --freshest-day` and `--hour-ending-rain` (03; ChatGPT's single `--climate-day-fix` split in two). Offline `backend/scripts/retain.py` (06).
+  - Proof: on frozen inputs (`data` at 9fc1e77, saved Previous Runs, pilot cache, fixed clock, no network), all 2,509 outputs (place file, backtest card, `scores.json`, live score CSVs, consensus log, issue ledger, now log, hourly scores, backtest and horizon output) byte-identical to main after every merge. Backend 339 pytest pass, 2 skip (satellite tests need h5py; 11 of 11 pass with it).
+  - Reproduced: every report's headline numbers. New Open-Meteo use 194 weighted calls (29 Seattle pair 86, 05 model replay 108), header-confirmed.
+  - Climate-day switches on the pilot backtest (`docs/research/CLIMATE_DAY_SWITCHES.md`): freshest day lowers the miss in 14 of 14 lead and variable cells (day 1 high 1.015 to 1.004; the Tested card has always assumed it); hour-ending rain makes rain slightly worse. Recommendation: turn on freshest day, leave hour-ending rain off (owner decision).
 - Warnings: ECCC alerts (Canada), NWS (US). Radar source.
 - Push alerts (CloudKit, TestFlight early), morning summary. TestFlight beta.
 
@@ -247,6 +252,9 @@ Then:
 - Open-Meteo concurrent-request limit (measured 27 Nov 2026, not in its docs): HTTP 429 "Too many concurrent requests" with about 10 calls in flight from one address. Paced since 27 Nov 2026; still possible when other users of a shared runner address are busy. Watch the refusal log for it.
 
 ## Open questions for the owner
+- Turn on `score.py --freshest-day` in `backend/ci/nightly.sh`? (Recommended; `docs/research/CLIMATE_DAY_SWITCHES.md`.)
+- Start a shadow comparison of the normal-only rain chance for days 13 and 14? (`docs/research/RAIN_CHANCE.md`; no new logging needed.)
+- Delete the `chatgpt/*` branches now that they are merged?
 - Version 1 of the JSON starts at tomorrow (day 1 = lead 1, the first day the backtest scores). Should the app also show today? That needs its own test first.
 - MK Bay Marina coordinates; Lakelse Lake truth station.
 - Terrace forecast at the airport (station) or in town.

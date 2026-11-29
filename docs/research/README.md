@@ -1,0 +1,22 @@
+# Research
+
+Studies behind the build plan. Each report leads with its answer; scripts and tables sit in the folder named after it. Reports written by ChatGPT (28 Nov 2026) carry a review note at the top saying what was reproduced and what to read with care.
+
+| Report | Question | Scripts and data |
+| --- | --- | --- |
+| `HOURLY_AND_CONDITIONS.md` | Truth sources, model variables and design for hourly values and conditions | |
+| `NOW_STATIONS.md` | Which nearby stations can feed "now", and how to blend them | `now_stations/` |
+| `HOURLY_TESTS.md` | Does the hourly beta beat the raw median? Rain-chance calibration, station wind fit | `hourly_tests/` |
+| `GOES_CLOUD.md` | Is GOES-18 cloud good enough to verify sky conditions? | `goes_cloud/` |
+| `GOES_CLOUD_MODELS.md` | Archived model cloud and derived conditions against GOES and the station | `goes_cloud/` |
+| `RAIN_CHANCE.md` | Better chance of rain for days 10 to 14 | `rain_chance/` |
+| `FIXED_RUNS_AND_CLIMATE_DAY.md` | Fixed 00 UTC runs vs Previous Runs; the climate-day boundary | `batch2/` |
+| `ANNUAL_REPLAY.md` | Reproduce the Tested card from its inputs | `batch2/annual_pilot.py` |
+| `CLIMATE_DAY_SWITCHES.md` | Effect of `--freshest-day` and `--hour-ending-rain` on the backtest | `climate_day/` |
+| `RETENTION.md` | Compact old pulls on the `data` branch? | `retention/`, `backend/scripts/retain.py` |
+| `PLACES_LOCATION.md` | Can one station's calibration serve another place? | `places_location/` |
+| `PLACES_SCALING.md` | Cost of serving many places in Canada and the US | `places_location/place_scaling.py` |
+| `PLACES_SOURCES.md` | Provider terms, prices, iPhone location rules (as read 28 Nov 2026) | |
+| `CHATGPT_HANDOFF.md` | ChatGPT's tracker for the six studies, kept as a record | |
+
+Run any script from the repo root with `uv run python docs/research/<folder>/<script>.py`. Downloads go to the git-ignored `data/cache/`. Airport station reports (NAV CANADA) are internal validation only: never committed.
