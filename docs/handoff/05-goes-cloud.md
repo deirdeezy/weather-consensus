@@ -52,7 +52,7 @@ Data revision `9621709` supplied 1,080 eligible source or blend forecasts across
 | meteofrance_seamless | 9 / 2 | 3.999 | 94 / 17 | 0.425 |
 | ukmo_seamless | 9 / 2 | 3.999 | 94 / 17 | 0.383 |
 
-The published beta condition matched on **8 of 8 forecast pairs across 2 distinct valid hours** under the strict rule, and **76 of 80 forecast pairs across 15 distinct valid hours** in the sensitivity. Wet conditions use the station’s precipitation and estimated phase alongside the satellite quality gate. The short forecast record and uneven sky coverage leave seasonal condition accuracy unverified. See [fixed-vintage seasonal model checks](05-models.md).
+The published beta condition matched on **8 of 8 forecast pairs across 2 distinct valid hours** under the strict rule, and **76 of 80 forecast pairs across 15 distinct valid hours** in the sensitivity. Wet conditions use the station’s precipitation and estimated phase alongside the satellite quality gate. The short forecast record and uneven sky coverage leave seasonal condition accuracy unverified. In a separate three-model replay, the strict summer median sky class was correct on 10 of 21 Kitimat hours and 3 of 11 Terrace hours. Always predicting cloudy scored 13 of 21 and 11 of 11, respectively. [Fixed-vintage seasonal model checks](05-models.md).
 
 Reference fingerprint for the seasonal UTC hours, including normalized sky category and BKN ambiguity flag, is `400bfacfec09796af8c2189c1181740c78d487d6a3b5c08d44dbc8767d5175e5`. The committed point bundle contains NOAA data only.
 
@@ -99,7 +99,7 @@ The backend suite passed all **296 tests** with h5py and the restored nine-model
 
 ## Default-output proof
 
-The unchanged production path was executed against the review base using the same frozen publish inputs and seeded scores/backtest fixture. All four outputs matched byte for byte, including both backtest representations. To repeat the comparison with the committed shared verifier:
+We ran the production path from the review base and this branch with the same frozen publish inputs and seeded scores/backtest fixture. All four outputs matched byte for byte, including both backtest representations. The committed shared verifier reproduces the comparison.
 
 ```sh
 mkdir -p data/cache
@@ -116,4 +116,4 @@ uv run python data/cache/compat.py --store data/cache/cloud-inputs
 
 ## Decisions for the owner
 
-Keep the beta label and retain the existing forecast weights. Seek NOAA clarification on the cloud fraction boundary and clear-sky quality flags before using this product to verify conditions. Reconsider when a reference covers clear and partly cloudy skies often enough to test against the airport benchmark. NOAA extraction, airport comparison and frozen forecast replay used 0 Open-Meteo weighted calls. Weather data by Open-Meteo.com (CC BY 4.0). Satellite source: NOAA GOES-18.
+Keep the beta label and retain the existing forecast weights. Seek NOAA clarification on the cloud fraction boundary and clear-sky quality flags before using this product to verify conditions. Reconsider when a reference covers clear and partly cloudy skies often enough to test against the airport benchmark. NOAA extraction, airport comparison and frozen forecast replay used 0 Open-Meteo weighted calls. The separate model experiment used 108 confirmed weighted units. Counting the interrupted attempts and probes gives a conservative task total of 114. Weather data by Open-Meteo.com (CC BY 4.0). Satellite data are from NOAA GOES-18.
