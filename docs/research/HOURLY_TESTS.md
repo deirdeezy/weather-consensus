@@ -1,5 +1,9 @@
 # 02 Hourly beta verification
 
+> **Review (29 Nov 2026, merge audit).** Written by ChatGPT on `chatgpt/02-hourly-tests` (`264f0c4`). Merged: `publish.py --hourly-wind-fit` is off by default and no workflow passes it; the merge proof (fixed clock, offline inputs, 2,509 output files) is byte-identical to main.
+> - Rerun: `hourly_tests/hourly_backtest.py` on the frozen store with fresh ECCC downloads (same input checksums) reproduces every headline: 9,702 pairs, 0.895 vs 1.082 deg C, the one-day replay (0.699, 0.539, 0.365) and the wind figures. 0 Open-Meteo calls.
+> - Read with care: the 0.895 result is a simulation (one fixed 00 UTC run per noon issue), not real publishes. On the only real day scored (28 Nov, 16 hours, all dry) the published method was worse than the raw median at every lead from 2 to 16 hours. One day proves nothing, but it is the first thing to check as real days pile up. The wind result rests on 4 distinct hours above freezing, and feels like did not improve (0.56 both ways): no evidence yet.
+
 Keep the hourly beta. Across 208 simulated issues, the weighted temperature method averaged 0.895 °C [1.61 °F] of error compared with 1.082 °C [1.95 °F] for the raw median. Actual saved publishes have only one day of verified targets, and the median led on that day. Rain calibration improved five of six lead blocks on the longer holdout. Leave the shelter correction off until it can be tested in freezing weather.
 
 ## What was tested
