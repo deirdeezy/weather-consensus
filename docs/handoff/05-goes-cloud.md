@@ -93,6 +93,10 @@ uv run python "$base/score_goes_cloud.py" --cache "$points" --store "$store" --r
 uv run --with h5py pytest -q tests/test_goes_cloud.py
 ```
 
+## Checks
+
+The backend suite passed all **296 tests** with h5py and the restored nine-model historical pilot cache, including the two cases that skip in a cache-free checkout. The NOAA-only bundle has 640 unique UTC hours and SHA-256 `93eae7ac637673b7fb68ccb9e14e000528b0e88317942773b4890af8d78067d8`. Run `uv run --with h5py pytest -q` with the real pilot fixtures present to repeat the full suite.
+
 ## Default-output proof
 
 The unchanged production path was executed against the review base using the same frozen publish inputs and seeded scores/backtest fixture. All four outputs matched byte for byte, including both backtest representations. To repeat the comparison with the committed shared verifier:
@@ -112,4 +116,4 @@ uv run python data/cache/compat.py --store data/cache/cloud-inputs
 
 ## Decisions for the owner
 
-Keep the beta label. Reconsider after good-quality summer and winter hours cover clear, partly cloudy and overcast skies, with a matched airport benchmark and adequate samples by class. No threshold for promotion has been set. NOAA extraction, airport comparison and frozen forecast replay used 0 Open-Meteo weighted calls. Weather data by Open-Meteo.com (CC BY 4.0). Satellite source: NOAA GOES-18.
+Keep the beta label and retain the existing forecast weights. Seek NOAA clarification on the cloud fraction boundary and clear-sky quality flags before using this product to verify conditions. Reconsider when a reference covers clear and partly cloudy skies often enough to test against the airport benchmark. NOAA extraction, airport comparison and frozen forecast replay used 0 Open-Meteo weighted calls. Weather data by Open-Meteo.com (CC BY 4.0). Satellite source: NOAA GOES-18.
