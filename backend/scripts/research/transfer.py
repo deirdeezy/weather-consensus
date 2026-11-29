@@ -341,10 +341,10 @@ def summarize(rows, by, pool_leads=False):
     return pd.DataFrame(result)
 
 
-def input_hashes(cache):
+def input_hashes(cache, stations=STATIONS):
     """Hash scientific inputs independently of API generation times and formatting."""
     rows = []
-    for station in STATIONS:
+    for station in stations:
         forecast = json.loads((cache / f"models_{station.id}.json").read_text())
         used_fields = {key: forecast[key] for key in
                        ("hourly", "hourly_units", "latitude", "longitude", "elevation", "utc_offset_seconds")}
@@ -366,16 +366,15 @@ def main():
     p.add_argument("--by", choices=["all", "distance", "elevation", "pair"], default="all")
     p.add_argument("--pool-leads", action="store_true", help="Pool paired errors across leads 1 to 7")
     p.add_argument("--station", dest="station_ids", choices=[s.id for s in STATIONS], action="append",
-                   help="Limit forecast downloads or comparisons to these station ids (repeatable)")
+                   help="Limit forecast downloads, comparisons or input hashes to these station ids (repeatable)")
     args = p.parse_args()
     stations = [s for s in STATIONS if not args.station_ids or s.id in args.station_ids]
-    if args.station_ids and args.action not in {"score", "fetch"}:
-        p.error("--station is supported by fetch and score")
+    if args.station_ids and args.action not in {"score", "fetch", "hashes"}:
+        p.error("--station is supported by fetch, score and hashes")
     if args.action == "score" and len(stations) < 2:
         p.error("score needs at least two stations")
     if args.chunk_days is not None and (args.action != "fetch" or args.chunk_days < 1):
         p.error("--chunk-days requires fetch and must be positive")
-
 
     if args.action == "summary":
         if args.pairs is None:
@@ -385,7 +384,7 @@ def main():
         return
 
     if args.action == "hashes":
-        print(input_hashes(args.cache).to_csv(index=False), end="")
+        print(input_hashes(args.cache, stations).to_csv(index=False), end="")
     elif args.action == "plan":
         for name,url,units in requests():
             print(name, units, url)
