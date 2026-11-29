@@ -108,13 +108,14 @@ def fetch_single_runs(place: dict, models: list[str], days: list[dt.date], store
 
 
 def single_runs_daily(store: Path, place_id: str, model: str,
-                      leads=range(1, 15)) -> dict[int, pd.DataFrame]:
+                      leads=range(1, 15), *, hour_ending_rain: bool = False) -> dict[int, pd.DataFrame]:
     """Daily values per lead from every saved run of one model."""
     parts: dict[int, list] = {L: [] for L in leads}
     for f in sorted((store / place_id / "single" / model).glob("*.json")):
         run = dt.date.fromisoformat(f.stem)
         h = json.loads(f.read_text())["hourly"]
-        daily = hourly_to_daily(h["time"], h["temperature_2m"], h.get("precipitation"))
+        daily = hourly_to_daily(h["time"], h["temperature_2m"], h.get("precipitation"),
+                                hour_ending_rain=hour_ending_rain)
         for target, row in daily.iterrows():
             L = (target - run).days
             if L in parts:

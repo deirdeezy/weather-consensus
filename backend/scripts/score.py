@@ -97,12 +97,15 @@ def score_hourly(place: dict, cfg: dict, issue) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--place")
+    ap.add_argument("--climate-day-fix", action="store_true",
+                    help="include the closing UTC morning in training and align hour-ending rain")
     ap.add_argument("--issue", type=dt.date.fromisoformat, help="issue date, default today")
     ap.add_argument("--if-needed", action="store_true",
                     help="skip a place whose scores.json already has yesterday's station data")
     args = ap.parse_args()
 
     cfg = json.loads((ROOT / "config" / "sources.json").read_text())
+    cfg["climate_day_fix"] = args.climate_day_fix
     places = json.loads((ROOT / "config" / "places.json").read_text())["places"]
     places = ([p for p in places if p["id"] == args.place] if args.place
               else [p for p in places if p.get("status") in LIVE])
@@ -114,7 +117,7 @@ def main() -> int:
         print(f"{place['name']}:")
         score_now_log(place)
         issue = args.issue or issue_date_now()
-        if args.if_needed and already_scored(STORE, place["id"], issue):
+        if args.if_needed and already_scored(STORE, place["id"], issue, climate_day_fix=args.climate_day_fix):
             print(f"  already scored for {issue} with station data through the day before"
                   " and every download fresh; skipped")
             score_hourly(place, cfg, issue)

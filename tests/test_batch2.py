@@ -1,0 +1,65 @@
+import datetime as dt
+import json
+import runpy
+from pathlib import Path
+import sys
+from urllib.parse import parse_qs, urlparse
+
+import pandas as pd
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
+from wxc import score as sc
+from wxc.daily import hourly_to_daily
+
+
+def test_rain_at_closing_boundary_and_temperature_at_opening_boundary():
+    times = pd.date_range("2026-03-07 06:00", periods=49, freq="h")
+    # UTC climate dates stay 24 hours long across the Pacific DST transition.
+    temp = [0.0] * 49
+    rain = [0.0] * 49
+    temp[24], rain[24] = 10.0, 2.0
+    day, next_day = dt.date(2026, 3, 7), dt.date(2026, 3, 8)
+    old = hourly_to_daily(times, temp, rain)
+    fixed = hourly_to_daily(times, temp, rain, hour_ending_rain=True)
+    assert list(old.loc[[day, next_day], "pcp"]) == [0, 2]
+    assert list(fixed.loc[[day, next_day], "pcp"]) == [2, 0]
+    assert list(fixed.loc[[day, next_day], "tmax"]) == [0, 10]
+
+
+@pytest.mark.parametrize("corrected, expected", [(False, "2026-11-24"), (True, "2026-11-25")])
+def test_last_training_day_request_and_guard(tmp_path, corrected, expected):
+    place = {"id": "test", "lat": 0, "lon": 0, "elevation_m": 0, "truth": {"climate_id": "station"}}
+    cfg = {"deterministic_pool": ["gfs"], "climate_day_fix": corrected}
+    issue = dt.date(2026, 11, 25)
+    urls = []
+    def download(url, **_):
+        urls.append(url)
+        return {"hourly": {}}
+    sc.fetch_history(place, cfg, tmp_path, issue, get=download, fetch_obs=lambda *_: {})
+    assert parse_qs(urlparse(urls[0]).query)["end_date"] == [expected]
+    (tmp_path / "test/scores.json").write_text(json.dumps({
+        "issue_date": issue.isoformat(), "obs_through": "2026-11-24", "format": sc.SCORES_FORMAT,
+        "method": {"climate_day_fix": True} if corrected else {},
+    }))
+    assert sc.already_scored(tmp_path, "test", issue, climate_day_fix=corrected)
+    assert not sc.already_scored(tmp_path, "test", issue, climate_day_fix=not corrected)
+
+
+def test_comparisons_use_pairwise_dates_and_withhold_sparse_intervals():
+    compare = runpy.run_path(str(ROOT / "backend/research/batch2.py"))["compare"]
+    obs = pd.Series([1.0, 2.0, 3.0])
+    fixed = pd.Series([1.0, None, 2.0])
+    other = pd.Series([2.0, 0.0, None])
+    result = compare(obs, fixed, other)
+    assert result["days"] == 1
+    assert result["obs_days"] == 3
+    assert result["blend_days"] == result["source_days"] == 2
+    assert result["consensus"] == 0 and result["comparator"] == 1
+    assert result["lower"] is result["upper"] is None
+
+
+def test_moving_blocks_share_the_paired_errors():
+    interval = runpy.run_path(str(ROOT / "backend/research/batch2.py"))["block_interval"]
+    assert interval(pd.Series([2.5] * 35)) == pytest.approx((2.5, 2.5))

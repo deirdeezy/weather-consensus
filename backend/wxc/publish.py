@@ -90,7 +90,7 @@ def _pct(p):
 
 # --- inputs from the store ----------------------------------------------------
 
-def load_pulls(store: Path, place_id: str, pool: list[str], log=None) -> dict:
+def load_pulls(store: Path, place_id: str, pool: list[str], log=None, *, hour_ending_rain: bool = False) -> dict:
     """Newest saved pull of every deterministic source: daily values, run and
     fetch time (Unix seconds)."""
     state = load_state(store, place_id)
@@ -101,7 +101,7 @@ def load_pulls(store: Path, place_id: str, pool: list[str], log=None) -> dict:
             continue
         try:
             rec = json.loads((store / s["file"]).read_text())
-            daily = _daily_from_pull(rec)
+            daily = _daily_from_pull(rec, hour_ending_rain=hour_ending_rain)
         except Exception as e:
             if log:
                 log(m, "publish", f"saved pull unreadable: {e}")
@@ -536,7 +536,8 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
         log("publish", "publish", "no scores.json: run score.py first")
         raise RuntimeError("no scores.json, nothing published")
     scores = json.loads(path.read_text())
-    pulls = load_pulls(store, pid, cfg["deterministic_pool"], log)
+    pulls = load_pulls(store, pid, cfg["deterministic_pool"], log,
+                       hour_ending_rain=scores.get("method", {}).get("climate_day_fix", False))
     if not pulls:
         log("publish", "publish", "no saved pulls: run refresh.py first")
         raise RuntimeError("no saved pulls, nothing published")
