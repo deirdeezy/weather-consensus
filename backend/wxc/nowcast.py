@@ -43,6 +43,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import swob_archive as sa
+from .retention import pull_paths, read_pull
 from .refresh import EXTRA_DIR, _write_json, iso, load_state
 
 METHOD = "median_v0"
@@ -76,10 +77,10 @@ def newest_extra(store: Path, place_id: str, source: str, now: int) -> dict | No
     t = dt.datetime.fromtimestamp(now, dt.timezone.utc)
     for k in range(EXTRA_LOOKBACK_DAYS + 1):
         day = (t - dt.timedelta(days=k)).strftime("%Y-%m-%d")
-        files = sorted((store / place_id / EXTRA_DIR / day).glob(f"*Z_{source}.json"), reverse=True)
-        for f in files:
+        files = pull_paths(store / place_id / EXTRA_DIR / day, f"*Z_{source}.json")
+        for f in reversed(files):
             try:
-                rec = json.loads(f.read_text())
+                rec = read_pull(f)
             except Exception:
                 continue
             if rec.get("fetched_at", "") <= iso(now):

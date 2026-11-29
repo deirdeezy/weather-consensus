@@ -48,6 +48,7 @@ from . import consensus as cs
 from . import eccc
 from . import horizon as hz
 from . import openmeteo as om
+from .retention import pull_paths, read_pull
 from .daily import CLIMATE_DAY_OFFSET_H, hourly_to_daily, previous_runs_daily
 from .refresh import _write_json, api_id, iso, refusal_logger
 
@@ -262,8 +263,8 @@ def _daily_from_pull(rec: dict) -> pd.DataFrame | None:
 def live_scores(store: Path, place_id: str, obs: pd.DataFrame) -> pd.DataFrame:
     """Every stored pull's daily forecast next to the station, by lead."""
     rows = []
-    for f in sorted((store / place_id).glob("????-??-??/*.json")):
-        rec = json.loads(f.read_text())
+    for f in pull_paths(store / place_id, "????-??-??/*.json"):
+        rec = read_pull(f)
         daily = _daily_from_pull(rec)
         if daily is None:
             continue
