@@ -93,7 +93,14 @@ struct AboutScreen: View {
             }
             if let forecast, AboutText.hasNormal(forecast) {
                 RowDivider()
-                creditRow(String(localized: "Normals")) { Paragraph(text: AboutText.normals) }
+                creditRow(String(localized: "Normals")) { Paragraph(text: NormalText.source(forecast.normals)) }
+            }
+            if forecast?.fog != nil {
+                RowDivider()
+                creditRow(String(localized: "Fog and mist", comment: "About, Data and credits: label for Environment Canada's fog forecast")) {
+                    Paragraph(text: AboutText.fog)
+                    CardLink(title: AboutText.ecccLicenceTitle, url: AboutText.ecccLicenceURL)
+                }
             }
         }
     }
@@ -214,7 +221,12 @@ nonisolated enum AboutText {
     static let why = String(localized: "Most weather apps show you one computer model, wrapped in ads. Weather Consensus checks many forecasts against what really happened here, gives the most accurate ones the biggest say, and tells you how sure it is.",
                             comment: "About, Why it exists")
     static let deliveredBy = String(localized: "Open-Meteo, under CC\u{00A0}BY\u{00A0}4.0")
-    static let normals = String(localized: "ECCC climate normals, 1991 to 2020")
+    /// The fog lines repeat Environment Canada's public forecast (licence: https://eccc-msc.github.io/open-data/licence/readme_en/,
+    /// v2.1.1, checked 29 Nov 2026; its attribution example is "Data Source: Environment and Climate Change Canada").
+    static let fog = String(localized: "Environment Canada's public forecast for the place, shown as issued and not checked by us. Data Source: Environment and Climate Change Canada.",
+                            comment: "About, Data and credits: the fog and mist lines. Keep 'Data Source: Environment and Climate Change Canada' exact.")
+    static let ecccLicenceTitle = String(localized: "ECCC End-use Licence")
+    static let ecccLicenceURL = URL(string: "https://eccc-msc.github.io/open-data/licence/readme_en/")!
     /// The Open Government Licence – British Columbia's own attribution statement (licence page, checked 28 Nov 2026:
     /// https://www2.gov.bc.ca/gov/content/data/policy-standards/open-data/open-government-licence-bc), after what it covers.
     static let nearbyStations = String(localized: "BC Ministry of Environment air monitoring stations, for the current temperature and humidity. Contains information licensed under the Open Government Licence – British Columbia.",

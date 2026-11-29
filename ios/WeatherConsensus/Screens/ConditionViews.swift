@@ -6,35 +6,24 @@ import SwiftUI
 // paths, so they scale with Dynamic Type and stay crisp. No accuracy claim anywhere: conditions are a beta.
 
 nonisolated enum ConditionText {
-    /// The word for a day row and the opened day: "Sunny", "Sun and cloud", "Cloudy", "Rain", "Snow", "Rain and snow".
+    /// The app's six condition words, the same everywhere (owner, 29 Nov 2026): "Clear", "Partly cloudy", "Cloudy",
+    /// "Rain", "Snow", "Mixed". No other sky words ("sunny", "mostly cloudy") anywhere in the app.
     static func day(_ c: WeatherCondition) -> String {
         switch c {
-        case .clear: String(localized: "Sunny", comment: "Day condition: clear sky")
-        case .partly: String(localized: "Sun and cloud", comment: "Day condition: partly cloudy")
+        case .clear: String(localized: "Clear", comment: "Condition: clear sky")
+        case .partly: String(localized: "Partly cloudy", comment: "Condition: partly cloudy")
         case .cloudy: String(localized: "Cloudy", comment: "Condition: cloudy")
         case .rain: String(localized: "Rain", comment: "Condition: rain")
         case .snow: String(localized: "Snow", comment: "Condition: snow")
-        case .mixed: String(localized: "Rain and snow", comment: "Condition: rain and snow mixed")
+        case .mixed: String(localized: "Mixed", comment: "Condition: rain and snow mixed")
         }
     }
 
-    /// The word for a moment (now, one hour): at night "Clear" and "Partly cloudy" instead of sun words.
-    static func moment(_ c: WeatherCondition, night: Bool) -> String {
-        switch c {
-        case .clear: night ? String(localized: "Clear", comment: "Condition at night: clear sky") : day(.clear)
-        case .partly: night ? String(localized: "Partly cloudy", comment: "Condition at night: partly cloudy") : day(.partly)
-        default: day(c)
-        }
-    }
+    /// The word for a moment (now, one hour): the same six words, day or night.
+    static func moment(_ c: WeatherCondition, night: Bool) -> String { day(c) }
 
-    /// Precipitation falling now, measured: "Raining", "Snowing", "Rain and snow".
-    static func now(_ c: WeatherCondition, night: Bool) -> String {
-        switch c {
-        case .rain: String(localized: "Raining", comment: "Now: rain is falling at the station")
-        case .snow: String(localized: "Snowing", comment: "Now: snow is falling at the station")
-        default: moment(c, night: night)
-        }
-    }
+    /// The word for now, measured or forecast: the same six words.
+    static func now(_ c: WeatherCondition, night: Bool) -> String { day(c) }
 }
 
 /// Day or night at the place, from the sun (SolarTimes): night before sunrise and after sunset.
@@ -53,15 +42,15 @@ nonisolated enum Daylight {
 /// How the icon looks (owner, 28 Nov 2026: show how much cloud and how hard it rains). The condition from the
 /// file stays the word and the class; the cloud cover and the rain rate only pick a look inside that class, so
 /// the icon never disagrees with the word.
-/// - Cloud (hours only, `cloud_pct`): clear under 10% sunny, else mostly sunny; partly stays partly; cloudy
-///   under 90% mostly cloudy, else overcast. The backend's classes: clear under 30%, partly 30 to 70%,
+/// - Cloud (hours only, `cloud_pct`): clear under 10% sunny, else mostly sunny; partly stays partly; cloudy is
+///   always the cloud alone, no sun or moon, as on the day rows (owner, 29 Nov 2026). The backend's classes: clear under 30%, partly 30 to 70%,
 ///   cloudy over 70% (docs/JSON_SCHEMA.md, `now.condition`).
 /// - Rain rate, mm in an hour: light 2.5 or less, moderate 2.6 to 7.5, heavy 7.6 or more, as ECCC defines
 ///   rain intensity by rate of fall (MANOBS 8th ed., amendment 3, section 6.6.2.5.2, checked 28 Nov 2026:
 ///   https://www.canada.ca/en/environment-climate-change/services/weather-manuals-documentation/manobs-surface-observations.html).
 ///   Rain with under 70% cloud reads as showers (sun or moon behind).
 nonisolated enum SkyLook: Equatable, Sendable {
-    case sunny, mostlySunny, partly, mostlyCloudy, overcast
+    case sunny, mostlySunny, partly, overcast
     case lightRain, rain, heavyRain, showers
     case snow, mixed
 
@@ -77,8 +66,7 @@ nonisolated enum SkyLook: Equatable, Sendable {
         case .partly:
             return .partly
         case .cloudy:
-            guard let cloudPct else { return .mostlyCloudy }
-            return cloudPct >= 90 ? .overcast : .mostlyCloudy
+            return .overcast
         case .rain:
             if let cloudPct, cloudPct < 70 { return .showers }
             guard let rate else { return .rain }
@@ -145,13 +133,6 @@ struct ConditionIcon: View {
             Image(systemName: night ? "cloud.moon.fill" : "cloud.sun.fill")
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(Color(Self.cloud), Color(night ? Self.moon : Self.sun))
-        case .mostlyCloudy:
-            // A big cloud with a small sun or moon peeking out behind.
-            ZStack(alignment: .topTrailing) {
-                light.scaleEffect(0.45, anchor: .topTrailing)
-                Image(systemName: "cloud.fill").foregroundStyle(Color(Self.cloud))
-                    .scaleEffect(0.95, anchor: .bottomLeading)
-            }
         case .overcast:
             Image(systemName: "smoke.fill").foregroundStyle(Color(Self.greyCloud))
         case .lightRain:

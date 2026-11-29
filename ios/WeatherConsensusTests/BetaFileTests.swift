@@ -88,13 +88,14 @@ struct BetaDecodingTests {
 @MainActor
 struct BetaDisplayTests {
     @Test func dayAndMomentWords() {
-        #expect(ConditionText.day(.clear) == "Sunny")
-        #expect(ConditionText.day(.partly) == "Sun and cloud")
-        #expect(ConditionText.day(.mixed) == "Rain and snow")
-        #expect(ConditionText.moment(.clear, night: true) == "Clear")
-        #expect(ConditionText.moment(.partly, night: true) == "Partly cloudy")
-        #expect(ConditionText.now(.rain, night: false) == "Raining")
-        #expect(ConditionText.now(.cloudy, night: true) == "Cloudy")
+        // The app's six condition words, the same everywhere, day or night (owner, 29 Nov 2026).
+        let all: [WeatherCondition] = [.clear, .partly, .cloudy, .rain, .snow, .mixed]
+        let words = ["Clear", "Partly cloudy", "Cloudy", "Rain", "Snow", "Mixed"]
+        #expect(all.map(ConditionText.day) == words)
+        for night in [false, true] {
+            #expect(all.map { ConditionText.moment($0, night: night) } == words)
+            #expect(all.map { ConditionText.now($0, night: night) } == words)
+        }
     }
 
     @Test func dayRowReadsItsCondition() throws {
@@ -144,8 +145,9 @@ struct BetaDisplayTests {
         #expect(SkyLook.from(.clear, cloudPct: 5) == .sunny)
         #expect(SkyLook.from(.clear, cloudPct: 25) == .mostlySunny)
         #expect(SkyLook.from(.partly, cloudPct: 60) == .partly)
-        #expect(SkyLook.from(.cloudy) == .mostlyCloudy)
-        #expect(SkyLook.from(.cloudy, cloudPct: 80) == .mostlyCloudy)
+        // Cloudy is the cloud alone everywhere, as on the day rows: never a sun or moon (owner, 29 Nov 2026).
+        #expect(SkyLook.from(.cloudy) == .overcast)
+        #expect(SkyLook.from(.cloudy, cloudPct: 75) == .overcast)
         #expect(SkyLook.from(.cloudy, cloudPct: 95) == .overcast)
         // MANOBS 6.6.2.5.2: light 2.5 mm/h or less, moderate 2.6 to 7.5, heavy 7.6 or more.
         #expect(SkyLook.from(.rain, cloudPct: 100, rate: 2.5) == .lightRain)

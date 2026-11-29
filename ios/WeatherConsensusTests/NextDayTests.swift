@@ -44,7 +44,7 @@ struct NextDayTests {
 
     @Test func dryDaySaysDryAndTheSky() {
         let s = DaySummary.sentence(hours(Array(repeating: 0, count: 12)), unit: .millimetres)
-        #expect(s == "Dry for the next 12 hours, mostly cloudy.")
+        #expect(s == "Dry for the next 12 hours, cloudy.")
         #expect(DaySummary.sentence(hours(Array(repeating: 0, count: 12), cloud: 50), unit: .millimetres)
                 == "Dry for the next 12 hours, partly cloudy.")
     }
@@ -55,7 +55,7 @@ struct NextDayTests {
         #expect(s.contains("about 1\u{00A0}mm"))            // 0.4 + 0.6 + 0.3 = 1.3 mm
         let small = try #require(DaySummary.sentence(hours([0, 0.2, 0.3, 0, 0, 0, 0, 0, 0, 0, 0, 0]), unit: .millimetres))
         #expect(small.contains("under 1\u{00A0}mm"))
-        #expect(s.hasSuffix("Then dry, mostly cloudy."))
+        #expect(s.hasSuffix("Then dry, cloudy."))
         let broken = try #require(DaySummary.sentence(hours([0.4, 0, 0.6, 0, 0, 0, 0, 0, 0, 0, 0, 0]), unit: .millimetres))
         #expect(broken.contains("on and off from"))
     }
@@ -64,7 +64,7 @@ struct NextDayTests {
         #expect(DaySummary.kindWords(hours([3.0])) == "Rain")
         #expect(DaySummary.kindWords(hours([8.0])) == "Heavy rain at times")
         #expect(DaySummary.kindWords(hours([1.0], condition: .snow)) == "Snow")
-        #expect(DaySummary.kindWords(hours([1.0], condition: .mixed)) == "Rain and snow")
+        #expect(DaySummary.kindWords(hours([1.0], condition: .mixed)) == "Mixed rain and snow")
         #expect(DaySummary.amountWords(3.4, snow: true, unit: .millimetres) == "about 3\u{00A0}cm")
         #expect(DaySummary.amountWords(4.4, snow: false, unit: .millimetres) == "about 4\u{00A0}mm")
     }

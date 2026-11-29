@@ -21,6 +21,8 @@ struct NowCard: View {
     let place: PlaceForecast.Place
     let now: Date
     var today: TodayForecast? = nil
+    /// Environment Canada's fog forecast (29 Nov 2026): a Fog chip when it names fog for the current part of the day.
+    var fog: FogForecast? = nil
 
     @Environment(\.unitChoice) private var units
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -28,6 +30,17 @@ struct NowCard: View {
     // Kept per scene, so it survives folding and unfolding iPhone Duo.
     @SceneStorage("nowTilesExpanded") private var tilesExpanded = false
     @State private var showsInfo = false
+    @State private var showsFog = false
+
+    private var placeTimeZone: TimeZone { place.timezone.flatMap(TimeZone.init(identifier:)) ?? .current }
+
+    /// ECCC's sentences that cover the part of the day we are in now (night, morning, afternoon, evening at the place).
+    private var fogNow: [FogForecast.Mention] {
+        guard let fog else { return [] }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = placeTimeZone
+        return fog.mentions(date: LocalDate.of(now, in: placeTimeZone), slot: calendar.component(.hour, from: now) / 6, now: now)
+    }
 
     var body: some View {
         // The card's age is its oldest value's (minute and hourly records can differ by up to an hour; a blend's
@@ -99,6 +112,47 @@ struct NowCard: View {
         .padding(.horizontal, 4)
     }
 
+    /// "Fog" from Environment Canada's forecast for this part of the day; tap for ECCC's own sentence, when it was
+    /// issued and the credit. Not measured and not ours: no accuracy claim.
+    private func fogChip(_ mentions: [FogForecast.Mention], fog: FogForecast) -> some View {
+        Button { showsFog = true } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "cloud.fog.fill").font(.system(size: 11, weight: .bold))
+                Text(verbatim: FogText.short(mentions)).font(.inter(12, .extraBold, relativeTo: .caption))
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 9).padding(.vertical, 4)
+            .background(Capsule().fill(Color.white.opacity(0.18)))
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+            .padding(.vertical, -8)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: FogText.spoken(mentions)))
+        .accessibilityHint(Text("Shows Environment Canada's fog forecast", comment: "VoiceOver hint, Now card Fog chip"))
+        .popover(isPresented: $showsFog) {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(mentions) { m in
+                    Text(verbatim: FogText.sentence(m))
+                        .font(.inter(15, .semibold, relativeTo: .body))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: FogText.issued(fog, timeZone: placeTimeZone))
+                    Text(verbatim: fog.credit)
+                }
+                .font(.inter(12.5, .regular, relativeTo: .caption))
+                .foregroundStyle(Color(Palette.textSecondary))
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(.white)
+            .padding(16)
+            .frame(idealWidth: 300, maxWidth: 340, alignment: .leading)
+            .presentationBackground(Color(Palette.card))
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+
     private func infoPopup(age: ObservationAge) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: NowText.infoTitle)
@@ -166,6 +220,8 @@ struct NowCard: View {
                                                              comment: "VoiceOver, Now card: the current condition (the Beta button follows)")))
                     // Its own element, so VoiceOver can reach the Beta button.
                     BetaPill()
+                    let fogNow = self.fogNow
+                    if !fogNow.isEmpty, let fog { fogChip(fogNow, fog: fog) }
                 }
             }
             if let today = NowText.today(today, unit: units.temperature) {
@@ -181,7 +237,7 @@ struct NowCard: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: today.spoken))
-            } else if let soFar = NowText.soFar(observation, unit: units.temperature) {
+            } else if let soFar = NowText.soFar(observation, unit: units.temperature, now: now) {
                 let layout = dynamicTypeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                     : AnyLayout(HStackLayout(spacing: 14))
@@ -211,8 +267,8 @@ struct NowCard: View {
         let sun = SolarTimes(date: now, latitude: place.lat, longitude: place.lon, timeZone: .current)
         let rain = Tile(title: String(localized: "Last hour"), icon: "cloud.rain", tint: Palette.rain,
                         value: ValueText.precipitation(observation.precip1hMM, in: units.rain),
-                        note: NowText.precipSoFarNote(observation, unit: units.rain),
-                        spoken: NowText.spokenPrecip(observation, unit: units.rain))
+                        note: NowText.precipSoFarNote(observation, unit: units.rain, now: now),
+                        spoken: NowText.spokenPrecip(observation, unit: units.rain, now: now))
         let wind = Tile(title: String(localized: "Wind"), icon: "wind", tint: Palette.windTint,
                         value: NowText.windValue(observation, unit: units.wind),
                         note: NowText.windNote(observation, unit: units.wind),
@@ -459,7 +515,7 @@ nonisolated enum NowText {
                           timeZone: TimeZone = .current, locale: Locale = .autoupdatingCurrent) -> [String] {
         var lines = label(observation, age: age) + blendLine(observation, now: now, age: age)
         // The station's day starts at 06 UTC (`soFarSince`), so say the time, not "midnight".
-        let since = observation.soFarSince.map { clock($0, timeZone: timeZone, locale: locale) }
+        let since = observation.soFarSince.map { sinceTime($0, now: now, timeZone: timeZone, locale: locale) }
         if hasTodayForecast {
             lines.append(since.map {
                 String(localized: "Today's high and low mix what the station has measured since \($0) with the forecast for the rest of the day.",
@@ -568,13 +624,13 @@ nonisolated enum NowText {
         let spoken: String
     }
 
-    /// "High 4°", "Low 2°", "So far since 11:00 PM". Nil before the first hour of the climate day is in.
-    static func soFar(_ observation: StationObservation, unit: TemperatureUnit,
+    /// "High 4°", "Low 2°", "So far since 11 PM last night". Nil before the first hour of the climate day is in.
+    static func soFar(_ observation: StationObservation, unit: TemperatureUnit, now: Date = .now,
                       timeZone: TimeZone = .current, locale: Locale = .autoupdatingCurrent) -> SoFar? {
         guard observation.highSoFar != nil || observation.lowSoFar != nil, let since = observation.soFarSince else { return nil }
         let high = String(localized: "High \(ValueText.shortTemperature(observation.highSoFar, in: unit))", comment: "Now card: observed high so far")
         let low = String(localized: "Low \(ValueText.shortTemperature(observation.lowSoFar, in: unit))", comment: "Now card: observed low so far")
-        let time = clock(since, timeZone: timeZone, locale: locale)
+        let time = sinceTime(since, now: now, timeZone: timeZone, locale: locale)
         let sinceText = String(localized: "So far since \(time)", comment: "Now card: start of the climate day on the phone's clock")
         return SoFar(high: high, low: low, since: sinceText,
                      spoken: String(localized: "Observed so far since \(time): high \(ValueText.shortTemperature(observation.highSoFar, in: unit)), low \(ValueText.shortTemperature(observation.lowSoFar, in: unit))",
@@ -590,6 +646,29 @@ nonisolated enum NowText {
                      since: String(localized: "Today, observed so far and forecast", comment: "Now card: today's high and low, a beta"),
                      spoken: String(localized: "Today: high \(ValueText.shortTemperature(today.high, in: unit)), low \(ValueText.shortTemperature(today.low, in: unit)), observed so far and forecast. Beta.",
                                     comment: "VoiceOver: today's high and low, a beta"))
+    }
+
+    /// The start of the station's day as people say it (owner, 29 Nov 2026): "11 PM last night" when it was
+    /// yesterday evening, "11 PM" once it is the same day (the hour before midnight), whole hours without ":00"
+    /// on a 12-hour clock ("23:00" on a 24-hour one).
+    static func sinceTime(_ since: Date, now: Date, timeZone: TimeZone = .current,
+                          locale: Locale = .autoupdatingCurrent) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let time: String
+        let twelveHour = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: locale)?.contains("a") ?? false
+        if twelveHour && calendar.component(.minute, from: since) == 0 {
+            var style = Date.FormatStyle(locale: locale).hour(.defaultDigits(amPM: .abbreviated))
+            style.timeZone = timeZone
+            time = since.formatted(style)
+        } else {
+            time = clock(since, timeZone: timeZone, locale: locale)
+        }
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: now).map { calendar.isDate(since, inSameDayAs: $0) } ?? false
+        if yesterday && calendar.component(.hour, from: since) >= 18 {
+            return String(localized: "\(time) last night", comment: "Now card: the station's day began yesterday evening. Value: '11 PM'")
+        }
+        return time
     }
 
     /// A clock time on the phone's clock ("11:00 PM" or "23:00", as the phone is set).
@@ -693,18 +772,18 @@ nonisolated enum NowText {
         }
     }
 
-    /// "8.2 mm since 11:00 PM".
-    static func precipSoFarNote(_ observation: StationObservation, unit: RainUnit,
+    /// "8.2 mm since 11 PM last night".
+    static func precipSoFarNote(_ observation: StationObservation, unit: RainUnit, now: Date = .now,
                                 timeZone: TimeZone = .current, locale: Locale = .autoupdatingCurrent) -> String? {
         guard let total = observation.precipSoFarMM, let since = observation.soFarSince else { return nil }
-        return String(localized: "\(ValueText.precipitation(total, in: unit)) since \(clock(since, timeZone: timeZone, locale: locale))",
+        return String(localized: "\(ValueText.precipitation(total, in: unit)) since \(sinceTime(since, now: now, timeZone: timeZone, locale: locale))",
                       comment: "Now card: precipitation so far today. Values: amount, start of the climate day")
     }
 
-    static func spokenPrecip(_ observation: StationObservation, unit: RainUnit) -> String {
+    static func spokenPrecip(_ observation: StationObservation, unit: RainUnit, now: Date = .now) -> String {
         var text = String(localized: "Precipitation in the last hour: \(ValueText.precipitation(observation.precip1hMM, in: unit))",
                           comment: "VoiceOver: precipitation in the last hour")
-        if let note = precipSoFarNote(observation, unit: unit) { text += ", " + note }
+        if let note = precipSoFarNote(observation, unit: unit, now: now) { text += ", " + note }
         return text
     }
 

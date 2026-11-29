@@ -62,8 +62,12 @@ struct WeatherScreen: View {
             VStack(spacing: 14) {
                 header(style: style)
                 if let forecast = model.forecast {
+                    if let fog = forecast.fog {
+                        FogAlertCard(fog: fog, now: now,
+                                     timeZone: forecast.place.timezone.flatMap(TimeZone.init(identifier:)) ?? .current)
+                    }
                     if let observation = forecast.now {
-                        NowCard(observation: observation, place: forecast.place, now: now, today: forecast.today)
+                        NowCard(observation: observation, place: forecast.place, now: now, today: forecast.today, fog: forecast.fog)
                     }
                     if StatusCard.isNeeded(forecast: forecast, now: now, problemNote: model.problemNote) {
                         StatusCard(forecast: forecast, now: now, problemNote: model.problemNote)
@@ -381,6 +385,16 @@ extension ForecastScreenModel {
     /// with the track record code (real data, before the live file had the block), instead of the 25 Nov file.
     /// `beta`: a real file with the beta fields (today, hourly, blocks, conditions), published on 28 Nov 2026 05:57 UTC
     /// from a copy of the `data` branch (`PreviewContent/preview-beta-kitimat-2026-11-28T0557Z.json`).
+    /// A saved file from `PreviewContent/` by name, never the network.
+    static func previewFile(_ name: String) -> ForecastScreenModel {
+        let url = Bundle.main.url(forResource: name, withExtension: "json")!
+        let data = try! Data(contentsOf: url)
+        let forecast = try! ForecastDecoder.decode(data)
+        let store = ForecastStore(directory: URL.temporaryDirectory.appending(path: "PreviewForecasts"))
+        let loader = ForecastLoader(store: store) { _ in data }
+        return ForecastScreenModel(placeID: "kitimat", forecast: forecast, loader: loader, backtest: nil)
+    }
+
     static func previewFixture(offline: Bool = false, withNow: Bool = false, trackRecord: Bool = false,
                                beta: Bool = false) -> ForecastScreenModel {
         let name = beta ? "preview-beta-kitimat-2026-11-28T0557Z"

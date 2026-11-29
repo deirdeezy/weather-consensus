@@ -278,7 +278,9 @@ struct NewScreenTests {
         #expect(AboutText.checkedAgainst(forecast.place) == "ECCC weather station, Kitimat Forest Ave")
         #expect(AboutText.hasNormal(forecast))
         #expect(!AboutText.hasNormal(try self.forecast(removeNormal: true)))
-        #expect(AboutText.normals == "ECCC climate normals, 1991 to 2020")
+        #expect(NormalText.source(nil) == "1991 to 2020 average from Environment Canada daily records")
+        #expect(NormalText.source(try NormalsFogFixture.forecast().normals)
+                == "1991 to 2020 average from Environment Canada daily records, Kitimat Townsite")
         #expect(AboutText.deliveredBy == "Open-Meteo, under CC\(nbsp)BY\(nbsp)4.0")
     }
 

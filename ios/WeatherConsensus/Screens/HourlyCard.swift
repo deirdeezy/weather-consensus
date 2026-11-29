@@ -104,7 +104,8 @@ struct HourTile: View {
     @Environment(\.unitChoice) private var units
 
     var body: some View {
-        let night = Daylight.isNight(entry.time.addingTimeInterval(Double(entry.hours) * 1800), place: place)
+        // From the hour's start, so a tile never shows a sun before sunrise (owner, 29 Nov 2026).
+        let night = Daylight.isNight(entry.time, place: place)
         let amount = HourlyText.amount(entry, unit: units.rain)
         VStack(spacing: 2) {
             Text(verbatim: HourlyText.time(entry))

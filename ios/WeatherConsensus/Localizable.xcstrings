@@ -51,8 +51,22 @@
     "%@ high / low" : {
       "comment" : "Places card tile label. The value is a short weekday."
     },
+    "%@ normal" : {
+      "comment" : "Opened day: where the normal comes from, no station name"
+    },
     "%@ normal (1991 to 2020)" : {
       "comment" : "Source name: the place's 1991 to 2020 climate normal. The value is the place name."
+    },
+    "%@ normal, %@" : {
+      "comment" : "Opened day: where the normal comes from. Values: years, ECCC station name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ normal, %2$@"
+          }
+        }
+      }
     },
     "%@ of rain and snow." : {
       "comment" : "VoiceOver, hour tile: amount"
@@ -268,6 +282,12 @@
         }
       }
     },
+    "%lld° above normal" : {
+      "comment" : "Opened day: degrees above the 1991 to 2020 normal"
+    },
+    "%lld° below normal" : {
+      "comment" : "Opened day: degrees below the 1991 to 2020 normal"
+    },
     "1 day" : {
 
     },
@@ -447,6 +467,9 @@
     "Collapsed" : {
 
     },
+    "Compared with normal" : {
+      "comment" : "Opened day: section on the 1991 to 2020 normal"
+    },
     "Condition: %@" : {
       "comment" : "VoiceOver, opened day: the day's condition (the Beta button follows)"
     },
@@ -521,6 +544,9 @@
     "ECCC Data Servers End-use Licence" : {
 
     },
+    "ECCC End-use Licence" : {
+
+    },
     "ECCC climate normals, 1991 to 2020" : {
 
     },
@@ -541,6 +567,15 @@
     },
     "Env. Canada" : {
       "comment" : "Source name: Environment and Climate Change Canada's GEM model"
+    },
+    "Environment Canada forecast, issued %@" : {
+      "comment" : "Fog lines: whose forecast it is and when it was issued. Value: local time"
+    },
+    "Environment Canada forecast: %@" : {
+      "comment" : "VoiceOver: fog or mist sentences from Environment Canada's forecast"
+    },
+    "Environment Canada's public forecast for the place, shown as issued and not checked by us. Data Source: Environment and Climate Change Canada." : {
+      "comment" : "About, Data and credits: the fog and mist lines. Keep 'Data Source: Environment and Climate Change Canada' exact."
     },
     "Environment and Climate Change Canada" : {
 
@@ -577,6 +612,12 @@
     },
     "First quarter" : {
 
+    },
+    "Fog" : {
+      "comment" : "Short label: Environment Canada's forecast names fog"
+    },
+    "Fog and mist" : {
+      "comment" : "About, Data and credits: label for Environment Canada's fog forecast\nOpened day: section with Environment Canada's fog or mist forecast"
     },
     "Forecast range" : {
       "comment" : "VoiceOver: track record picker for day 1, 7 or 13"
@@ -644,6 +685,17 @@
     },
     "High %@" : {
       "comment" : "Now card: observed high so far\nNow card: today's high"
+    },
+    "High %@ · low %@" : {
+      "comment" : "Opened day: the high and low compared with the normal. Values: '3° above normal', 'near normal'",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "High %1$@ · low %2$@"
+          }
+        }
+      }
     },
     "High temperatures" : {
       "comment" : "VoiceOver: the Highs option"
@@ -783,6 +835,9 @@
     "Medium" : {
       "comment" : "Certainty tier, 50 to 74%"
     },
+    "Mist" : {
+      "comment" : "Short label: Environment Canada's forecast names mist"
+    },
     "Moderate" : {
       "comment" : "Rain ribbon key"
     },
@@ -884,6 +939,12 @@
     },
     "No tracking" : {
 
+    },
+    "Normal high" : {
+      "comment" : "Opened day: the 1991 to 2020 normal high for the date"
+    },
+    "Normal low" : {
+      "comment" : "Opened day: the 1991 to 2020 normal low for the date"
     },
     "Normals" : {
 
@@ -1075,6 +1136,9 @@
     },
     "Raining" : {
       "comment" : "Now: rain is falling at the station"
+    },
+    "Read the alert on weather.gc.ca" : {
+      "comment" : "Fog advisory: opens Environment Canada's page for the alert"
     },
     "Read the licence" : {
 
@@ -1300,6 +1364,9 @@
     },
     "Units" : {
 
+    },
+    "Until %@" : {
+      "comment" : "Fog advisory: when ECCC's alert expires. Value: local day and time"
     },
     "Updated %lld hours ago" : {
       "comment" : "How long ago the backend last got new forecast data. Plural by hour count.",
@@ -1536,6 +1603,9 @@
     },
     "mostly cloudy" : {
       "comment" : "Summary line: sky"
+    },
+    "near normal" : {
+      "comment" : "Opened day: the forecast is within half a degree of the normal"
     },
     "no condition" : {
 

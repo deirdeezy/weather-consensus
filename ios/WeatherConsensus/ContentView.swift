@@ -149,6 +149,10 @@ enum ConsensusGlyph {
 /// - `-offline`: with `-fixture`, every refresh fails as offline.
 /// - `-withNow`: with `-fixture`, add the real 25 Nov 2026 21:00 UTC Kitimat Forest Ave observation as `now`.
 /// - `-trackRecord`: with `-fixture`, use the 27 Nov 2026 file with the track record (real data, scored locally).
+/// - `-normals`: with `-fixture`, use the 29 Nov 2026 16:16 UTC file with each day's normal and ECCC's fog block
+///   (real data; Kitimat's forecast named no fog that day).
+/// - `-sampleFog`: with `-fixture`, the same file with a SAMPLE fog block made from other places' real ECCC text
+///   (`FogPreview`), to show the fog lines and the advisory card. Use with `-now 2026-11-29T16:30:00Z`.
 /// - `-now 2026-11-25T16:30:00Z`: pretend it is this time (for the stale-data case).
 /// - `-tab consensus`: open on that tab.
 /// - `-settings` (or `-settings about`, `privacy`, `acknowledgements`): open the Settings sheet, on that page.
@@ -159,6 +163,8 @@ enum DebugLaunch {
 
     static func model() -> ForecastScreenModel? {
         guard arguments.contains("-fixture") else { return nil }
+        if arguments.contains("-sampleFog") { return FogPreview.model(sampleFog: true) }
+        if arguments.contains("-normals") { return FogPreview.model(sampleFog: false) }
         return .previewFixture(offline: arguments.contains("-offline"), withNow: arguments.contains("-withNow"),
                                trackRecord: arguments.contains("-trackRecord"))
     }

@@ -72,12 +72,17 @@ struct ForecastCard: View {
                 .padding(.horizontal, 4)
                 .padding(.bottom, 12)
 
+                let timeZone = forecast.place.timezone.flatMap(TimeZone.init(identifier:)) ?? .current
                 ForEach(forecast.days) { day in
                     DayRow(day: day, names: names, isExpanded: expandedDay == day.day,
                            hours: DayRowText.hours(for: day.date, in: forecast.hourlyStrip,
-                                                   timeZone: forecast.place.timezone.flatMap(TimeZone.init(identifier:)) ?? .current,
+                                                   timeZone: timeZone,
                                                    now: now),
-                           place: forecast.place) {
+                           place: forecast.place,
+                           fog: forecast.fog?.mentions(on: day.date, now: now ?? .now) ?? [],
+                           fogIssued: forecast.fog.map { FogText.issued($0, timeZone: timeZone) },
+                           fogCredit: forecast.fog?.credit,
+                           normalsSource: NormalText.source(forecast.normals)) {
                         withAnimation(.snappy) {
                             expandedDay = expandedDay == day.day ? nil : day.day
                         }
@@ -96,6 +101,11 @@ struct DayRow: View {
     let isExpanded: Bool
     var hours: [ForecastHour] = []
     var place: PlaceForecast.Place? = nil
+    /// Environment Canada's fog or mist sentences for this date (its day and its night), as issued.
+    var fog: [FogForecast.Mention] = []
+    var fogIssued: String? = nil
+    var fogCredit: String? = nil
+    var normalsSource: String? = nil
     let toggle: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -113,12 +123,14 @@ struct DayRow: View {
             }
             .buttonStyle(.plain)
             // One VoiceOver element: the button's own label replaces its children (badge included).
-            .accessibilityLabel(DayRowText.label(day, units: units))
+            .accessibilityLabel(fog.isEmpty ? DayRowText.label(day, units: units)
+                                            : DayRowText.label(day, units: units) + " " + FogText.spoken(fog))
             .accessibilityValue(isExpanded ? Text("Expanded") : Text("Collapsed"))
             .accessibilityHint(Text("Shows more about this day"))
 
             if isExpanded {
-                DayPanel(day: day, names: names, hours: hours, place: place)
+                DayPanel(day: day, names: names, hours: hours, place: place, fog: fog, fogIssued: fogIssued,
+                         fogCredit: fogCredit, normalsSource: normalsSource)
                     .padding(.bottom, 12)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
@@ -139,7 +151,7 @@ struct DayRow: View {
                 if let condition = day.condition {
                     HStack(spacing: 8) { ConditionIcon(condition: condition, cloudPct: detail.cloud, rate: detail.rate); conditionWord(condition) }
                 }
-                HStack(spacing: 10) { precipitation; chance }
+                HStack(spacing: 10) { precipitation; chance; if !fog.isEmpty { fogMark } }
                 HStack(spacing: 10) { highLow(stacked: true); chevron }
                 CertaintyBadge(day: day)
             }
@@ -153,7 +165,10 @@ struct DayRow: View {
                     if day.condition != nil { ConditionIcon(condition: day.condition, cloudPct: detail.cloud, rate: detail.rate) }
                     VStack(alignment: .leading, spacing: 2) {
                         if let condition = day.condition { conditionWord(condition) }
-                        precipitation
+                        HStack(spacing: 8) {
+                            precipitation
+                            if !fog.isEmpty { fogMark }
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     chance.frame(minWidth: 34, alignment: .leading)
@@ -204,6 +219,18 @@ struct DayRow: View {
         }
         .lineLimit(1)
         .accessibilityHidden(true) // the row's own label reads the amount
+    }
+
+    /// Environment Canada names fog or mist for this date: a small mark, the sentences are in the opened day.
+    private var fogMark: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "cloud.fog.fill").font(.system(size: 9, weight: .bold))
+            Text(verbatim: FogText.short(fog)).font(.inter(11.5, .bold, relativeTo: .caption))
+        }
+        .foregroundStyle(Color(Palette.textSecondary))
+        .lineLimit(1)
+        .fixedSize()
+        .accessibilityHidden(true) // the row's own label reads the sentences
     }
 
     private var chance: some View {
@@ -342,6 +369,10 @@ struct DayPanel: View {
     let names: SourceNames
     var hours: [ForecastHour] = []
     var place: PlaceForecast.Place? = nil
+    var fog: [FogForecast.Mention] = []
+    var fogIssued: String? = nil
+    var fogCredit: String? = nil
+    var normalsSource: String? = nil
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.unitChoice) private var units
@@ -351,6 +382,8 @@ struct DayPanel: View {
         VStack(alignment: .leading, spacing: 14) {
             if let condition = day.condition { conditionLine(condition) }
             facts
+            if let normal = day.normal { normalSection(normal) }
+            if !fog.isEmpty { fogSection }
             if !hours.isEmpty, let place { throughTheDay(place) }
             certaintyLine
         }
@@ -395,6 +428,61 @@ struct DayPanel: View {
                      ValueText.wind(wind, in: units.wind))
             }
         }
+    }
+
+    /// The 1991 to 2020 normal for the date and how the day compares (owner proposal 6, 29 Nov 2026). Facts, not a
+    /// forecast: no Beta pill.
+    private func normalSection(_ normal: DayNormal) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            caps(String(localized: "Compared with normal", comment: "Opened day: section on the 1991 to 2020 normal").uppercased())
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 400 : 96), spacing: 6)],
+                      alignment: .leading, spacing: 6) {
+                fact(String(localized: "Normal high", comment: "Opened day: the 1991 to 2020 normal high for the date"),
+                     ValueText.temperature(normal.high, in: units.temperature))
+                fact(String(localized: "Normal low", comment: "Opened day: the 1991 to 2020 normal low for the date"),
+                     ValueText.temperature(normal.low, in: units.temperature))
+            }
+            if let line = NormalText.line(day, unit: units.temperature) {
+                Text(verbatim: line)
+                    .font(.inter(13.5, .semibold, relativeTo: .subheadline))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let normalsSource {
+                Text(verbatim: normalsSource)
+                    .font(.inter(11.5, .regular, relativeTo: .caption2))
+                    .foregroundStyle(Color(Palette.textSecondary))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// Environment Canada's own fog or mist sentences for this date, exactly as issued, with who said it and when
+    /// (owner proposal 7, 29 Nov 2026). Not our forecast and not checked: credited, no accuracy claim.
+    private var fogSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "cloud.fog.fill").font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Color(Palette.textSecondary))
+                    .accessibilityHidden(true)
+                caps(String(localized: "Fog and mist", comment: "Opened day: section with Environment Canada's fog or mist forecast").uppercased())
+            }
+            ForEach(fog) { m in
+                Text(verbatim: FogText.sentence(m))
+                    .font(.inter(14, .semibold, relativeTo: .subheadline))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                if let fogIssued { Text(verbatim: fogIssued) }
+                if let fogCredit { Text(verbatim: fogCredit) }
+            }
+            .font(.inter(11.5, .regular, relativeTo: .caption2))
+            .foregroundStyle(Color(Palette.textSecondary))
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(Palette.ink).opacity(0.35)))
+        .accessibilityElement(children: .combine)
     }
 
     /// The day's hours from the hour-by-hour data (beta), when it reaches this day.

@@ -34,6 +34,10 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
     let hourly: ForecastSeries?
     let blocks: ForecastSeries?
     let verification: Verification?
+    /// Where each day's normal comes from (29 Nov 2026).
+    var normals: NormalsInfo? = nil
+    /// Environment Canada's fog and mist forecast and fog advisories, as issued (29 Nov 2026).
+    var fog: FogForecast? = nil
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion = "schema_version"
@@ -48,14 +52,15 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         case units, sources, days, credits, now
         case trackRecord = "track_record"
         case backtestFile = "backtest_file"
-        case today, hourly, blocks, verification
+        case today, hourly, blocks, verification, normals, fog
     }
 
     init(schemaVersion: Int, place: Place, issuedAt: Date, issueDate: LocalDate, newestRunAt: Date?,
          freshDataAt: Date?, stale: Bool, staleAfterHours: Double, weightsAsOf: LocalDate?, units: Units,
          sources: [Source], days: [Day], credits: [Credit], now: StationObservation? = nil,
          trackRecord: TrackRecord? = nil, backtestFile: BacktestRef? = nil, today: TodayForecast? = nil,
-         hourly: ForecastSeries? = nil, blocks: ForecastSeries? = nil, verification: Verification? = nil) {
+         hourly: ForecastSeries? = nil, blocks: ForecastSeries? = nil, verification: Verification? = nil,
+         normals: NormalsInfo? = nil, fog: FogForecast? = nil) {
         self.schemaVersion = schemaVersion
         self.place = place
         self.issuedAt = issuedAt
@@ -76,6 +81,8 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         self.hourly = hourly
         self.blocks = blocks
         self.verification = verification
+        self.normals = normals
+        self.fog = fog
     }
 
     /// As synthesized, except `now`, `track_record` and `backtest_file`: optional, and a block that cannot be read is dropped
@@ -102,6 +109,8 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         hourly = c.lenient(ForecastSeries.self, .hourly)
         blocks = c.lenient(ForecastSeries.self, .blocks)
         verification = c.lenient(Verification.self, .verification)
+        normals = c.lenient(NormalsInfo.self, .normals)
+        fog = c.lenient(FogForecast.self, .fog)
     }
 
     /// The hourly entries, then the 3-hour blocks, as the strip shows them (beta, unverified).
@@ -163,6 +172,8 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         let weights: [Weight]
         /// Beta (28 Nov 2026), unverified: the day's general weather over its climate day.
         var conditionRaw: String? = nil
+        /// The 1991 to 2020 normal for the date (29 Nov 2026), for comparison only.
+        var normal: DayNormal? = nil
 
         var id: Int { day }
         var condition: WeatherCondition? { WeatherCondition(raw: conditionRaw) }
@@ -179,6 +190,7 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
             case precipChance = "precip_chance"
             case certainty, tier, weights
             case conditionRaw = "condition"
+            case normal
         }
     }
 
@@ -247,6 +259,20 @@ nonisolated struct LocalDate: Codable, Hashable, Comparable, Sendable, CustomStr
         try container.encode(description)
     }
 
+    /// The calendar date of a moment in a time zone.
+    static func of(_ date: Date, in timeZone: TimeZone) -> LocalDate {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        return LocalDate(year: c.year ?? 0, month: c.month ?? 0, day: c.day ?? 0)
+    }
+
+    private init(year: Int, month: Int, day: Int) {
+        self.year = year
+        self.month = month
+        self.day = day
+    }
+
     var description: String {
         String(format: "%04d-%02d-%02d", year, month, day)
     }
@@ -279,6 +305,7 @@ extension PlaceForecast.Day {
                   certainty: high == nil ? nil : try c.decodeIfPresent(Int.self, forKey: .certainty),
                   tier: high == nil ? nil : try c.decodeIfPresent(String.self, forKey: .tier),
                   weights: try c.decode([PlaceForecast.Weight].self, forKey: .weights),
-                  conditionRaw: c.lenient(String.self, .conditionRaw))
+                  conditionRaw: c.lenient(String.self, .conditionRaw),
+                  normal: c.lenient(DayNormal.self, .normal))
     }
 }

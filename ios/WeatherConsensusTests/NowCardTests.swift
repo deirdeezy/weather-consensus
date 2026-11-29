@@ -119,17 +119,26 @@ struct NowCardTests {
         #expect(NowText.bigTemperature(nil, unit: .celsius) == ValueText.missing)
     }
 
+    /// The fixture's station day starts 25 Nov 2026 06:00 UTC: 10 PM on 24 Nov at UTC-8.
+    private static let afternoon = ISO8601DateFormatter().date(from: "2026-11-25T21:00:00Z")!   // 1 PM next day
+    private static let beforeMidnight = ISO8601DateFormatter().date(from: "2026-11-25T07:30:00Z")!  // 11:30 PM same day
+
     @Test func soFarUsesThePhonesClock() throws {
         let obs = try NowFixture.observation()
         let pst = try #require(TimeZone(secondsFromGMT: -8 * 3600))
-        let us = NowText.soFar(obs, unit: .celsius, timeZone: pst, locale: Locale(identifier: "en_US"))
-        #expect(us == NowText.SoFar(high: "High 4°", low: "Low 2°", since: "So far since 10:00\u{202F}PM",
-                                    spoken: "Observed so far since 10:00\u{202F}PM: high 4°, low 2°"))
-        let gb = NowText.soFar(obs, unit: .fahrenheit, timeZone: pst, locale: Locale(identifier: "en_GB"))
-        #expect(gb?.since == "So far since 22:00")
+        let us = NowText.soFar(obs, unit: .celsius, now: Self.afternoon, timeZone: pst, locale: Locale(identifier: "en_US"))
+        #expect(us == NowText.SoFar(high: "High 4°", low: "Low 2°", since: "So far since 10\u{202F}PM last night",
+                                    spoken: "Observed so far since 10\u{202F}PM last night: high 4°, low 2°"))
+        let gb = NowText.soFar(obs, unit: .fahrenheit, now: Self.afternoon, timeZone: pst, locale: Locale(identifier: "en_GB"))
+        #expect(gb?.since == "So far since 22:00 last night")
         #expect(gb?.high == "High 39°" && gb?.low == "Low 35°")
+        // Before midnight the start is the same day: no "last night".
+        #expect(NowText.soFar(obs, unit: .celsius, now: Self.beforeMidnight, timeZone: pst,
+                              locale: Locale(identifier: "en_US"))?.since == "So far since 10\u{202F}PM")
+        // Not an evening start (Tokyo: 3 PM the day before): the time alone.
         let tokyo = try #require(TimeZone(identifier: "Asia/Tokyo"))
-        #expect(NowText.soFar(obs, unit: .celsius, timeZone: tokyo, locale: Locale(identifier: "en_GB"))?.since == "So far since 15:00")
+        #expect(NowText.soFar(obs, unit: .celsius, now: Self.afternoon, timeZone: tokyo,
+                              locale: Locale(identifier: "en_GB"))?.since == "So far since 15:00")
         // No hour of the climate day yet: no so-far row.
         #expect(NowText.soFar(try NowFixture.observation(["high_so_far": NSNull(), "low_so_far": NSNull()]), unit: .celsius) == nil)
     }
@@ -139,8 +148,14 @@ struct NowCardTests {
         let pst = try #require(TimeZone(secondsFromGMT: -8 * 3600))
         #expect(ValueText.precipitation(obs.precip1hMM, in: .millimetres) == "0.7\(nbsp)mm")
         #expect(ValueText.precipitation(obs.precip1hMM, in: .inches) == "0.03\(nbsp)in")
-        #expect(NowText.precipSoFarNote(obs, unit: .millimetres, timeZone: pst, locale: Locale(identifier: "en_GB")) == "8.2\(nbsp)mm since 22:00")
-        #expect(NowText.precipSoFarNote(obs, unit: .inches, timeZone: pst, locale: Locale(identifier: "en_GB")) == "0.32\(nbsp)in since 22:00")
+        #expect(NowText.precipSoFarNote(obs, unit: .millimetres, now: Self.afternoon, timeZone: pst,
+                                        locale: Locale(identifier: "en_GB")) == "8.2\(nbsp)mm since 22:00 last night")
+        #expect(NowText.precipSoFarNote(obs, unit: .inches, now: Self.afternoon, timeZone: pst,
+                                        locale: Locale(identifier: "en_GB")) == "0.32\(nbsp)in since 22:00 last night")
+        #expect(NowText.precipSoFarNote(obs, unit: .millimetres, now: Self.afternoon, timeZone: pst,
+                                        locale: Locale(identifier: "en_US")) == "8.2\(nbsp)mm since 10\u{202F}PM last night")
+        #expect(NowText.precipSoFarNote(obs, unit: .millimetres, now: Self.beforeMidnight, timeZone: pst,
+                                        locale: Locale(identifier: "en_US")) == "8.2\(nbsp)mm since 10\u{202F}PM")
         #expect(NowText.precipSoFarNote(try NowFixture.observation(["precip_so_far_mm": NSNull()]), unit: .millimetres) == nil)
     }
 

@@ -66,7 +66,7 @@ nonisolated enum DaySummary {
     static let wetChance = 30
 
     /// One plain sentence for the next 12 hours: when it is wet, what kind, about how much, and the sky.
-    /// Examples: "Light rain from 8 AM to 11 AM, under 1 mm. Then dry, mostly cloudy."
+    /// Examples: "Light rain from 8 AM to 11 AM, under 1 mm. Then dry, cloudy."
     ///           "Dry for the next 12 hours, partly cloudy."
     static func sentence(_ entries: [ForecastHour], unit: RainUnit) -> String? {
         let next = Array(entries.filter { $0.hours == 1 }.prefix(window))
@@ -74,7 +74,7 @@ nonisolated enum DaySummary {
         let wetIndex = next.indices.filter { (next[$0].precipChance ?? 0) >= wetChance && (next[$0].precipMM ?? 0) >= 0.05 }
         guard let firstI = wetIndex.first, let lastI = wetIndex.last else {
             return String(localized: "Dry for the next 12 hours, \(sky(next)).",
-                          comment: "Summary line when no hour is wet. Value: sky words such as 'mostly cloudy'")
+                          comment: "Summary line when no hour is wet. Value: one of the app's sky words, 'clear', 'partly cloudy' or 'cloudy'")
         }
         let wet = wetIndex.map { next[$0] }
         let start = HourlyText.time(next[firstI])
@@ -95,11 +95,11 @@ nonisolated enum DaySummary {
         return text
     }
 
-    /// "Light rain", "Rain", "Heavy rain at times", "Snow", "Rain and snow", by ECCC's rain rate bands (`SkyLook`).
+    /// "Light rain", "Rain", "Heavy rain at times", "Snow", "Mixed rain and snow", by ECCC's rain rate bands (`SkyLook`).
     static func kindWords(_ wet: [ForecastHour]) -> String {
         let snow = wet.filter { $0.condition == .snow }.count
         let mixed = wet.contains { $0.condition == .mixed } || (snow > 0 && snow < wet.count)
-        if mixed { return String(localized: "Rain and snow", comment: "Summary line: kind") }
+        if mixed { return String(localized: "Mixed rain and snow", comment: "Summary line: kind, the Mixed condition") }
         if snow == wet.count { return String(localized: "Snow", comment: "Summary line: kind") }
         let peak = wet.compactMap { HourlyText.rate($0) }.max() ?? 0
         if peak >= SkyLook.heavyRainMin { return String(localized: "Heavy rain at times", comment: "Summary line: kind") }
@@ -129,15 +129,15 @@ nonisolated enum DaySummary {
         }
     }
 
-    /// "mostly cloudy" (70% or more), "partly cloudy" (30 to 70%), "mostly clear" (under 30%), by mean cloud
-    /// cover, as the backend classes the sky (docs/JSON_SCHEMA.md, `now.condition`).
+    /// The app's sky words only (owner, 29 Nov 2026): "cloudy" (70% or more), "partly cloudy" (30 to 70%), "clear"
+    /// (under 30%), by mean cloud cover, as the backend classes the sky (docs/JSON_SCHEMA.md, `now.condition`).
     static func sky(_ hours: [ForecastHour]) -> String {
         let c = hours.compactMap(\.cloudPct)
         guard !c.isEmpty else { return String(localized: "cloud unknown", comment: "Summary line: no cloud data") }
         let mean = Double(c.reduce(0, +)) / Double(c.count)
-        if mean >= 70 { return String(localized: "mostly cloudy", comment: "Summary line: sky") }
-        if mean >= 30 { return String(localized: "partly cloudy", comment: "Summary line: sky") }
-        return String(localized: "mostly clear", comment: "Summary line: sky")
+        if mean >= 70 { return String(localized: "cloudy", comment: "Summary line: sky, the Cloudy condition") }
+        if mean >= 30 { return String(localized: "partly cloudy", comment: "Summary line: sky, the Partly cloudy condition") }
+        return String(localized: "clear", comment: "Summary line: sky, the Clear condition")
     }
 }
 
@@ -174,9 +174,16 @@ struct NextDayCard: View {
     static let height: CGFloat = 210
     static let gap: CGFloat = 6
 
+    private var timeZone: TimeZone { forecast.place.timezone.flatMap(TimeZone.init(identifier:)) ?? .current }
+
     private var parts: [DayPart] {
-        DayPart.split(HourlyText.upcoming(forecast.hourlyStrip, now: now),
-                      timeZone: forecast.place.timezone.flatMap(TimeZone.init(identifier:)) ?? .current)
+        DayPart.split(HourlyText.upcoming(forecast.hourlyStrip, now: now), timeZone: timeZone)
+    }
+
+    /// Environment Canada's fog or mist sentences that cover this part of the day (its local date and slot).
+    private func fog(_ p: DayPart) -> [FogForecast.Mention] {
+        guard let fog = forecast.fog, let first = p.hours.first else { return [] }
+        return fog.mentions(date: LocalDate.of(first.time, in: timeZone), slot: p.slot, now: now)
     }
 
     var body: some View {
@@ -194,6 +201,17 @@ struct NextDayCard: View {
                         VStack(spacing: 8) { ForEach(parts) { listRow($0) } }
                     } else {
                         windows(parts).frame(height: Self.height)
+                    }
+                    if let fog = forecast.fog, parts.contains(where: { !self.fog($0).isEmpty }) {
+                        Label {
+                            Text(verbatim: FogText.issued(fog, timeZone: timeZone) + ". " + fog.credit)
+                        } icon: {
+                            Image(systemName: "cloud.fog.fill")
+                        }
+                        .font(.inter(11.5, .regular, relativeTo: .caption2))
+                        .foregroundStyle(Color(Palette.textSecondary))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 4)
                     }
                 }
             }
@@ -294,6 +312,17 @@ struct NextDayCard: View {
                     .foregroundStyle(.white.opacity(0.9)).lineLimit(1).minimumScaleFactor(0.8)
                 ConditionIcon(condition: p.condition, night: Daylight.isNight(mid, place: forecast.place), size: 32,
                               cloudPct: p.hours.compactMap(\.cloudPct).max(), rate: p.wettest.flatMap(HourlyText.rate))
+                let fog = self.fog(p)
+                if !fog.isEmpty {
+                    HStack(spacing: 3) {
+                        Image(systemName: "cloud.fog.fill").font(.system(size: 9, weight: .bold))
+                        Text(verbatim: FogText.short(fog)).font(.inter(10.5, .extraBold, relativeTo: .caption2))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Capsule().fill(Color.black.opacity(0.3)))
+                    .lineLimit(1)
+                }
             }
             .padding(.top, 8)
             VStack(spacing: 0) {
@@ -324,6 +353,12 @@ struct NextDayCard: View {
                     .font(.inter(14, .regular, relativeTo: .body))
                     .foregroundStyle(Color(Palette.textBody))
                     .fixedSize(horizontal: false, vertical: true)
+                ForEach(fog(p)) { m in
+                    Text(verbatim: FogText.sentence(m))
+                        .font(.inter(14, .regular, relativeTo: .body))
+                        .foregroundStyle(Color(Palette.textBody))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: 0)
         }
@@ -334,8 +369,10 @@ struct NextDayCard: View {
     }
 
     private func spoken(_ p: DayPart) -> String {
-        String(localized: "\(p.name): \(ValueText.shortTemperature(p.temp, in: units.temperature)), \(amountText(p)), chance \(ValueText.percent(p.chance)).",
-               comment: "VoiceOver, Next 24 hours: part of the day, temperature, amount, chance")
+        let text = String(localized: "\(p.name): \(ValueText.shortTemperature(p.temp, in: units.temperature)), \(amountText(p)), chance \(ValueText.percent(p.chance)).",
+                          comment: "VoiceOver, Next 24 hours: part of the day, temperature, amount, chance")
+        let fog = self.fog(p)
+        return fog.isEmpty ? text : text + " " + FogText.spoken(fog)
     }
 }
 
