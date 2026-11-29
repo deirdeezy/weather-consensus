@@ -117,4 +117,30 @@ struct NextDayTests {
         #expect(DayRowText.amount(try day(10.1, .mixed), unit: .millimetres) == .init(kind: .mixed, text: "10\u{00A0}mm"))
         #expect(DayRowText.amount(try day(25.4, .snow), unit: .inches) == .init(kind: .snow, text: "≈10.0\u{00A0}in"))
     }
+
+    /// 11 Dec 2026 as published on 29 Nov: 9.5 mm, 0.35 of it snow: rain 6 mm, snow ≈3 cm (10 to 1).
+    @Test func rainAndSnowDaySplitsWithTheSnowShare() throws {
+        var mixed = try day(9.5, .mixed)
+        mixed.snowShare = 0.35
+        #expect(DayRowText.amount(mixed, unit: .millimetres) == .init(kind: .mixed, text: "6\u{00A0}mm", snowText: "≈3\u{00A0}cm"))
+        #expect(DayRowText.amount(mixed, unit: .inches).snowText == "≈1.3\u{00A0}in")
+        let label = DayRowText.label(mixed)
+        #expect(label.contains("Rain 6\u{00A0}mm, snow about 3\u{00A0}cm"), "\(label)")
+        // Snow days and rain days ignore the share; a share outside 0 to 1 is not used.
+        var snow = try day(11.3, .snow)
+        snow.snowShare = 0.9
+        #expect(DayRowText.amount(snow, unit: .millimetres) == .init(kind: .snow, text: "≈11\u{00A0}cm"))
+        mixed.snowShare = 1.4
+        #expect(DayRowText.amount(mixed, unit: .millimetres) == .init(kind: .mixed, text: "10\u{00A0}mm"))
+    }
+
+    @Test func snowShareDecodesAndIsOptional() throws {
+        var object = try Fixture.jsonObject()
+        var days = object["days"] as! [[String: Any]]
+        days[0]["snow_share"] = 0.35
+        object["days"] = days
+        let forecast = try ForecastDecoder.decode(Fixture.encode(object))
+        #expect(forecast.days[0].snowShare == 0.35)
+        #expect(forecast.days[1].snowShare == nil)
+    }
 }

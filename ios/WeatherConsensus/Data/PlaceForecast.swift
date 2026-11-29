@@ -174,6 +174,8 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         var conditionRaw: String? = nil
         /// The 1991 to 2020 normal for the date (29 Nov 2026), for comparison only.
         var normal: DayNormal? = nil
+        /// Beta (29 Nov 2026), unverified: on a wet day, the share of `precipMM` falling as snow, 0 to 1.
+        var snowShare: Double? = nil
 
         var id: Int { day }
         var condition: WeatherCondition? { WeatherCondition(raw: conditionRaw) }
@@ -191,6 +193,7 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
             case certainty, tier, weights
             case conditionRaw = "condition"
             case normal
+            case snowShare = "snow_share"
         }
     }
 
@@ -292,7 +295,7 @@ nonisolated struct LocalDate: Codable, Hashable, Comparable, Sendable, CustomStr
 extension PlaceForecast.Day {
     /// As the synthesized decoder, plus one rule: Certainty is about the high, so a day with no high
     /// shows no Certainty and no tier, whatever the file says (docs/JSON_SCHEMA.md; files from before
-    /// 27 Nov 2026 could have both). The beta condition (28 Nov 2026) is read leniently.
+    /// 27 Nov 2026 could have both). The beta condition (28 Nov 2026) and snow share (29 Nov 2026) are read leniently.
     nonisolated init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let high = try c.decodeIfPresent(Double.self, forKey: .high)
@@ -306,6 +309,7 @@ extension PlaceForecast.Day {
                   tier: high == nil ? nil : try c.decodeIfPresent(String.self, forKey: .tier),
                   weights: try c.decode([PlaceForecast.Weight].self, forKey: .weights),
                   conditionRaw: c.lenient(String.self, .conditionRaw),
-                  normal: c.lenient(DayNormal.self, .normal))
+                  normal: c.lenient(DayNormal.self, .normal),
+                  snowShare: c.lenient(Double.self, .snowShare))
     }
 }

@@ -202,20 +202,29 @@ struct DayRow: View {
     }
 
     /// The day's amount by type (owner, 28 Nov 2026): a blue drop and mm for rain, a white flake and a rough
-    /// depth for snow, both icons and the water total for rain and snow (the file gives one total for those
-    /// days), "Dry" for exactly 0. Same bold style for all, no words for the type.
+    /// depth for snow, "Dry" for exactly 0. Rain and snow (29 Nov 2026): the drop and the rain part, then the
+    /// flake and the snow depth, from the file's snow share; without a share, both icons and the water total.
+    /// Same bold style for all, no words for the type.
     private var precipitation: some View {
         let amount = DayRowText.amount(day, unit: units.rain)
+        let font = Font.inter(11.5, .bold, relativeTo: .caption)
         return HStack(spacing: 3) {
             if amount.kind == .rain || amount.kind == .mixed {
                 Image(systemName: "drop.fill").font(.system(size: 9)).foregroundStyle(Color(Palette.rain))
             }
-            if amount.kind == .snow || amount.kind == .mixed {
+            if let snow = amount.snowText {
+                Text(verbatim: amount.text).font(font).foregroundStyle(Color(Palette.rain))
                 Image(systemName: "snowflake").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                    .padding(.leading, 3)
+                Text(verbatim: snow).font(font).foregroundStyle(.white)
+            } else {
+                if amount.kind == .snow || amount.kind == .mixed {
+                    Image(systemName: "snowflake").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                }
+                Text(verbatim: amount.text)
+                    .font(font)
+                    .foregroundStyle(amount.kind == .snow ? Color.white : amount.kind == .dry ? Color(Palette.textBody) : Color(Palette.rain))
             }
-            Text(verbatim: amount.text)
-                .font(.inter(11.5, .bold, relativeTo: .caption))
-                .foregroundStyle(amount.kind == .snow ? Color.white : amount.kind == .dry ? Color(Palette.textBody) : Color(Palette.rain))
         }
         .lineLimit(1)
         .accessibilityHidden(true) // the row's own label reads the amount
@@ -269,10 +278,14 @@ nonisolated enum DayRowText {
     /// "Wednesday 25 November. Precipitation 21 mm, chance 100%. High 6°, low 2°. Certainty 91 percent, High tier."
     static func label(_ day: PlaceForecast.Day, units: UnitChoice = .metric) -> String {
         let amount = ValueText.rowPrecipitation(day.precipMM, in: units.rain)
+        let split = Self.amount(day, unit: units.rain)
         let precipitation = day.precipMM == 0
             ? amount
-            : String(localized: "Precipitation \(amount)",
-                     comment: "VoiceOver, day row: precipitation amount")
+            : split.snowText.map { snow in
+                String(localized: "Rain \(split.text), snow about \(snow.replacingOccurrences(of: "≈", with: ""))",
+                       comment: "VoiceOver, day row: a rain and snow day's rain amount and rough snow depth")
+            } ?? String(localized: "Precipitation \(amount)",
+                        comment: "VoiceOver, day row: precipitation amount")
         let date = day.condition.map { "\(ValueText.spokenDate(day.date)). \(ConditionText.day($0))" }
             ?? ValueText.spokenDate(day.date)
         return String(localized: "\(date). \(precipitation), chance \(ValueText.percent(day.precipChance)). High \(ValueText.shortTemperature(day.high, in: units.temperature)), low \(ValueText.shortTemperature(day.low, in: units.temperature)). \(CertaintyText.ringLabel(day)).",
@@ -282,29 +295,42 @@ nonisolated enum DayRowText {
     struct Amount: Equatable {
         enum Kind: Equatable { case rain, snow, mixed, dry }
         let kind: Kind
+        /// The whole amount; on a split rain and snow day, the rain part.
         let text: String
+        /// A rain and snow day with the file's snow share: the snow part as a rough depth.
+        var snowText: String? = nil
     }
 
-    /// A day's amount for the closed row. Rain and mixed: the water amount ("6 mm", "<1 mm"); snow: a rough
-    /// depth at the usual 10 to 1 snow-to-water rule of thumb ("≈11 cm", "<1 cm"); exactly 0: "Dry".
+    /// A day's amount for the closed row. Rain: the water amount ("6 mm", "<1 mm"); snow: a rough depth at
+    /// the usual 10 to 1 snow-to-water rule of thumb ("≈11 cm", "<1 cm"); exactly 0: "Dry". Rain and snow:
+    /// with the file's snow share (beta), the rain part in mm and the snow part as a depth; without, the
+    /// water total.
     static func amount(_ day: PlaceForecast.Day, unit: RainUnit) -> Amount {
         guard let mm = day.precipMM else { return Amount(kind: .rain, text: ValueText.missing) }
         if mm == 0 { return Amount(kind: .dry, text: String(localized: "Dry", comment: "Day row: the forecast precipitation is exactly zero")) }
         switch day.condition {
         case .snow:
-            let cm = mm   // 10 mm of snow per 1 mm of water
-            switch unit {
-            case .millimetres:
-                return Amount(kind: .snow, text: cm < 0.5 ? "<1\u{00A0}cm" : "≈" + Int(cm.rounded()).formatted() + "\u{00A0}cm")
-            case .inches:
-                let inches = cm / 2.54
-                return Amount(kind: .snow, text: inches < 0.05 ? "<0.1\u{00A0}in"
-                                                               : "≈" + inches.formatted(.number.precision(.fractionLength(1))) + "\u{00A0}in")
-            }
+            return Amount(kind: .snow, text: snowDepth(waterMM: mm, unit: unit))
         case .mixed:
+            if let share = day.snowShare, (0...1).contains(share) {
+                return Amount(kind: .mixed, text: ValueText.rowPrecipitation(mm * (1 - share), in: unit),
+                              snowText: snowDepth(waterMM: mm * share, unit: unit))
+            }
             return Amount(kind: .mixed, text: ValueText.rowPrecipitation(mm, in: unit))
         default:
             return Amount(kind: .rain, text: ValueText.rowPrecipitation(mm, in: unit))
+        }
+    }
+
+    /// Snow depth from water at 10 to 1 (1 mm of water ≈ 1 cm of snow): "≈3 cm", "<1 cm", "≈1.2 in".
+    static func snowDepth(waterMM mm: Double, unit: RainUnit) -> String {
+        let cm = mm   // 10 mm of snow per 1 mm of water
+        switch unit {
+        case .millimetres:
+            return cm < 0.5 ? "<1\u{00A0}cm" : "≈" + Int(cm.rounded()).formatted() + "\u{00A0}cm"
+        case .inches:
+            let inches = cm / 2.54
+            return inches < 0.05 ? "<0.1\u{00A0}in" : "≈" + inches.formatted(.number.precision(.fractionLength(1))) + "\u{00A0}in"
         }
     }
 
@@ -422,6 +448,11 @@ struct DayPanel: View {
             fact(String(localized: "High"), ValueText.temperature(day.high, in: units.temperature))
             fact(String(localized: "Low"), ValueText.temperature(day.low, in: units.temperature))
             fact(String(localized: "Precipitation"), ValueText.precipitation(day.precipMM, in: units.rain))
+            if let snow = DayRowText.amount(day, unit: units.rain).snowText, let mm = day.precipMM, let share = day.snowShare {
+                fact(String(localized: "Rain", comment: "Opened day: the rain part of a rain and snow day"),
+                     ValueText.precipitation(mm * (1 - share), in: units.rain))
+                fact(String(localized: "Snow", comment: "Opened day: the snow part of a rain and snow day, as a rough depth"), snow)
+            }
             fact(ValueText.chanceLabel(units.rain), ValueText.percent(day.precipChance))
             if let wind = DayRowText.strongestWind(hours) {
                 fact(String(localized: "Wind up to", comment: "Opened day: the strongest wind in the day's hours"),
