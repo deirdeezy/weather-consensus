@@ -56,7 +56,16 @@ The plan reserves 43 weighted units per station, 344 in total for eight successf
 | Banff to Kitimat | High | 1.60 | 1.46 | 1.51 |
 | Banff to Kitimat | Low | 1.62 | 1.06 | 1.20 |
 
-Kitimat corrections improved on the raw blend at Banff across the pooled leads. Sending Banff corrections back to Kitimat worsened both variables, including lows at every lead. The same distance and elevation difference therefore produced opposite results depending on the direction. Replicate with `score --station 1064324 --station 3050519` followed by `summary --by pair --pool-leads --pairs <paired CSV>`. The remaining station pairs are being evaluated. No transfer cutoff or live correction has been enabled.
+Kitimat corrections improved on the raw blend at Banff across the pooled leads. Sending Banff corrections back to Kitimat worsened both variables, including lows at every lead. The same distance and elevation difference therefore produced opposite results depending on the direction. Replicate with `score --station 1064324 --station 3050519` followed by `summary --by pair --pool-leads --pairs <paired CSV>`. The closest pair, Seattle Tacoma and Seattle Boeing Field, is only 11.2 km (7.0 mi) apart, with a 104.9 m (344 ft) elevation difference. Over the same 123 target dates, the following are pooled mean absolute errors in °C. Each row contains 861 lead-days. The stations shared weather and those dates recur across leads and directions.
+
+| Donor to target | Variable | Both transferred | Local calibration | Raw equal blend | Donor weights only | Donor bias only |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Tacoma to Boeing | High | 1.369 | 1.309 | 1.299 | 1.320 | 1.383 |
+| Tacoma to Boeing | Low | 0.988 | 0.924 | 0.965 | 0.948 | 0.991 |
+| Boeing to Tacoma | High | 1.458 | 1.501 | 1.445 | 1.451 | 1.482 |
+| Boeing to Tacoma | Low | 0.892 | 0.847 | 0.955 | 0.911 | 0.903 |
+
+Borrowing weights alone improved Boeing's lows over the raw blend, but adding Tacoma's temperature correction erased the improvement. In the reverse direction both components helped lows. Across both directions the fully transferred correction beat the raw equal blend on 11 of the 28 lead/variable comparisons. These two airports support testing the components separately and keeping raw forecasts available even near a station. Use the same pair command with IDs `USW00024233` and `USW00024234`. The remaining station pairs are being evaluated. No transfer cutoff or live correction has been enabled.
 
 ## Rollout decision
 
