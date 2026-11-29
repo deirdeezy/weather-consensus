@@ -78,10 +78,14 @@ struct WeatherScreen: View {
 
             if let forecast = model.forecast {
                 VStack(spacing: 14) {
-                    DaySummaryCard(forecast: forecast, now: now)
-                    NextDayCard(forecast: forecast, now: now)
-                    HourlyCard(forecast: forecast, now: now)
-                    ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus)
+                    if forecast.place.consensusOnly {
+                        PlainForecastCard(forecast: forecast)
+                    } else {
+                        DaySummaryCard(forecast: forecast, now: now)
+                        NextDayCard(forecast: forecast, now: now)
+                        HourlyCard(forecast: forecast, now: now)
+                        ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus)
+                    }
                     CreditsCard(credits: forecast.credits)
                 }
             }
@@ -209,7 +213,7 @@ extension ForecastScreenModel {
     }
 }
 
-/// "Updated X hours ago", the stale note, the offline or error note, and "Consensus only".
+/// A download problem, or the update time for the model-only layout.
 struct StatusCard: View {
     let forecast: PlaceForecast
     let now: Date
@@ -229,8 +233,8 @@ struct StatusCard: View {
                     note(icon: "wifi.slash", tint: Palette.textSecondary, text: problemNote)
                 }
                 if forecast.place.consensusOnly {
-                    note(icon: "info.circle", tint: Palette.textSecondary,
-                         text: String(localized: "Consensus only: no station here, so these numbers are not checked locally."))
+                    note(icon: "clock", tint: Palette.textSecondary,
+                         text: Freshness(forecast: forecast, now: now).headerText)
                 }
             }
         }

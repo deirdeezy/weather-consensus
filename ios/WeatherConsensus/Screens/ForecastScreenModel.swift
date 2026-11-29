@@ -17,13 +17,15 @@ final class ForecastScreenModel {
     /// When the last load started (automatic or pulled), by `clock`.
     private(set) var lastAttempt: Date?
 
+    private let point: ForecastChoice?
     private let loader: ForecastLoader
     private let backtests: BacktestLoader?
     private let clock: () -> Date
     private var inFlight: Task<Void, Never>?
 
     init(placeID: String, loader: ForecastLoader, backtests: BacktestLoader? = nil,
-         clock: @escaping () -> Date = { Date() }) {
+         point: ForecastChoice? = nil, clock: @escaping () -> Date = { Date() }) {
+        self.point = point
         self.placeID = placeID
         self.loader = loader
         self.backtests = backtests
@@ -36,6 +38,7 @@ final class ForecastScreenModel {
         self.loader = loader
         self.backtests = nil
         self.clock = { Date() }
+        self.point = nil
         self.forecast = forecast
         self.origin = .savedCopy
         self.backtest = backtest
@@ -45,7 +48,7 @@ final class ForecastScreenModel {
     /// time of day (the launch screen hands over to it) instead of the default day sky. Does nothing if a
     /// forecast is already showing or nothing is saved.
     func showSavedCopy() {
-        if forecast == nil, let saved = loader.savedForecast(placeID: placeID) {
+        if point == nil, forecast == nil, let saved = loader.savedForecast(placeID: placeID) {
             forecast = saved
             origin = .savedCopy
             backtest = backtests?.saved(placeID: placeID, ref: saved.backtestFile)
@@ -76,6 +79,17 @@ final class ForecastScreenModel {
         showSavedCopy()
         lastAttempt = clock()
         isLoading = true
+        if let point {
+            defer { isLoading = false }
+            do {
+                forecast = try await PointForecast.load(point)
+                origin = .network
+                problem = nil
+            } catch {
+                problem = ForecastLoader.problem(from: error)
+            }
+            return
+        }
         let result = await loader.load(placeID: placeID)
         isLoading = false
         problem = result.problem

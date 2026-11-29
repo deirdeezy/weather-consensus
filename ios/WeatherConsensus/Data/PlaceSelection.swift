@@ -1,0 +1,225 @@
+import CoreLocation
+import Foundation
+import MapKit
+import Observation
+
+@Observable
+final class PlaceSelection: NSObject, CLLocationManagerDelegate {
+    private struct Index: Codable {
+        let version: Int
+        let places: [Entry]
+    }
+    private struct Entry: Codable {
+        let id: String
+        let name: String
+        let lat: Double
+        let lon: Double
+    }
+
+    private(set) var choice: ForecastChoice
+    private(set) var following: Bool
+    private(set) var catalogue: [ForecastChoice] = [.kitimat]
+    private(set) var towns: [ForecastChoice] = []
+    private(set) var searchNote: String?
+    private(set) var catalogueNote: String?
+    private(set) var locationNote: String?
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var manager: CLLocationManager?
+    @ObservationIgnored private var onSelectedFix: (() -> Void)?
+    @ObservationIgnored private var requestedFix = false
+    @ObservationIgnored private var search: MKLocalSearch?
+    @ObservationIgnored private var indexTask: Task<Void, Never>?
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        choice = defaults.data(forKey: "forecastChoice").flatMap {
+            try? JSONDecoder().decode(ForecastChoice.self, from: $0)
+        } ?? .kitimat
+        following = defaults.bool(forKey: "followWeather")
+        super.init()
+        if let cached = defaults.data(forKey: "publishedPlaceIndex") {
+            try? acceptIndex(cached)
+        }
+    }
+
+    private func acceptIndex(_ data: Data) throws {
+        let index = try JSONDecoder().decode(Index.self, from: data)
+        guard index.version == 1, !index.places.isEmpty, Set(index.places.map(\.id)).count == index.places.count,
+              index.places.allSatisfy({ ForecastStore.isValidPlaceID($0.id) && !$0.name.isEmpty &&
+                  (-90...90).contains($0.lat) && (-180...180).contains($0.lon) }) else {
+            throw LoadProblem.unreadable("Invalid place catalogue")
+        }
+        catalogue = index.places.map { ForecastChoice(name: $0.name, placeID: $0.id, latitude: $0.lat, longitude: $0.lon) }
+    }
+
+    func loadCatalogue() async {
+        if let indexTask { await indexTask.value; return }
+        let task = Task {
+            do {
+                let data = try await ForecastLoader.liveFetch()(ForecastEndpoint.base.appending(path: "places.json"))
+                try Task.checkCancellation()
+                try acceptIndex(data)
+                defaults.set(data, forKey: "publishedPlaceIndex")
+                catalogueNote = nil
+            } catch {
+                if !Task.isCancelled { catalogueNote = String(localized: "Showing saved places. The catalogue could not be refreshed.") }
+            }
+        }
+        indexTask = task
+        await task.value
+        indexTask = nil
+    }
+
+    func clearSearch() {
+        search?.cancel()
+        search = nil
+        towns = []
+        searchNote = nil
+    }
+
+    func searchTowns(_ text: String) async {
+        clearSearch()
+        let term = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return }
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = term
+        request.resultTypes = .address
+        request.addressFilter = MKAddressFilter(including: .locality)
+        let operation = MKLocalSearch(request: request)
+        search = operation
+        searchNote = String(localized: "Searching Apple Maps…")
+        do {
+            let results = try await operation.start()
+            guard search === operation else { return }
+            var unique: [ForecastChoice] = []
+            for item in results.mapItems {
+                guard let name = item.addressRepresentations?.cityWithContext ?? item.name,
+                      let point = ForecastChoice.cell(name: name, latitude: item.location.coordinate.latitude,
+                                                      longitude: item.location.coordinate.longitude) else { continue }
+                let match = catalogue.first {
+                    $0.name.localizedCaseInsensitiveCompare(item.addressRepresentations?.cityName ?? item.name ?? "") == .orderedSame
+                    && abs($0.latitude - point.latitude) < 0.1 && abs($0.longitude - point.longitude) < 0.1
+                } ?? point
+                if !unique.contains(match) { unique.append(match) }
+            }
+            towns = unique
+            searchNote = unique.isEmpty ? String(localized: "No towns found.") : nil
+        } catch {
+            if search === operation { searchNote = String(localized: "Apple Maps search is unavailable. Try again.") }
+        }
+    }
+
+    private func save(_ selection: ForecastChoice) {
+        choice = selection
+        defaults.set(try? JSONEncoder().encode(selection), forKey: "forecastChoice")
+    }
+
+    func select(_ selection: ForecastChoice) {
+        setFollowing(false)
+        clearSearch()
+        save(selection)
+    }
+
+    func setFollowing(_ enabled: Bool, onSelection: (() -> Void)? = nil) {
+        following = enabled
+        defaults.set(enabled, forKey: "followWeather")
+        cancelFix()
+        locationNote = nil
+        if enabled { requestFix(onSelection: onSelection) }
+    }
+
+    func disable() {
+        clearSearch()
+        select(.kitimat)
+        indexTask?.cancel()
+    }
+
+    func enteredForeground() {
+        if following { requestFix() }
+    }
+
+    func cancelFix() {
+        manager?.delegate = nil
+        manager?.stopUpdatingLocation()
+        manager = nil
+        onSelectedFix = nil
+        requestedFix = false
+    }
+
+    func requestFix(onSelection: (() -> Void)? = nil) {
+        if let onSelection { onSelectedFix = onSelection }
+        guard manager == nil else { return }
+        let source = CLLocationManager()
+        manager = source
+        requestedFix = false
+        source.delegate = self
+        source.desiredAccuracy = kCLLocationAccuracyKilometer
+        locationNote = String(localized: "Finding your location…")
+        if source.authorizationStatus == .notDetermined {
+            source.requestWhenInUseAuthorization()
+        } else {
+            locationManagerDidChangeAuthorization(source)
+        }
+    }
+
+    func locationManagerDidChangeAuthorization(_ source: CLLocationManager) {
+        guard manager === source else { return }
+        switch source.authorizationStatus {
+        case .authorizedAlways, .authorizedWhenInUse:
+            if !requestedFix {
+                requestedFix = true
+                source.requestLocation()
+            }
+        case .denied, .restricted:
+            setFollowing(false)
+            locationNote = String(localized: "Location access is off. Choose a town or allow access in Settings.")
+        default: break
+        }
+    }
+
+    func locationManager(_ source: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard manager === source else { return }
+        let onSelection = onSelectedFix
+        cancelFix()
+        guard let fix = locations.last(where: { $0.horizontalAccuracy >= 0 && abs($0.timestamp.timeIntervalSinceNow) <= 300 }),
+              let point = ForecastChoice.cell(name: String(localized: "Current location"), latitude: fix.coordinate.latitude,
+                                              longitude: fix.coordinate.longitude) else {
+            locationNote = String(localized: "A recent location was unavailable. Try again.")
+            return
+        }
+        save(point)
+        locationNote = String(localized: "Using your approximate area.")
+        onSelection?()
+    }
+
+    func locationManager(_ source: CLLocationManager, didFailWithError error: Error) {
+        guard manager === source else { return }
+        cancelFix()
+        locationNote = String(localized: "Location is unavailable. Try again or choose a town.")
+    }
+}
+
+#if DEBUG
+extension PlaceSelection {
+    /// A selection for previews only: its own throwaway defaults, the four published places, and any
+    /// search results or notes the preview wants to show. Never touches the network or Core Location.
+    static func preview(choice: ForecastChoice = .kitimat, following: Bool = false, towns: [ForecastChoice] = [],
+                        locationNote: String? = nil) -> PlaceSelection {
+        let suite = "places-preview"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        let selection = PlaceSelection(defaults: defaults)
+        selection.catalogue = [
+            .kitimat,
+            ForecastChoice(name: "Terrace", placeID: "terrace", latitude: 54.52167, longitude: -128.6075),
+            ForecastChoice(name: "Lakelse Lake", placeID: "lakelse-lake", latitude: 54.3958, longitude: -128.5236),
+            ForecastChoice(name: "MK Bay Marina", placeID: "mk-bay-marina", latitude: 53.9806, longitude: -128.652),
+        ]
+        selection.choice = choice
+        selection.following = following
+        selection.towns = towns
+        selection.locationNote = locationNote
+        return selection
+    }
+}
+#endif

@@ -1,7 +1,7 @@
 import Foundation
 import os
 
-/// Where the published files live. The app's only network calls go to this GitHub Pages site.
+/// Where the published files live. Named-place data is hosted on GitHub Pages.
 nonisolated enum ForecastEndpoint {
     static let host = "deirdeezy.github.io"
     static let base = URL(string: "https://deirdeezy.github.io/weather-consensus/")!
@@ -50,7 +50,7 @@ nonisolated struct ForecastLoader: Sendable {
         ForecastLoader(store: store, fetch: liveFetch())
     }
 
-    /// The one network call the app makes: a GET to GitHub Pages, refused for any other host.
+    /// Published-file transport: a GET to GitHub Pages, refused for any other host.
     /// Shared by the place files and the backtest files.
     static func liveFetch() -> Fetch {
         let configuration = URLSessionConfiguration.ephemeral
@@ -90,6 +90,10 @@ nonisolated struct ForecastLoader: Sendable {
             forecast = try ForecastDecoder.decode(data)
         } catch {
             return fallback(placeID: placeID, problem: error)
+        }
+
+        guard forecast.place.id == placeID else {
+            return fallback(placeID: placeID, problem: .unreadable("Unexpected place in response"))
         }
 
         // A cache somewhere on the way can still hand out an older file: never let it replace a newer one.

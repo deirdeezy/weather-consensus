@@ -327,6 +327,9 @@
     "A newer forecast needs an app update. Showing the last saved forecast." : {
 
     },
+    "A recent location was unavailable. Try again." : {
+
+    },
     "About" : {
 
     },
@@ -358,6 +361,9 @@
     },
     "Air temperature" : {
       "comment" : "Feels like: no wind chill or humidex, so the air temperature"
+    },
+    "Apple Maps search is unavailable. Try again." : {
+
     },
     "Archived runs" : {
       "comment" : "Track record picker: numbers from each source's archived forecasts"
@@ -485,9 +491,6 @@
     "Consensus only" : {
       "comment" : "A place with no station of its own"
     },
-    "Consensus only: no station here, so these numbers are not checked locally." : {
-
-    },
     "Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada. Station observations (the real-time latest observation and the records we check forecasts against) and the 1991 to 2020 climate normals come from ECCC. Weather Consensus is not an official ECCC product, and ECCC does not endorse it." : {
 
     },
@@ -501,6 +504,9 @@
 
     },
     "Could not save the forecast on this phone." : {
+
+    },
+    "Current location" : {
 
     },
     "DWD ICON" : {
@@ -556,6 +562,9 @@
     "ECMWF AI" : {
       "comment" : "Source name: ECMWF's AI model (AIFS)"
     },
+    "Each forecast uses the plain average of the models available for that value." : {
+
+    },
     "Each row covers %@ unless it says otherwise." : {
       "comment" : "Track record: the usual number of days behind each average"
     },
@@ -607,6 +616,12 @@
     "Feels like %@ · wind chill" : {
       "comment" : "Now card, under the temperature. Value: temperature"
     },
+    "Find a place" : {
+
+    },
+    "Finding your location…" : {
+
+    },
     "First quarter" : {
 
     },
@@ -615,6 +630,21 @@
     },
     "Fog and mist" : {
       "comment" : "About, Data and credits: label for Environment Canada's fog forecast\nOpened day: section with Environment Canada's fog or mist forecast"
+    },
+    "Follow me" : {
+
+    },
+    "Follow me checks your area when you open or return to the app." : {
+
+    },
+    "For a town outside the catalogue or when you use your current location, the phone requests forecasts directly from Open-Meteo. It sends a grid point rounded to about 1 km and the provider sees your internet address. Troubleshooting logs can include those coordinates and are deleted after 90 days." : {
+
+    },
+    "For a town outside the catalogue or your current location, Open-Meteo receives an area rounded to about 1 km." : {
+
+    },
+    "For named places, GitHub Pages receives a request for the catalogue or selected place file, and from the same site a public file of test results when those change. The host sees your internet address and the requested file name." : {
+
     },
     "Forecast range" : {
       "comment" : "VoiceOver: track record picker for day 1, 7 or 13"
@@ -682,6 +712,16 @@
     },
     "High %@" : {
       "comment" : "Now card: observed high so far\nNow card: today's high"
+    },
+    "High %@ · Low %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "High %1$@ · Low %2$@"
+          }
+        }
+      }
     },
     "High %@ · low %@" : {
       "comment" : "Opened day: the high and low compared with the normal. Values: '3° above normal', 'near normal'",
@@ -775,7 +815,7 @@
     "Last quarter" : {
 
     },
-    "Last updated 27 November 2026" : {
+    "Last updated 29 November 2026" : {
       "comment" : "Privacy policy date"
     },
     "Latest scores" : {
@@ -787,13 +827,25 @@
     "Light rain" : {
       "comment" : "Summary line: kind"
     },
+    "Links and crash reports" : {
+
+    },
     "Links in the app, such as credits and licences, open in your browser. Those sites have their own privacy policies." : {
 
     },
     "Living sky" : {
 
     },
-    "Location, links and crash reports" : {
+    "Location" : {
+
+    },
+    "Location access is off. Choose a town or allow access in Settings." : {
+
+    },
+    "Location access is optional. Approximate access works. Follow me requests a single fix when you open or return to the app. It does not track movement in the background. Switch it off in Places." : {
+
+    },
+    "Location is unavailable. Try again or choose a town." : {
 
     },
     "Look and feel" : {
@@ -837,6 +889,9 @@
     },
     "Mist" : {
       "comment" : "Short label: Environment Canada's forecast names mist"
+    },
+    "Model average" : {
+
     },
     "Moderate" : {
       "comment" : "Rain ribbon key"
@@ -936,6 +991,9 @@
     },
     "No station here, so these numbers are not checked locally." : {
       "comment" : "Places card, place with no station"
+    },
+    "No towns found." : {
+
     },
     "No tracking" : {
 
@@ -1092,6 +1150,9 @@
     "Partly cloudy" : {
       "comment" : "Condition: partly cloudy"
     },
+    "Place search and location" : {
+
+    },
     "Places" : {
       "comment" : "Places tab title"
     },
@@ -1111,6 +1172,9 @@
 
     },
     "Privacy policy" : {
+
+    },
+    "Published forecasts, their test results and the last available catalogue are saved on this phone for offline use. Removing the app deletes them." : {
 
     },
     "Pull down to try again." : {
@@ -1163,10 +1227,22 @@
         }
       }
     },
+    "Search Apple Maps" : {
+
+    },
+    "Searching Apple Maps…" : {
+
+    },
+    "Selected forecast" : {
+
+    },
     "Settings" : {
 
     },
     "Show less" : {
+
+    },
+    "Showing saved places. The catalogue could not be refreshed." : {
 
     },
     "Shows Environment Canada's fog forecast" : {
@@ -1285,9 +1361,6 @@
     "The Inter typeface is used under the SIL Open Font License, Version 1.1. The licence ships inside the app." : {
 
     },
-    "The app never asks for your location. Places are fixed names, not where you are." : {
-
-    },
     "The fix adds %@" : {
 
     },
@@ -1297,7 +1370,7 @@
     "The high and low are what the station has measured since %@." : {
       "comment" : "Now card info popup: observed high and low so far. Value: start of the station's day"
     },
-    "The latest forecast file, and the test results behind it, are saved on the phone too, so they still show when you are offline. Each new file replaces the old one. Deleting the app deletes all of it." : {
+    "The named-place list is searched on your phone. Choosing Search Apple Maps sends the town search to Apple. This app does not attach your location to the search." : {
 
     },
     "The ring on every day is the odds its high lands within %@ of our number. Think of it as days out of 10." : {
@@ -1305,6 +1378,9 @@
     },
     "Then dry, %@." : {
       "comment" : "Summary line, after the wet spell. Value: sky words"
+    },
+    "There are no accounts, ads, analytics or tracking. You can use a published place without giving the app access to your location." : {
+
     },
     "This forecast needs an app update." : {
 
@@ -1316,9 +1392,6 @@
 
     },
     "Through the day" : {
-
-    },
-    "To show the forecast, the app downloads a public forecast file for each place from GitHub Pages, and from the same site a public file of test results when those change. The files are the same for everyone. The app adds nothing about you to the requests: no account, no device identifier, no location and no settings." : {
 
     },
     "Today" : {
@@ -1349,6 +1422,9 @@
     },
     "Too few days (%lld)" : {
       "comment" : "Track record row with too few scored days for an average. Value: days scored."
+    },
+    "Town or city" : {
+
     },
     "UK Met Office" : {
       "comment" : "Source name, do not translate"
@@ -1383,6 +1459,12 @@
       }
     },
     "Updated less than an hour ago" : {
+
+    },
+    "Use current location" : {
+
+    },
+    "Using your approximate area." : {
 
     },
     "Version %@" : {
@@ -1436,10 +1518,7 @@
     "Weather Consensus %@" : {
       "comment" : "Settings footer. The value is the version and build, e.g. 1.0 (1)."
     },
-    "Weather Consensus collects nothing about you. There is no account, no sign-in, no ads, no analytics and no tracking." : {
-
-    },
-    "Weather data by Open-Meteo.com, under the Creative Commons Attribution 4.0 International licence (CC BY 4.0). We change the data: each source's forecasts are corrected for local habits and blended into one consensus." : {
+    "Weather data by Open-Meteo.com, under the Creative Commons Attribution 4.0 International licence (CC BY 4.0). Where local station records support it, each source is corrected and weighted. Other places show the average of the available forecasts." : {
 
     },
     "Weight" : {
@@ -1492,7 +1571,7 @@
     "Your places stay on your phone" : {
 
     },
-    "Your settings (units and the living sky) and your places are stored only on this phone. The app never sends them anywhere." : {
+    "Your settings and selected place are stored only on this phone. For a location forecast, the saved selection contains the rounded area. A new selection replaces the previous one." : {
 
     },
     "about %@" : {
@@ -1575,6 +1654,9 @@
     },
     "light" : {
       "comment" : "Rain ribbon summary: kind"
+    },
+    "Local track record unavailable." : {
+
     },
     "means about %lld of every 10 days like this land within %@" : {
       "localizations" : {

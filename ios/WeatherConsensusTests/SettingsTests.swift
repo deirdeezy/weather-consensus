@@ -292,13 +292,18 @@ struct NewScreenTests {
 
     @Test func privacyPolicyNamesGitHubAndLinksItsStatement() {
         let all = PrivacyText.sections.flatMap(\.paragraphs).joined(separator: " ")
-        #expect(all.contains("collects nothing"))
+        #expect(all.contains("no accounts, ads, analytics or tracking"))
         #expect(all.contains("GitHub Pages"))
         #expect(all.contains("server logs"))
         #expect(all.contains("stored only on this phone"))
         let links = PrivacyText.sections.flatMap(\.links).map(\.url)
         #expect(links.contains(PrivacyText.githubPrivacyURL))
-        #expect(links.allSatisfy { $0.scheme == "https" && $0.host() == "docs.github.com" })
+        #expect(all.contains("rounded to about 1 km"))
+        #expect(all.contains("90 days"))
+        #expect(all.contains("Approximate access works"))
+        #expect(!all.contains("never asks for your location"))
+        #expect(Set(links.compactMap { $0.host() }) == ["docs.github.com", "open-meteo.com", "www.apple.com"])
+        #expect(links.allSatisfy { $0.scheme == "https" })
     }
 
     @Test func acknowledgementsCoverFontAndData() {

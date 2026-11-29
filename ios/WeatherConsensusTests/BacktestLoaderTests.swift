@@ -152,7 +152,7 @@ struct BacktestLoaderTests {
     @Test func privacyPolicyNamesTheSecondFileOnTheSameSite() {
         let all = PrivacyText.sections.flatMap(\.paragraphs).joined(separator: " ")
         #expect(all.contains("from the same site a public file of test results"))
-        #expect(PrivacyText.updated == "Last updated 27 November 2026")
+        #expect(PrivacyText.updated == "Last updated 29 November 2026")
         #expect(BacktestRef(path: "backtest/kitimat.json", sha256: "", bytes: nil)
             .url(placeID: "kitimat")?.host() == ForecastEndpoint.host)
     }

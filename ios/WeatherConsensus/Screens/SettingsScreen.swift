@@ -7,7 +7,7 @@ enum SettingsPage: String, Hashable {
 
 /// Settings, opened by the gear on the Weather tab, from the design canvas artboard `Settings.dc.html`.
 /// Only what works today: the place, units, living sky, links into Consensus and About.
-/// Left out (nothing behind them yet): "Add a place", "Use my location", alerts (warnings, big changes,
+/// Left out (nothing behind them yet): alerts (warnings, big changes,
 /// morning summary, quiet hours), snow units, knots and hPa, clock, hourly rows, gentle motion,
 /// send feedback. Settings are stored on this phone only (`AppSettings`).
 struct SettingsScreen: View {
@@ -58,6 +58,8 @@ struct SettingsScreen: View {
 
     // MARK: Cards
 
+    @AppStorage("expandedPlaces") private var expandedPlaces = false
+
     private var placesCard: some View {
         SectionCard(title: String(localized: "Places")) {
             Button { openTab(.places) } label: {
@@ -68,6 +70,13 @@ struct SettingsScreen: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint(Text("Opens the Places tab"))
+            Toggle(isOn: $expandedPlaces) {
+                HStack(spacing: 8) {
+                    Text("Place search and location")
+                    BetaPill()
+                }
+            }
+                .frame(minHeight: 44)
         }
     }
 
