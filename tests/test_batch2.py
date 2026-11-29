@@ -63,3 +63,26 @@ def test_comparisons_use_pairwise_dates_and_withhold_sparse_intervals():
 def test_moving_blocks_share_the_paired_errors():
     interval = runpy.run_path(str(ROOT / "backend/research/batch2.py"))["block_interval"]
     assert interval(pd.Series([2.5] * 35)) == pytest.approx((2.5, 2.5))
+
+
+def test_publish_reads_the_boundary_convention_from_its_scores(tmp_path):
+    from wxc import publish
+
+    fixture = runpy.run_path(str(ROOT / "tests/test_publish.py"))
+    store = fixture["make_store"](tmp_path)
+    pid = fixture["PLACE"]["id"]
+    for file in (store / pid / "2026-11-25").glob("*.json"):
+        record = json.loads(file.read_text())
+        hourly = record["response"]["hourly"]
+        hourly["precipitation"] = [3 if t == "2026-11-27T06:00" else 0 for t in hourly["time"]]
+        file.write_text(json.dumps(record))
+    out = tmp_path / "public"
+    def published_rain():
+        publish.publish(fixture["PLACE"], fixture["CFG"], store, out, now=fixture["NOW"])
+        return json.loads((out / f"{pid}.json").read_text())["days"][0]["precip_mm"]
+    assert published_rain() == 0
+    score_path = store / pid / "scores.json"
+    scores = json.loads(score_path.read_text())
+    scores["method"] = {"climate_day_fix": True}
+    score_path.write_text(json.dumps(scores))
+    assert published_rain() == 3

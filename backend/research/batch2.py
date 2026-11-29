@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 from wxc import consensus as cs, eccc, horizon as hz
 from wxc.daily import previous_runs_daily
 from wxc.refresh import api_id
+from wxc.score import ledger_scores
 
 CONFIG = json.loads((ROOT / "config/sources.json").read_text())
 POOL = CONFIG["deterministic_pool"]
@@ -63,6 +64,8 @@ def evaluate(models, obs, start, end):
             o = obs[var]
             F = pd.DataFrame({m: d[lead][var] for m, d in models.items() if lead in d and var in d[lead]})
             F = F.reindex(index=idx, columns=POOL)
+            if not F.notna().any().any():
+                continue
             c = (cs.precip_consensus(F, o, lead) if var == "pcp" else cs.temperature_consensus(F, o, lead)).consensus
             o, c, F = o.loc[start:end], c.loc[start:end], F.loc[start:end]
             series[lead, var] = c
@@ -111,10 +114,16 @@ def main():
     p.add_argument("--store", type=Path, required=True, help="parent of kitimat/single")
     p.add_argument("--observations", type=Path, required=True, help="ECCC climate-daily GeoJSON")
     p.add_argument("--previous", type=Path, help="folder of <model>.json or a multi-model Previous Runs JSON file")
+    p.add_argument("--ifs-probe", type=Path, help="IFS temperature day 1 on both sides of 1 Oct 2025")
     p.add_argument("--start", type=dt.date.fromisoformat, default=dt.date(2026, 7, 1))
     p.add_argument("--end", type=dt.date.fromisoformat, default=dt.date(2026, 10, 30))
     p.add_argument("--out", type=Path, required=True, help="directory for audit CSVs")
     args = p.parse_args()
+    if args.ifs_probe:
+        h = json.loads(args.ifs_probe.read_text())["hourly"]
+        values = pd.Series(h["temperature_2m_previous_day1"], index=pd.to_datetime(h["time"]))
+        print("IFS finite hourly records by UTC day:", values.groupby(values.index.date).count().to_dict())
+        print("First valid time in this probe:", values.first_valid_index())
     obs = eccc.parse_daily(json.loads(args.observations.read_text()))
     if not obs.index.is_unique or args.start > args.end or args.end > obs.index.max():
         p.error("observations must have unique dates and cover the test end")
@@ -143,16 +152,21 @@ def main():
         print(results[(results.lead == 1) & (results.source == "ecmwf_ifs")].round(5).to_string(index=False))
     comparison = []
     for method in sorted(set(series) - {"fixed"}):
-        for (lead, var), c in series["fixed"].items():
-            o = obs[var].reindex(c.index)
-            comparison.append(dict(variant=method, lead=lead, var=var, **compare(o, c, series[method][lead,var])))
+        for (lead, var), other in series[method].items():
+            if (lead, var) in series["fixed"]:
+                c = series["fixed"][lead, var]
+                o = obs[var].reindex(c.index)
+                comparison.append(dict(variant=method, lead=lead, var=var, **compare(o, c, other)))
     pd.DataFrame(comparison).sort_values(["variant","var","lead"]).to_csv(
         args.out / "paired_methods.csv", index=False, float_format="%.7f")
-    print("Date boundary probe, issue", args.end)
-    print(audit_boundary(args.store, args.end).round(3).to_string(index=False))
+    boundary_run = args.end - dt.timedelta(days=2)
+    if hz.single_run_path(args.store, "kitimat", "ecmwf_ifs", boundary_run).exists():
+        print("Date boundary probe, issue", args.end)
+        print(audit_boundary(args.store, args.end).round(3).to_string(index=False))
+    else:
+        print("No saved IFS run for boundary probe on", boundary_run)
     # This ledger includes actual run/fetch choices at a live publication slot.
     # The Single Runs archive does not retain historical delivery timestamps.
-    from wxc.score import ledger_scores
     ledger = ledger_scores(args.store, "kitimat", obs)
     print("Live morning/evening high comparisons through station end:",
           int(ledger[["high", "obs_high"]].dropna().shape[0]) if not ledger.empty else 0)
