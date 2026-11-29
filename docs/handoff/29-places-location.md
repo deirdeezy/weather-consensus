@@ -28,14 +28,14 @@ The experiment compares four models at eight stations, three in Canada and five 
 
 | Place and daily truth ID | Terrain | Forecast elevation (m) | Start of climate day (UTC) |
 | --- | --- | ---: | ---: |
-| Kitimat Forest Ave, 1064324 | Coastal valley | 98.0 | 06 |
-| Banff CS, 3050519 | Mountain valley | 1,396.9 | 06 |
-| Winnipeg The Forks, 5023262 | Urban prairie | 230.0 | 06 |
-| Seattle Tacoma, USW00024233 | Coastal metro | 112.5 | 08 |
-| Seattle Boeing Field, USW00024234 | Coastal metro | 7.6 | 08 |
-| Olympia, USW00024227 | Coastal lowland | 60.9 | 08 |
-| Denver International, USW00003017 | High plains | 1,647.2 | 07 |
-| Fargo Hector, USW00014914 | Prairie | 272.8 | 06 |
+| Kitimat Forest Ave, [1064324](https://api.weather.gc.ca/collections/climate-stations/items/1064324?f=html) | Coastal valley | 98.0 | 06 |
+| Banff CS, [3050519](https://api.weather.gc.ca/collections/climate-stations/items/3050519?f=html) | Mountain valley | 1,396.9 | 06 |
+| Winnipeg The Forks, [5023262](https://api.weather.gc.ca/collections/climate-stations/items/5023262?f=html) | Urban prairie | 230.0 | 06 |
+| Seattle Tacoma, [USW00024233](https://www.ncei.noaa.gov/cdo-web/datasets/GHCND/stations/GHCND%3AUSW00024233/detail) | Coastal metro | 112.5 | 08 |
+| Seattle Boeing Field, [USW00024234](https://www.ncei.noaa.gov/cdo-web/datasets/LCD/stations/WBAN%3A24234/detail) | Coastal metro | 7.6 | 08 |
+| Olympia, [USW00024227](https://www.ncei.noaa.gov/cdo-web/datasets/GHCND/stations/GHCND%3AUSW00024227/detail) | Coastal lowland | 60.9 | 08 |
+| Denver International, [USW00003017](https://www.ncei.noaa.gov/cdo-web/datasets/GHCND/stations/GHCND%3AUSW00003017/detail) | High plains | 1,647.2 | 07 |
+| Fargo Hector, [USW00014914](https://www.ncei.noaa.gov/cdo-web/datasets/GHCND/stations/GHCND%3AUSW00014914/detail) | Prairie | 272.8 | 06 |
 
 Run from the task checkout with the locked environment:
 
@@ -75,7 +75,7 @@ Start with the present Kitimat publisher and the eight-station experiment. Inspe
 
 ## Verification inputs and default forecast
 
-The downloaded daily archive contains 215 rows per Canadian station, including the extra padding date, and 214 dates per US station. All 1,070 US rows have both high and low. The NOAA source flag is `1` (NWS CF6 daily summary) at Seattle Tacoma, Olympia, Denver and Fargo and `d` (NWS Daily Summary Message) at Boeing Field. Every returned US high/low quality flag was clear. Canadian flags and missing readings are excluded per variable. The forecast request uses the US station coordinates and elevations from NCEI's station details. These ASOS sites use a fixed standard-day UTC start of 08 for the Washington stations, 07 for Denver and 06 for Fargo. [NOAA source flags](https://www.ncei.noaa.gov/pub/data/ghcn/daily/readme.txt) · [NWS climate product guidance](https://www.weather.gov/media/directives/010_pdfs_archived/pd01010004b.pdf)
+The downloaded daily archive contains 215 rows per Canadian station, including the extra padding date, and 214 dates per US station. All 1,070 US rows have both high and low. The NOAA source flag is `1` (NWS CF6 daily summary) at Seattle Tacoma, Olympia, Denver and Fargo and `d` (NWS Daily Summary Message) at Boeing Field. Every returned US high/low quality flag was clear. Canadian flags and missing readings are excluded per variable. Across the 214 target dates, usable highs/lows were 212/212 at Kitimat, 214/214 at Banff and 213/213 at Winnipeg. The forecast request uses the US station coordinates and elevations from NCEI's station details. These ASOS sites use a fixed standard-day UTC start of 08 for the Washington stations, 07 for Denver and 06 for Fargo. [NOAA source flags](https://www.ncei.noaa.gov/pub/data/ghcn/daily/readme.txt) · [NWS climate product guidance](https://www.weather.gov/media/directives/010_pdfs_archived/pd01010004b.pdf)
 
 Replayed the default publisher on independent copies of store revision `9621709` at `2026-11-28T22:10:48Z` for base `088938d` and the task branch. Both outputs exactly matched in a recursive comparison. This check invoked the existing `wxc.publish.publish` with each revision's Kitimat place, source config, backtest directory and an explicit issue time. No production Python, Swift, workflows, infrastructure or configuration changed on this branch.
 
