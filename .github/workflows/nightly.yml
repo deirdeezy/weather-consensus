@@ -71,6 +71,8 @@ jobs:
         env:
           IF_NEEDED: ${{ github.event_name == 'schedule' || !inputs.force }}
           RETRY_ON_LIMIT: "1"  # a scoring failure caused by rate limits is left to the retry job
+          FAST_NIGHTLY: ${{ vars.FAST_NIGHTLY }}        # "1": reuse verified history (owner, 29 Nov 2026)
+          PLACE_CATALOGUE: ${{ vars.PLACE_CATALOGUE }}  # "1": Terrace, Lakelse Lake, MK Bay Marina too
         run: |
           if [ "$IF_NEEDED" = "true" ]; then export IF_NEEDED=1; else export IF_NEEDED=0; fi
           bash backend/ci/nightly.sh
@@ -139,6 +141,8 @@ jobs:
       - name: Score again on this runner, publish, save data
         env:
           IF_NEEDED: "1"  # rescores: the first job's scores.json lists stale downloads
+          FAST_NIGHTLY: ${{ vars.FAST_NIGHTLY }}
+          PLACE_CATALOGUE: ${{ vars.PLACE_CATALOGUE }}
         run: bash backend/ci/nightly.sh
 
       - name: Save the download cache

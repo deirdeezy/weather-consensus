@@ -47,6 +47,8 @@ jobs:
         run: uv sync --frozen --no-dev
 
       - name: Stations, publish now, save data
+        env:
+          PLACE_CATALOGUE: ${{ vars.PLACE_CATALOGUE }}  # "1": Terrace, Lakelse Lake, MK Bay Marina too
         run: bash backend/ci/now.sh
 
       - name: Upload the site

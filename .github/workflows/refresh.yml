@@ -44,6 +44,8 @@ jobs:
         run: uv sync --frozen --no-dev
 
       - name: Refresh, publish, save data
+        env:
+          PLACE_CATALOGUE: ${{ vars.PLACE_CATALOGUE }}  # "1": Terrace, Lakelse Lake, MK Bay Marina too
         run: bash backend/ci/hourly.sh
 
       - name: Upload the site
