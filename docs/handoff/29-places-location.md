@@ -11,7 +11,7 @@
 | Server computes a regional grid | Reuses Python, builds one versioned result per cell and serves many users from cache. Coastal pixels, ridge crossings and altitude mismatches can create systematic error. Bound each region by exposure as well as distance. | Client selects a tile locally. Server receives its ID. Shared grids amortize computation over readers. Production distribution would need measured caching, storage and egress capacity. |
 | Hybrid | Begin with individually calibrated stations. Within validated areas, use shared cells. In remote areas publish an unverified model blend with source count, forecast time and age. Withhold local accuracy claims until tested. | One server-side algorithm and issue ledger. The same client decodes both station and cell forecasts. Uses no account, trip history or device identifier. Keep exact location on the device. |
 
-The scaling model in `backend/scripts/research/place_scaling.py` compares 1,000 through 1 million users and networks of 100, 1,000 and 5,000 stations. Inputs must distinguish the number of readers, distinct active cells, forecast updates and station training calls. Provider terms and Apple guidance are in [29-sources.md](29-sources.md).
+The scaling model in `backend/scripts/research/place_scaling.py` compares 1,000 through 1 million users and networks of 100, 1,000 and 5,000 stations. Inputs must distinguish the number of readers, distinct active cells, forecast updates and station training calls. At the current estimate of up to 395 weighted units per place per day, 12 named places fit a 5,000-unit operating budget. The 48-scenario comparison includes calls, paid tiers, runner time, current site size, transfer and assumptions. [Scaling comparison](29-scaling.md) · [Provider and Apple guidance](29-sources.md)
 
 ## Station network
 
@@ -31,6 +31,9 @@ uv run python backend/scripts/research/transfer.py inventory
 uv run python backend/scripts/research/transfer.py plan
 uv run python backend/scripts/research/transfer.py fetch --budget 490
 uv run python backend/scripts/research/transfer.py score > data/cache/transfer/paired.csv
+uv run python backend/scripts/research/transfer.py summary --by distance --pairs data/cache/transfer/paired.csv
+uv run python backend/scripts/research/transfer.py summary --by elevation --pairs data/cache/transfer/paired.csv
+uv run python backend/scripts/research/transfer.py hashes
 ```
 
 The plan reserves 43 weighted units per station, 344 in total. Inputs cover April through October 2026 plus the next day's hourly padding. Scoring begins 1 July. The software caches exact provider responses under ignored data/cache. Avoid simultaneous downloads by multiple operators. At this checkpoint the measured transfer scores are pending. No distance threshold, donor correction, station calibration, app behavior or forecast output has been enabled.

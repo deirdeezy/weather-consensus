@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import math
 import sys
@@ -234,7 +235,7 @@ def score(cache, stations=STATIONS):
     return pd.DataFrame(rows)
 
 
-def summarize(rows, by):
+def summarize(rows, by, pool_leads=False):
     """Weight MAE by paired days; keep sites and directions visible in each bin."""
     positive = rows.loc[rows.days.gt(0)].copy()
     if positive.empty:
@@ -245,26 +246,50 @@ def summarize(rows, by):
     elif by == "elevation":
         positive["band"] = pd.cut(positive.elevation_difference_m, [0, 100, 500, np.inf],
                                   labels=["0-100", "100-500", "500+"], right=False)
+    elif by == "pair":
+        positive["band"] = positive.donor.astype(str) + " to " + positive.target.astype(str)
     else:
         positive["band"] = "all"
+    if pool_leads:
+        positive["lead"] = "1-7"
+
     result = []
     for (band, lead, variable), group in positive.groupby(["band", "lead", "variable"], observed=True):
         weights = group.days
-        entry = dict(band=band, lead=lead, variable=variable, directed_pairs=len(group),
-                     targets=group.target.nunique(), pair_days=int(weights.sum()))
+        entry = dict(band=band, lead=lead, variable=variable,
+                     directed_pairs=len(group[["donor", "target"]].drop_duplicates()),
+                     targets=group.target.nunique(), pair_leads=len(group), pair_days=int(weights.sum()),
+                     wins_vs_equal=int(group.transfer_mae_c.lt(group.equal_mae_c).sum()),
+                     wins_vs_own=int(group.transfer_mae_c.lt(group.own_mae_c).sum()))
+
         for name in ("transfer", "own", "equal", "transfer_weights_only", "transfer_bias_only"):
             entry[name] = float(np.average(group[f"{name}_mae_c"], weights=weights))
         result.append(entry)
     return pd.DataFrame(result)
 
 
+def input_hashes(cache):
+    """Hash scientific inputs independently of API generation times and formatting."""
+    rows = []
+    for station in STATIONS:
+        forecast = json.loads((cache / f"models_{station.id}.json").read_text())
+        used_fields = {key: forecast[key] for key in
+                       ("hourly", "hourly_units", "latitude", "longitude", "elevation", "utc_offset_seconds")}
+        model_bytes = json.dumps(used_fields, sort_keys=True, separators=(",", ":")).encode()
+        truth_bytes = read_obs(cache, station).sort_index().to_csv(float_format="%.1f").encode()
+        rows.append({"station": station.id, "forecast_sha256": hashlib.sha256(model_bytes).hexdigest(),
+                     "daily_truth_sha256": hashlib.sha256(truth_bytes).hexdigest()})
+    return pd.DataFrame(rows)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action", choices=["plan","fetch","score","summary","inventory"])
+    p.add_argument("action", choices=["plan","fetch","score","summary","inventory","hashes"])
     p.add_argument("--cache", type=Path, default=CACHE)
     p.add_argument("--budget", type=int, default=490)
     p.add_argument("--pairs", type=Path, help="Paired CSV previously written by score")
-    p.add_argument("--by", choices=["all", "distance", "elevation"], default="all")
+    p.add_argument("--by", choices=["all", "distance", "elevation", "pair"], default="all")
+    p.add_argument("--pool-leads", action="store_true", help="Pool paired errors across leads 1 to 7")
     p.add_argument("--station", dest="station_ids", choices=[s.id for s in STATIONS], action="append",
                    help="Limit an offline score to a set of stations (repeat for each station)")
     args = p.parse_args()
@@ -276,10 +301,12 @@ def main():
         if args.pairs is None:
             p.error("summary needs --pairs")
         rows = pd.read_csv(args.pairs, dtype={"target": str, "donor": str})
-        print(summarize(rows, args.by).to_csv(index=False), end="")
+        print(summarize(rows, args.by, args.pool_leads).to_csv(index=False), end="")
         return
 
-    if args.action == "plan":
+    if args.action == "hashes":
+        print(input_hashes(args.cache).to_csv(index=False), end="")
+    elif args.action == "plan":
         for name,url,units in requests():
             print(name, units, url)
     elif args.action == "fetch":

@@ -61,7 +61,7 @@ def test_daily_ingest_filters_partner_rows_quality_and_day_mismatch(tmp_path):
 def test_summary_weights_by_days_and_reports_independent_site_count():
     rows = []
     for target, days, mae in [("B", 1, 2.), ("C", 3, 0.)]:
-        row = dict(target=target, days=days, lead=1, variable="tmin", distance_km=26)
+        row = dict(donor="A", target=target, days=days, lead=1, variable="tmin", distance_km=26)
         row.update({f"{name}_mae_c": mae for name in
                     ["transfer", "own", "equal", "transfer_weights_only", "transfer_bias_only"]})
         rows.append(row)
