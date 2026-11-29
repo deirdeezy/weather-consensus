@@ -94,6 +94,13 @@ def _num(x):
 
 # --- downloads ---------------------------------------------------------------
 
+# Climate-day switches (29 Nov 2026 merge of chatgpt/03-batch2), both off by
+# default, set per run by backend/scripts/score.py: freshest_day requests
+# Previous Runs through the issue date; hour_ending_rain counts the precipitation
+# stamped 06 UTC (05 to 06 UTC) in the climate day that closes then.
+CLIMATE_DAY_FLAGS = ("freshest_day", "hour_ending_rain")
+
+
 def _why(e: BaseException) -> str:
     return "limit" if om.is_limit(e) else "error"
 
@@ -124,7 +131,10 @@ def fetch_history(place: dict, cfg: dict, store: Path, issue: dt.date,
     """Station observations and Previous Runs for every deterministic source."""
     hist = store / place["id"] / "history"
     start = (issue - dt.timedelta(days=HISTORY_DAYS)).isoformat()
-    end = (issue - dt.timedelta(days=1)).isoformat()
+    # freshest_day (off by default): the final six UTC hours of yesterday's
+    # climate day fall on the issue date; without them yesterday has 18 of 24
+    # hours and drops out of training.
+    end = issue.isoformat() if cfg.get("freshest_day") else (issue - dt.timedelta(days=1)).isoformat()
     cid = place["truth"]["climate_id"]
     obs = _fetch_or_stale(f"eccc_{cid}", hist / f"eccc_daily_{cid}.json",
                           lambda: fetch_obs(cid, start, issue.isoformat()), log, stale, "station")
@@ -151,7 +161,8 @@ def fetch_long(place: dict, cfg: dict, store: Path, issue: dt.date, get=om.get_j
                          api_ids={m: api_id(cfg, m) for m in cfg["deterministic_pool"]})
     if stale is not None:
         stale += [{"download": "single_run", "used": None, **x} for x in got.get("lost", [])]
-    long = {m: hz.single_runs_daily(store, place["id"], m, leads=LONG_LEADS)
+    long = {m: hz.single_runs_daily(store, place["id"], m, leads=LONG_LEADS,
+                                    hour_ending_rain=cfg.get("hour_ending_rain", False))
             for m in cfg["deterministic_pool"]}
     long = {m: d for m, d in long.items() if d}
     cid = place.get("normal", {}).get("climate_id")
@@ -169,11 +180,12 @@ def fetch_long(place: dict, cfg: dict, store: Path, issue: dt.date, get=om.get_j
 
 def build_scores(obs: pd.DataFrame, prev: dict, pool: list[str], issue: dt.date,
                  long: dict | None = None, normal: pd.DataFrame | None = None,
-                 rain_chance_mode: str | None = None) -> dict:
+                 rain_chance_mode: str | None = None, *,
+                 hour_ending_rain: bool = False, freshest_day: bool = False) -> dict:
     """Stats per lead and variable as known on the issue date.
     Days 1 to 7 from Previous Runs, days 8 to 14 from Single Runs, plus the
     normal as one more source from NORMAL_FROM_LEAD."""
-    short = {m: previous_runs_daily(p, leads=LEADS) for m, p in prev.items()}
+    short = {m: previous_runs_daily(p, leads=LEADS, hour_ending_rain=hour_ending_rain) for m, p in prev.items()}
     long = long or {}
     start = obs.index.min()
     span = pd.date_range(start, issue + dt.timedelta(days=max(ALL_LEADS)), freq="D").date
@@ -237,7 +249,9 @@ def build_scores(obs: pd.DataFrame, prev: dict, pool: list[str], issue: dt.date,
         "sources_with_history": sorted(short),
         "sources_missing": [m for m in pool if m not in short],
         "long_sources_with_history": sorted(long),
-        "method": {"history": "Open-Meteo Previous Runs API (days 1 to 7), "
+        "method": {**{k: True for k, on in (("freshest_day", freshest_day),
+                                                ("hour_ending_rain", hour_ending_rain)) if on},
+                   "history": "Open-Meteo Previous Runs API (days 1 to 7), "
                               "Single Runs API 00 UTC (days 8 to 14)",
                    "bias_days": cs.BIAS_DAYS, "weight_days": cs.WEIGHT_DAYS,
                    "floor": cs.FLOOR, "cap": cs.CAP, "climate_day_offset_h": CLIMATE_DAY_OFFSET_H,
@@ -256,27 +270,29 @@ def build_scores(obs: pd.DataFrame, prev: dict, pool: list[str], issue: dt.date,
 
 # --- our own stored pulls vs the station ------------------------------------
 
-def _daily_from_pull(rec: dict) -> pd.DataFrame | None:
+def _daily_from_pull(rec: dict, *, hour_ending_rain: bool = False) -> pd.DataFrame | None:
     h = rec["response"]["hourly"]
     if rec["kind"] == "deterministic":
         if "temperature_2m" not in h:
             return None
-        return hourly_to_daily(h["time"], h["temperature_2m"], h.get("precipitation"))
+        return hourly_to_daily(h["time"], h["temperature_2m"], h.get("precipitation"),
+                               hour_ending_rain=hour_ending_rain)
     # ensemble: daily values per member, then the member average
     days = []
     for k in h:
         if k.startswith("temperature_2m"):
             suffix = k[len("temperature_2m"):]
-            days.append(hourly_to_daily(h["time"], h[k], h.get("precipitation" + suffix)))
+            days.append(hourly_to_daily(h["time"], h[k], h.get("precipitation" + suffix),
+                                       hour_ending_rain=hour_ending_rain))
     return pd.concat(days).groupby(level=0).mean() if days else None
 
 
-def live_scores(store: Path, place_id: str, obs: pd.DataFrame) -> pd.DataFrame:
+def live_scores(store: Path, place_id: str, obs: pd.DataFrame, *, hour_ending_rain: bool = False) -> pd.DataFrame:
     """Every stored pull's daily forecast next to the station, by lead."""
     rows = []
     for f in pull_paths(store / place_id, "????-??-??/*.json"):
         rec = read_pull(f)
-        daily = _daily_from_pull(rec)
+        daily = _daily_from_pull(rec, hour_ending_rain=hour_ending_rain)
         if daily is None:
             continue
         fetched = dt.datetime.strptime(rec["fetched_at"], "%Y-%m-%dT%H:%M:%SZ")
@@ -475,7 +491,8 @@ def rejection(store: Path, place_id: str, issue: dt.date) -> dict | None:
     return r if r and r.get("issue_date") == issue.isoformat() else None
 
 
-def already_scored(store: Path, place_id: str, issue: dt.date) -> bool:
+def already_scored(store: Path, place_id: str, issue: dt.date, *, freshest_day: bool = False,
+                   hour_ending_rain: bool = False) -> bool:
     """True when scores.json is for this issue date and already has the
     station's day before it. The nightly workflow runs twice; the second run
     only rescores if ECCC had not posted yesterday's values by the first.
@@ -487,6 +504,8 @@ def already_scored(store: Path, place_id: str, issue: dt.date) -> bool:
     done = (issue - dt.timedelta(days=1)).isoformat()
     return (s.get("issue_date") == issue.isoformat() and (s.get("obs_through") or "") >= done
             and not s.get("downloads_stale") and s.get("format") == SCORES_FORMAT
+            and (s.get("method") or {}).get("freshest_day", False) == freshest_day
+            and (s.get("method") or {}).get("hour_ending_rain", False) == hour_ending_rain
             and rejection(store, place_id, issue) is None)
 
 
@@ -517,9 +536,10 @@ def score(place: dict, cfg: dict, store: Path, issue: dt.date | None = None,
         raise RuntimeError("no station observations, scores not updated")
     obs = eccc.parse_daily(obs_payload)
     long, normal = fetch_long(place, cfg, store, issue, get, fetch_normal, log, echo, stale)
+    flags = {k: bool(cfg.get(k, False)) for k in CLIMATE_DAY_FLAGS}
     scores = build_scores(obs, prev, cfg["deterministic_pool"], issue, long, normal,
-                          rain_chance_mode=place.get("experimental_long_rain_chance"))
-    live = live_scores(store, pid, obs)
+                          rain_chance_mode=place.get("experimental_long_rain_chance"), **flags)
+    live = live_scores(store, pid, obs, hour_ending_rain=flags["hour_ending_rain"])
     ours = consensus_scores(store, pid, obs)
     issues = ledger_scores(store, pid, obs)
     summary = live_summary(store, pid, live, issue)

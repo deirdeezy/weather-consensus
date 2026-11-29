@@ -16,7 +16,7 @@ MIN_HOURS = 22  # a day needs at least 22 of 24 hourly values
 
 
 def hourly_to_daily(times, temp, precip=None, offset_h: int = CLIMATE_DAY_OFFSET_H,
-                    min_hours: int = MIN_HOURS) -> pd.DataFrame:
+                    min_hours: int = MIN_HOURS, *, hour_ending_rain: bool = False) -> pd.DataFrame:
     """Return a DataFrame indexed by date with tmax, tmin and (optionally) pcp."""
     df = pd.DataFrame({
         "time": pd.to_datetime(times) + pd.Timedelta(hours=offset_h),
@@ -29,12 +29,18 @@ def hourly_to_daily(times, temp, precip=None, offset_h: int = CLIMATE_DAY_OFFSET
     ok = g["t"].count() >= min_hours
     out = pd.DataFrame({"tmax": g["t"].max().where(ok), "tmin": g["t"].min().where(ok)})
     if precip is not None:
-        out["pcp"] = g["p"].sum(min_count=min_hours)
+        # Precipitation at 06 UTC covers 05:00 to 06:00 of the closing day.
+        if hour_ending_rain:
+            rain_date = (df["time"] - pd.Timedelta(hours=1)).dt.date
+            rain = df.groupby(rain_date)["p"].sum(min_count=min_hours)
+            out = out.join(rain.rename("pcp"), how="outer")
+        else:
+            out["pcp"] = g["p"].sum(min_count=min_hours)
     return out
 
 
 def previous_runs_daily(payload: dict, offset_h: int = CLIMATE_DAY_OFFSET_H,
-                        leads=range(1, 8)) -> dict[int, pd.DataFrame]:
+                        leads=range(1, 8), *, hour_ending_rain: bool = False) -> dict[int, pd.DataFrame]:
     """Daily values per lead day from an Open-Meteo Previous Runs API response."""
     h = payload["hourly"]
     out: dict[int, pd.DataFrame] = {}
@@ -43,5 +49,5 @@ def previous_runs_daily(payload: dict, offset_h: int = CLIMATE_DAY_OFFSET_H,
         p = h.get(f"precipitation_previous_day{lead}")
         if t is None or all(v is None for v in t):
             continue
-        out[lead] = hourly_to_daily(h["time"], t, p, offset_h)
+        out[lead] = hourly_to_daily(h["time"], t, p, offset_h, hour_ending_rain=hour_ending_rain)
     return out
