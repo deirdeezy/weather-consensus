@@ -194,7 +194,7 @@ def pack(cache, hours, output):
         for name in PLACES:
             pixel = original["pixels"][name]
             small = {k: pixel[k] for k in ("x", "y", "dqf", "cloud_pct")}
-            if pixel["dqf"] == 0 and pixel["cloud_pct"] is None:
+            if pixel["dqf"] == 0 and pixel["cloud_pct"] is None and "tcf_raw" in pixel:
                 for key in ("tcf_raw", "tcf_valid_max", "tcf_decoded"):
                     small[key] = pixel[key]
                 small["tcf_fill"] = pixel.get("tcf_fill", 65535)

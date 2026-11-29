@@ -1,6 +1,60 @@
 # Satellite cloud verification
 
-Keep GOES-18 cloud cover provisional. Good-quality, in-range pixels omit many overcast scenes and some clear scenes. The preliminary archive evaluation uses a prespecified seasonal sample plus a separate replay on the frozen forecast log. The airport comparison uses private observations and reports only aggregates.
+Keep GOES-18 cloud cover provisional. Good-quality, in-range pixels omit many overcast scenes and some clear scenes. Always predicting cloudy scored better than GOES on the paired summer hours under both tested packing rules. The airport comparison uses private observations and reports only aggregates.
+
+## Measured seasonal coverage
+
+The public point series contains **598 scans** at both sites. **578** are from the 632 scheduled seasonal hours. The rest cover the frozen forecast log through 2026-11-29 01:00 UTC. The seasonal comparison uses only the prespecified schedule. Quality counts below are hours per site. The over-range column counts the specific one-code boundary in DQF-0 pixels.
+
+| Season | Planned | Scans | Kitimat strict | Kitimat over-range | Terrace strict | Terrace over-range |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| DJF | 72 | 57 | 5 | 26 | 2 | 30 |
+| MAM | 80 | 73 | 11 | 42 | 12 | 40 |
+| JJA | 384 | 359 | 57 | 190 | 42 | 215 |
+| SON | 96 | 89 | 3 | 66 | 7 | 62 |
+
+## Agreement with Terrace airport
+
+Agreement is agreement on the three sky classes. Each baseline predicts cloudy on every eligible hour, using the same hours as GOES.
+
+| Season | Strict pairs | Strict agreement | Strict baseline | Sensitivity pairs | Sensitivity agreement | Sensitivity baseline |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| DJF | 2 | 0.0% | 0.0% | 32 | 87.5% | 87.5% |
+| MAM | 12 | 25.0% | 50.0% | 51 | 78.4% | 84.3% |
+| JJA | 42 | 64.3% | 78.6% | 254 | 91.3% | 93.7% |
+| SON | 6 | 83.3% | 100.0% | 63 | 96.8% | 98.4% |
+
+Summer reference coverage by reported sky class gives the selection effect directly. The counts compare all matched-hour airport reports to those with an eligible Terrace pixel.
+
+| Summer airport class | Reported hours | Strict retained | Sensitivity retained |
+| --- | ---: | ---: | ---: |
+| clear | 69 | 2 | 3 |
+| partly | 28 | 7 | 13 |
+| cloudy | 257 | 33 | 238 |
+
+With BKN excluded as the highest airport group, summer agreement was 5/12 strict and 107/121 in the sensitivity. Each seasonal result is conditional on hours passing the indicated satellite rule.
+
+## Frozen Kitimat forecast log
+
+Data revision `9621709` supplied 1,080 eligible source or blend forecasts across 23 distinct valid hours. Terrace has no saved forecast log at this revision. For each UTC issue hour, the earliest saved strip supplies its 1 through 6 hour forecasts. Several issues target the same observation. The cloud miss below is mean absolute percentage-point error. Each source is scored wherever its value and the satellite target both exist. The beta series begins after the earlier shadow median.
+
+| Source | Strict forecasts / hours | Strict cloud miss | Sensitivity forecasts / hours | Sensitivity cloud miss |
+| --- | ---: | ---: | ---: | ---: |
+| cma_grapes_global | 9 / 2 | 15.223 | 94 / 17 | 18.181 |
+| ecmwf_aifs025_single | 9 / 2 | 3.444 | 94 / 17 | 0.372 |
+| ecmwf_ifs | 9 / 2 | 3.333 | 94 / 17 | 2.479 |
+| gem_seamless | 9 / 2 | 3.999 | 94 / 17 | 3.745 |
+| gfs_seamless | 9 / 2 | 3.999 | 94 / 17 | 0.383 |
+| icon_seamless | 9 / 2 | 6.666 | 94 / 17 | 1.064 |
+| jma_seamless | 9 / 2 | 15.001 | 94 / 17 | 16.415 |
+| logged_median_v0 | 1 / 1 | 1.999 | 4 / 4 | 0.5 |
+| logged_published_beta_v1 | 8 / 2 | 3.749 | 90 / 17 | 0.378 |
+| meteofrance_seamless | 9 / 2 | 3.999 | 94 / 17 | 0.425 |
+| ukmo_seamless | 9 / 2 | 3.999 | 94 / 17 | 0.383 |
+
+The published beta condition matched on **8 of 8 forecast pairs across 2 distinct valid hours** under the strict rule, and **76 of 80 forecast pairs across 15 distinct valid hours** in the sensitivity. Wet conditions use the station’s precipitation and estimated phase alongside the satellite quality gate. The short forecast record and uneven sky coverage leave seasonal condition accuracy unverified. See [fixed-vintage seasonal model checks](05-models.md).
+
+Reference fingerprint for the seasonal UTC hours, including normalized sky category and BKN ambiguity flag, is `41892969af4eb9e7fc4b05f489677f242881d3c9ef5e9f70e337c6d04b23f490`. The committed point bundle contains NOAA data only.
 
 ## Data and method
 
@@ -18,7 +72,7 @@ The November 28, 2026 12 UTC full-disk file has a packed upper limit of 65530, w
 
 ## Reproduce
 
-Extract the frozen store from a checkout with the data and topic refs. To repeat the seasonal and operational sampling from NOAA, include the saved issue log and freeze its valid-hour cutoff. These commands make zero Open-Meteo requests. The sampler requires h5py. Up to four anonymous NOAA downloads run concurrently. It preserves completed point records on restart.
+Extract the frozen store from a checkout with the data and topic refs. The published tables use the committed NOAA-only bundle `data/research/goes-cloud-points.jsonl.gz`. To score it directly, skip the sampler’s plan, fetch, pack and audit commands. To repeat the seasonal and operational sampling from NOAA, include the saved issue log and freeze its valid-hour cutoff. These commands make zero Open-Meteo requests. The sampler requires h5py. Up to four anonymous NOAA downloads run concurrently. It preserves completed point records on restart.
 
 ```sh
 mkdir -p data/cache/cloud-inputs
@@ -28,12 +82,14 @@ log="$store/kitimat/now_log.jsonl"
 base=backend/research
 uv run --with h5py python "$base/goes_cloud.py" plan --end 2026-11-28 --log "$log" --last-valid 2026-11-29T01:00:00Z
 uv run --with h5py python "$base/goes_cloud.py" fetch --workers 4 --end 2026-11-28 --log "$log" --last-valid 2026-11-29T01:00:00Z
+uv run --with h5py python "$base/goes_cloud.py" pack --end 2026-11-28 --log "$log" --last-valid 2026-11-29T01:00:00Z --output data/cache/refetched-cloud-points.jsonl.gz
 uv run --with h5py python "$base/goes_cloud.py" audit --audit-hour 2026-11-28T12:00:00Z
+points=data/research/goes-cloud-points.jsonl.gz
 uv run python "$base/airport_cloud.py" --start 2023-05-17 --stop 2026-11-29
-uv run python "$base/score_goes_cloud.py" --cache data/cache/goes --store "$store" --iem data/cache/private-airport --planned-only
-uv run python "$base/score_goes_cloud.py" --cache data/cache/goes --store "$store" --iem data/cache/private-airport --planned-only --rounded-full
-uv run python "$base/score_goes_cloud.py" --cache data/cache/goes --store "$store"
-uv run python "$base/score_goes_cloud.py" --cache data/cache/goes --store "$store" --rounded-full
+uv run python "$base/score_goes_cloud.py" --cache "$points" --store "$store" --iem data/cache/private-airport --planned-only
+uv run python "$base/score_goes_cloud.py" --cache "$points" --store "$store" --iem data/cache/private-airport --planned-only --rounded-full
+uv run python "$base/score_goes_cloud.py" --cache "$points" --store "$store"
+uv run python "$base/score_goes_cloud.py" --cache "$points" --store "$store" --rounded-full
 uv run --with h5py pytest -q tests/test_goes_cloud.py
 ```
 
