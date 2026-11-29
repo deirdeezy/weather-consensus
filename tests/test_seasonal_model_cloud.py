@@ -47,7 +47,7 @@ def test_condition_uses_project_wet_vote_snow_share_and_cloud_thresholds():
     assert m.model_condition([dict(snow, snowfall=None)]) is None
 
 
-def test_station_utc_join_and_common_model_coverage(tmp_path, monkeypatch):
+def test_station_utc_join_and_common_model_coverage(tmp_path, monkeypatch, capsys):
     day = dt.date(2026, 7, 18)
     monkeypatch.setattr(m, "dates", lambda: [day])
     valid = dt.datetime.combine(day, dt.time(12), dt.UTC)
@@ -66,17 +66,33 @@ def test_station_utc_join_and_common_model_coverage(tmp_path, monkeypatch):
             m.save(m.file_for(tmp_path, day, site, model),
                    {"hourly": values, "hourly_units": units, "url": urls[site, model]})
     props = {"UTC_DATE": f"{day}T12:00:00", "TEMP": 0, "DEW_POINT_TEMP": -1, "PRECIP_AMOUNT": 1}
-    m.save(m.file_for(tmp_path, day, "kitimat", "station"), {"features": [{"properties": props}]})
+    m.save(m.file_for(tmp_path, day, "kitimat", "station"),
+           {"requested_utc_day": str(day), "features": [{"properties": props}]})
     rows = m.score(tmp_path, tmp_path)
     [blend] = [r for r in rows if (r["site"], r["model"], r["metric"]) == ("kitimat", "median", "condition")]
     assert blend["correct"] == blend["n"] == 1 and blend["obs"] == {"snow": 1}
     assert all(r["cohort"] == "ifs" and r["metric"] == "sky" for r in rows if r["site"] == "terrace")
+    with pytest.raises(ValueError, match="different point"):
+        m.read_forecast(m.file_for(tmp_path, day, "kitimat", "ecmwf_ifs"), day, urls["terrace", "ecmwf_ifs"])
+    with pytest.raises(ValueError, match="archive endpoint"):
+        m.read_forecast(m.file_for(tmp_path, day, "kitimat", "ecmwf_ifs"), day,
+                        urls["kitimat", "ecmwf_ifs"].replace("single-runs-api.", "archive-api."))
+    audit = m.inventory(tmp_path)
+    assert audit["missing"] == [[str(day), "terrace", "gem_seamless"]]
+    assert audit["station_hours"] == 1 and audit["model_files"] == 5
+    assert not audit["missing_values_at_sampled_times"]
+    m.report_tables(tmp_path, tmp_path)
+    tables = capsys.readouterr().out
+    assert "| Kitimat | JJA | Three-model median | 1 | 1/1 | 1/1 | 3.0 | 1/1 | 1/1 |" in tables
+    assert "| JJA | Three-model median | 1/1 | 0 | 1/1 | 1/1 | snow 1 |" in tables
     record = {"hourly": values, "hourly_units": units}
     m.validate_hours(record, day)
     with pytest.raises(ValueError, match="units"):
         m.validate_hours(dict(record, hourly_units={}), day)
     with pytest.raises(ValueError, match="series"):
         m.validate_hours(dict(record, hourly=dict(values, time=values["time"][1:])), day)
+    with pytest.raises(ValueError, match="series"):
+        m.validate_hours(dict(record, hourly=dict(values, snowfall=[])), day)
 
 
 def test_station_fetch_selects_utc_day_across_local_standard_day(monkeypatch, tmp_path):

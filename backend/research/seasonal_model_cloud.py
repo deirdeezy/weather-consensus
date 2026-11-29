@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import itertools
 import json
 import statistics
@@ -188,10 +189,10 @@ def read_forecast(path, day, expected_url):
     if not path.exists():
         return {}
     record = json.loads(path.read_bytes())
-    expected = urllib.parse.parse_qs(urllib.parse.urlsplit(expected_url).query)
-    actual = urllib.parse.parse_qs(urllib.parse.urlsplit(record["url"]).query)
-    if expected != actual:
-        raise ValueError("Cached forecast has different point, model, run or variables")
+    expected = urllib.parse.urlsplit(expected_url)
+    actual = urllib.parse.urlsplit(record["url"])
+    if (actual[:3] != expected[:3] or urllib.parse.parse_qs(actual.query) != urllib.parse.parse_qs(expected.query)):
+        raise ValueError("Cached forecast has different point, model, run, variables or archive endpoint")
     h = validate_hours(record, day)
     return {dt.datetime.fromisoformat(t).replace(tzinfo=dt.UTC): {v: h[v][i] for v in VARIABLES}
             for i, t in enumerate(h["time"])}
@@ -262,9 +263,102 @@ def score(cache, goes, rounded_full=False):
     return out
 
 
+def inventory(cache):
+    """Validate all successful responses and fingerprint the data used by the replay."""
+    header_units = 0
+    with_header = completed = 0
+    missing = []
+    nulls = Counter()
+    fingerprints = hashlib.sha256()
+    for day, site, model, url in plan():
+        path = file_for(cache, day, site, model)
+        if not path.is_file():
+            missing.append([str(day), site, model])
+            continue
+        record = json.loads(path.read_bytes())
+        views = read_forecast(path, day, url)
+        completed += 1
+        if record.get("cost") is not None:
+            header_units += float(record["cost"])
+            with_header += 1
+        for hour in range(0, 24, 3):
+            valid = dt.datetime.combine(day, dt.time(hour), dt.UTC)
+            values = views[valid]
+            nulls.update(v for v in VARIABLES if not finite(values[v]))
+            fingerprints.update(json.dumps([str(valid), site, model, values], sort_keys=True).encode())
+    station_rows = 0
+    station_days = 0
+    for day in dates():
+        path = file_for(cache, day, "kitimat", "station")
+        if path.is_file():
+            obs = json.loads(path.read_bytes())
+            if obs.get("requested_utc_day") != str(day):
+                raise ValueError("Station file predates the UTC selection")
+            records = sorted((f["properties"] for f in obs["features"]), key=lambda r: r["UTC_DATE"])
+            timestamps = [r["UTC_DATE"] for r in records]
+            if any(t[:10] != str(day) for t in timestamps) or len(timestamps) != len(set(timestamps)):
+                raise ValueError("Duplicate or wrong-date station hours")
+            station_days += 1
+            station_rows += len(records)
+            for r in records:
+                fingerprints.update(json.dumps(r, sort_keys=True).encode())
+    ledger = cache / "attempts.jsonl"
+    attempts = [json.loads(s) for s in ledger.read_text().splitlines()] if ledger.exists() else []
+    return dict(valid_dates=len(dates()), model_files=completed, missing=missing,
+                station_days=station_days, station_hours=station_rows,
+                missing_values_at_sampled_times=dict(nulls), sample_sha256=fingerprints.hexdigest(),
+                successful_with_rate_header=with_header, confirmed_success_units=header_units,
+                local_reserved_units=sum(r["units"] for r in attempts))
+
+
+def report_tables(cache, goes):
+    """Print the three report tables from the same eligible rows as the JSON output."""
+    strict, sensitivity = (score(cache, goes, flag) for flag in (False, True))
+    def index(rows):
+        return {(r["site"], r["season"], r["cohort"], r["model"], r["metric"]): r for r in rows}
+    strict_idx, sens_idx = index(strict), index(sensitivity)
+    seasons = ("DJF", "MAM", "JJA", "SON")
+    labels = {"ecmwf_ifs": "IFS", "gfs_seamless": "GFS", "gem_seamless": "GEM", "median": "Three-model median"}
+    def fraction(r, cloudy_baseline=False):
+        if not r:
+            return "—"
+        hits = r["obs"].get("cloudy", 0) if cloudy_baseline else r["correct"]
+        return f"{hits}/{r['n']}"
+    print("| Site | Season | Source | Dates | Strict correct | Always cloudy | Cloud error (points) | Sensitivity correct | Sensitivity always cloudy |")
+    print("| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |")
+    for site in PLACES:
+        for s in seasons:
+            cohort, m = ("ifs", "ecmwf_ifs") if s == "DJF" else ("matched", "median")
+            key = site, s, cohort, m, "sky"
+            r = strict_idx.get(key, {})
+            sens = sens_idx.get(key)
+            mae = f"{r['mae_pp']:.1f}" if r else "—"
+            print(f"| {site.title()} | {s} | {labels[m]} | {r.get('dates', 0)} | {fraction(r)} | "
+                  f"{fraction(r, True)} | {mae} | {fraction(sens)} | {fraction(sens, True)} |")
+    print("\n| Site | Source | Matched hours | Mean cloud error (points) | Correct sky classes |")
+    print("| --- | --- | ---: | ---: | ---: |")
+    for site in PLACES:
+        for m in (*MODELS, "median"):
+            selected = [r for r in strict if r["site"] == site and r["cohort"] == "matched"
+                        and r["model"] == m and r["metric"] == "sky"]
+            n = sum(r["n"] for r in selected)
+            mae = f"{sum(r['mae_pp'] * r['n'] for r in selected) / n:.1f}" if n else "n/a"
+            correct = sum(r["correct"] for r in selected)
+            print(f"| {site.title()} | {labels[m]} | {n} | {mae} | {correct}/{n} |")
+    print("\n| Kitimat season | Source | Derived correct | Station-only wet cases | Derived, paired | WMO code, paired | Observed classes |")
+    print("| --- | --- | ---: | ---: | ---: | ---: | --- |")
+    for s in seasons:
+        cohort, m = ("ifs", "ecmwf_ifs") if s == "DJF" else ("matched", "median")
+        k = "kitimat", s, cohort, m
+        r = strict_idx.get((*k, "condition"), {})
+        observations = ", ".join(f"{k} {v}" for k, v in sorted(r.get("obs", {}).items())) or "none"
+        print(f"| {s} | {labels[m]} | {fraction(r)} | {r.get('station_only_wet', 0)} | "
+              f"{fraction(strict_idx.get((*k, 'derived_pair')))} | {fraction(strict_idx.get((*k, 'code_pair')))} | {observations} |")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action", choices=("plan", "forecasts", "stations", "score"))
+    p.add_argument("action", choices=("plan", "forecasts", "stations", "score", "inventory", "tables"))
     p.add_argument("--cache", type=Path, default=ROOT / "data/cache/model_cloud")
     p.add_argument("--goes", type=Path, default=ROOT / "data/research/goes-cloud-points.jsonl.gz")
     p.add_argument("--rounded-full", action="store_true", help="sensitivity: count one raw step above 100% as 100%")
@@ -276,6 +370,10 @@ def main():
         print(len(work), "requests over", len(dates()), "dates; forecast leads 24 to 45 hours")
         for day, site, m, url in work:
             print(day, site, m, url)
+    elif args.action == "tables":
+        report_tables(args.cache, args.goes)
+    elif args.action == "inventory":
+        print(json.dumps(inventory(args.cache), indent=2))
     elif args.action == "stations":
         stations(args.cache)
     elif args.action == "forecasts":
