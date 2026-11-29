@@ -1,38 +1,38 @@
 # Satellite cloud verification
 
-Keep GOES-18 cloud cover provisional. Good-quality, in-range pixels omit many overcast scenes and some clear scenes. Always predicting cloudy scored better than GOES on the paired summer hours under both tested packing rules. The airport comparison uses private observations and reports only aggregates.
+Keep GOES-18 cloud cover provisional. Good-quality, in-range pixels omit many overcast scenes and some clear scenes. **Summer agreement with Terrace airport was 65.9% on 44 strict pairs. Always predicting cloudy scored 79.5% on those same hours.** The filter retained only 2 of 71 clear summer hours. Treating the packed upper-bound code as overcast raised agreement to 92.0%, while the same-hour cloudy baseline reached 94.2%. The airport comparison uses private observations and reports only aggregates.
 
 ## Measured seasonal coverage
 
-The public point series contains **598 scans** at both sites. **578** are from the 632 scheduled seasonal hours. The rest cover the frozen forecast log through 2026-11-29 01:00 UTC. The seasonal comparison uses only the prespecified schedule. Quality counts below are hours per site. The over-range column counts the specific one-code boundary in DQF-0 pixels.
+The public point series contains **640 scans** at both sites. **620** are from the 632 scheduled seasonal hours. The other 20 cover valid hours from the frozen forecast log through 2026-11-29 01:00 UTC. For the 12 missing seasonal hours, the NOAA archive returned an empty listing. All other seasonal downloads decoded. The seasonal comparison uses only the prespecified schedule. Quality counts below are hours per site. The over-range column counts the specific one-code boundary in DQF-0 pixels.
 
 | Season | Planned | Scans | Kitimat strict | Kitimat over-range | Terrace strict | Terrace over-range |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| DJF | 72 | 57 | 5 | 26 | 2 | 30 |
-| MAM | 80 | 73 | 11 | 42 | 12 | 40 |
-| JJA | 384 | 359 | 57 | 190 | 42 | 215 |
-| SON | 96 | 89 | 3 | 66 | 7 | 62 |
+| DJF | 72 | 65 | 6 | 32 | 2 | 36 |
+| MAM | 80 | 78 | 13 | 47 | 12 | 47 |
+| JJA | 384 | 381 | 62 | 207 | 44 | 234 |
+| SON | 96 | 96 | 3 | 69 | 9 | 64 |
 
 ## Agreement with Terrace airport
 
-Agreement is agreement on the three sky classes. Each baseline predicts cloudy on every eligible hour, using the same hours as GOES.
+Agreement is the percentage of hours with the same clear, partly cloudy or cloudy classification. Each baseline predicts cloudy on every eligible hour, using the same hours as GOES.
 
 | Season | Strict pairs | Strict agreement | Strict baseline | Sensitivity pairs | Sensitivity agreement | Sensitivity baseline |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| DJF | 2 | 0.0% | 0.0% | 32 | 87.5% | 87.5% |
-| MAM | 12 | 25.0% | 50.0% | 51 | 78.4% | 84.3% |
-| JJA | 42 | 64.3% | 78.6% | 254 | 91.3% | 93.7% |
-| SON | 6 | 83.3% | 100.0% | 63 | 96.8% | 98.4% |
+| DJF | 2 | 0.0% | 0.0% | 38 | 86.8% | 86.8% |
+| MAM | 12 | 25.0% | 50.0% | 58 | 79.3% | 84.5% |
+| JJA | 44 | 65.9% | 79.5% | 274 | 92.0% | 94.2% |
+| SON | 8 | 87.5% | 87.5% | 67 | 97.0% | 97.0% |
 
 Summer reference coverage by reported sky class gives the selection effect directly. The counts compare all matched-hour airport reports to those with an eligible Terrace pixel.
 
 | Summer airport class | Reported hours | Strict retained | Sensitivity retained |
 | --- | ---: | ---: | ---: |
-| clear | 69 | 2 | 3 |
+| clear | 71 | 2 | 3 |
 | partly | 28 | 7 | 13 |
-| cloudy | 257 | 33 | 238 |
+| cloudy | 277 | 35 | 258 |
 
-With BKN excluded as the highest airport group, summer agreement was 5/12 strict and 107/121 in the sensitivity. Each seasonal result is conditional on hours passing the indicated satellite rule.
+With BKN excluded as the highest airport group, summer agreement was 6/13 strict and 122/136 in the sensitivity. Each seasonal result is conditional on hours passing the indicated satellite rule.
 
 ## Frozen Kitimat forecast log
 
@@ -54,7 +54,7 @@ Data revision `9621709` supplied 1,080 eligible source or blend forecasts across
 
 The published beta condition matched on **8 of 8 forecast pairs across 2 distinct valid hours** under the strict rule, and **76 of 80 forecast pairs across 15 distinct valid hours** in the sensitivity. Wet conditions use the station’s precipitation and estimated phase alongside the satellite quality gate. The short forecast record and uneven sky coverage leave seasonal condition accuracy unverified. See [fixed-vintage seasonal model checks](05-models.md).
 
-Reference fingerprint for the seasonal UTC hours, including normalized sky category and BKN ambiguity flag, is `41892969af4eb9e7fc4b05f489677f242881d3c9ef5e9f70e337c6d04b23f490`. The committed point bundle contains NOAA data only.
+Reference fingerprint for the seasonal UTC hours, including normalized sky category and BKN ambiguity flag, is `400bfacfec09796af8c2189c1181740c78d487d6a3b5c08d44dbc8767d5175e5`. The committed point bundle contains NOAA data only.
 
 ## Data and method
 
