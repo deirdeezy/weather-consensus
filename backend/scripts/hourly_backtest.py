@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 import statistics
 import subprocess
@@ -18,7 +19,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
-from wxc import hourly as hr, nowcast, obs, publish, swob_archive as sa  # noqa: E402
+from wxc import eccc, hourly as hr, nowcast, obs, publish, swob_archive as sa  # noqa: E402
 
 PLACE = "kitimat"
 STATION = "1064324"
@@ -66,7 +67,7 @@ def climate_truth(path):
     result = pd.DataFrame(index=pd.to_datetime(data.UTC_DATE, utc=True))
     for key, out in [("TEMP", "obs"), ("PRECIP_AMOUNT", "pcp")]:
         values = pd.to_numeric(data[key], errors="coerce")
-        flags = data.get(key + "_FLAG", pd.Series("", index=data.index)).fillna("")
+        flags = data.get(key + "_FLAG", pd.Series("", index=data.index)).astype("string").fillna("")
         result[out] = values.where(flags.eq("")).to_numpy()
     if result.index.has_duplicates:
         raise ValueError("duplicate climate-hourly times")
@@ -284,6 +285,23 @@ def fixed_habit(frame, pool):
             "by_hour": temperature_report(result, ["raw", "pooled_fix", "hour_fix"], "raw")}
 
 
+def reliability_bins(test, lo, hi, probability):
+    """Group by the chance actually being evaluated, including 100% in the last bin."""
+    result = []
+    for i in range(5):
+        chance = test[probability]
+        group = test[(chance >= i / 5) & ((chance < (i + 1) / 5) if i < 4 else (chance <= 1))]
+        if group.empty:
+            continue
+        cell = {"leads": [lo, hi], "forecast": "raw" if probability == "p" else "calibrated",
+                "bin_lower": i / 5, "n": len(group), "mean_chance": round(group[probability].mean(), 4),
+                "observed": round(group.wet.mean(), 4)}
+        if probability == "p" and "fitted" in group:
+            cell["mean_calibrated_in_raw_bin"] = round(group.fitted.mean(), 4)
+        result.append(cell)
+    return result
+
+
 def rain_scores(frame, calibrate):
     """Fit a monotone affine mapping on earlier resolved outcomes. Score later issues."""
     rows, bins = [], []
@@ -313,14 +331,9 @@ def rain_scores(frame, calibrate):
                         "calibrated": round(((test.fitted-test.wet)**2).mean(), 5),
                         "training_frequency": round(((train.wet.mean()-test.wet)**2).mean(), 5)})
         rows.append(row)
-        for i in range(5):
-            subset = test[(test.p >= i/5) & ((test.p < (i+1)/5) if i < 4 else (test.p <= 1))]
-            if not subset.empty:
-                cell = {"leads": [lo, hi], "bin_lower": i/5, "n": len(subset),
-                        "mean_chance": round(subset.p.mean(), 4), "observed": round(subset.wet.mean(), 4)}
-                if calibrate:
-                    cell["mean_calibrated_in_raw_bin"] = round(subset.fitted.mean(), 4)
-                bins.append(cell)
+        bins.extend(reliability_bins(test, lo, hi, "p"))
+        if calibrate:
+            bins.extend(reliability_bins(test, lo, hi, "fitted"))
     return rows, bins
 
 
@@ -346,7 +359,7 @@ def temperature_report(frame, names, reference):
     return out
 
 
-def analyze(store, ref, climate=None, wind_file=None):
+def analyze(store, ref, climate=None, wind_file=None, daily_file=None, climate_through=None):
     pool = read_json(ROOT / "config/sources.json")["deterministic_pool"]
     truth = swob_truth(store)
     live, info = live_replay(store, ref, pool)
@@ -363,14 +376,23 @@ def analyze(store, ref, climate=None, wind_file=None):
                "last": str(same.valid.max()), **{c: round((same[c]-same.obs).abs().mean(), 4)
                                                  for c in ["temp", "daily_fix", "median"]}}
     result = {"evidence": "observational", "snapshot": git_bytes("rev-parse", ref).decode().strip(),
-              "open_meteo_calls": 0, "replay": info, "published_vs_swob": summary,
+              "open_meteo_calls": 0, "replay": info,
+              "station_inputs": {"swob": "scored", "climate_hourly": "scored" if climate else "not supplied"}, "published_vs_swob": summary,
               "published_vs_models": paired_temperatures(matched, ["temp", "daily_fix", "median", *pool], "temp"),
               "published_by_hour": temperature_report(matched, ["temp", "daily_fix", "median", *pool], "temp"),
               "published_precip": rain_scores(matched, False), "wind": wind_trial(matched), "final_wind_fit": final_fit}
     inputs = {"swob": truth}
     if climate:
-        inputs["climate"] = climate_truth(climate)
+        station = climate_truth(climate)
+        if climate_through:
+            station = station.loc[:pd.to_datetime(climate_through, utc=True)]
+        if station.empty:
+            raise ValueError("no hourly climate rows in the selected period")
+        inputs["climate"] = station
+        result["climate_hourly_checksum"] = hashlib.sha256(station.to_csv().encode()).hexdigest()
         both = matched.drop(columns=["obs","pcp"]).join(inputs["climate"], on="valid")
+        both["wet"] = (both.pcp >= hr.WET_HOUR_MM).where(both.pcp.notna())
+        result["published_precip_vs_climate"] = rain_scores(both, False)
         result["published_vs_climate"] = paired_temperatures(both, ["temp", "daily_fix", "median", *pool], "temp")
         result["published_vs_climate_by_hour"] = temperature_report(both, ["temp","daily_fix","median",*pool], "temp")
     for name, station in inputs.items():
@@ -379,6 +401,26 @@ def analyze(store, ref, climate=None, wind_file=None):
                                  "station_rows": len(station), "issues": fixed.issued.nunique(),
                                  "rain": rain_scores(fixed, True), "habit": fixed_habit(fixed, pool),
                                  "temperature": temperature_report(fixed, ["median", *pool], "median")}
+    if daily_file:
+        from hourly_fixed_replay import temperature_history, simulate
+        if not climate:
+            raise ValueError("--daily requires --climate for hourly station observations")
+        daily_truth = eccc.parse_daily(read_json(daily_file))
+        daily_truth.index = pd.to_datetime(daily_truth.index, utc=True)
+        result["climate_daily_checksum"] = hashlib.sha256(daily_truth.to_csv().encode()).hexdigest()
+        forecasts = temperature_history(store, pool, read_json)
+        trial = simulate(forecasts, inputs["climate"], daily_truth)
+        names = ["beta", "daily_fix", "without_nudge", "median", *pool]
+        if trial.empty:
+            result["historical_hourly_method"] = {"pairs": 0}
+        else:
+            scored = trial.dropna(subset=["beta", "obs"])
+            result["historical_hourly_method"] = {
+                "pairs": len(scored), "issues": scored.issued.nunique(), "targets": scored.valid.nunique(),
+                "first": str(scored.valid.min()), "last": str(scored.valid.max()),
+                "overall": paired_temperatures(trial, names, "beta"),
+                "by_lead_hour": temperature_report(trial, names, "beta"),
+            }
     return result
 
 
@@ -387,9 +429,12 @@ def main():
     ap.add_argument("--store", type=Path, required=True)
     ap.add_argument("--data-ref", required=True)
     ap.add_argument("--climate", type=Path)
+    ap.add_argument("--climate-through", help="last UTC valid hour in the historical station snapshot")
+    ap.add_argument("--daily", type=Path, help="Forest Ave GeoMet daily observations for the weighted method replay")
     ap.add_argument("--write-wind-fit", type=Path)
     args = ap.parse_args()
-    print(json.dumps(analyze(args.store, args.data_ref, args.climate, args.write_wind_fit),
+    print(json.dumps(analyze(args.store, args.data_ref, args.climate, args.write_wind_fit, args.daily,
+                             args.climate_through),
                      indent=2, allow_nan=False))
 
 

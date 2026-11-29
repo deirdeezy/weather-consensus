@@ -64,7 +64,17 @@ def test_rain_training_excludes_late_valid_events_even_if_issued_before_split():
     base, bins = study.rain_scores(data, True)
     data.loc[2, "wet"] = 0
     assert study.rain_scores(data, True)[0] == base
-    assert base[0]["train"] == 2 and base[0]["n"] == sum(b["n"] for b in bins) == 3
+    assert base[0]["train"] == 2 and base[0]["n"] == 3
+    for forecast in ["raw", "calibrated"]:
+        assert sum(b["n"] for b in bins if b["forecast"] == forecast) == 3
+
+
+def test_reliability_uses_separate_calibrated_probability_bins():
+    cases = pd.DataFrame({"p": [.80, 1.0], "fitted": [.38, .51], "wet": [0., 1.]})
+    raw = study.reliability_bins(cases, 1, 6, "p")
+    calibrated = study.reliability_bins(cases, 1, 6, "fitted")
+    assert [(r["bin_lower"], r["n"], r["observed"]) for r in raw] == [(.8, 2, .5)]
+    assert [(r["bin_lower"], r["n"], r["observed"]) for r in calibrated] == [(.2, 1, 0.), (.4, 1, 1.)]
 
 
 def test_fixed_block_requires_every_gauge_hour_and_keeps_open_ended_bins(tmp_path):
@@ -105,3 +115,43 @@ def test_hour_specific_fixed_run_ablation_learns_prior_days_on_common_models():
     # Ten days in the cell with the newest target no later than issue minus two days.
     assert summary["issues"] == 19
     assert methods["hour_fix"]["n"] == 38
+
+
+def test_fixed_run_training_matches_daily_engine_and_hourly_cutoff():
+    import hourly_fixed_replay as replay
+    from wxc import consensus
+
+    issues = pd.date_range("2026-04-01", periods=62, tz="UTC")
+    pieces = []
+    station = {}
+    for i, issue_day in enumerate(issues):
+        for day_lead in (1, 2):
+            valid = pd.date_range(issue_day + pd.Timedelta(days=day_lead, hours=6), periods=24, freq="h")
+            for t in valid:
+                station[t] = 10.0
+            values = [10 + (k % 2) + (i % 7) + day_lead for k in range(24)]
+            pieces.append(pd.DataFrame({"run": issue_day, "valid": valid, "m": values}))
+    raw = pd.concat(pieces).set_index(["run", "valid"])
+    truth = pd.DataFrame({"obs": station})
+    daily = pd.DataFrame({"tmax": 10., "tmin": 10.}, index=pd.date_range(issues[0], periods=65))
+    scores, hour_scores = replay.training_stats(raw, truth, daily)
+    issue = issues[58]
+    l1 = raw.loc[(raw.index.get_level_values("valid") - pd.Timedelta(hours=6)).normalize()
+                 - raw.index.get_level_values("run") == pd.Timedelta(days=1)].droplevel("run")
+    daily_max = l1.groupby((l1.index - pd.Timedelta(hours=6)).date).max()
+    daily_obs = daily.tmax.copy()
+    daily_obs.index = daily_obs.index.date
+    expected = consensus.temperature_stats(daily_max, daily_obs, 1, issue.date())
+    got = scores[issue]["leads"]["1"]["tmax"]["sources"]["m"]
+    assert got == {key: round(expected[key]["m"], 4) for key in ("habit_fix", "mse")}
+    hour = 9
+    payload = {"m": {"hourly": {"time": l1.index.strftime("%Y-%m-%dT%H:00").tolist(),
+                                "temperature_2m_previous_day1": l1.m.tolist()}}}
+    hourly_obs = truth.obs.copy()
+    hourly_obs.index = hourly_obs.index.strftime("%Y-%m-%dT%H:00")
+    original = hr.hourly_habit(payload, hourly_obs, issue.date(), ["m"])
+    assert hour_scores[issue]["sources"]["m"]["1"]["bias"][hour] == original["m"]["1"]["bias"][hour]
+    altered = truth.copy()
+    altered.loc[altered.index >= issue, "obs"] += 100
+    _, altered_scores = replay.training_stats(raw, altered, daily)
+    assert altered_scores[issue] == hour_scores[issue]
