@@ -9,6 +9,7 @@ import sys
 import threading
 import time
 import urllib.error
+from urllib.parse import parse_qs, urlsplit
 from email.message import Message
 from pathlib import Path
 
@@ -252,7 +253,8 @@ class ModelAPI:
             raise om.LimitRefused("Too many concurrent requests", limit=True)
         hourly = {"time": ["2027-01-15T02:00"], "temperature_2m": [1.0], "precipitation": [0.0]}
         if extra:
-            hourly = {"time": ["2027-01-15T02:00"], **{v: [1] for v in om.EXTRA_VARIABLES}}
+            requested = parse_qs(urlsplit(url).query)["hourly"][0].split(",")
+            hourly = {"time": ["2027-01-15T02:00"], **{v: [1] for v in requested}}
         return {"hourly": hourly}
 
 
@@ -413,3 +415,20 @@ def test_concurrent_refusal_that_never_clears_counts_as_a_limit_refusal(monkeypa
         om.get_json("https://api.open-meteo.com/v1/forecast?models=x", tries=3,
                     log=lambda k, d: None, sleep=lambda s: None)
     assert om.is_limit(e.value)
+
+
+def test_trim_shadow_removes_only_the_unused_variables_from_the_extra_request(tmp_path):
+    default, trimmed = ModelAPI(), ModelAPI()
+    refresh(tmp_path / "default", default)
+    rf.refresh(PLACE, CFG, tmp_path / "trim", now=T0, get=trimmed, echo=lambda *a: None, trim_shadow=True)
+    assert [c for c in trimmed.calls if not c[1]] == [c for c in default.calls if not c[1]]
+    expected = ["wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "cloud_cover",
+                "weather_code", "snowfall", "relative_humidity_2m"]
+    extras = [url for _, extra, url in trimmed.calls if extra]
+    assert len(extras) == 2
+    for url in extras:
+        assert parse_qs(urlsplit(url).query)["hourly"][0].split(",") == expected
+    for p in (tmp_path / "trim/kitimat/hourly").glob("*/*.json"):
+        record = json.loads(p.read_bytes())
+        assert record["variables"] == expected
+        assert set(record["response"]["hourly"]) == {"time", *expected}

@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import openmeteo as om
+from .retention import OMIT_SHADOW
 
 AVAILABLE_WAIT_S = 600  # Open-Meteo: wait 10 minutes after availability time
 FALLBACK_HOURS = 6
@@ -150,7 +151,7 @@ EXTRA_DIR = "hourly"  # data/store/<place>/hourly/<YYYY-MM-DD>/
 
 
 def save_extra(store: Path, place_id: str, s: Source, url: str, payload: dict,
-               runs: dict, run_unix: int, now: int) -> Path:
+               runs: dict, run_unix: int, now: int, variables=om.EXTRA_VARIABLES) -> Path:
     """Save one extra-variable pull next to (not among) the main pulls."""
     t = dt.datetime.fromtimestamp(now, dt.timezone.utc)
     path = store / place_id / EXTRA_DIR / t.strftime("%Y-%m-%d") / f"{t:%H%M%S}Z_{s.id}.json"
@@ -158,18 +159,19 @@ def save_extra(store: Path, place_id: str, s: Source, url: str, payload: dict,
     _write_json(path, {
         "source": s.id, "api_model": s.api_model, "kind": "extra_hourly", "place": place_id,
         "fetched_at": iso(now), "run": iso(run_unix), "window": {"start": start, "end": end},
-        "variables": list(om.EXTRA_VARIABLES),
+        "variables": list(variables),
         "runs": {p: iso(v) for p, v in runs.items()}, "url": url,
         "credit": om.CREDIT, "response": payload,
     })
     return path
 
 
-def pull_extra(place: dict, s: Source, ready: dict, store: Path, get, log, now: int):
+def pull_extra(place: dict, s: Source, ready: dict, store: Path, get, log, now: int,
+               variables=om.EXTRA_VARIABLES):
     """The extra hourly variables for the run just pulled. Returns the saved
     path, or None after logging why (never raises)."""
     run_unix = max(ready.values()) if ready else now  # no metadata: from now
-    url = om.extra_url(place["lat"], place["lon"], place["elevation_m"], s.api_model, run_unix)
+    url = om.extra_url(place["lat"], place["lon"], place["elevation_m"], s.api_model, run_unix, variables=variables)
     try:
         payload = get(url, log=lambda k, d: log(s.id, "extra", f"{k}: {d}"))
     except Exception as e:
@@ -178,7 +180,7 @@ def pull_extra(place: dict, s: Source, ready: dict, store: Path, get, log, now: 
     if not isinstance(payload, dict) or not isinstance(payload.get("hourly"), dict):
         log(s.id, "extra", "answer without hourly values")
         return None
-    return save_extra(store, place["id"], s, url, payload, ready, run_unix, now)
+    return save_extra(store, place["id"], s, url, payload, ready, run_unix, now, variables)
 
 
 def load_state(store: Path, place_id: str) -> dict:
@@ -207,7 +209,7 @@ def refusal_logger(store: Path, place_id: str, echo=print):
 
 
 def refresh(place: dict, cfg: dict, store: Path, now: int | None = None,
-            get=om.get_json, echo=print, dry_run: bool = False) -> dict:
+            get=om.get_json, echo=print, dry_run: bool = False, trim_shadow: bool = False) -> dict:
     """One refresh pass for one place. Returns what was pulled and what failed."""
     now = int(time.time() if now is None else now)
     pid = place["id"]
@@ -222,6 +224,9 @@ def refresh(place: dict, cfg: dict, store: Path, now: int | None = None,
     if dry_run:
         return result
 
+    shadow_variables = om.EXTRA_VARIABLES
+    if trim_shadow:
+        shadow_variables = tuple(v for v in shadow_variables if v not in OMIT_SHADOW)
     for s, ready in todo:
         if s.ensemble:
             url = om.ensemble_url(place["lat"], place["lon"], place["elevation_m"], s.api_model, FORECAST_DAYS)
@@ -247,7 +252,7 @@ def refresh(place: dict, cfg: dict, store: Path, now: int | None = None,
         result["pulled"].append(s.id)
         echo(f"  pulled   {s.id} -> {path.relative_to(store)}")
         if not s.ensemble:  # shadow collection: extra hourly variables
-            extra = pull_extra(place, s, ready, store, get, log, now)
+            extra = pull_extra(place, s, ready, store, get, log, now, shadow_variables)
             result["extra" if extra else "extra_failed"].append(s.id)
             if extra:
                 echo(f"  extra    {s.id} -> {extra.relative_to(store)}")

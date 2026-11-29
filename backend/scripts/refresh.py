@@ -30,6 +30,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--place", help="place id from config/places.json")
     ap.add_argument("--dry-run", action="store_true", help="check for new runs, pull nothing")
+    ap.add_argument("--trim-shadow", action="store_true", help="omit visibility and cloud layers from shadow requests")
     args = ap.parse_args()
 
     cfg = json.loads((ROOT / "config" / "sources.json").read_text())
@@ -44,7 +45,7 @@ def main() -> int:
     failed = False
     for place in places:
         print(f"{place['name']}:")
-        r = refresh(place, cfg, STORE, dry_run=args.dry_run)
+        r = refresh(place, cfg, STORE, dry_run=args.dry_run, trim_shadow=args.trim_shadow)
         print(f"  checked {r['checked']}, new {len(r['new'])}: {', '.join(r['new']) or 'none'}")
         if not args.dry_run:
             print(f"  pulled {len(r['pulled'])}, failed {len(r['failed'])}"
