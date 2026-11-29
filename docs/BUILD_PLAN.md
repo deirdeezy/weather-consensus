@@ -260,6 +260,7 @@ Then:
   - 30 places (`PLACE_CATALOGUE=1`, off): Terrace (moved to town, 81 m), Lakelse Lake and MK Bay Marina (53.9806 N, 128.652 W, 2 m) publish a plain model average with Certainty hidden and a `places.json` index. Stations checked live: Terrace A is NAV CANADA data ("All rights reserved"), Terrace PCC stopped reporting 21 Sep 2026, Lakelse Lake closed 1999, Haisla Village (0.82 km from MK Bay) has hourly-mean temperature only and Forest Ave is 8.2 km away; none is truth for the current method. Kitimat byte-identical. 40 to 46 deterministic pulls per new place per day at 1 weighted call each.
   - 31 and 32 place search and location (Settings, Places, "Place search and location", off): catalogue and Apple Maps town search, current location (When In Use, approximate by default, one fix, foreground only) and Follow me; other points ask Open-Meteo directly from the phone for a cell rounded to 0.01 deg latitude (about 1 km, 0.7 mi); model average with Certainty hidden; privacy page updated. Fixes: Beta pill on each new part, "Local track record unavailable." in sentence case, a dry day reads "Dry", previews for search, current location and an uncalibrated place (real data files). Checked live in the simulator.
   - Checks: backend 395 pytest pass, 2 skip (h5py). App 248 Swift Testing tests, 263 runs with parameterized cases, all pass. New Open-Meteo use in this audit: 9 (Terrace preview publish) plus 2.9 (phone-shaped request), header-confirmed.
+- Turned on (owner approval, 29 Nov 2026): repository variables `FAST_NIGHTLY=1` and `PLACE_CATALOGUE=1`, passed by `nightly.yml` (score and retry), `refresh.yml` and `now.yml`. First refresh with the new places (run 46310889967, 21:13 UTC): 9 pulls at each of Terrace, Lakelse Lake and MK Bay Marina, 27 calls at 27.0 weighted (headers); all four place files and `places.json` on Pages pass `docs/place-v1.schema.json`; Kitimat keeps Certainty, the new places show none. App: place search and location on by default; Release build installed on the owner's phone. `chatgpt/*` branches deleted (tracker kept at `docs/handoff/STATUS.md`). First fast nightly: 30 Nov 2026 09:47 UTC.
 - Warnings: ECCC alerts (Canada), NWS (US). Radar source.
 - Push alerts (CloudKit, TestFlight early), morning summary. TestFlight beta.
 
@@ -269,6 +270,6 @@ Then:
 
 ## Open questions for the owner
 - Version 1 of the JSON starts at tomorrow (day 1 = lead 1, the first day the backtest scores). Should the app also show today? That needs its own test first.
-- MK Bay Marina point (53.9806 N, 128.652 W, 2 m) and Terrace in town (81 m) were set by ChatGPT in to-do 30: confirm both before turning the new places on. Lakelse Lake has no open truth station.
+- Lakelse Lake has no open truth station. (MK Bay Marina at 53.9806 N, 128.652 W, 2 m and Terrace in town, 81 m: confirmed by the owner 29 Nov 2026.)
 - Add NOAA AI-GFS as source 13?
 - Short Home Screen name ("Consensus"?). Bundle ID.
