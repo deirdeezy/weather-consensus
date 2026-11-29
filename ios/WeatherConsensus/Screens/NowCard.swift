@@ -216,15 +216,17 @@ struct NowCard: View {
         let wind = Tile(title: String(localized: "Wind"), icon: "wind", tint: Palette.windTint,
                         value: NowText.windValue(observation, unit: units.wind),
                         note: NowText.windNote(observation, unit: units.wind),
-                        arrowDegrees: NowText.arrowDegrees(observation, unit: units.wind),
-                        spoken: NowText.spokenWind(observation, unit: units.wind))
+                        spoken: NowText.spokenWind(observation, unit: units.wind),
+                        graphic: AnyView(WindCompass(degrees: NowText.arrowDegrees(observation, unit: units.wind))))
         let humidity = Tile(title: String(localized: "Humidity"), icon: "drop.fill", tint: Palette.rain,
                             value: ValueText.percent(observation.humidity.map { Int($0.rounded()) }),
-                            note: NowText.dewNote(observation.dewPoint, unit: units.temperature))
+                            note: NowText.dewNote(observation.dewPoint, unit: units.temperature),
+                            graphic: observation.humidity.map { AnyView(HumidityBar(percent: $0)) })
         let pressure = Tile(title: String(localized: "Pressure"), icon: "gauge.with.dots.needle.50percent", tint: Palette.textBody,
                             value: ValueText.pressure(observation.pressureKPA, in: units.pressure),
-                            note: NowText.tendency(observation.pressureTendency))
-        let sunTile = SunTile(lines: NowText.sun(sun))
+                            note: NowText.tendency(observation.pressureTendency),
+                            graphic: observation.pressureKPA.map { AnyView(PressureDial(kPa: $0)) })
+        let sunTile = SunTile(lines: NowText.sun(sun), arc: SunArc.progress(sun, now: now))
         let moonTile = MoonTile(moon: MoonPhase(date: now))
         // Rain, wind and sun in one row; humidity, pressure and the moon open from "More" (owner, 28 Nov 2026).
         // Grid, not LazyVGrid, so the tiles in a row share one height. One column at accessibility sizes.
@@ -235,14 +237,18 @@ struct NowCard: View {
                     if tilesExpanded { humidity; pressure; moonTile }
                 }
             } else {
+                // Rows size to their content (tiles in a row share the tallest one's height), so the
+                // tiles never stretch to fill a container that offers more height.
                 Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                     GridRow { rain; wind; sunTile }
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 .environment(\.tileCompact, true)
                 if tilesExpanded {
                     Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                         GridRow { humidity; pressure; moonTile }
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                     .environment(\.tileCompact, true)
                 }
             }
@@ -282,12 +288,15 @@ private struct Tile: View {
     let note: String?
     var arrowDegrees: Double? = nil
     var spoken: String? = nil
+    /// A small picture under the title (owner, 28 Nov 2026): compass, dial or bar.
+    var graphic: AnyView? = nil
 
     @Environment(\.tileCompact) private var compact
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             TileTitle(title: title, icon: icon, tint: tint)
+            if let graphic { graphic.padding(.vertical, 2) }
             Text(verbatim: value)
                 .font(.inter(compact ? 20 : 24, .extraBold, relativeTo: .title2))
                 .tracking(-0.24)
@@ -375,6 +384,8 @@ private struct MoonTile: View {
 /// Sunrise and sunset at the place, on the phone's clock (canvas tile).
 private struct SunTile: View {
     let lines: [NowText.SunLine]
+    /// Where the sun is between sunrise and sunset (0 to 1), and whether it is up; nil in polar day or night.
+    var arc: (progress: Double, up: Bool)? = nil
 
     @Environment(\.tileCompact) private var compact
 
@@ -384,6 +395,7 @@ private struct SunTile: View {
             TileTitle(title: compact ? String(localized: "Sun", comment: "Now card tile title, narrow tile: sunrise and sunset")
                                      : String(localized: "Sunrise/Sunset", comment: "Now card tile title, as on the canvas"),
                       icon: "sun.max.fill", tint: Palette.tierMedium)
+            if let arc { SunArc(progress: arc.progress, up: arc.up).frame(height: compact ? 30 : 38).padding(.vertical, 2) }
             ForEach(lines, id: \.text) { line in
                 HStack(spacing: compact ? 4 : 7) {
                     if let symbol = line.symbol {
@@ -769,3 +781,123 @@ nonisolated enum NowText {
     .background(SkyView(style: SkyStyle(time: .night, weather: nil)))
 }
 #endif
+
+
+// MARK: - Tile pictures (owner, 28 Nov 2026)
+
+/// Half a ring, flat side down, drawn inside its own frame (nothing clipped).
+private struct HalfArc: Shape {
+    var to: Double = 1
+    func path(in rect: CGRect) -> Path {
+        let r = min(rect.width / 2, rect.height)
+        var p = Path()
+        p.addArc(center: CGPoint(x: rect.midX, y: rect.maxY), radius: r,
+                 startAngle: .degrees(180), endAngle: .degrees(180 + 180 * to), clockwise: false)
+        return p
+    }
+}
+
+/// The sun's path from sunrise to sunset, filled up to where it is now, with the sun on it (grey after sunset).
+private struct SunArc: View {
+    let progress: Double
+    let up: Bool
+
+    static func progress(_ sun: SolarTimes, now: Date) -> (progress: Double, up: Bool)? {
+        guard case let .normal(rise, set) = sun.kind else { return nil }
+        let p = min(max(now.timeIntervalSince(rise) / set.timeIntervalSince(rise), 0), 1)
+        return (p, now >= rise && now < set)
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            HalfArc().stroke(Color.white.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [3, 4]))
+            HalfArc(to: progress).stroke(Color(ConditionIcon.sun).opacity(up ? 0.9 : 0.25), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            Rectangle().fill(Color.white.opacity(0.3)).frame(height: 1)
+            GeometryReader { g in
+                let r = min(g.size.width / 2, g.size.height)
+                let a = Double.pi * (1 - progress)
+                Circle().fill(up ? Color(ConditionIcon.sun) : Color.white.opacity(0.4))
+                    .frame(width: 10, height: 10)
+                    .shadow(color: Color(ConditionIcon.sun).opacity(up ? 0.8 : 0), radius: 4)
+                    .position(x: g.size.width / 2 + r * cos(a), y: g.size.height - r * sin(a))
+            }
+        }
+        .padding(.horizontal, 6)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A small compass: upright N, E, S, W and an arrow showing where the wind is blowing.
+private struct WindCompass: View {
+    let degrees: Double?
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.white.opacity(0.25), lineWidth: 1.5)
+            Group {
+                Text(verbatim: "N").offset(y: -16)
+                Text(verbatim: "E").offset(x: 16)
+                Text(verbatim: "S").offset(y: 16)
+                Text(verbatim: "W").offset(x: -16)
+            }
+            .font(.inter(7.5, .bold, relativeTo: .caption2))
+            .foregroundStyle(Color(Palette.textSecondary))
+            if let degrees {
+                Image(systemName: "location.north.fill").font(.system(size: 12))
+                    .foregroundStyle(Color(Palette.windTint))
+                    .rotationEffect(.degrees(degrees))
+            }
+        }
+        .frame(width: 42, height: 42)
+        .accessibilityHidden(true) // the tile's label says the direction
+    }
+}
+
+/// A half dial with a needle, low on the left to high on the right (98 to 104 kPa, the usual sea-level range).
+private struct PressureDial: View {
+    let kPa: Double
+
+    var body: some View {
+        let frac = min(max((kPa - 98) / 6, 0), 1)
+        ZStack(alignment: .bottom) {
+            HalfArc().stroke(Color.white.opacity(0.18), style: StrokeStyle(lineWidth: 6, lineCap: .round))
+            HalfArc(to: frac).stroke(LinearGradient(colors: [Color(Palette.link), Color(Palette.tierHigh)], startPoint: .leading, endPoint: .trailing),
+                                     style: StrokeStyle(lineWidth: 6, lineCap: .round))
+            GeometryReader { g in
+                let r = min(g.size.width / 2, g.size.height) - 8
+                let a = Double.pi * (1 - frac)
+                Path { p in
+                    p.move(to: CGPoint(x: g.size.width / 2, y: g.size.height))
+                    p.addLine(to: CGPoint(x: g.size.width / 2 + r * cos(a), y: g.size.height - r * sin(a)))
+                }
+                .stroke(.white, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                Circle().fill(.white).frame(width: 6, height: 6).position(x: g.size.width / 2, y: g.size.height)
+            }
+        }
+        .frame(width: 60, height: 30)
+        .padding(.leading, 3)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Relative humidity on a 0 to 100% bar, with a marker at the value. No comfort words: those would need a
+/// cited scale.
+private struct HumidityBar: View {
+    let percent: Double
+
+    var body: some View {
+        GeometryReader { g in
+            let f = CGFloat(min(max(percent / 100, 0), 1))
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.14))
+                Capsule().fill(LinearGradient(colors: [Color(Palette.rain).opacity(0.5), Color(Palette.rain)], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: max(g.size.width * f, 6))
+                Circle().fill(.white).frame(width: 9, height: 9)
+                    .overlay(Circle().stroke(Color(Palette.card), lineWidth: 1.5))
+                    .offset(x: max(min(g.size.width * f - 4.5, g.size.width - 9), 0))
+            }
+        }
+        .frame(height: 9)
+        .accessibilityHidden(true)
+    }
+}

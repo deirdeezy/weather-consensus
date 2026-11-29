@@ -4,6 +4,8 @@ import SwiftUI
 /// hour" here, since the app never promises an update frequency and "hourly" reads like one): tiles of
 /// time, condition icon, temperature and chance of precipitation, in one strip that scrolls sideways, each
 /// day's name above its hours (owner, 28 Nov 2026). 48 hours from the current hour, then the 3-hour blocks to 96 h.
+/// Under each day's hours, the rain ribbon (`RainRibbon.swift`); under the strip, a one-line summary of the next
+/// 12 hours and the ribbon's colour key (owner, 28 Nov 2026).
 /// Left out on purpose: the canvas's coloured confidence dot under each hour and its explanation (there is no
 /// hourly Certainty, and the app makes no accuracy claim for the beta). Times on the phone's own clock.
 struct HourlyCard: View {
@@ -60,6 +62,8 @@ struct HourlyCard: View {
                                                 .frame(width: tileWidth)
                                         }
                                     }
+                                    // The rain ribbon under this day's hours (dry days get a quiet "Dry").
+                                    HourRibbon(entries: group.entries, tile: tileWidth, step: tileWidth + 6)
                                 }
                             }
                         }
@@ -67,6 +71,18 @@ struct HourlyCard: View {
                         .padding(.horizontal, 2)
                     }
                     .scrollIndicators(.hidden)
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "drop.fill").font(.system(size: 10)).accessibilityHidden(true)
+                            Text(verbatim: RibbonText.spell(Array(entries.prefix(12)), unit: units.rain))
+                                .font(.inter(12, .bold, relativeTo: .caption))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .foregroundStyle(Color(Palette.rain))
+                        RibbonKey()
+                    }
+                    .padding(.horizontal, 4)
                 }
             }
         }

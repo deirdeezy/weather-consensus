@@ -157,7 +157,7 @@ struct DayRow: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     chance.frame(minWidth: 34, alignment: .leading)
-                    highLow(stacked: false).frame(minWidth: 32, alignment: .trailing)
+                    highLow(stacked: false).frame(minWidth: 34, alignment: .trailing)
                     chevron.frame(width: 12)
                 }
                 .padding(.vertical, 6)
@@ -186,21 +186,24 @@ struct DayRow: View {
         .fixedSize()
     }
 
-    @ViewBuilder
+    /// The day's amount by type (owner, 28 Nov 2026): a blue drop and mm for rain, a white flake and a rough
+    /// depth for snow, both icons and the water total for rain and snow (the file gives one total for those
+    /// days), "Dry" for exactly 0. Same bold style for all, no words for the type.
     private var precipitation: some View {
-        if day.precipMM == 0 {
-            Text(verbatim: ValueText.rowPrecipitation(day.precipMM, in: units.rain))
-                .font(.inter(11.5, .semibold, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
-        } else {
-            HStack(spacing: 3) {
-                Image(systemName: "drop.fill").font(.system(size: 9)).accessibilityHidden(true)
-                Text(verbatim: ValueText.rowPrecipitation(day.precipMM, in: units.rain))
-                    .font(.inter(11.5, .bold, relativeTo: .caption))
+        let amount = DayRowText.amount(day, unit: units.rain)
+        return HStack(spacing: 3) {
+            if amount.kind == .rain || amount.kind == .mixed {
+                Image(systemName: "drop.fill").font(.system(size: 9)).foregroundStyle(Color(Palette.rain))
             }
-            .foregroundStyle(Color(Palette.rain))
-            .lineLimit(1)
+            if amount.kind == .snow || amount.kind == .mixed {
+                Image(systemName: "snowflake").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+            }
+            Text(verbatim: amount.text)
+                .font(.inter(11.5, .bold, relativeTo: .caption))
+                .foregroundStyle(amount.kind == .snow ? Color.white : amount.kind == .dry ? Color(Palette.textBody) : Color(Palette.rain))
         }
+        .lineLimit(1)
+        .accessibilityHidden(true) // the row's own label reads the amount
     }
 
     private var chance: some View {
@@ -211,16 +214,21 @@ struct DayRow: View {
             .fixedSize()
     }
 
+    /// High over low in the same bold font and size, warm over cool, right-aligned in one column (owner,
+    /// 28 Nov 2026).
     @ViewBuilder
     private func highLow(stacked: Bool) -> some View {
-        let high = Text(verbatim: ValueText.shortTemperature(day.high, in: units.temperature)).font(.inter(16, .extraBold, relativeTo: .body))
-        let low = Text(verbatim: ValueText.shortTemperature(day.low, in: units.temperature)).font(.inter(13, .semibold, relativeTo: .footnote))
-            .foregroundStyle(Color(Palette.textSecondary))
-        if stacked {
-            HStack(alignment: .firstTextBaseline, spacing: 8) { high; low }
-        } else {
-            VStack(alignment: .trailing, spacing: 0) { high; low }.fixedSize()
+        let high = Text(verbatim: ValueText.shortTemperature(day.high, in: units.temperature)).foregroundStyle(Color(Palette.warm))
+        let low = Text(verbatim: ValueText.shortTemperature(day.low, in: units.temperature)).foregroundStyle(Color(Palette.link))
+        Group {
+            if stacked {
+                HStack(alignment: .firstTextBaseline, spacing: 8) { high; low }
+            } else {
+                VStack(alignment: .trailing, spacing: 2) { high; low }.fixedSize()
+            }
         }
+        .font(.inter(14.5, .extraBold, relativeTo: .subheadline))
+        .monospacedDigit()
     }
 
     private var chevron: some View {
@@ -242,6 +250,35 @@ nonisolated enum DayRowText {
             ?? ValueText.spokenDate(day.date)
         return String(localized: "\(date). \(precipitation), chance \(ValueText.percent(day.precipChance)). High \(ValueText.shortTemperature(day.high, in: units.temperature)), low \(ValueText.shortTemperature(day.low, in: units.temperature)). \(CertaintyText.ringLabel(day)).",
                       comment: "VoiceOver label for a closed day row: date, precipitation, chance, high, low, Certainty and tier")
+    }
+
+    struct Amount: Equatable {
+        enum Kind: Equatable { case rain, snow, mixed, dry }
+        let kind: Kind
+        let text: String
+    }
+
+    /// A day's amount for the closed row. Rain and mixed: the water amount ("6 mm", "<1 mm"); snow: a rough
+    /// depth at the usual 10 to 1 snow-to-water rule of thumb ("≈11 cm", "<1 cm"); exactly 0: "Dry".
+    static func amount(_ day: PlaceForecast.Day, unit: RainUnit) -> Amount {
+        guard let mm = day.precipMM else { return Amount(kind: .rain, text: ValueText.missing) }
+        if mm == 0 { return Amount(kind: .dry, text: String(localized: "Dry", comment: "Day row: the forecast precipitation is exactly zero")) }
+        switch day.condition {
+        case .snow:
+            let cm = mm   // 10 mm of snow per 1 mm of water
+            switch unit {
+            case .millimetres:
+                return Amount(kind: .snow, text: cm < 0.5 ? "<1\u{00A0}cm" : "≈" + Int(cm.rounded()).formatted() + "\u{00A0}cm")
+            case .inches:
+                let inches = cm / 2.54
+                return Amount(kind: .snow, text: inches < 0.05 ? "<0.1\u{00A0}in"
+                                                               : "≈" + inches.formatted(.number.precision(.fractionLength(1))) + "\u{00A0}in")
+            }
+        case .mixed:
+            return Amount(kind: .mixed, text: ValueText.rowPrecipitation(mm, in: unit))
+        default:
+            return Amount(kind: .rain, text: ValueText.rowPrecipitation(mm, in: unit))
+        }
     }
 
     /// "91% Certainty · High".

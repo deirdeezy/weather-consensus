@@ -74,6 +74,8 @@ struct WeatherScreen: View {
 
             if let forecast = model.forecast {
                 VStack(spacing: 14) {
+                    DaySummaryCard(forecast: forecast, now: now)
+                    NextDayCard(forecast: forecast, now: now)
                     HourlyCard(forecast: forecast, now: now)
                     ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus)
                     CreditsCard(credits: forecast.credits)

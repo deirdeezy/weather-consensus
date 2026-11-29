@@ -34,6 +34,17 @@
         }
       }
     },
+    "%@ from %@ to %@, %@." : {
+      "comment" : "Summary line. Values: kind ('Light rain'), start time, end time, amount words",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ from %2$@ to %3$@, %4$@."
+          }
+        }
+      }
+    },
     "%@ has no weather station of its own, so its weights are borrowed and its numbers are not checked here." : {
       "comment" : "Step 2 text for a place with no station. The value is the place name."
     },
@@ -48,6 +59,17 @@
     },
     "%@ of rain." : {
       "comment" : "VoiceOver, hour tile: amount"
+    },
+    "%@ on and off from %@ to %@, %@." : {
+      "comment" : "Summary line, broken spells. Values: kind, start time, end time, amount",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ on and off from %2$@ to %3$@, %4$@."
+          }
+        }
+      }
     },
     "%@ since %@" : {
       "comment" : "Now card: precipitation so far today. Values: amount, start of the climate day",
@@ -66,6 +88,17 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "%@ to %@ · about %@, %@" : {
+      "comment" : "Rain ribbon summary: start, end, total amount, kind",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ to %2$@ · about %3$@, %4$@"
           }
         }
       }
@@ -125,6 +158,17 @@
     },
     "%@. Waiting for newer data; it loads on its own." : {
       "comment" : "14-day header when the forecast is stale. Value: 'Updated 8 hours ago'"
+    },
+    "%@: %@, %@, chance %@." : {
+      "comment" : "VoiceOver, Next 24 hours: part of the day, temperature, amount, chance",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$@, %3$@, chance %4$@."
+          }
+        }
+      }
     },
     "%@: %lld sources blend into one consensus. %@." : {
       "comment" : "VoiceOver label for the Consensus tab hero diagram: weekday, number of sources, Certainty",
@@ -285,6 +329,9 @@
     },
     "Acknowledgements" : {
 
+    },
+    "Afternoon" : {
+      "comment" : "Part of the day, noon to 6 PM"
     },
     "Air temperature" : {
       "comment" : "Feels like: no wind chill or humidex, so the air temperature"
@@ -466,7 +513,10 @@
 
     },
     "Dry" : {
-      "comment" : "Day row: the forecast precipitation is exactly zero"
+      "comment" : "Day row: the forecast precipitation is exactly zero\nNext 24 hours: no precipitation in this part\nRain ribbon: a day group with no precipitation\nRain ribbon: no precipitation in the shown hours"
+    },
+    "Dry for the next 12 hours, %@." : {
+      "comment" : "Summary line when no hour is wet. Value: sky words such as 'mostly cloudy'"
     },
     "ECCC Data Servers End-use Licence" : {
 
@@ -494,6 +544,9 @@
     },
     "Environment and Climate Change Canada" : {
 
+    },
+    "Evening" : {
+      "comment" : "Part of the day, 6 PM to midnight"
     },
     "Every day blends several forecast sources, weighted by how well each has done here. The ring is the chance the high lands within %@ of our number." : {
       "comment" : "Weather tab, Certainty card. Value: the Certainty band in the chosen unit."
@@ -576,6 +629,12 @@
     },
     "Government of British Columbia" : {
 
+    },
+    "Heavy" : {
+      "comment" : "Rain ribbon key"
+    },
+    "Heavy rain at times" : {
+      "comment" : "Summary line: kind"
     },
     "Hides humidity, pressure and the moon" : {
 
@@ -670,6 +729,12 @@
     "Latest scores" : {
       "comment" : "Step 2 tile label: the date of the latest scores"
     },
+    "Light" : {
+      "comment" : "Rain ribbon key"
+    },
+    "Light rain" : {
+      "comment" : "Summary line: kind"
+    },
     "Links in the app, such as credits and licences, open in your browser. Those sites have their own privacy policies." : {
 
     },
@@ -718,6 +783,9 @@
     "Medium" : {
       "comment" : "Certainty tier, 50 to 74%"
     },
+    "Moderate" : {
+      "comment" : "Rain ribbon key"
+    },
     "Moon" : {
       "comment" : "Now card tile title: moon phase"
     },
@@ -737,6 +805,9 @@
     },
     "More places are coming." : {
       "comment" : "Places tab, under the place list"
+    },
+    "Morning" : {
+      "comment" : "Part of the day, 6 AM to noon"
     },
     "Most weather apps show you one computer model, wrapped in ads. Weather Consensus checks many forecasts against what really happened here, gives the most accurate ones the biggest say, and tells you how sure it is." : {
       "comment" : "About, Why it exists"
@@ -786,6 +857,12 @@
     },
     "Newer: %@, just now" : {
       "comment" : "Now card, values from a newer record. Value: list of values, e.g. temperature and humidity"
+    },
+    "Next 24 hours" : {
+
+    },
+    "Night" : {
+      "comment" : "Part of the day, midnight to 6 AM"
     },
     "No account" : {
 
@@ -985,10 +1062,10 @@
 
     },
     "Rain" : {
-      "comment" : "Condition: rain\nTrack record picker: precipitation amount"
+      "comment" : "Condition: rain\nSummary line: kind\nTrack record picker: precipitation amount"
     },
     "Rain and snow" : {
-      "comment" : "Condition: rain and snow mixed"
+      "comment" : "Condition: rain and snow mixed\nSummary line: kind"
     },
     "Rain and snow amount" : {
       "comment" : "VoiceOver: the Rain option (precipitation, snow as water)"
@@ -1041,7 +1118,7 @@
 
     },
     "Snow" : {
-      "comment" : "Condition: snow"
+      "comment" : "Condition: snow\nRain ribbon key\nSummary line: kind"
     },
     "Snowing" : {
       "comment" : "Now: snow is falling at the station"
@@ -1170,6 +1247,9 @@
     },
     "The ring on every day is the odds its high lands within %@ of our number. Think of it as days out of 10." : {
       "comment" : "Step 5 text. Value: the Certainty band in the chosen unit."
+    },
+    "Then dry, %@." : {
+      "comment" : "Summary line, after the wet spell. Value: sky words"
     },
     "This forecast needs an app update." : {
 
@@ -1357,8 +1437,23 @@
     "Your settings (units and the living sky) and your places are stored only on this phone. The app never sends them anywhere." : {
 
     },
+    "about %@" : {
+      "comment" : "Summary line: rain amount"
+    },
+    "about %@ in" : {
+      "comment" : "Summary line: snow amount"
+    },
+    "about %lld cm" : {
+      "comment" : "Summary line: snow amount"
+    },
+    "about %lld mm" : {
+      "comment" : "Summary line: rain amount"
+    },
     "average miss, day 1 highs" : {
       "comment" : "Tested card tile caption; day and 1 kept together"
+    },
+    "cloud unknown" : {
+      "comment" : "Summary line: no cloud data"
     },
     "consensus" : {
       "comment" : "Small label under the blended bar in the hero diagram"
@@ -1393,6 +1488,9 @@
     "gusts %lld" : {
       "comment" : "Now card: wind gust, number only, as on the canvas"
     },
+    "heavy at times" : {
+      "comment" : "Rain ribbon summary: kind"
+    },
     "humidity" : {
       "comment" : "Now card, in the list of newer values"
     },
@@ -1411,6 +1509,9 @@
     "kilopascals" : {
 
     },
+    "light" : {
+      "comment" : "Rain ribbon summary: kind"
+    },
     "means about %lld of every 10 days like this land within %@" : {
       "localizations" : {
         "en" : {
@@ -1426,6 +1527,15 @@
     },
     "millimetres" : {
 
+    },
+    "moderate at times" : {
+      "comment" : "Rain ribbon summary: kind"
+    },
+    "mostly clear" : {
+      "comment" : "Summary line: sky"
+    },
+    "mostly cloudy" : {
+      "comment" : "Summary line: sky"
     },
     "no condition" : {
 
@@ -1448,6 +1558,12 @@
     "over %@" : {
 
     },
+    "partly cloudy" : {
+      "comment" : "Summary line: sky"
+    },
+    "snow" : {
+      "comment" : "Rain ribbon summary: kind"
+    },
     "south" : {
 
     },
@@ -1468,6 +1584,12 @@
     },
     "the station" : {
       "comment" : "Now card: station with no name in the file"
+    },
+    "under 1 cm" : {
+      "comment" : "Summary line: snow amount"
+    },
+    "under 1 mm" : {
+      "comment" : "Summary line: rain amount"
     },
     "under 50%" : {
 
