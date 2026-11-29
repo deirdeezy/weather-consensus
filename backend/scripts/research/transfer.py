@@ -118,6 +118,8 @@ def read_obs(cache, station):
             flags = row.get(key+"_ATTRIBUTES", "").split(",")
             if len(flags) < 3 or flags[1].strip() or flags[2].strip() not in {"A", "W", "1", "D", "d", "X"}:
                 return None
+            if len(flags) > 3 and flags[3].strip() not in {"", "0000", "2400"}:
+                return None  # A different observation hour does not match this station day.
             return row.get(key)
         records = [(r["DATE"][:10], value(r, "TMAX"), value(r, "TMIN")) for r in rows]
     else:
@@ -142,6 +144,13 @@ def read_obs(cache, station):
 def read_forecasts(cache, station):
     obj = json.loads((cache / f"models_{station.id}.json").read_text())
     hourly = obj["hourly"]
+    # The service returns a grid centre, which can differ from the input coordinates.
+    # With an explicit elevation it echoes the requested height in metres.
+    if not math.isclose(obj["elevation"], station.height, abs_tol=0.15):
+        raise ValueError(f"Elevation does not match the request for {station.id}")
+    expected_hours = pd.date_range(START, PAD_END + dt.timedelta(days=1), inclusive="left", freq="h")
+    if not pd.DatetimeIndex(pd.to_datetime(hourly["time"])).equals(expected_hours):
+        raise ValueError("Missing, duplicate or out-of-order UTC forecast hours")
     if obj.get("utc_offset_seconds") != 0:
         raise ValueError("Expected UTC hour labels")
     outputs = {}
@@ -150,6 +159,8 @@ def read_forecasts(cache, station):
         for model in MODELS:
             key = f"temperature_2m_previous_day{lead}_{model}"
             values = hourly.get(key)
+            if obj["hourly_units"].get(key) != "°C":
+                raise ValueError(f"Expected degrees Celsius for {key}")
             if values is None:
                 raise ValueError(f"Missing {key}")
             frame = daily.hourly_to_daily(hourly["time"], values, offset_h=-station.start_utc)
@@ -165,6 +176,14 @@ def train(forecast, obs, lead):
     bias = consensus._trailing(error, lead, consensus.BIAS_DAYS, 10)
     mse = consensus._trailing((error-bias).pow(2), lead, consensus.WEIGHT_DAYS, 20)
     return bias, mse
+
+
+def donor_at_issue(stats, donor, target):
+    # Yesterday's donor observations can end a few hours after the target's
+    # first hour minus this lead. Use the last complete donor climate day.
+    if donor.start_utc > target.start_utc:
+        return tuple(frame.shift(1) for frame in stats)
+    return stats
 
 
 def compare(forecast, truth, own, donor, first=EVAL_START):
@@ -207,19 +226,53 @@ def score(cache):
                         continue
                     d = distance(a,b)
                     h = abs(a.height-b.height)
-                    result = compare(frames[b.id], obs[b.id][variable], stats[b.id], stats[a.id])
+                    donor = donor_at_issue(stats[a.id], a, b)
+                    result = compare(frames[b.id], obs[b.id][variable], stats[b.id], donor)
                     rows.append(dict(donor=a.id, target=b.id, donor_terrain=a.terrain, target_terrain=b.terrain,
                                      distance_km=round(d,1), elevation_difference_m=round(h,1),
                                      lead=lead, variable=variable, **result))
     return pd.DataFrame(rows)
 
 
+def summarize(rows, by):
+    """Weight MAE by paired days; keep sites and directions visible in each bin."""
+    positive = rows.loc[rows.days.gt(0)].copy()
+    if positive.empty:
+        raise ValueError("No paired days in the supplied scores")
+    if by == "distance":
+        positive["band"] = pd.cut(positive.distance_km, [0, 25, 100, 500, np.inf],
+                                  labels=["0-25", "25-100", "100-500", "500+"], right=False)
+    elif by == "elevation":
+        positive["band"] = pd.cut(positive.elevation_difference_m, [0, 100, 500, np.inf],
+                                  labels=["0-100", "100-500", "500+"], right=False)
+    else:
+        positive["band"] = "all"
+    result = []
+    for (band, lead, variable), group in positive.groupby(["band", "lead", "variable"], observed=True):
+        weights = group.days
+        entry = dict(band=band, lead=lead, variable=variable, directed_pairs=len(group),
+                     targets=group.target.nunique(), pair_days=int(weights.sum()))
+        for name in ("transfer", "own", "equal", "transfer_weights_only", "transfer_bias_only"):
+            entry[name] = float(np.average(group[f"{name}_mae_c"], weights=weights))
+        result.append(entry)
+    return pd.DataFrame(result)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action", choices=["plan","fetch","score","inventory"])
+    p.add_argument("action", choices=["plan","fetch","score","summary","inventory"])
     p.add_argument("--cache", type=Path, default=CACHE)
     p.add_argument("--budget", type=int, default=490)
+    p.add_argument("--pairs", type=Path, help="Paired CSV previously written by score")
+    p.add_argument("--by", choices=["all", "distance", "elevation"], default="all")
     args = p.parse_args()
+    if args.action == "summary":
+        if args.pairs is None:
+            p.error("summary needs --pairs")
+        rows = pd.read_csv(args.pairs, dtype={"target": str, "donor": str})
+        print(summarize(rows, args.by).to_csv(index=False), end="")
+        return
+
     if args.action == "plan":
         for name,url,units in requests():
             print(name, units, url)
