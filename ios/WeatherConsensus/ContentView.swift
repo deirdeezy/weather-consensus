@@ -11,7 +11,7 @@ struct ContentView: View {
     @State private var model: ForecastScreenModel
     @State private var places = PlaceSelection()
     @State private var needsForegroundFix = true
-    @AppStorage("expandedPlaces") private var expandedPlaces = false
+    @AppStorage("expandedPlaces") private var expandedPlaces = true
     @State private var settings: AppSettings
     // Kept per scene, so the open tab survives folding and unfolding iPhone Duo and app relaunches.
     @SceneStorage("selectedTab") private var selection: TabID = .weather

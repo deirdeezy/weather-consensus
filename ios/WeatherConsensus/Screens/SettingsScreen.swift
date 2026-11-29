@@ -58,7 +58,7 @@ struct SettingsScreen: View {
 
     // MARK: Cards
 
-    @AppStorage("expandedPlaces") private var expandedPlaces = false
+    @AppStorage("expandedPlaces") private var expandedPlaces = true
 
     private var placesCard: some View {
         SectionCard(title: String(localized: "Places")) {
