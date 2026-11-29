@@ -25,6 +25,7 @@
                             "name": {"type": "string"}}}
           ]
         },
+        "verification_note": {"const": "local track record unavailable"},
         "consensus_only": {"type": "boolean"}
       }
     },

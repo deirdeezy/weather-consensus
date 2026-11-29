@@ -19,11 +19,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
+from wxc import places as catalogue_places
 from wxc import openmeteo as om  # noqa: E402
 from wxc.refresh import refresh  # noqa: E402
 
 STORE = ROOT / "data" / "store"
-LIVE = {"stage1"}  # place statuses that get refreshed
 
 
 def main() -> int:
@@ -34,13 +34,7 @@ def main() -> int:
     args = ap.parse_args()
 
     cfg = json.loads((ROOT / "config" / "sources.json").read_text())
-    places = json.loads((ROOT / "config" / "places.json").read_text())["places"]
-    if args.place:
-        places = [p for p in places if p["id"] == args.place]
-        if not places:
-            sys.exit(f"unknown place: {args.place}")
-    else:
-        places = [p for p in places if p.get("status") in LIVE]
+    places = catalogue_places.selected(args.place)
 
     failed = False
     for place in places:

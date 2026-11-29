@@ -1,0 +1,218 @@
+{
+  "terrace": {
+    "start": "2024-01-01",
+    "end": "2026-11-28",
+    "point": [
+      54.52167,
+      -128.6075,
+      81
+    ],
+    "files": 108,
+    "sha256": "7c461edac493b6e4e6b050173ec926213a51edc5bef1e2a5de2f0953dbe7d920",
+    "day1_temperature_hours": {
+      "ecmwf_ifs": 9810,
+      "ecmwf_aifs025_single": 15576,
+      "gfs_seamless": 25068,
+      "gem_seamless": 25068,
+      "icon_seamless": 24991,
+      "ukmo_seamless": 15785,
+      "jma_seamless": 25512,
+      "cma_grapes_global": 23436,
+      "meteofrance_seamless": 24979
+    },
+    "temperature_comparison": {
+      "station": "E300350",
+      "leads": {
+        "1": {
+          "tmax": {
+            "days": 1054,
+            "mae_c": 1.444
+          },
+          "tmin": {
+            "days": 1054,
+            "mae_c": 1.983
+          }
+        },
+        "2": {
+          "tmax": {
+            "days": 1054,
+            "mae_c": 1.453
+          },
+          "tmin": {
+            "days": 1054,
+            "mae_c": 2.036
+          }
+        },
+        "3": {
+          "tmax": {
+            "days": 1054,
+            "mae_c": 1.577
+          },
+          "tmin": {
+            "days": 1054,
+            "mae_c": 2.101
+          }
+        },
+        "4": {
+          "tmax": {
+            "days": 1054,
+            "mae_c": 1.84
+          },
+          "tmin": {
+            "days": 1054,
+            "mae_c": 2.616
+          }
+        },
+        "5": {
+          "tmax": {
+            "days": 1054,
+            "mae_c": 1.798
+          },
+          "tmin": {
+            "days": 1054,
+            "mae_c": 2.481
+          }
+        },
+        "6": {
+          "tmax": {
+            "days": 1054,
+            "mae_c": 1.997
+          },
+          "tmin": {
+            "days": 1054,
+            "mae_c": 2.653
+          }
+        },
+        "7": {
+          "tmax": {
+            "days": 1054,
+            "mae_c": 2.294
+          },
+          "tmin": {
+            "days": 1054,
+            "mae_c": 3.019
+          }
+        }
+      }
+    }
+  },
+  "lakelse-lake": {
+    "start": "2024-01-01",
+    "end": "2026-11-28",
+    "point": [
+      54.3958,
+      -128.5236,
+      76
+    ],
+    "files": 108,
+    "sha256": "991e766b9f7186bf9d7c1703326bcdc5ae504112213bb8056104cc27e7e02668",
+    "day1_temperature_hours": {
+      "ecmwf_ifs": 9810,
+      "ecmwf_aifs025_single": 15576,
+      "gfs_seamless": 25068,
+      "gem_seamless": 25068,
+      "icon_seamless": 24991,
+      "ukmo_seamless": 15785,
+      "jma_seamless": 25512,
+      "cma_grapes_global": 23436,
+      "meteofrance_seamless": 24979
+    }
+  },
+  "mk-bay-marina": {
+    "start": "2024-01-01",
+    "end": "2026-11-28",
+    "point": [
+      53.9806,
+      -128.652,
+      2
+    ],
+    "files": 108,
+    "sha256": "359f8ae7a8da03dcec8fc6dbc25004f53bdddfe3fa992436bc23beb98b14f8ca",
+    "day1_temperature_hours": {
+      "ecmwf_ifs": 9810,
+      "ecmwf_aifs025_single": 15576,
+      "gfs_seamless": 25068,
+      "gem_seamless": 25068,
+      "icon_seamless": 24991,
+      "ukmo_seamless": 15785,
+      "jma_seamless": 25512,
+      "cma_grapes_global": 23436,
+      "meteofrance_seamless": 24979
+    },
+    "temperature_comparison": {
+      "station": "E282711",
+      "leads": {
+        "1": {
+          "tmax": {
+            "days": 1027,
+            "mae_c": 1.572
+          },
+          "tmin": {
+            "days": 1027,
+            "mae_c": 1.305
+          }
+        },
+        "2": {
+          "tmax": {
+            "days": 1027,
+            "mae_c": 1.631
+          },
+          "tmin": {
+            "days": 1027,
+            "mae_c": 1.379
+          }
+        },
+        "3": {
+          "tmax": {
+            "days": 1027,
+            "mae_c": 1.718
+          },
+          "tmin": {
+            "days": 1027,
+            "mae_c": 1.437
+          }
+        },
+        "4": {
+          "tmax": {
+            "days": 1027,
+            "mae_c": 1.833
+          },
+          "tmin": {
+            "days": 1027,
+            "mae_c": 1.737
+          }
+        },
+        "5": {
+          "tmax": {
+            "days": 1027,
+            "mae_c": 1.787
+          },
+          "tmin": {
+            "days": 1027,
+            "mae_c": 1.617
+          }
+        },
+        "6": {
+          "tmax": {
+            "days": 1027,
+            "mae_c": 1.96
+          },
+          "tmin": {
+            "days": 1027,
+            "mae_c": 1.755
+          }
+        },
+        "7": {
+          "tmax": {
+            "days": 1027,
+            "mae_c": 2.193
+          },
+          "tmin": {
+            "days": 1027,
+            "mae_c": 2.095
+          }
+        }
+      }
+    }
+  }
+}

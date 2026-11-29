@@ -333,3 +333,5 @@ Day 1 and day 14 from the first live run, Kitimat (real data, issued 25 Nov 2026
   "credits": [...]
 }
 ```
+
+When the optional named-place catalogue is enabled, `places.json` contains version 1 and a `places` array with id, name, coordinates, timezone and `station_checked`. Model-only place files carry `place.verification_note` with “local track record unavailable”. Their high, low and precipitation amount are the separate arithmetic means of available deterministic models. Certainty and tier are null.

@@ -24,11 +24,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
+from wxc import places as catalogue_places
+from wxc.refresh import _write_json
 from wxc.publish import publish  # noqa: E402
 
 STORE = ROOT / "data" / "store"
 OUT = ROOT / "public"
-LIVE = {"stage1"}
 
 
 def main() -> int:
@@ -41,11 +42,7 @@ def main() -> int:
     wind_fit = json.loads(args.hourly_wind_fit.read_text()) if args.hourly_wind_fit else None
 
     cfg = json.loads((ROOT / "config" / "sources.json").read_text())
-    places = json.loads((ROOT / "config" / "places.json").read_text())["places"]
-    places = ([p for p in places if p["id"] == args.place] if args.place
-              else [p for p in places if p.get("status") in LIVE])
-    if not places:
-        sys.exit(f"unknown place: {args.place}")
+    places = catalogue_places.selected(args.place)
 
     ok = True
     for place in places:
@@ -61,9 +58,11 @@ def main() -> int:
         size = (OUT / f"{place['id']}.json").stat().st_size
         print(f"  issued {doc['issued_at']}, newest run {doc['newest_run_at']}, "
               f"stale {doc['stale']}, weights as of {doc['weights_as_of']}")
+        verification = (catalogue_places.UNVERIFIED if catalogue_places.plain(place) else
+                        f"Certainty {d1['certainty']}% {d1['tier']}")
         print(f"  day 1 ({d1['date']}): high {d1['high']}, low {d1['low']}, "
               f"precip {d1['precip_mm']} mm ({d1['precip_chance']}%), "
-              f"Certainty {d1['certainty']}% {d1['tier']}")
+              f"{verification}")
         n = doc.get("now") or {}
         b = n.get("blend")
         if b:
@@ -71,6 +70,8 @@ def main() -> int:
                   + (f"; {b['reason']}" if b.get("reason") else "")
                   + f"), station alone {(n.get('station_values') or {}).get('temp', n.get('temp'))}")
         print(f"  wrote public/{place['id']}.json ({size:,} bytes)")
+    if ok and not args.place and any(p.get("status") == "catalogue" for p in places):
+        _write_json(OUT / "places.json", catalogue_places.catalogue(places))
     return 0 if ok else 1
 
 
