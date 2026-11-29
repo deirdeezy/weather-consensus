@@ -124,7 +124,8 @@ struct NowCard: View {
             temperatureColumn
             Spacer(minLength: 0)
             if let condition = observation.condition?.condition, !dynamicTypeSize.isAccessibilitySize {
-                ConditionIcon(condition: condition, night: Daylight.isNight(now, place: place), size: 72)
+                ConditionIcon(condition: condition, night: Daylight.isNight(now, place: place), size: 72,
+                              cloudPct: observation.condition?.cloudPct, rate: observation.precip1hMM)
                     .padding(.top, 6)
             }
         }
@@ -154,7 +155,8 @@ struct NowCard: View {
                 HStack(spacing: 8) {
                     HStack(spacing: 8) {
                         if dynamicTypeSize.isAccessibilitySize {
-                            ConditionIcon(condition: condition, night: Daylight.isNight(now, place: place))
+                            ConditionIcon(condition: condition, night: Daylight.isNight(now, place: place),
+                                          cloudPct: observation.condition?.cloudPct, rate: observation.precip1hMM)
                         }
                         Text(verbatim: word).font(.inter(19, .extraBold, relativeTo: .title3))
                             .fixedSize(horizontal: false, vertical: true)
@@ -223,13 +225,14 @@ struct NowCard: View {
                             value: ValueText.pressure(observation.pressureKPA, in: units.pressure),
                             note: NowText.tendency(observation.pressureTendency))
         let sunTile = SunTile(lines: NowText.sun(sun))
-        // Rain, wind and sun in one row; humidity and pressure open from "More" (owner, 28 Nov 2026).
+        let moonTile = MoonTile(moon: MoonPhase(date: now))
+        // Rain, wind and sun in one row; humidity, pressure and the moon open from "More" (owner, 28 Nov 2026).
         // Grid, not LazyVGrid, so the tiles in a row share one height. One column at accessibility sizes.
         return VStack(spacing: 8) {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(spacing: 8) {
                     rain; wind; sunTile
-                    if tilesExpanded { humidity; pressure }
+                    if tilesExpanded { humidity; pressure; moonTile }
                 }
             } else {
                 Grid(horizontalSpacing: 8, verticalSpacing: 8) {
@@ -238,8 +241,9 @@ struct NowCard: View {
                 .environment(\.tileCompact, true)
                 if tilesExpanded {
                     Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                        GridRow { humidity; pressure }
+                        GridRow { humidity; pressure; moonTile }
                     }
+                    .environment(\.tileCompact, true)
                 }
             }
             Button {
@@ -258,8 +262,8 @@ struct NowCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint(Text(tilesExpanded ? "Hides humidity and pressure"
-                                                  : "Shows humidity and pressure"))
+            .accessibilityHint(Text(tilesExpanded ? "Hides humidity, pressure and the moon"
+                                                  : "Shows humidity, pressure and the moon"))
         }
     }
 }
@@ -331,6 +335,40 @@ private struct TileTitle: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
+    }
+}
+
+/// The Moon's phase and how much of it is lit, worked out on the phone (`MoonPhase`).
+private struct MoonTile: View {
+    let moon: MoonPhase
+
+    @Environment(\.tileCompact) private var compact
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            TileTitle(title: String(localized: "Moon", comment: "Now card tile title: moon phase"),
+                      icon: "moon.fill", tint: ConditionIcon.moon)
+            HStack(spacing: 6) {
+                Image(systemName: moon.symbol)
+                    .font(.system(size: compact ? 20 : 24))
+                    .foregroundStyle(Color(ConditionIcon.moon))
+                Text(verbatim: moon.name)
+                    .font(.inter(compact ? 13 : 15, .extraBold, relativeTo: .subheadline))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text(verbatim: moon.litText)
+                .font(.inter(compact ? 11.5 : 12.5, .regular, relativeTo: .caption))
+                .foregroundStyle(Color(Palette.textSecondary))
+        }
+        .padding(compact ? EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 8)
+                         : EdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12))
+        .frame(maxWidth: .infinity, minHeight: compact ? 0 : 88, maxHeight: .infinity, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.heroPanel)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: String(localized: "Moon: \(moon.name), \(moon.litText).",
+                                                 comment: "VoiceOver, moon tile")))
     }
 }
 

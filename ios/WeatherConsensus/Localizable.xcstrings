@@ -12,6 +12,17 @@
         }
       }
     },
+    "%@ Certainty · %@" : {
+      "comment" : "Opened day: Certainty and its tier",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ Certainty · %2$@"
+          }
+        }
+      }
+    },
     "%@ and %@" : {
       "comment" : "About, Forecasts: a list of agencies, then the last one",
       "localizations" : {
@@ -31,6 +42,12 @@
     },
     "%@ normal (1991 to 2020)" : {
       "comment" : "Source name: the place's 1991 to 2020 climate normal. The value is the place name."
+    },
+    "%@ of rain and snow." : {
+      "comment" : "VoiceOver, hour tile: amount"
+    },
+    "%@ of rain." : {
+      "comment" : "VoiceOver, hour tile: amount"
     },
     "%@ since %@" : {
       "comment" : "Now card: precipitation so far today. Values: amount, start of the climate day",
@@ -63,6 +80,9 @@
           }
         }
       }
+    },
+    "%@ · 3 h steps" : {
+      "comment" : "Hourly strip: short day label over 3-hour blocks"
     },
     "%@'s Certainty %@" : {
       "comment" : "Places card. Values: a weekday name, the Certainty percent.",
@@ -187,6 +207,9 @@
         }
       }
     },
+    "%lld%% lit" : {
+      "comment" : "Moon tile: share of the Moon lit"
+    },
     "%lld min old" : {
       "comment" : "Now card, ages of the blended readings: all the same. Value: minutes"
     },
@@ -239,6 +262,9 @@
     },
     "About" : {
 
+    },
+    "About %@ of snow." : {
+      "comment" : "VoiceOver, hour tile: rough snow depth"
     },
     "About %lld of 10 days like this land within %@." : {
       "comment" : "Step 5 worked example, under the 10 dots",
@@ -341,6 +367,9 @@
     "Chance of 1 mm+" : {
       "comment" : "Opened day row: chance of precipitation at the backend threshold, in millimetres"
     },
+    "Chance the high lands within %@ of our number" : {
+      "comment" : "Opened day: what Certainty means. Value: the temperature band from CertaintyText.band"
+    },
     "Changes" : {
 
     },
@@ -376,6 +405,9 @@
     },
     "Consensus" : {
       "comment" : "Track record chart: the row for our blended forecast"
+    },
+    "Consensus for %@" : {
+      "comment" : "Title of the day's consensus breakdown. Value: the date"
     },
     "Consensus only" : {
       "comment" : "A place with no station of its own"
@@ -469,9 +501,6 @@
     "Every source has quirks in %@. We correct them before they count, using the last 30 days of results." : {
       "comment" : "Step 3 text. The value is the place name."
     },
-    "Exact values" : {
-
-    },
     "Expanded" : {
 
     },
@@ -492,6 +521,9 @@
     },
     "Feels like %@ · wind chill" : {
       "comment" : "Now card, under the temperature. Value: temperature"
+    },
+    "First quarter" : {
+
     },
     "Forecast range" : {
       "comment" : "VoiceOver: track record picker for day 1, 7 or 13"
@@ -527,6 +559,9 @@
         }
       }
     },
+    "Full moon" : {
+
+    },
     "Further out, the consensus shifts" : {
 
     },
@@ -542,7 +577,7 @@
     "Government of British Columbia" : {
 
     },
-    "Hides humidity and pressure" : {
+    "Hides humidity, pressure and the moon" : {
 
     },
     "High" : {
@@ -626,6 +661,9 @@
     "Last observation %lld h ago" : {
       "comment" : "Now card, observation over 3 hours old. Value: whole hours"
     },
+    "Last quarter" : {
+
+    },
     "Last updated 27 November 2026" : {
       "comment" : "Privacy policy date"
     },
@@ -680,6 +718,20 @@
     "Medium" : {
       "comment" : "Certainty tier, 50 to 74%"
     },
+    "Moon" : {
+      "comment" : "Now card tile title: moon phase"
+    },
+    "Moon: %@, %@." : {
+      "comment" : "VoiceOver, moon tile",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Moon: %1$@, %2$@."
+          }
+        }
+      }
+    },
     "More" : {
 
     },
@@ -702,6 +754,9 @@
       "comment" : "Source name, do not translate"
     },
     "Nearby stations" : {
+
+    },
+    "New moon" : {
 
     },
     "New. Each hour blends the same sources as the days." : {
@@ -973,16 +1028,16 @@
     "Settings" : {
 
     },
-    "Show all 48 hours and 3-hour blocks" : {
-
-    },
     "Show less" : {
 
     },
-    "Shows humidity and pressure" : {
+    "Shows how the sources reached this day's forecast" : {
 
     },
-    "Shows the Certainty breakdown and sources for this day" : {
+    "Shows humidity, pressure and the moon" : {
+
+    },
+    "Shows more about this day" : {
 
     },
     "Snow" : {
@@ -1125,6 +1180,9 @@
     "Those logs are GitHub's. This app has no access to them." : {
 
     },
+    "Through the day" : {
+
+    },
     "To show the forecast, the app downloads a public forecast file for each place from GitHub Pages, and from the same site a public file of test results when those change. The files are the same for everyone. The app adds nothing about you to the requests: no account, no device identifier, no location and no settings." : {
 
     },
@@ -1193,6 +1251,18 @@
       "comment" : "About, under the name. The value is the version and build."
     },
     "WEIGHT" : {
+
+    },
+    "Waning crescent" : {
+
+    },
+    "Waning gibbous" : {
+
+    },
+    "Waxing crescent" : {
+
+    },
+    "Waxing gibbous" : {
 
     },
     "We check each source for new forecast runs and pull them as they come out." : {
@@ -1277,6 +1347,9 @@
     },
     "Wind chill" : {
 
+    },
+    "Wind up to" : {
+      "comment" : "Opened day: the strongest wind in the day's hours"
     },
     "Your places stay on your phone" : {
 

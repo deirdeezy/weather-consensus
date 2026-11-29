@@ -50,22 +50,69 @@ nonisolated enum Daylight {
     }
 }
 
+/// How the icon looks (owner, 28 Nov 2026: show how much cloud and how hard it rains). The condition from the
+/// file stays the word and the class; the cloud cover and the rain rate only pick a look inside that class, so
+/// the icon never disagrees with the word.
+/// - Cloud (hours only, `cloud_pct`): clear under 10% sunny, else mostly sunny; partly stays partly; cloudy
+///   under 90% mostly cloudy, else overcast. The backend's classes: clear under 30%, partly 30 to 70%,
+///   cloudy over 70% (docs/JSON_SCHEMA.md, `now.condition`).
+/// - Rain rate, mm in an hour: light 2.5 or less, moderate 2.6 to 7.5, heavy 7.6 or more, as ECCC defines
+///   rain intensity by rate of fall (MANOBS 8th ed., amendment 3, section 6.6.2.5.2, checked 28 Nov 2026:
+///   https://www.canada.ca/en/environment-climate-change/services/weather-manuals-documentation/manobs-surface-observations.html).
+///   Rain with under 70% cloud reads as showers (sun or moon behind).
+nonisolated enum SkyLook: Equatable, Sendable {
+    case sunny, mostlySunny, partly, mostlyCloudy, overcast
+    case lightRain, rain, heavyRain, showers
+    case snow, mixed
+
+    static let lightRainMax = 2.5   // mm/h, MANOBS 6.6.2.5.2
+    static let heavyRainMin = 7.6   // mm/h, MANOBS 6.6.2.5.2
+
+    /// `rate` is mm in an hour (a block's total divided by its hours); nil when unknown.
+    static func from(_ condition: WeatherCondition, cloudPct: Int? = nil, rate: Double? = nil) -> SkyLook {
+        switch condition {
+        case .clear:
+            guard let cloudPct else { return .sunny }
+            return cloudPct < 10 ? .sunny : .mostlySunny
+        case .partly:
+            return .partly
+        case .cloudy:
+            guard let cloudPct else { return .mostlyCloudy }
+            return cloudPct >= 90 ? .overcast : .mostlyCloudy
+        case .rain:
+            if let cloudPct, cloudPct < 70 { return .showers }
+            guard let rate else { return .rain }
+            if rate >= heavyRainMin { return .heavyRain }
+            if rate <= lightRainMax { return .lightRain }
+            return .rain
+        case .snow:
+            return .snow
+        case .mixed:
+            return .mixed
+        }
+    }
+}
+
 struct ConditionIcon: View {
     let condition: WeatherCondition?
     var night = false
     var size: CGFloat = 30
+    /// Optional detail that picks a finer look (`SkyLook`): cloud cover in percent, rain in mm per hour.
+    var cloudPct: Int? = nil
+    var rate: Double? = nil
 
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
     static let sun = RGB(0xFFC531)
     static let moon = RGB(0xFFE08A)
     static let cloud = RGB(0xE3ECF7)
+    static let greyCloud = RGB(0xB9C6D8)
     static let drop = RGB(0x6FB8FF)
 
     var body: some View {
         Group {
             if let condition {
-                symbol(condition)
+                symbol(SkyLook.from(condition, cloudPct: cloudPct, rate: rate))
                     .font(.system(size: size * 0.82 * scale))
                     .frame(width: size * scale, height: size * scale)
             } else {
@@ -75,24 +122,51 @@ struct ConditionIcon: View {
         .accessibilityHidden(true) // the row or tile names the condition in its own label
     }
 
+    private var light: some View {
+        Image(systemName: night ? "moon.fill" : "sun.max.fill")
+            .foregroundStyle(Color(night ? Self.moon : Self.sun))
+    }
+
     @ViewBuilder
-    private func symbol(_ c: WeatherCondition) -> some View {
-        switch c {
-        case .clear:
-            if night {
-                Image(systemName: "moon.fill").foregroundStyle(Color(Self.moon))
-            } else {
-                Image(systemName: "sun.max.fill").foregroundStyle(Color(Self.sun))
+    private func symbol(_ look: SkyLook) -> some View {
+        switch look {
+        case .sunny:
+            Image(systemName: night ? "moon.stars.fill" : "sun.max.fill")
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(Color(night ? Self.moon : Self.sun), Color(Self.moon))
+        case .mostlySunny:
+            // A big sun or moon with a small cloud in front.
+            ZStack(alignment: .bottomTrailing) {
+                light.scaleEffect(0.92)
+                Image(systemName: "cloud.fill").foregroundStyle(Color(Self.cloud))
+                    .scaleEffect(0.5, anchor: .bottomTrailing)
             }
         case .partly:
             Image(systemName: night ? "cloud.moon.fill" : "cloud.sun.fill")
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(Color(Self.cloud), Color(night ? Self.moon : Self.sun))
-        case .cloudy:
-            Image(systemName: "cloud.fill").foregroundStyle(Color(Self.cloud))
+        case .mostlyCloudy:
+            // A big cloud with a small sun or moon peeking out behind.
+            ZStack(alignment: .topTrailing) {
+                light.scaleEffect(0.45, anchor: .topTrailing)
+                Image(systemName: "cloud.fill").foregroundStyle(Color(Self.cloud))
+                    .scaleEffect(0.95, anchor: .bottomLeading)
+            }
+        case .overcast:
+            Image(systemName: "smoke.fill").foregroundStyle(Color(Self.greyCloud))
+        case .lightRain:
+            Image(systemName: "cloud.drizzle.fill").symbolRenderingMode(.palette)
+                .foregroundStyle(Color(Self.cloud), Color(Self.drop))
         case .rain:
             Image(systemName: "cloud.rain.fill").symbolRenderingMode(.palette)
                 .foregroundStyle(Color(Self.cloud), Color(Self.drop))
+        case .heavyRain:
+            Image(systemName: "cloud.heavyrain.fill").symbolRenderingMode(.palette)
+                .foregroundStyle(Color(Self.greyCloud), Color(Self.drop))
+        case .showers:
+            Image(systemName: night ? "cloud.moon.rain.fill" : "cloud.sun.rain.fill")
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(Color(Self.cloud), Color(night ? Self.moon : Self.sun), Color(Self.drop))
         case .snow:
             Image(systemName: "cloud.snow.fill").symbolRenderingMode(.palette)
                 .foregroundStyle(Color(Self.cloud), .white)

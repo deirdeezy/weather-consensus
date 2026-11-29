@@ -354,3 +354,37 @@ struct NowCardMixedAgeTests {
                 ["Observed at Kitimat Forest Ave", "Last observation 13\(nbsp)h ago"])
     }
 }
+
+/// The moon tile's phase, checked against eclipses (an eclipse can only happen at new or full moon).
+struct MoonPhaseTests {
+    private func at(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso)! }
+
+    @Test func totalSolarEclipseIsNewMoon() {
+        let moon = MoonPhase(date: at("2024-04-08T18:17:00Z"))   // total solar eclipse, North America
+        #expect(moon.phase == .new)
+        #expect(moon.illuminated < 0.005)
+    }
+
+    @Test func totalLunarEclipseIsFullMoon() {
+        let moon = MoonPhase(date: at("2025-03-14T06:59:00Z"))   // total lunar eclipse
+        #expect(moon.phase == .full)
+        #expect(moon.illuminated > 0.995)
+    }
+
+    @Test func phasesRunInOrderThroughAMonth() {
+        // Starting at the 2024 eclipse new moon, step a day at a time: names only move forward, through all 8.
+        let start = at("2024-04-08T18:17:00Z")
+        var seen: [MoonPhase.Phase] = []
+        for day in 0..<27 {   // the next new moon starts about 27.7 days in (half a 45-degree band early)
+            let p = MoonPhase(date: start.addingTimeInterval(Double(day) * 86_400)).phase
+            if seen.last != p { seen.append(p) }
+        }
+        #expect(seen == MoonPhase.Phase.allCases.map { $0 })
+        let quarter = MoonPhase(date: start.addingTimeInterval(7.4 * 86_400))
+        #expect(quarter.phase == .firstQuarter && abs(quarter.illuminated - 0.5) < 0.1)
+    }
+
+    @Test func litTextIsAWholePercent() {
+        #expect(MoonPhase(date: at("2025-03-14T06:59:00Z")).litText == "100% lit")
+    }
+}

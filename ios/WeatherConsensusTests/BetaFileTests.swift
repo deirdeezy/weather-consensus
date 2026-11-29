@@ -138,6 +138,88 @@ struct BetaDisplayTests {
         #expect(NowText.today(nil, unit: .celsius) == nil)
     }
 
+    @Test func iconLookFollowsCloudAndRainRate() {
+        // Cloud only refines within the condition's class, so the icon never disagrees with the word.
+        #expect(SkyLook.from(.clear) == .sunny)
+        #expect(SkyLook.from(.clear, cloudPct: 5) == .sunny)
+        #expect(SkyLook.from(.clear, cloudPct: 25) == .mostlySunny)
+        #expect(SkyLook.from(.partly, cloudPct: 60) == .partly)
+        #expect(SkyLook.from(.cloudy) == .mostlyCloudy)
+        #expect(SkyLook.from(.cloudy, cloudPct: 80) == .mostlyCloudy)
+        #expect(SkyLook.from(.cloudy, cloudPct: 95) == .overcast)
+        // MANOBS 6.6.2.5.2: light 2.5 mm/h or less, moderate 2.6 to 7.5, heavy 7.6 or more.
+        #expect(SkyLook.from(.rain, cloudPct: 100, rate: 2.5) == .lightRain)
+        #expect(SkyLook.from(.rain, cloudPct: 100, rate: 2.6) == .rain)
+        #expect(SkyLook.from(.rain, cloudPct: 100, rate: 7.5) == .rain)
+        #expect(SkyLook.from(.rain, cloudPct: 100, rate: 7.6) == .heavyRain)
+        #expect(SkyLook.from(.rain) == .rain)
+        #expect(SkyLook.from(.rain, cloudPct: 50, rate: 1) == .showers)
+        #expect(SkyLook.from(.snow, cloudPct: 100, rate: 9) == .snow)
+        #expect(SkyLook.from(.mixed) == .mixed)
+    }
+
+    @Test func hourShowsTypeAndRoughAmountWhenWet() {
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        func hour(_ c: WeatherCondition?, mm: Double?, chance: Int? = 80, hours: Int = 1) -> ForecastHour {
+            ForecastHour(time: t, hours: hours, condition: c, temp: 2, feelsLike: nil, precipChance: chance,
+                         precipMM: mm, windKMH: nil)
+        }
+        #expect(HourlyText.amount(hour(.rain, mm: 1.24), unit: .millimetres)?.text == "1.2\u{00A0}mm")
+        #expect(HourlyText.amount(hour(.rain, mm: 1.24), unit: .millimetres)?.kind == .rain)
+        #expect(HourlyText.amount(hour(.snow, mm: 2.2), unit: .millimetres)?.text == "≈2\u{00A0}cm")
+        #expect(HourlyText.amount(hour(.snow, mm: 0.3), unit: .millimetres)?.text == "≈<1\u{00A0}cm")
+        #expect(HourlyText.amount(hour(.snow, mm: 2.54), unit: .inches)?.text == "≈1.0\u{00A0}in")
+        #expect(HourlyText.amount(hour(.mixed, mm: 0.8), unit: .millimetres)?.kind == .mixed)
+        // Dry or trace hours show nothing.
+        #expect(HourlyText.amount(hour(.cloudy, mm: 0.4, chance: 10), unit: .millimetres) == nil)
+        #expect(HourlyText.amount(hour(.rain, mm: 0.01), unit: .millimetres) == nil)
+        #expect(HourlyText.amount(hour(.rain, mm: nil), unit: .millimetres) == nil)
+        // A 3-hour block's rate is per hour.
+        #expect(HourlyText.rate(hour(.rain, mm: 9, hours: 3)) == 3)
+    }
+
+    @Test func hoursDecodeCloudCover() throws {
+        let f = try BetaFixture.forecast()
+        let hours = f.hourly?.entries ?? []
+        #expect(!hours.isEmpty && hours.allSatisfy { $0.cloudPct.map { (0...100).contains($0) } ?? true })
+        #expect(hours.contains { $0.cloudPct != nil })
+    }
+
+    @Test func openedDayGetsItsOwnHoursAndStrongestWind() throws {
+        let f = try BetaFixture.forecast()
+        let vancouver = try #require(TimeZone(identifier: "America/Vancouver"))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = vancouver
+        for day in f.days.prefix(4) {
+            let hours = DayRowText.hours(for: day.date, in: f.hourlyStrip, timeZone: vancouver)
+            for h in hours {
+                let p = calendar.dateComponents([.year, .month, .day], from: h.time)
+                #expect(p.year == day.date.year && p.month == day.date.month && p.day == day.date.day)
+            }
+        }
+        // Day 14 is past the hour-by-hour data: no hours, so no "Through the day" and no wind tile.
+        let last = try #require(f.days.last)
+        #expect(DayRowText.hours(for: last.date, in: f.hourlyStrip, timeZone: vancouver).isEmpty)
+        #expect(DayRowText.strongestWind([]) == nil)
+        let first = DayRowText.hours(for: f.days[0].date, in: f.hourlyStrip, timeZone: vancouver)
+        #expect(DayRowText.strongestWind(first) == first.compactMap(\.windKMH).max())
+    }
+
+    @Test func openedDayCertaintyWordsAndDayLabels() throws {
+        let f = try BetaFixture.forecast()
+        let day = try #require(f.days.first(where: { $0.certainty != nil }))
+        #expect(DayRowText.certaintyHead(day) == "\(ValueText.percent(day.certainty)) Certainty · \(ValueText.tier(day.certaintyTier))")
+        #expect(DayRowText.certaintyNote(.celsius) == "Chance the high lands within 2\u{00A0}°C of our number"
+                || DayRowText.certaintyNote(.celsius).hasPrefix("Chance the high lands within 2"))
+        let claim = try Regex(#"(?i)accura|verified|tested|checked against|reliable|precise"#)
+        #expect(DayRowText.certaintyNote(.celsius).firstMatch(of: claim) == nil)
+        // Short labels over the strip; blocks say so.
+        let groups = HourlyText.groups(f.hourlyStrip, place: f.place, now: f.hourlyStrip[0].time)
+        #expect(HourlyText.shortTitle(groups[0], now: f.hourlyStrip[0].time) == "Today")
+        let block = try #require(groups.first { $0.entries.first?.hours == 3 })
+        #expect(HourlyText.shortTitle(block, now: f.hourlyStrip[0].time).hasSuffix("· 3 h steps"))
+    }
+
     @Test func infoPopupNamesTheStationAndExplainsTheHighAndLow() throws {
         let f = try BetaFixture.forecast()
         let obs = try #require(f.now)

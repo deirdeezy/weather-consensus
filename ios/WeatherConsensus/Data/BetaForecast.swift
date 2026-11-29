@@ -87,6 +87,8 @@ nonisolated struct ForecastHour: Equatable, Sendable, Identifiable {
     let precipChance: Int?
     let precipMM: Double?
     let windKMH: Double?
+    /// Cloud cover, percent (median of the sources). Hours only; blocks have none. Drives how cloudy the icon looks.
+    var cloudPct: Int? = nil
 
     var id: Date { time }
 }
@@ -103,6 +105,7 @@ nonisolated struct ForecastSeries: Codable, Equatable, Sendable {
     let precipChance: [Int?]
     let precipMM: [Double?]
     let windKMH: [Double?]
+    let cloudPct: [Double?]
 
     enum CodingKeys: String, CodingKey {
         case stepH = "step_h"
@@ -111,10 +114,11 @@ nonisolated struct ForecastSeries: Codable, Equatable, Sendable {
         case precipChance = "precip_chance"
         case precipMM = "precip_mm"
         case windKMH = "wind_kmh"
+        case cloudPct = "cloud_pct"
     }
 
     init(stepH: Int, time: [Date], condition: [String?], temp: [Double?], feelsLike: [Double?] = [],
-         precipChance: [Int?] = [], precipMM: [Double?] = [], windKMH: [Double?] = []) {
+         precipChance: [Int?] = [], precipMM: [Double?] = [], windKMH: [Double?] = [], cloudPct: [Double?] = []) {
         self.stepH = stepH
         self.method = nil
         self.verified = false
@@ -125,6 +129,7 @@ nonisolated struct ForecastSeries: Codable, Equatable, Sendable {
         self.precipChance = precipChance
         self.precipMM = precipMM
         self.windKMH = windKMH
+        self.cloudPct = cloudPct
     }
 
     init(from decoder: any Decoder) throws {
@@ -139,6 +144,7 @@ nonisolated struct ForecastSeries: Codable, Equatable, Sendable {
         precipChance = c.lenient([Int?].self, .precipChance) ?? []
         precipMM = c.lenient([Double?].self, .precipMM) ?? []
         windKMH = c.lenient([Double?].self, .windKMH) ?? []
+        cloudPct = c.lenient([Double?].self, .cloudPct) ?? []
     }
 
     /// One entry per time; a column that is short or missing gives nil, never a crash.
@@ -149,7 +155,8 @@ nonisolated struct ForecastSeries: Codable, Equatable, Sendable {
                          condition: WeatherCondition(raw: at(condition, i)),
                          temp: at(temp, i), feelsLike: at(feelsLike, i),
                          precipChance: at(precipChance, i), precipMM: at(precipMM, i),
-                         windKMH: at(windKMH, i))
+                         windKMH: at(windKMH, i),
+                         cloudPct: at(cloudPct, i).map { Int($0.rounded()) })
         }
     }
 }

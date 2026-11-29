@@ -73,7 +73,11 @@ struct ForecastCard: View {
                 .padding(.bottom, 12)
 
                 ForEach(forecast.days) { day in
-                    DayRow(day: day, names: names, isExpanded: expandedDay == day.day) {
+                    DayRow(day: day, names: names, isExpanded: expandedDay == day.day,
+                           hours: DayRowText.hours(for: day.date, in: forecast.hourlyStrip,
+                                                   timeZone: forecast.place.timezone.flatMap(TimeZone.init(identifier:)) ?? .current,
+                                                   now: now),
+                           place: forecast.place) {
                         withAnimation(.snappy) {
                             expandedDay = expandedDay == day.day ? nil : day.day
                         }
@@ -90,11 +94,15 @@ struct DayRow: View {
     let day: PlaceForecast.Day
     let names: SourceNames
     let isExpanded: Bool
+    var hours: [ForecastHour] = []
+    var place: PlaceForecast.Place? = nil
     let toggle: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.unitChoice) private var units
     @ScaledMetric(relativeTo: .body) private var minRowHeight: CGFloat = 62
+
+    private var detail: (cloud: Int?, rate: Double?) { DayRowText.iconDetail(hours) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -107,10 +115,10 @@ struct DayRow: View {
             // One VoiceOver element: the button's own label replaces its children (badge included).
             .accessibilityLabel(DayRowText.label(day, units: units))
             .accessibilityValue(isExpanded ? Text("Expanded") : Text("Collapsed"))
-            .accessibilityHint(Text("Shows the Certainty breakdown and sources for this day"))
+            .accessibilityHint(Text("Shows more about this day"))
 
             if isExpanded {
-                DayPanel(day: day, names: names)
+                DayPanel(day: day, names: names, hours: hours, place: place)
                     .padding(.bottom, 12)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
@@ -129,7 +137,7 @@ struct DayRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 dateLabel
                 if let condition = day.condition {
-                    HStack(spacing: 8) { ConditionIcon(condition: condition); conditionWord(condition) }
+                    HStack(spacing: 8) { ConditionIcon(condition: condition, cloudPct: detail.cloud, rate: detail.rate); conditionWord(condition) }
                 }
                 HStack(spacing: 10) { precipitation; chance }
                 HStack(spacing: 10) { highLow(stacked: true); chevron }
@@ -142,7 +150,7 @@ struct DayRow: View {
             HStack(spacing: 6) {
                 HStack(spacing: 5) {
                     dateLabel.frame(minWidth: 44, alignment: .leading)
-                    if day.condition != nil { ConditionIcon(condition: day.condition) }
+                    if day.condition != nil { ConditionIcon(condition: day.condition, cloudPct: detail.cloud, rate: detail.rate) }
                     VStack(alignment: .leading, spacing: 2) {
                         if let condition = day.condition { conditionWord(condition) }
                         precipitation
@@ -236,6 +244,43 @@ nonisolated enum DayRowText {
                       comment: "VoiceOver label for a closed day row: date, precipitation, chance, high, low, Certainty and tier")
     }
 
+    /// "91% Certainty · High".
+    static func certaintyHead(_ day: PlaceForecast.Day) -> String {
+        String(localized: "\(ValueText.percent(day.certainty)) Certainty · \(ValueText.tier(day.certaintyTier))",
+               comment: "Opened day: Certainty and its tier")
+    }
+
+    /// Under it: what Certainty is, in a few words.
+    static func certaintyNote(_ unit: TemperatureUnit) -> String {
+        String(localized: "Chance the high lands within \(CertaintyText.band(unit)) of our number",
+               comment: "Opened day: what Certainty means. Value: the temperature band from CertaintyText.band")
+    }
+
+    /// What picks the day icon's look when the day's hours are known: their average cloud cover and the
+    /// wettest hour's rain in mm per hour. Both nil without hours (the icon then follows the condition alone).
+    static func iconDetail(_ hours: [ForecastHour]) -> (cloud: Int?, rate: Double?) {
+        let clouds = hours.compactMap(\.cloudPct)
+        let cloud = clouds.isEmpty ? nil : Int((Double(clouds.reduce(0, +)) / Double(clouds.count)).rounded())
+        return (cloud, hours.compactMap(HourlyText.rate).max())
+    }
+
+    /// The strongest wind in the day's hours, km/h. Nil when no hour has wind.
+    static func strongestWind(_ hours: [ForecastHour]) -> Double? {
+        hours.compactMap(\.windKMH).max()
+    }
+
+    /// The hour-by-hour entries that start on this day at the place (its time zone; the phone's when the
+    /// file has none), from `now` on when given.
+    static func hours(for date: LocalDate, in strip: [ForecastHour], timeZone: TimeZone, now: Date? = nil) -> [ForecastHour] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let upcoming = now.map { HourlyText.upcoming(strip, now: $0) } ?? strip
+        return upcoming.filter {
+            let parts = calendar.dateComponents([.year, .month, .day], from: $0.time)
+            return parts.year == date.year && parts.month == date.month && parts.day == date.day
+        }
+    }
+
     /// "HOW 9 SOURCES REACHED CONSENSUS", or "... AND THE NORMAL ..." when the normal has weight.
     static func blendHead(_ day: PlaceForecast.Day) -> String {
         let weighted = day.weights.filter { $0.weight > 0 }
@@ -251,32 +296,44 @@ nonisolated enum DayRowText {
     }
 }
 
-/// Opened day (canvas breakdown, drawn inline on navy): big ring with %, tier pill, the odds sentence,
-/// the 10 dots with their sentence, the source bar, every source with its share, then the exact values
-/// in the file. Nothing the file does not have.
+/// Opened day (owner, 28 Nov 2026): what to expect that day, in plain values. The condition (beta), high and
+/// low, precipitation and its chance, the strongest wind and the day's hours when the hour-by-hour data
+/// reaches it, then one Certainty line. The full consensus breakdown (ring, odds, dots, every source and its
+/// share) opens from the Consensus button, in a sheet. Nothing the file does not have.
 struct DayPanel: View {
     let day: PlaceForecast.Day
     let names: SourceNames
+    var hours: [ForecastHour] = []
+    var place: PlaceForecast.Place? = nil
+
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.unitChoice) private var units
+    @State private var showsConsensus = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let condition = day.condition { conditionLine(condition) }
-            certaintyBox
-            sourcesSection
-            valuesSection
+            facts
+            if !hours.isEmpty, let place { throughTheDay(place) }
+            certaintyLine
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 14)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.detail)))
+        .sheet(isPresented: $showsConsensus) {
+            DayConsensusSheet(day: day, names: names)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Color(Palette.card))
+        }
     }
 
     /// The day's condition (beta): icon, word and the Beta pill. No accuracy claim.
     private func conditionLine(_ condition: WeatherCondition) -> some View {
         HStack(spacing: 10) {
             HStack(spacing: 10) {
-                ConditionIcon(condition: condition, size: 36)
+                ConditionIcon(condition: condition, size: 36, cloudPct: DayRowText.iconDetail(hours).cloud,
+                              rate: DayRowText.iconDetail(hours).rate)
                 Text(verbatim: ConditionText.day(condition))
                     .font(.inter(17, .extraBold, relativeTo: .headline))
                     .fixedSize(horizontal: false, vertical: true)
@@ -287,6 +344,117 @@ struct DayPanel: View {
             // Its own element, so VoiceOver can reach the Beta button.
             BetaPill()
         }
+    }
+
+    private var facts: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 400 : 96), spacing: 6)],
+                  alignment: .leading, spacing: 6) {
+            fact(String(localized: "High"), ValueText.temperature(day.high, in: units.temperature))
+            fact(String(localized: "Low"), ValueText.temperature(day.low, in: units.temperature))
+            fact(String(localized: "Precipitation"), ValueText.precipitation(day.precipMM, in: units.rain))
+            fact(ValueText.chanceLabel(units.rain), ValueText.percent(day.precipChance))
+            if let wind = DayRowText.strongestWind(hours) {
+                fact(String(localized: "Wind up to", comment: "Opened day: the strongest wind in the day's hours"),
+                     ValueText.wind(wind, in: units.wind))
+            }
+        }
+    }
+
+    /// The day's hours from the hour-by-hour data (beta), when it reaches this day.
+    private func throughTheDay(_ place: PlaceForecast.Place) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            caps(String(localized: "Through the day").uppercased())
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(hours) { entry in
+                        HourTile(entry: entry, place: place)
+                            .frame(width: dynamicTypeSize.isAccessibilitySize ? 100 : 56)
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+
+    /// One line: the ring with its %, the tier and odds in a few words, and the Consensus button.
+    private var certaintyLine: some View {
+        let big = dynamicTypeSize.isAccessibilitySize
+        let layout = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                         : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
+        return layout {
+            HStack(spacing: 10) {
+                CertaintyBadge(day: day)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: DayRowText.certaintyHead(day))
+                        .font(.inter(14, .extraBold, relativeTo: .subheadline))
+                    Text(verbatim: DayRowText.certaintyNote(units.temperature))
+                        .font(.inter(12, .regular, relativeTo: .caption))
+                        .foregroundStyle(Color(Palette.textSecondary))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(CertaintyText.ringLabel(day))
+            if !big { Spacer(minLength: 0) }
+            Button { showsConsensus = true } label: {
+                HStack(spacing: 6) {
+                    Image(uiImage: ConsensusGlyph.image).resizable().scaledToFit().frame(width: 18)
+                        .accessibilityHidden(true)
+                    Text("Consensus")
+                }
+                .font(.inter(13.5, .bold, relativeTo: .subheadline))
+                .foregroundStyle(Color(Palette.link))
+                .padding(.horizontal, 12)
+                .frame(minHeight: 36)
+                .overlay(Capsule().strokeBorder(Color(Palette.link).opacity(0.5)))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text("Shows how the sources reached this day's forecast"))
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(Palette.ink).opacity(0.35)))
+    }
+
+    private func fact(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(verbatim: label).font(.inter(11.5, .regular, relativeTo: .caption2))
+                .foregroundStyle(Color(Palette.textSecondary))
+            Text(verbatim: value).font(.inter(15, .extraBold, relativeTo: .subheadline))
+                .lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color(Palette.ink).opacity(0.35)))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The full consensus breakdown for one day (canvas breakdown), opened from the day's Consensus button:
+/// big ring with %, tier pill, the odds sentence, the 10 dots with their sentence, the source bar and every
+/// source with its share.
+struct DayConsensusSheet: View {
+    let day: PlaceForecast.Day
+    let names: SourceNames
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.unitChoice) private var units
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(verbatim: String(localized: "Consensus for \(ValueText.spokenDate(day.date))",
+                                      comment: "Title of the day's consensus breakdown. Value: the date"))
+                    .font(.inter(19, .extraBold, relativeTo: .title3))
+                    .accessibilityAddTraits(.isHeader)
+                    .fixedSize(horizontal: false, vertical: true)
+                certaintyBox
+                sourcesSection
+            }
+            .padding(20)
+            .padding(.top, 8)
+        }
+        .foregroundStyle(.white)
     }
 
     private var certaintyBox: some View {
@@ -304,7 +472,7 @@ struct DayPanel: View {
                 }
             }
             VStack(alignment: .leading, spacing: 7) {
-                caps(String(localized: "What \(ValueText.percent(day.certainty)) looks like").uppercased())
+                capsLabel(String(localized: "What \(ValueText.percent(day.certainty)) looks like").uppercased())
                 CertaintyDots(day: day, fill: true)
                 Text(verbatim: CertaintyText.dotsSentence(day, unit: units.temperature))
                     .font(.inter(13, .regular, relativeTo: .footnote))
@@ -323,7 +491,7 @@ struct DayPanel: View {
         let weighted = day.weights.filter { $0.weight > 0 }
         let total = weighted.reduce(0) { $0 + $1.weight }
         return VStack(alignment: .leading, spacing: 8) {
-            caps(DayRowText.blendHead(day))
+            capsLabel(DayRowText.blendHead(day))
             SourceBar(weights: day.weights, names: names, thickness: 16)
             HStack(spacing: 8) {
                 Text("SOURCE").frame(maxWidth: .infinity, alignment: .leading)
@@ -359,40 +527,20 @@ struct DayPanel: View {
             }
         }
     }
+}
 
-    private var valuesSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            caps(String(localized: "Exact values").uppercased())
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 400 : 120), spacing: 6)],
-                      alignment: .leading, spacing: 6) {
-                fact(String(localized: "High"), ValueText.temperature(day.high, in: units.temperature))
-                fact(String(localized: "Low"), ValueText.temperature(day.low, in: units.temperature))
-                fact(String(localized: "Precipitation"), ValueText.precipitation(day.precipMM, in: units.rain))
-                fact(ValueText.chanceLabel(units.rain), ValueText.percent(day.precipChance))
-            }
-        }
-    }
+/// Small capitals section label used in the day panel and the consensus sheet.
+private func capsLabel(_ text: String) -> some View {
+    Text(verbatim: text)
+        .font(.inter(11.5, .extraBold, relativeTo: .caption2))
+        .tracking(0.7)
+        .foregroundStyle(Color(Palette.textSecondary))
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityAddTraits(.isHeader)
+}
 
-    private func caps(_ text: String) -> some View {
-        Text(verbatim: text)
-            .font(.inter(11.5, .extraBold, relativeTo: .caption2))
-            .tracking(0.7)
-            .foregroundStyle(Color(Palette.textSecondary))
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    private func fact(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(verbatim: label).font(.inter(11.5, .regular, relativeTo: .caption2))
-                .foregroundStyle(Color(Palette.textSecondary))
-            Text(verbatim: value).font(.inter(15, .extraBold, relativeTo: .subheadline))
-        }
-        .padding(.horizontal, 10).padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(Palette.ink).opacity(0.35)))
-        .accessibilityElement(children: .combine)
-    }
+extension DayPanel {
+    fileprivate func caps(_ text: String) -> some View { capsLabel(text) }
 }
 
 /// Canvas per-source weight bar: 46 x 8 pt, full at the 35% cap (the weighting guardrail).

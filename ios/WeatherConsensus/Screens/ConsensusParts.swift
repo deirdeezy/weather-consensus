@@ -21,25 +21,26 @@ struct CertaintyRing: View {
 /// Canvas day-row badge: 52 x 40 pt capsule, fill #10294F, 1 pt border white 16%, 18 pt ring with a 3 pt
 /// stroke in the tier colour, then "NN%". It grows only if larger text needs the room.
 /// Part of the row button, so VoiceOver reads it in the row's label.
+/// The % inside the ring, one uniform circle per day (owner, 28 Nov 2026; was a small ring beside the %
+/// in a capsule). Hidden from VoiceOver: the row's label reads Certainty.
 struct CertaintyBadge: View {
     let day: PlaceForecast.Day
-    @ScaledMetric(relativeTo: .footnote) private var ringSize: CGFloat = 18
-    @ScaledMetric(relativeTo: .footnote) private var height: CGFloat = 40
-    @ScaledMetric(relativeTo: .footnote) private var width: CGFloat = 52
+    @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 44
 
     var body: some View {
-        HStack(spacing: 4) {
-            CertaintyRing(certainty: day.certainty, tier: day.certaintyTier)
-                .frame(width: ringSize, height: ringSize)
+        ZStack {
+            Circle().fill(Color(Palette.cardInner))
+            CertaintyRing(certainty: day.certainty, tier: day.certaintyTier, lineWidth: 3.5 * size / 44)
+                .padding(1.5 * size / 44)
             Text(verbatim: ValueText.percent(day.certainty))
-                .font(.inter(13, .bold, relativeTo: .footnote))
+                .font(.inter(12, .extraBold, relativeTo: .footnote))
                 .monospacedDigit()
-                .fixedSize()
+                .tracking(-0.3)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 7 * size / 44)
         }
-        .padding(.horizontal, 3)
-        .frame(minWidth: width, minHeight: height)
-        .background(Capsule().fill(Color(Palette.cardInner)))
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+        .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 }

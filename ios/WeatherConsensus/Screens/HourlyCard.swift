@@ -2,25 +2,16 @@ import SwiftUI
 
 /// The hourly strip (beta, 28 Nov 2026), from the design canvas's "Hourly" card (`Main.dc.html`; titled "Hour by
 /// hour" here, since the app never promises an update frequency and "hourly" reads like one): tiles of
-/// time, condition icon, temperature and chance of precipitation, six to a row, with a line for each new day.
-/// 48 hours from the current hour, then the 3-hour blocks to 96 h. The first 12 show; a button shows the rest.
+/// time, condition icon, temperature and chance of precipitation, in one strip that scrolls sideways, each
+/// day's name above its hours (owner, 28 Nov 2026). 48 hours from the current hour, then the 3-hour blocks to 96 h.
 /// Left out on purpose: the canvas's coloured confidence dot under each hour and its explanation (there is no
 /// hourly Certainty, and the app makes no accuracy claim for the beta). Times on the phone's own clock.
 struct HourlyCard: View {
     let forecast: PlaceForecast
     let now: Date
 
-    @State private var showAll: Bool
-
-    init(forecast: PlaceForecast, now: Date, showAll: Bool = false) {
-        self.forecast = forecast
-        self.now = now
-        _showAll = State(initialValue: showAll)
-    }
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.unitChoice) private var units
-
-    static let collapsedCount = 12
 
     var body: some View {
         let entries = HourlyText.upcoming(forecast.hourlyStrip, now: now)
@@ -41,58 +32,55 @@ struct HourlyCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 4)
 
-                    let shown = showAll ? entries : Array(entries.prefix(Self.collapsedCount))
-                    ForEach(HourlyText.groups(shown, place: forecast.place, now: now), id: \.id) { group in
-                        groupHeader(group.title)
-                        LazyVGrid(columns: columns, spacing: 6) {
-                            ForEach(group.entries) { entry in
-                                HourTile(entry: entry, place: forecast.place)
+                    // One strip that scrolls sideways (owner, 28 Nov 2026): each day's name sits above its own
+                    // hours and a thin line marks the change of day, so short days never leave empty slots.
+                    ScrollView(.horizontal) {
+                        LazyHStack(alignment: .top, spacing: 0) {
+                            let groups = HourlyText.groups(entries, place: forecast.place, now: now)
+                            ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
+                                if index > 0 {
+                                    Rectangle().fill(Color.white.opacity(0.18))
+                                        .frame(width: 1)
+                                        .padding(.horizontal, 8)
+                                        .padding(.top, 2)
+                                        .accessibilityHidden(true)
+                                }
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(verbatim: HourlyText.shortTitle(group))
+                                        .font(.inter(12.5, .bold, relativeTo: .footnote))
+                                        .foregroundStyle(Color(Palette.textBody))
+                                        .lineLimit(1)
+                                        .fixedSize()
+                                        .padding(.leading, 2)
+                                        .accessibilityAddTraits(.isHeader)
+                                        .accessibilityLabel(Text(verbatim: group.title))
+                                    HStack(spacing: 6) {
+                                        ForEach(group.entries) { entry in
+                                            HourTile(entry: entry, place: forecast.place)
+                                                .frame(width: tileWidth)
+                                        }
+                                    }
+                                }
                             }
                         }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 2)
                     }
-
-                    if entries.count > Self.collapsedCount {
-                        Button {
-                            withAnimation(.snappy) { showAll.toggle() }
-                        } label: {
-                            HStack(spacing: 8) {
-                                Text(showAll ? String(localized: "Show less")
-                                             : String(localized: "Show all 48 hours and 3-hour blocks"))
-                                Image(systemName: showAll ? "chevron.up" : "chevron.down")
-                                    .font(.system(size: 13, weight: .bold))
-                                    .accessibilityHidden(true)
-                            }
-                            .font(.inter(14, .bold, relativeTo: .subheadline))
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.18)))
-                            .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityValue(showAll ? Text("Expanded") : Text("Collapsed"))
-                    }
+                    .scrollIndicators(.hidden)
                 }
             }
         }
     }
 
-    private var columns: [GridItem] {
-        let count = dynamicTypeSize.isAccessibilitySize ? 3 : (dynamicTypeSize >= .xxLarge ? 4 : 6)
-        return Array(repeating: GridItem(.flexible(), spacing: 6), count: count)
-    }
-
-    private func groupHeader(_ title: String) -> some View {
-        HStack(spacing: 8) {
-            Text(verbatim: title)
-                .font(.inter(13, .bold, relativeTo: .footnote))
-                .accessibilityAddTraits(.isHeader)
-            Rectangle().fill(Color.white.opacity(0.18)).frame(height: 1)
-        }
-        .padding(.horizontal, 4)
-        .padding(.top, 4)
+    /// Wider at larger text sizes so the values never squeeze.
+    private var tileWidth: CGFloat {
+        dynamicTypeSize.isAccessibilitySize ? 100 : (dynamicTypeSize >= .xxLarge ? 66 : 56)
     }
 }
 
-/// One hour or one 3-hour block: time, icon, temperature, chance (shown at 30% or more, as the canvas).
+/// One hour or one 3-hour block: time, icon, temperature, chance (shown at 30% or more, as the canvas), and when
+/// it is wet, a small drop or flake with a rough amount (owner, 28 Nov 2026). The icon shows how cloudy and how
+/// hard it rains (`SkyLook`).
 struct HourTile: View {
     let entry: ForecastHour
     let place: PlaceForecast.Place
@@ -101,26 +89,42 @@ struct HourTile: View {
 
     var body: some View {
         let night = Daylight.isNight(entry.time.addingTimeInterval(Double(entry.hours) * 1800), place: place)
+        let amount = HourlyText.amount(entry, unit: units.rain)
         VStack(spacing: 2) {
             Text(verbatim: HourlyText.time(entry))
                 .font(.inter(11.5, .semibold, relativeTo: .caption2))
                 .foregroundStyle(Color(Palette.textSecondary))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-            ConditionIcon(condition: entry.condition, night: night)
+            ConditionIcon(condition: entry.condition, night: night,
+                          cloudPct: entry.cloudPct, rate: HourlyText.rate(entry))
             Text(verbatim: ValueText.shortTemperature(entry.temp, in: units.temperature))
                 .font(.inter(15, .bold, relativeTo: .subheadline))
             Text(verbatim: HourlyText.chance(entry))
                 .font(.inter(11, .bold, relativeTo: .caption2))
                 .foregroundStyle(Color(Palette.link))
                 .frame(minHeight: 14)
+            HStack(spacing: 2) {
+                if let amount {
+                    Image(systemName: amount.kind == .snow ? "snowflake" : "drop.fill")
+                        .font(.system(size: 8, weight: .bold))
+                    Text(verbatim: amount.text)
+                        .font(.inter(10.5, .bold, relativeTo: .caption2))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            }
+            .foregroundStyle(amount?.kind == .snow ? Color.white : Color(Palette.rain))
+            .frame(minHeight: 13)
         }
         .monospacedDigit()
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
+        .padding(.horizontal, 2)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(RGB(0x091A36)).opacity(0.32)))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: HourlyText.spoken(entry, night: night, unit: units.temperature)))
+        .accessibilityLabel(Text(verbatim: [HourlyText.spoken(entry, night: night, unit: units.temperature),
+                                            amount?.spoken].compactMap { $0 }.joined(separator: " ")))
     }
 }
 
@@ -162,8 +166,64 @@ nonisolated enum HourlyText {
         return hours > 1 ? String(localized: "\(name), in 3-hour steps", comment: "Hourly strip: day heading for 3-hour blocks") : name
     }
 
+    /// Above each day in the strip: "Today", "Tomorrow", "Sun 30"; blocks add "· 3 h" (the full title is spoken).
+    static func shortTitle(_ group: Group, now: Date = .now, calendar: Calendar = .current) -> String {
+        guard let first = group.entries.first else { return group.title }
+        let day = calendar.startOfDay(for: first.time)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) ?? now
+        let name = calendar.isDate(day, inSameDayAs: now) ? String(localized: "Today")
+            : calendar.isDate(day, inSameDayAs: tomorrow) ? String(localized: "Tomorrow")
+            : day.formatted(.dateTime.weekday(.abbreviated).day())
+        return first.hours > 1
+            ? String(localized: "\(name) · 3 h steps", comment: "Hourly strip: short day label over 3-hour blocks")
+            : name
+    }
+
     static func time(_ entry: ForecastHour) -> String {
         entry.time.formatted(.dateTime.hour())
+    }
+
+    /// Rain in mm per hour: a block's total spread over its hours. Nil when the file has no amount.
+    static func rate(_ entry: ForecastHour) -> Double? {
+        entry.precipMM.map { $0 / Double(max(entry.hours, 1)) }
+    }
+
+    struct Amount: Equatable {
+        enum Kind: Equatable { case rain, snow, mixed }
+        let kind: Kind
+        let text: String
+        let spoken: String
+    }
+
+    /// Shown when the hour is wet: its condition is rain, snow or mixed, or its chance is 30% or more, and the
+    /// amount rounds to at least 0.1 mm. Rain and mixed: the amount ("1.2 mm", "0.05 in"). Snow: a rough depth,
+    /// "≈2 cm" (or "≈0.8 in"), from the water amount at the usual 10 to 1 snow-to-water rule of thumb.
+    static func amount(_ entry: ForecastHour, unit: RainUnit) -> Amount? {
+        guard let mm = entry.precipMM, mm >= 0.05 else { return nil }
+        let wet = entry.condition?.isPrecipitation == true || (entry.precipChance ?? 0) >= chanceShownFrom
+        guard wet else { return nil }
+        switch entry.condition {
+        case .snow:
+            let cm = mm   // 10 mm of snow per 1 mm of water is 1 cm per 1 mm
+            let text: String
+            switch unit {
+            case .millimetres:
+                text = cm < 0.5 ? "≈<1\u{00A0}cm" : "≈" + Int(cm.rounded()).formatted() + "\u{00A0}cm"
+            case .inches:
+                text = "≈" + (cm / 2.54).formatted(.number.precision(.fractionLength(1))) + "\u{00A0}in"
+            }
+            return Amount(kind: .snow, text: text,
+                          spoken: String(localized: "About \(text.replacingOccurrences(of: "≈", with: "")) of snow.",
+                                         comment: "VoiceOver, hour tile: rough snow depth"))
+        case .mixed:
+            let text = ValueText.precipitation(mm, in: unit)
+            return Amount(kind: .mixed, text: text,
+                          spoken: String(localized: "\(text) of rain and snow.", comment: "VoiceOver, hour tile: amount"))
+        default:
+            let text = ValueText.precipitation(mm, in: unit)
+            return Amount(kind: .rain, text: text,
+                          spoken: String(localized: "\(text) of rain.", comment: "VoiceOver, hour tile: amount"))
+        }
     }
 
     static func chance(_ entry: ForecastHour) -> String {
@@ -201,7 +261,7 @@ private struct BetaPreviewStack<Content: View>: View {
 
 #Preview("Hourly card, all hours and blocks") {
     let model = ForecastScreenModel.previewFixture(beta: true)
-    BetaPreviewStack { HourlyCard(forecast: model.forecast!, now: PreviewClock.beta, showAll: true) }
+    BetaPreviewStack { HourlyCard(forecast: model.forecast!, now: PreviewClock.beta) }
 }
 
 #Preview("Day rows with conditions") {

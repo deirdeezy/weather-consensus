@@ -61,3 +61,78 @@ nonisolated struct SolarTimes: Equatable, Sendable {
                        sunset: utcMidnight.addingTimeInterval(setMinutes * 60))
     }
 }
+
+/// The Moon's phase and lit fraction at a moment, worked out on the phone (Now card tile, owner 28 Nov 2026).
+/// Method: the Moon's and the Sun's ecliptic longitudes from the standard low-precision series (Astronomical
+/// Almanac, as given in Meeus, "Astronomical Algorithms", 2nd ed.), good to well under a degree; the Moon moves
+/// about 12 degrees a day, so the phase is right to within an hour or so. Lit fraction from the elongation E
+/// (Moon minus Sun): (1 - cos E) / 2. Phase names as NASA uses them (https://science.nasa.gov/moon/moon-phases/,
+/// checked 28 Nov 2026), each covering 45 degrees of elongation centred on new (0), first quarter (90),
+/// full (180) and last quarter (270). Checked in the tests against the 8 Apr 2024 total solar eclipse (new) and
+/// the 14 Mar 2025 total lunar eclipse (full).
+nonisolated struct MoonPhase: Equatable, Sendable {
+    enum Phase: Int, CaseIterable, Sendable {
+        case new, waxingCrescent, firstQuarter, waxingGibbous, full, waningGibbous, lastQuarter, waningCrescent
+    }
+
+    /// Moon minus Sun ecliptic longitude, 0 to 360 degrees (0 new, 180 full).
+    let elongation: Double
+
+    init(date: Date) {
+        let n = date.timeIntervalSince1970 / 86_400 + 2_440_587.5 - 2_451_545.0   // days from J2000.0
+        let t = n / 36_525
+        func sind(_ d: Double) -> Double { sin(d * .pi / 180) }
+        // Sun (low precision).
+        let l = 280.460 + 0.9856474 * n
+        let g = 357.528 + 0.9856003 * n
+        let sun = l + 1.915 * sind(g) + 0.020 * sind(2 * g)
+        // Moon (low precision).
+        let moon = 218.32 + 481_267.881 * t
+            + 6.29 * sind(134.9 + 477_198.85 * t)
+            - 1.27 * sind(259.2 - 413_335.38 * t)
+            + 0.66 * sind(235.7 + 890_534.23 * t)
+            + 0.21 * sind(269.9 + 954_397.70 * t)
+            - 0.19 * sind(357.5 + 35_999.05 * t)
+            - 0.11 * sind(186.6 + 966_404.05 * t)
+        let e = (moon - sun).truncatingRemainder(dividingBy: 360)
+        elongation = e < 0 ? e + 360 : e
+    }
+
+    /// Fraction of the disc that is lit, 0 to 1.
+    var illuminated: Double { (1 - cos(elongation * .pi / 180)) / 2 }
+
+    var phase: Phase {
+        Phase(rawValue: Int(((elongation + 22.5).truncatingRemainder(dividingBy: 360)) / 45)) ?? .new
+    }
+
+    var symbol: String {
+        switch phase {
+        case .new: "moonphase.new.moon"
+        case .waxingCrescent: "moonphase.waxing.crescent"
+        case .firstQuarter: "moonphase.first.quarter"
+        case .waxingGibbous: "moonphase.waxing.gibbous"
+        case .full: "moonphase.full.moon"
+        case .waningGibbous: "moonphase.waning.gibbous"
+        case .lastQuarter: "moonphase.last.quarter"
+        case .waningCrescent: "moonphase.waning.crescent"
+        }
+    }
+
+    var name: String {
+        switch phase {
+        case .new: String(localized: "New moon")
+        case .waxingCrescent: String(localized: "Waxing crescent")
+        case .firstQuarter: String(localized: "First quarter")
+        case .waxingGibbous: String(localized: "Waxing gibbous")
+        case .full: String(localized: "Full moon")
+        case .waningGibbous: String(localized: "Waning gibbous")
+        case .lastQuarter: String(localized: "Last quarter")
+        case .waningCrescent: String(localized: "Waning crescent")
+        }
+    }
+
+    /// "62% lit".
+    var litText: String {
+        String(localized: "\(Int((illuminated * 100).rounded()))% lit", comment: "Moon tile: share of the Moon lit")
+    }
+}
