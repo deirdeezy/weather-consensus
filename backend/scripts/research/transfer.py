@@ -1,0 +1,240 @@
+"""Station-to-station temperature calibration pilot. No production imports this module."""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import math
+import sys
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "backend"))
+from wxc import consensus, daily, eccc, openmeteo
+
+START = dt.date(2026, 4, 1)
+END = dt.date(2026, 10, 31)
+EVAL_START = dt.date(2026, 7, 1)
+PAD_END = END + dt.timedelta(days=1)
+CACHE = ROOT / "data/cache/transfer"
+MODELS = ("ncep_gfs_seamless", "cmc_gem_seamless", "dwd_icon_seamless", "ecmwf_ifs")
+LEADS = range(1, 8)
+
+
+@dataclass(frozen=True)
+class Station:
+    id: str
+    name: str
+    terrain: str
+    lat: float
+    lon: float
+    height: float
+    start_utc: int
+
+
+# Canadian IDs are the ECCC climate identifiers. US IDs are NCEI GHCN-Daily.
+STATIONS = (
+    Station("1064324", "Kitimat Forest Ave", "coastal valley", 54.0536, -128.6336, 98, 6),
+    Station("3050519", "Banff CS", "mountain valley", 51.193358, -115.552236, 1396.9, 6),
+    Station("5023262", "Winnipeg The Forks", "urban prairie", 49.88833, -97.12944, 230, 6),
+    Station("USW00024233", "Seattle Tacoma", "coastal metro", 47.44467, -122.31442, 112.5, 8),
+    Station("USW00024234", "Seattle Boeing Field", "coastal metro", 47.54554, -122.31475, 7.6, 8),
+    Station("USW00024227", "Olympia", "coastal lowland", 46.97371, -122.90493, 60.9, 8),
+    Station("USW00003017", "Denver International", "high plains", 39.84657, -104.65623, 1647.2, 7),
+    Station("USW00014914", "Fargo Hector", "prairie", 46.92424, -96.81186, 272.8, 6),
+)
+
+
+def distance(a: Station, b: Station) -> float:
+    lat1, lat2 = math.radians(a.lat), math.radians(b.lat)
+    h = (math.sin((lat2-lat1)/2)**2
+         + math.cos(lat1)*math.cos(lat2)*math.sin(math.radians(b.lon-a.lon)/2)**2)
+    return 2 * 6371.0088 * math.asin(math.sqrt(h))
+
+
+def requests():
+    for station in STATIONS:
+        if not station.id.startswith("US"):
+            yield f"truth_{station.id}.json", eccc.daily_url(station.id, str(START), str(PAD_END)), 0
+    query = dict(dataset="daily-summaries", dataTypes="TMAX,TMIN", units="metric", format="json",
+                 stations=",".join(s.id for s in STATIONS if s.id.startswith("US")),
+                 startDate=str(START), endDate=str(END), includeAttributes="true")
+    yield "truth_us.json", "https://www.ncei.noaa.gov/access/services/data/v1?" + urllib.parse.urlencode(query), 0
+    for s in STATIONS:
+        query = dict(latitude=s.lat, longitude=s.lon, elevation=s.height, timezone="GMT",
+                     hourly=",".join(f"temperature_2m_previous_day{i}" for i in LEADS),
+                     models=",".join(MODELS), start_date=str(START), end_date=str(PAD_END))
+        reserve = math.ceil(max(1, len(LEADS)*len(MODELS)/10) * ((PAD_END-START).days+1)/14)
+        yield f"models_{s.id}.json", openmeteo.PREVIOUS_RUNS + "?" + urllib.parse.urlencode(query), reserve
+
+
+def fetch(cache: Path, budget: int):
+    """Fetch serially. Reserve before sending even if an error hides the server's cost."""
+    import time
+    cache.mkdir(exist_ok=True, parents=True)
+    ledger = cache / "usage.jsonl"
+    day = dt.datetime.now(dt.timezone.utc).date().isoformat()
+    used = 0
+    if ledger.exists():
+        used = sum(r["units"] for r in map(json.loads, ledger.read_text().splitlines()) if r["utc_day"] == day)
+    for name, url, reserve in requests():
+        dest = cache / name
+        if dest.exists():
+            continue
+        if reserve:
+            if used + reserve > budget:
+                raise SystemExit("Forecast request exceeds remaining daily task budget")
+            used += reserve
+            with ledger.open("a") as f:
+                print(json.dumps(dict(utc_day=day, file=name, units=reserve, basis="reservation")), file=f)
+            time.sleep(1)
+        with urllib.request.urlopen(url, timeout=150) as response:
+            payload = response.read()
+            actual = response.headers.get("X-RateLimit-Cost")
+        obj = json.loads(payload)
+        if isinstance(obj, dict) and (obj.get("error") or any(x.get("rel") == "next" for x in obj.get("links", []))):
+            raise ValueError(f"Incomplete or refused data: {name}")
+        if reserve and actual:
+            correction = float(actual) - reserve
+            with ledger.open("a") as f:
+                print(json.dumps(dict(utc_day=day, file=name, units=correction, basis="header adjustment")), file=f)
+            used += correction
+        temp = dest.with_suffix(".part")
+        temp.write_bytes(payload)
+        temp.replace(dest)
+        print(name, "bytes", len(payload), "weighted charge", actual or "unreported", flush=True)
+
+
+def read_obs(cache, station):
+    if station.id.startswith("US"):
+        rows = [x for x in json.loads((cache / "truth_us.json").read_text()) if x["STATION"] == station.id]
+        def value(row, key):
+            flags = row.get(key+"_ATTRIBUTES", "").split(",")
+            if len(flags) < 3 or flags[1].strip() or flags[2].strip() not in {"A", "W", "1", "D", "d", "X"}:
+                return None
+            return row.get(key)
+        records = [(r["DATE"][:10], value(r, "TMAX"), value(r, "TMIN")) for r in rows]
+    else:
+        obj = json.loads((cache / f"truth_{station.id}.json").read_text())
+        if any(x.get("rel") == "next" for x in obj.get("links", [])):
+            raise ValueError("Incomplete Canadian station response")
+        rows = [f["properties"] for f in obj["features"]]
+        if any(str(r["CLIMATE_IDENTIFIER"]) != station.id for r in rows):
+            raise ValueError("Incorrect station")
+        def value(row, key):
+            return row.get(key) if not (row.get(key+"_FLAG") or "").strip() else None
+        records = [(r["LOCAL_DATE"][:10], value(r,"MAX_TEMPERATURE"), value(r,"MIN_TEMPERATURE")) for r in rows]
+    if not records:
+        raise ValueError(f"No truth records for {station.id}")
+    df = pd.DataFrame(records, columns=["date","tmax","tmin"]).set_index("date").apply(pd.to_numeric, errors="coerce")
+    df.index = pd.Index(pd.to_datetime(df.index).date)
+    if not df.index.is_unique:
+        raise ValueError("Duplicate station date")
+    return df
+
+
+def read_forecasts(cache, station):
+    obj = json.loads((cache / f"models_{station.id}.json").read_text())
+    hourly = obj["hourly"]
+    if obj.get("utc_offset_seconds") != 0:
+        raise ValueError("Expected UTC hour labels")
+    outputs = {}
+    for lead in LEADS:
+        high, low = {}, {}
+        for model in MODELS:
+            key = f"temperature_2m_previous_day{lead}_{model}"
+            values = hourly.get(key)
+            if values is None:
+                raise ValueError(f"Missing {key}")
+            frame = daily.hourly_to_daily(hourly["time"], values, offset_h=-station.start_utc)
+            high[model], low[model] = frame.tmax, frame.tmin
+        outputs[lead,"tmax"] = pd.DataFrame(high)
+        outputs[lead,"tmin"] = pd.DataFrame(low)
+    return outputs
+
+
+def train(forecast, obs, lead):
+    # Continuous calendar index is essential because shift and rolling count rows.
+    error = forecast.sub(obs, axis=0)
+    bias = consensus._trailing(error, lead, consensus.BIAS_DAYS, 10)
+    mse = consensus._trailing((error-bias).pow(2), lead, consensus.WEIGHT_DAYS, 20)
+    return bias, mse
+
+
+def compare(forecast, truth, own, donor, first=EVAL_START):
+    own_bias, own_mse = own
+    bias, mse = donor
+    present = (forecast.notna() & bias.notna() & own_bias.notna() & mse.gt(0) & own_mse.gt(0)
+               & np.isfinite(mse) & np.isfinite(own_mse))
+    mask = present.sum(axis=1).ge(3) & truth.notna() & (forecast.index >= first)
+    if not mask.any():
+        return {"days": 0}
+    f = forecast[mask].where(present)
+    w = consensus.apply_guardrails((1/mse.loc[f.index]).where(f.notna()))
+    local_w = consensus.apply_guardrails((1/own_mse.loc[f.index]).where(f.notna()))
+    estimates = {
+        "transfer": ((f-bias.loc[f.index])*w).sum(axis=1),
+        "own": ((f-own_bias.loc[f.index])*local_w).sum(axis=1),
+        "equal": f.mean(axis=1),
+        "transfer_weights_only": (f*w).sum(axis=1),
+        "transfer_bias_only": (f-bias.loc[f.index]).mean(axis=1),
+    }
+    summary = {"days": len(f), "first": str(f.index.min()), "last": str(f.index.max())}
+    for name, series in estimates.items():
+        miss = float((series-truth.loc[f.index]).abs().mean())
+        summary[f"{name}_mae_c"], summary[f"{name}_mae_f"] = miss, miss*1.8
+    return summary
+
+
+def score(cache):
+    dates = pd.Index(pd.date_range(START, END, freq="D").date)
+    obs = {s.id: read_obs(cache, s).reindex(dates) for s in STATIONS}
+    models = {s.id: read_forecasts(cache, s) for s in STATIONS}
+    rows = []
+    for lead in LEADS:
+        for variable in ("tmax", "tmin"):
+            frames = {s.id: models[s.id][lead, variable].reindex(dates) for s in STATIONS}
+            stats = {s.id: train(frames[s.id], obs[s.id][variable], lead) for s in STATIONS}
+            for b in STATIONS:
+                for a in STATIONS:
+                    if a == b:
+                        continue
+                    d = distance(a,b)
+                    h = abs(a.height-b.height)
+                    result = compare(frames[b.id], obs[b.id][variable], stats[b.id], stats[a.id])
+                    rows.append(dict(donor=a.id, target=b.id, donor_terrain=a.terrain, target_terrain=b.terrain,
+                                     distance_km=round(d,1), elevation_difference_m=round(h,1),
+                                     lead=lead, variable=variable, **result))
+    return pd.DataFrame(rows)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("action", choices=["plan","fetch","score","inventory"])
+    p.add_argument("--cache", type=Path, default=CACHE)
+    p.add_argument("--budget", type=int, default=490)
+    args = p.parse_args()
+    if args.action == "plan":
+        for name,url,units in requests():
+            print(name, units, url)
+    elif args.action == "fetch":
+        fetch(args.cache,args.budget)
+    elif args.action == "inventory":
+        found = [name for name,_,_ in requests() if (args.cache/name).is_file()]
+        print("Present", len(found), "of", len(list(requests())), "planned public data files.")
+        print("Pilot stations", len(STATIONS), "models", len(MODELS), "directed pairs", len(STATIONS)*(len(STATIONS)-1))
+        print("Planned weighted forecast units including rounding", sum(x[2] for x in requests()))
+        print("Station pairs range km", min(distance(a,b) for a in STATIONS for b in STATIONS if a!=b),
+              "to", max(distance(a,b) for a in STATIONS for b in STATIONS))
+    else:
+        print(score(args.cache).to_csv(index=False), end="")
+
+
+if __name__ == "__main__":
+    main()
