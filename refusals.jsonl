@@ -252,3 +252,4 @@
 {"time": "2026-11-29T15:58:03Z", "place": "kitimat", "source": "jma_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus (runner setup record)"}
 {"time": "2026-11-29T17:10:56Z", "place": "kitimat", "source": "meteofrance_seamless", "kind": "limit", "detail": "try 1/8: Daily API request limit exceeded. Please try again tomorrow.", "runner": "AWS us-east-1 (runner setup record)"}
 {"time": "2026-11-29T17:10:56Z", "place": "kitimat", "source": "meteofrance_seamless", "kind": "gave_up", "detail": "Daily API request limit exceeded. Please try again tomorrow.", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-11-29T21:10:50Z", "place": "kitimat", "source": "ecmwf_ifs", "kind": "extra", "detail": "gave up: open-meteo error: The service is overloaded", "runner": "Azure eastus (runner setup record)"}
