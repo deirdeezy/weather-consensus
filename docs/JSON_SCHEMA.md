@@ -55,12 +55,45 @@ One file per place: `public/<place>.json` (for example `public/kitimat.json`), w
 | `tier` | string or null | `High` (75+), `Medium` (50 to 74), `Low` (under 50), from the rounded `certainty`. Null when `certainty` is null. |
 | `weights` | array | `{"id", "weight"}` for the high, largest first; weights are shares (0 to 1, 3 decimals) and add to about 1. Scale bar lengths by their sum. |
 | `source_counts` | object, optional | `{"high", "low", "precip"}`: how many sources (the normal included) went into each value that day. Added 27 Nov 2026 without a version change, for calibrating Certainty by source count later. 0 means no value (`high` null, and so no Certainty). |
+| `normal` | object, optional | `{"high", "low"}`: the 1991 to 2020 normal for the date, deg C, 1 decimal (see `normals`). Added 29 Nov 2026 without a version change. For comparison only: the same values the forecast uses as a source from day 8; days 1 to 7 are not changed by it. |
 
 Notes:
 - Day 1 is the next climate day: the first day the backtest scores (lead 1). Today is not in version 1.
 - Weights are for the high only. Sources whose run does not reach a day get no weight that day (for example ICON and UK Met Office stop near day 6, Meteo-France near day 3), so `weights` can change length from day to day.
 - `normal` is the 1991 to 2020 climate normal, one more source from day 8 (highs and lows) as set by the horizon test (`docs/ALGORITHM.md`).
 - Precipitation weights are not published (version 1 has one source bar per day, for the high).
+
+## `normals` (optional, added 29 Nov 2026)
+Where each day's `normal` comes from. Present when the days carry a normal.
+| Field | Type | Meaning |
+|---|---|---|
+| `station` | object | `{"network", "id", "name"}`: the ECCC climate station whose daily records give the normal (Kitimat: Kitimat Townsite, 1064320). |
+| `years` | array | `[1991, 2020]`. |
+| `window_days` | integer | 15: each date's normal is the mean of the station's daily highs (lows) on the 15 calendar days centred on it, over those years. |
+| `method` | string | The same in words. |
+
+Not ECCC's published Canadian Climate Normals table: computed by us from ECCC's daily records (`backend/wxc/horizon.py` `daily_normal`). On 29 Nov 2026 Kitimat's was high 2.0, low -2.3 for 30 Nov; ECCC's city page showed a regional normal of high 2, low -3 that day.
+
+## `fog` (optional, added 29 Nov 2026)
+Fog and mist as Environment and Climate Change Canada's public city forecast for the place states them, and ECCC fog advisories for it, repeated as issued (`backend/wxc/citypage.py`). No Kitimat station measures fog or visibility, so nothing here is scored and no accuracy claim is made (`verified` is always false). Model visibility and model weather codes are not used.
+- Absent: the forecast could not be read, or the newest one read was issued more than 24 hours ago. Readers show nothing about fog then.
+- `mentions` empty: the forecast names no fog or mist from now on.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `source`, `credit`, `licence_url` | string | "Environment and Climate Change Canada", "Data Source: Environment and Climate Change Canada", the ECCC licence page. Show the credit with anything taken from this block. |
+| `product`, `site`, `site_name` | string | "public city forecast", ECCC's site code (Kitimat `s0000756`) and name. |
+| `issued_at` | UTC time | When ECCC issued the forecast (its `forecastIssue`). |
+| `fetched_at` | UTC time or null | When we read it. |
+| `verified` | false | Always false. |
+| `note` | string | Plain-language note: repeated as issued, not checked, no accuracy claim. |
+| `mentions[]` | array | One per forecast sentence that names fog or mist, in forecast order. |
+| `mentions[].date`, `.period`, `.period_name` | | The ECCC period: its date, `day` (about 6 AM to 6 PM local) or `night` (6 PM to 6 AM the next morning), and its name as ECCC gives it ("Tonight", "Monday night"). |
+| `mentions[].kind` | string or null | `fog`, `fog patches`, `mist`, `ice fog` or `freezing fog` today; accept other values. |
+| `mentions[].text` | string | The sentence exactly as ECCC sent it, for example "Fog patches dissipating in the morning." |
+| `mentions[].parts[]` | array | `{"date", "part"}`: the app's parts of the day it covers (`night` 0 to 6, `morning` 6 to 12, `afternoon` 12 to 18, `evening` 18 to 24, local). From the sentence's own words: "dissipating X" from the period's start to X, "developing X" from X to the period's end, a time alone the part holding it, no time the whole period. Parts that have ended are left out. |
+| `mentions[].from`, `.to` | UTC time | Start of the first part and end of the last. |
+| `alerts[]` | array | Fog advisories (and any other ECCC alert whose description names fog) on the city page, not ended and not expired: `{"type", "colour", "description", "issued_at", "expires_at", "url"}`. `description` exactly as sent ("YELLOW ADVISORY - FOG"); `url` is ECCC's page for the alert. The licence asks that alerts are not altered: show the description as is and link to ECCC for the text. |
 
 ## `track_record` (optional)
 What the Consensus tab shows in step 2 ("We check their homework") and step 3 ("We fix their habits"). Written by `backend/wxc/publish.py` from the nightly `scores.json` (`backend/wxc/score.py`). Temperatures are deg C (a miss or a bias converts as x 1.8 for deg F, with no +32); rain is mm (in = mm / 25.4).

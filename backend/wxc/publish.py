@@ -6,6 +6,12 @@ Inputs (all under data/store/<place>/):
 - state.json and the raw pulls it points to (hourly, backend/wxc/refresh.py):
   the newest run of every deterministic source.
 - history/normal_records_<id>.json: the 1991 to 2020 normal (days 8 to 14).
+  Its high and low are also published for every day ("normal" in each day
+  and the "normals" block; to-do 34): the same values the forecast uses as a
+  source, shown for comparison only.
+- eccc_forecast.json (obs.py, backend/wxc/citypage.py): Environment Canada's
+  public city forecast, for the "fog" block: each period whose text names
+  fog or mist, and fog advisories, as ECCC sent them (to-do 35).
 - now.json (hourly, backend/wxc/obs.py): the latest station observation, for
   places with an approved station only. Published in "now" as is, plus
   "condition" and "basis" (backend/wxc/nowcast.py: measured first, the
@@ -51,7 +57,7 @@ from . import consensus as cs
 from . import eccc
 from . import horizon as hz
 from . import hourly as hr
-from . import bcair, nowblend, nowcast, obs
+from . import bcair, citypage, nowblend, nowcast, obs
 from .daily import CLIMATE_DAY_OFFSET_H
 from .refresh import _write_json, iso, load_state, refusal_logger
 from .score import ALL_LEADS, LEDGER, LIVE_MIN_DAYS, NORMAL, _daily_from_pull
@@ -61,6 +67,9 @@ STALE_AFTER_H = 6     # no new pull for this long: stale (CLAUDE.md, reliability
 LATE_RUN_H = 24       # a source whose newest run is this much older than the
                       # newest run of any source is late: its share goes to the rest
 NORMAL_LABEL = "1991 to 2020 normal"
+NORMALS_METHOD = ("Mean of the station's daily highs and lows on the 15 calendar days centred on the "
+                  "date, 1991 to 2020 (ECCC daily climate records). The same normal the forecast uses "
+                  "as one more source from day 8.")
 OPEN_METEO = {"text": "Weather data by Open-Meteo.com",
               "licence": "CC BY 4.0",
               "url": "https://open-meteo.com/",
@@ -149,7 +158,7 @@ def _precip(F: pd.Series, st: dict):
 def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFrame | None,
           now: int, now_block: dict | None = None, backtest: dict | None = None,
           used_out: dict | None = None, hourly_inputs: dict | None = None,
-          station_block: dict | None = None) -> dict:
+          station_block: dict | None = None, fog: dict | None = None) -> dict:
     """The public document for one place. Pure: no reading or writing.
     used_out, if given, gets the weights used per lead and variable (for the
     issue ledger). hourly_inputs ({"sources", "hourly_scores"}, from
@@ -158,7 +167,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
     it the document is as before 28 Nov 2026. station_block: the place's own
     station's block before the blend (backend/wxc/nowblend.py); the hourly
     nudge and today's so-far values use it, so a blended "now" leaves every
-    forecast unchanged. Default: now_block."""
+    forecast unchanged. Default: now_block. fog: the "fog" block
+    (backend/wxc/citypage.py), added as is when given."""
     pool = cfg["deterministic_pool"]
     issue = issue_date_at(now)
     newest_run = max((p["run_unix"] for p in pulls.values()), default=None)
@@ -221,6 +231,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             "source_counts": {"high": int(w.notna().sum()), "low": int(w_lo.notna().sum()),
                               "precip": int(w_pcp.notna().sum())},
         })
+        if N is not None:  # additive (29 Nov 2026): the normal itself, for comparison only
+            days[-1]["normal"] = {"high": _r(N.at[T, "tmax"], 1), "low": _r(N.at[T, "tmin"], 1)}
 
     truth = place.get("truth")
     sources = [{"id": m, "label": labels.get(m, m)} for m in pool if m in shown]
@@ -253,6 +265,11 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         "days": days,
         "credits": [OPEN_METEO, ECCC] + ([bcair.CREDIT] if (now_block or {}).get("blend") else []),
     }
+    if N is not None:
+        nm = place.get("normal") or {}
+        doc["normals"] = {"station": {"network": "ECCC", "id": nm.get("climate_id"), "name": nm.get("station")},
+                          "years": [hz.NORMAL_YEARS[0], hz.NORMAL_YEARS[1]],
+                          "window_days": 2 * hz.NORMAL_HALF_WINDOW + 1, "method": NORMALS_METHOD}
     if used_out is not None:
         used_out.update(used_weights)
     record = track_record(scores, used_weights, [s["id"] for s in sources])
@@ -266,6 +283,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         add_beta(doc, hourly_inputs, scores, now, issue, station_block if station_block is not None else now_block)
         if ((now_block or {}).get("blend") or {}).get("status") == "blended":
             doc["verification"]["unverified"].append("now.blend")
+    if fog is not None:
+        doc["fog"] = fog
     return doc
 
 
@@ -565,7 +584,7 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
                 now_pub, backtest, used_out=used,
                 hourly_inputs={"sources": sources, "hourly_scores": hscores,
                                "wind_bias_kmh": hr.wind_bias(hourly_wind_fit, place, now)},
-                station_block=now_station)
+                station_block=now_station, fog=citypage.load_fog(store, place, now))
     if backtest:  # written first, so the pointer never names a file that is not there yet
         path = out_dir / BACKTEST_DIR / f"{pid}.json"
         path.parent.mkdir(parents=True, exist_ok=True)

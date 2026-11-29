@@ -18,6 +18,13 @@ approved nearby stations' rows to data/store/<place>/bc_air/ (owner decision
 28 Nov 2026; backend/wxc/bcair.py), for the blended "now" (publish.py). A
 refused file is logged and does not change the exit code: "now" then falls
 back to the station alone.
+
+Also fetches Environment Canada's public city forecast for places with
+`eccc_city_forecast` (backend/wxc/citypage.py; one directory listing a run,
+the file only when it changed) and saves data/store/<place>/eccc_forecast.json
+for the "fog" block. A refused fetch is logged and does not change the exit
+code: the saved forecast stays until it is MAX_AGE_H old, then the place
+file shows no fog block.
 """
 from __future__ import annotations
 
@@ -29,7 +36,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from wxc import bcair  # noqa: E402
+from wxc import bcair, citypage  # noqa: E402
 from wxc.obs import fetch_now  # noqa: E402
 from wxc.swob_archive import archive  # noqa: E402
 
@@ -49,6 +56,11 @@ def main() -> int:
 
     ok = True
     for place in places:
+        if place.get("eccc_city_forecast"):
+            c = citypage.fetch(place, STORE)
+            print(f"{place['name']}: ECCC city forecast: "
+                  + (f"{c['file']} ({'new' if c['new'] else 'unchanged'}), issued {c['issued_at']}"
+                     if c else "not received (logged)"))
         st = place.get("obs_station")
         if not st:
             print(f"{place['name']}: no approved station, no observations")

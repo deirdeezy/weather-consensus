@@ -16,11 +16,13 @@ Saved state for the hourly and nightly jobs on `main` (`.github/workflows/`). Th
 - `<place>/live_scores.csv`: every stored pull scored against the station by lead (the shadow-run record).
 - `refusals.jsonl`: every refused or failed call, one line each.
 
+- `<place>/eccc_forecast.json` (from 29 Nov 2026): Environment Canada's newest public city forecast for the place (`config/places.json` `eccc_city_forecast`): the file's name, when we read it, its issue time and UTC offset, each period's name and text, and the city page's alerts, as sent. Rewritten when ECCC sends a new file. Used only for the place file's `fog` block (`backend/wxc/citypage.py`).
+
 Downloads the nightly job fetches again every night (Previous Runs, station observations) are not kept here; they live in the Actions cache as a fallback copy.
 
 ## Credits and licences
 - Weather data by Open-Meteo.com, licensed CC BY 4.0: https://open-meteo.com/ and https://creativecommons.org/licenses/by/4.0/
-- Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada: https://eccc-msc.github.io/open-data/licence/readme_en/
+- Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada: https://eccc-msc.github.io/open-data/licence/readme_en/ (Data Source: Environment and Climate Change Canada; includes the city forecast text in `eccc_forecast.json`)
 - Contains information licensed under the Open Government Licence – British Columbia: https://www2.gov.bc.ca/gov/content/data/policy-standards/open-data/open-government-licence-bc (the `bc_air/` station readings, from the BC Data Catalogue record "Air Quality and Climate Monitoring: Unverified Hourly Air Quality and Meteorological Data")
 
 Not stored here, by owner decision (not openly licensed): BC Wildfire Service and BC Ministry of Transportation station data, and NAV CANADA observations.

@@ -90,6 +90,78 @@
           "condition": {
             "description": "Optional (added 28 Nov 2026, beta, unverified: see verification). The day's general weather over its climate day (the same 24 hours as high, low and precipitation). backend/wxc/hourly.py.",
             "$ref": "#/$defs/condition"
+          },
+          "normal": {
+            "description": "Optional (added 29 Nov 2026). The 1991 to 2020 normal high and low for the date (see normals), deg C. For comparison only; the same values the forecast uses as a source from day 8.",
+            "type": "object", "required": ["high", "low"],
+            "properties": {"high": {"type": ["number", "null"]}, "low": {"type": ["number", "null"]}}
+          }
+        }
+      }
+    },
+    "normals": {
+      "description": "Optional (added 29 Nov 2026). Where each day's normal comes from. Present when the days carry a normal.",
+      "type": "object", "required": ["station", "years", "window_days", "method"],
+      "properties": {
+        "station": {"type": "object", "required": ["network", "id", "name"],
+                    "properties": {"network": {"type": "string"}, "id": {"type": ["string", "null"]},
+                                   "name": {"type": ["string", "null"]}}},
+        "years": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2},
+        "window_days": {"type": "integer", "minimum": 1},
+        "method": {"type": "string"}
+      }
+    },
+    "fog": {
+      "description": "Optional (added 29 Nov 2026). Fog and mist as Environment and Climate Change Canada's public city forecast states them, and ECCC fog advisories for the place, repeated as issued (backend/wxc/citypage.py). Not scored, no accuracy claim (verified is false). Absent when the forecast could not be read or is more than 24 hours old: readers show nothing then. mentions empty: the forecast names no fog or mist.",
+      "type": "object",
+      "required": ["source", "credit", "licence_url", "product", "site", "site_name", "issued_at", "fetched_at", "verified", "note", "mentions", "alerts"],
+      "properties": {
+        "source": {"type": "string"},
+        "credit": {"type": "string"},
+        "licence_url": {"type": "string", "format": "uri"},
+        "product": {"type": "string"},
+        "site": {"type": ["string", "null"]},
+        "site_name": {"type": ["string", "null"]},
+        "issued_at": {"$ref": "#/$defs/utc"},
+        "fetched_at": {"oneOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}]},
+        "verified": {"const": false},
+        "note": {"type": "string"},
+        "mentions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["date", "period", "period_name", "kind", "text", "parts", "from", "to"],
+            "properties": {
+              "date": {"$ref": "#/$defs/date"},
+              "period": {"enum": ["day", "night"], "description": "ECCC's forecast period: day (about 6 AM to 6 PM local) or night (6 PM to 6 AM the next morning) of date."},
+              "period_name": {"type": "string", "description": "As ECCC names it: Today, Tonight, Monday, Monday night..."},
+              "kind": {"type": ["string", "null"], "description": "fog, fog patches, mist, ice fog or freezing fog today; readers must accept other values."},
+              "text": {"type": "string", "description": "The forecast sentence, exactly as ECCC sent it."},
+              "parts": {
+                "type": "array", "minItems": 1,
+                "items": {"type": "object", "required": ["date", "part"],
+                          "properties": {"date": {"$ref": "#/$defs/date"},
+                                         "part": {"enum": ["night", "morning", "afternoon", "evening"],
+                                                  "description": "Local parts of the day: night 0 to 6, morning 6 to 12, afternoon 12 to 18, evening 18 to 24."}}}
+              },
+              "from": {"$ref": "#/$defs/utc"},
+              "to": {"$ref": "#/$defs/utc"}
+            }
+          }
+        },
+        "alerts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type", "colour", "description", "issued_at", "expires_at", "url"],
+            "properties": {
+              "type": {"type": ["string", "null"]},
+              "colour": {"type": ["string", "null"]},
+              "description": {"type": ["string", "null"], "description": "Exactly as ECCC sent it (licence: alerts are not altered)."},
+              "issued_at": {"oneOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}]},
+              "expires_at": {"oneOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}]},
+              "url": {"type": ["string", "null"]}
+            }
           }
         }
       }

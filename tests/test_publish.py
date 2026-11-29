@@ -345,3 +345,71 @@ def test_experimental_long_rain_chance(mode, fitted, chance):
     assert no_pulls["days"][-1]["precip_chance"] is None
     no_normal = pb.build(place, CFG, trained, _pulls(), None, NOW)
     assert no_normal["days"][-1]["precip_chance"] == 0
+
+
+# --- normals and fog (29 Nov 2026, additive) ----------------------------------------
+
+ADDED = ("normal", "normals", "fog")
+
+
+def without_added(doc):
+    """The document minus the fields added on 29 Nov 2026, serialised as the file is."""
+    d = copy.deepcopy(doc)
+    for k in ("normals", "fog"):
+        d.pop(k, None)
+    for day in d["days"]:
+        day.pop("normal", None)
+    return json.dumps(d, separators=(",", ":"))
+
+
+def test_each_day_carries_its_normal_high_and_low():
+    pulls = {m: {"daily": pb._daily_from_pull(pull(m)), "run_unix": RUN, "fetched_unix": NOW - 3600}
+             for m in POOL}
+    place = {**PLACE, "normal": {"climate_id": "1064320", "station": "Kitimat Townsite", "period": "1991-2020"}}
+    table = normal_table()
+    table.loc[331, ["tmax", "tmin"]] = [2.04, -3.06]  # 27 Nov (day 2): rounded to 0.1
+    doc = pb.build(place, CFG, scores(), pulls, table, NOW)
+    validate(doc, strict(SCHEMA))
+    assert all(d["normal"] == {"high": 3.0, "low": -2.0} for d in doc["days"] if d["date"] != "2026-11-27")
+    assert doc["days"][1]["normal"] == {"high": 2.0, "low": -3.1}
+    assert doc["normals"] == {"station": {"network": "ECCC", "id": "1064320", "name": "Kitimat Townsite"},
+                              "years": [1991, 2020], "window_days": 15, "method": pb.NORMALS_METHOD}
+    # the normal is still a source from day 8 exactly as before
+    assert [d["day"] for d in doc["days"] if any(w["id"] == "normal" for w in d["weights"])] == list(range(8, 15))
+
+
+def test_no_normal_table_means_no_normal_fields():
+    pulls = {m: {"daily": pb._daily_from_pull(pull(m)), "run_unix": RUN, "fetched_unix": NOW - 3600}
+             for m in POOL}
+    doc = pb.build(PLACE, CFG, scores(), pulls, None, NOW)
+    assert "normals" not in doc and all("normal" not in d for d in doc["days"])
+
+
+def test_fog_block_is_added_as_is_and_changes_nothing_else():
+    from wxc import citypage
+    pulls = {m: {"daily": pb._daily_from_pull(pull(m)), "run_unix": RUN, "fetched_unix": NOW - 3600}
+             for m in POOL}
+    rec = citypage.parse((ROOT / "tests/fixtures/eccc_citypage/burns-lake-fog-patches-2026-11-29T15Z_en.xml").read_bytes())
+    now = int(dt.datetime(2026, 11, 29, 15, 30, tzinfo=dt.timezone.utc).timestamp())
+    fog = citypage.fog_block({**rec, "fetched_at": "2026-11-29T15:10:00Z"}, now)
+    plain = pb.build(PLACE, CFG, scores(), pulls, normal_table(), NOW)
+    with_fog = pb.build(PLACE, CFG, scores(), pulls, normal_table(), NOW, fog=fog)
+    validate(with_fog, strict(SCHEMA))
+    assert with_fog["fog"] == fog and len(fog["mentions"]) == 3
+    assert without_added(with_fog) == without_added(plain)
+
+
+def test_publish_reads_the_saved_city_forecast(tmp_path):
+    from wxc import citypage
+    store = make_store(tmp_path)
+    place = {**PLACE, "eccc_city_forecast": {"site": "s0000756", "province": "BC", "name": "Kitimat"}}
+    out = tmp_path / "public"
+    doc = pb.publish(place, CFG, store, out, now=NOW, echo=lambda *a: None)
+    assert "fog" not in doc  # no saved forecast: nothing shown
+    rec = citypage.parse((ROOT / "tests/fixtures/eccc_citypage/kitimat-no-fog-2026-11-29T15Z_en.xml").read_bytes())
+    rec["issued_at"] = "2026-11-25T11:00:00Z"  # an hour before NOW
+    _write_json(store / PLACE["id"] / citypage.SAVED, {"file": "f", "fetched_at": "2026-11-25T11:10:00Z", **rec})
+    doc2 = pb.publish(place, CFG, store, out, now=NOW, echo=lambda *a: None)
+    assert doc2["fog"]["mentions"] == [] and doc2["fog"]["issued_at"] == "2026-11-25T11:00:00Z"
+    validate(json.loads((out / f"{PLACE['id']}.json").read_text()), strict(SCHEMA))
+    assert without_added(doc2) == without_added(doc)

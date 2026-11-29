@@ -1,5 +1,5 @@
 {
-  "_note": "Forecast point = truth station location, so forecasts and scoring match. Places with status 'later' are not live yet. Fields marked CONFIRM need the owner's answer. obs_station: the one station whose live observations the place shows (the now block); owner-approved per place, run by ECCC, within about 10 km (backend/wxc/obs.py). Places without it show no observations. nearby_stations: openly licensed stations blended into the now block (owner decision 28 Nov 2026; backend/wxc/bcair.py, backend/wxc/nowblend.py): BC air network, Open Government Licence - British Columbia.",
+  "_note": "Forecast point = truth station location, so forecasts and scoring match. Places with status 'later' are not live yet. Fields marked CONFIRM need the owner's answer. obs_station: the one station whose live observations the place shows (the now block); owner-approved per place, run by ECCC, within about 10 km (backend/wxc/obs.py). Places without it show no observations. nearby_stations: openly licensed stations blended into the now block (owner decision 28 Nov 2026; backend/wxc/bcair.py, backend/wxc/nowblend.py): BC air network, Open Government Licence - British Columbia. eccc_city_forecast: Environment Canada's public city forecast for the place (MSC Datamart citypage_weather site code), read for fog and mist mentions and fog advisories only (backend/wxc/citypage.py).",
   "places": [
     {
       "id": "kitimat",
@@ -10,6 +10,7 @@
       "timezone": "America/Vancouver",
       "truth": {"network": "ECCC", "climate_id": "1064324", "station": "Kitimat Forest Ave"},
       "normal": {"climate_id": "1064320", "station": "Kitimat Townsite", "period": "1991-2020"},
+      "eccc_city_forecast": {"site": "s0000756", "province": "BC", "name": "Kitimat"},
       "obs_station": {"network": "ECCC", "climate_id": "1064324", "name": "Kitimat Forest Ave", "lat": 54.056434, "lon": -128.604077, "elevation_m": 106},
       "nearby_stations": {"network": "BC-ENV-AQ", "stations": [
         {"id": "E223615", "name": "Kitimat Whitesail", "lat": 54.066909, "lon": -128.639131, "elevation_m": 94},

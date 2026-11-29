@@ -20,6 +20,9 @@ refused runs. Every failed try is one line in the log; kinds:
   scores_rejected  new nightly scores lacked usable highs or lows for days 1
              to 7, so the last good scores.json was kept (score.py)
 Source "eccc_swob" is the ECCC real-time station feed (limit = HTTP 429 or 503).
+Source "eccc_citypage" is ECCC's public city forecast for the fog block
+(missing = no file for the site in the hour folders looked at; format = a
+file for another site).
 """
 from __future__ import annotations
 
