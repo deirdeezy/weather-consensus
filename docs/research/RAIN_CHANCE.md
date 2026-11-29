@@ -1,5 +1,10 @@
 # 4. Rain chance on days 10 to 14
 
+> **Review (29 Nov 2026, merge audit).** Written by ChatGPT on `chatgpt/04-rain-chance` (`2305a21`). Merged: the per-place `experimental_long_rain_chance` key is set for no place, so nothing published changes (the default `0.5 * vote + 0.5 * normal` equals the old `(vote + normal) / 2` exactly in floating point); the merge proof (2,509 output files) is byte-identical to main.
+> - Rerun: `rain_chance/long_rain_test.py` on data snapshot `9621709` reproduces both tables, the hour-ending sensitivity and all intervals. Station extract SHA-256 matches. 0 Open-Meteo calls.
+> - Read with care: one station, 146 dates (Jul to Nov 2026), 2 to 3 models at days 10 to 13 and 1 at day 14 in this archive. The main interval only just excludes zero (upper end -0.00046) and includes zero under the hour-ending boundary. Supports a shadow trial, not a switch.
+> - No shadow logging was built on this branch, despite the recommendation. None is needed: the normal-only candidate is the 1991 to 2020 wet-day share, a fixed function of the date, so it can be scored later against any saved publish (consensus log) without new logging.
+
 **Prefer the calendar-day normal for a shadow trial. Keep the live switch off through the audit.** On 146 Kitimat target dates, the average Brier score across days 10 to 14 fell from 0.24866 with the shipped 50/50 formula to 0.23177 with the normal alone. Fitting the vote share each night scored 0.23361. The clearest case for the normal is days 13 and 14. Day 14 had a single model with usable precipitation in this archive.
 
 ## Results
