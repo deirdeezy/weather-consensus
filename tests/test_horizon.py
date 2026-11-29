@@ -9,7 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
-from scripts.long_rain_test import load_station_rain  # noqa: E402
+from scripts.long_rain_test import archived_rain, load_station_rain  # noqa: E402
 from wxc import horizon as hz  # noqa: E402
 
 
@@ -121,3 +121,23 @@ def test_rain_replay_reads_projected_geomet_fields_and_checks_station(tmp_path):
     path.write_text(json.dumps({"features": [feature], "links": [{"rel": "next"}]}))
     with pytest.raises(ValueError, match="paginated"):
         load_station_rain(path, "1064324")
+
+
+def test_late_lead_rain_boundary_counts_the_stamp_at_the_end_of_the_day(tmp_path):
+    run = dt.date(2026, 6, 1)
+    dates = pd.date_range(run, periods=13 * 24, freq="h")
+    target = run + dt.timedelta(days=10)
+    opening = dt.datetime.combine(target, dt.time(6))
+    closing = opening + dt.timedelta(days=1)
+    rain = [0.0] * len(dates)
+    rain[dates.get_loc(opening)] = 2.0
+    rain[dates.get_loc(closing)] = 8.0
+    payload = {"hourly": {"time": dates.astype(str).tolist(), "precipitation": rain,
+                          "temperature_2m": [0.0] * len(dates)}}
+    path = hz.single_run_path(tmp_path, "kitimat", "model", run)
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(payload))
+    leads = range(10, 11)
+    current = hz.single_runs_daily(tmp_path, "kitimat", "model", leads)[10].at[target, "pcp"]
+    assert archived_rain(path.parent, leads, False)[10].at[target] == current == 2.0
+    assert archived_rain(path.parent, leads, True)[10].at[target] == 8.0

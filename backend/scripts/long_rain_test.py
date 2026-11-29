@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from wxc import consensus as cs, horizon as hz, publish  # noqa: E402
+from wxc.daily import CLIMATE_DAY_OFFSET_H, hourly_to_daily  # noqa: E402
 
 
 def load_station_rain(observations: Path, climate_id: str) -> pd.Series:
@@ -37,22 +38,42 @@ def load_station_rain(observations: Path, climate_id: str) -> pd.Series:
     return truth.sort_index()
 
 
-def evaluate(store: Path, observations: Path, start: dt.date, end: dt.date) -> pd.DataFrame:
+def archived_rain(directory: Path, leads: range, hour_ending: bool) -> dict[int, pd.Series]:
+    """Rain totals by lead and target date. The offset applies only to precipitation."""
+    by_lead = {lead: {} for lead in leads}
+    # At Kitimat, stamps 07 through 06 inclusive cover the 06 to 06 climate day.
+    offset = CLIMATE_DAY_OFFSET_H - int(hour_ending)
+    for path in sorted(directory.glob("*.json")):
+        run = dt.date.fromisoformat(path.stem)
+        hourly = json.loads(path.read_text())["hourly"]
+        if hourly.get("precipitation") is None:
+            continue
+        daily = hourly_to_daily(hourly["time"], hourly["temperature_2m"], hourly["precipitation"],
+                                offset_h=offset)
+        for target, rain_mm in daily["pcp"].items():
+            lead = (target - run).days
+            if lead in by_lead:
+                by_lead[lead][target] = rain_mm
+    return {lead: pd.Series(rain, dtype=float) for lead, rain in by_lead.items() if rain}
+
+
+def evaluate(store: Path, observations: Path, start: dt.date, end: dt.date,
+             hour_ending: bool = False) -> pd.DataFrame:
     place = next(p for p in json.loads((ROOT / "config/places.json").read_text())["places"]
                  if p["id"] == "kitimat")
     truth = load_station_rain(observations, place["truth"]["climate_id"])
     print(f"Station targets: {len(truth)} dates, {truth.isna().sum()} missing precipitation totals")
     pool = json.loads((ROOT / "config/sources.json").read_text())["deterministic_pool"]
     leads = range(hz.RAIN_TEST_FROM_LEAD, 15)
-    models = {m: hz.single_runs_daily(store, place["id"], m, leads) for m in pool}
+    single = store / place["id"] / "single"
+    models = {m: archived_rain(single / m, leads, hour_ending) for m in pool}
     normal = publish.load_normal(store, place)
     if normal is None:
         raise ValueError("missing Townsite normal")
     wet_normal = hz.normal_for(normal, truth.index)["wet_share"]
     rows = []
     for lead in leads:
-        rain = pd.DataFrame({m: series[lead]["pcp"] for m, series in models.items()
-                             if lead in series and "pcp" in series[lead]})
+        rain = pd.DataFrame({m: series[lead] for m, series in models.items() if lead in series})
         votes = hz.model_wet_vote(rain)
         daily = pd.concat({"wet_normal": wet_normal, "vote": votes, "obs": truth}, axis=1).dropna()
         for target, row in daily.iterrows():
@@ -118,7 +139,10 @@ if __name__ == "__main__":
     parser.add_argument("--end", type=dt.date.fromisoformat, default=dt.date(2026, 11, 23))
     parser.add_argument("--split", type=dt.date.fromisoformat,
                         help="First date in the second group (default: calendar midpoint)")
+    parser.add_argument("--hour-ending-rain", action="store_true",
+                        help="Move the 06 UTC precipitation stamp to the closing Kitimat climate day")
     args = parser.parse_args()
     if args.start > args.end or (args.split and not args.start < args.split <= args.end):
         parser.error("Expected start <= end with any explicit split inside the period.")
-    report(evaluate(args.store, args.truth, args.start, args.end), args.start, args.end, args.split)
+    rows = evaluate(args.store, args.truth, args.start, args.end, args.hour_ending_rain)
+    report(rows, args.start, args.end, args.split)

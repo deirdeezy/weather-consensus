@@ -24,9 +24,23 @@ Across the full period, the paired change in Brier for normal minus shipped was 
 
 For comparison with the earlier horizon study, splitting at October 1 also favored both candidates on average in both periods. July to September scored 0.23649 shipped, 0.21287 normal and 0.21755 learned. October to November 23 scored 0.26939, 0.26398 and 0.26097 respectively.
 
+## Sensitivity to the precipitation boundary
+
+For the proposed climate-day correction, the hour ending at 06 UTC belongs to the day that just closed. The replay moves that one hourly stamp across the boundary and recalculates the model votes and learned shares. The station observations, normal, forecast runs and 146 target dates are identical. The comparison still favors a shadow trial at days 13 and 14.
+
+| With hour-ending totals | 50/50 | Normal only | Learned |
+| --- | ---: | ---: | ---: |
+| Days 10 to 14, Jul 1 to Sep 11 | 0.23210 | 0.20681 | 0.21228 |
+| Days 10 to 14, Sep 12 to Nov 23 | 0.26388 | 0.25674 | 0.25468 |
+| Days 10 to 14, full period | 0.24799 | 0.23177 | 0.23348 |
+| Day 13, full period | 0.26438 | 0.23177 | 0.23623 |
+| Day 14, full period | 0.26856 | 0.23177 | 0.23533 |
+
+The pooled difference for normal minus 50/50 was −0.01622. Its 95% seven-day block bootstrap interval was −0.03361 to +0.00035, so the data also allow essentially no average improvement. The normal scored best on both days 13 and 14 in each half. Day 12 still favored 50/50.
+
 ## Method and evidence
 
-This retrospective walk-forward study covers **Kitimat Forest Ave**. Each prediction uses precipitation from the saved deterministic 00 UTC runs at one fixed lead, the Kitimat Townsite 1991 to 2020 calendar-day wet frequency, and official Forest Ave climate-daily observations. A wet day means at least 1 mm (0.04 in) of total precipitation, including melted snow. The model sum uses the precipitation boundary on the base revision. Repeat this test if the boundary changes in task 3.
+This retrospective walk-forward study covers **Kitimat Forest Ave**. Each prediction uses precipitation from the saved deterministic 00 UTC runs at one fixed lead, the Kitimat Townsite 1991 to 2020 calendar-day wet frequency, and official Forest Ave climate-daily observations. A wet day means at least 1 mm (0.04 in) of total precipitation, including melted snow. The model sum uses the precipitation boundary on the base revision. The hour-ending sensitivity tests the proposed precipitation boundary from task 3.
 
 The published comparison gives half the probability weight to the fraction of available models predicting a wet day and half to the normal. The normal-only candidate assigns all weight to the normal. The learned candidate fits one vote share per lead by minimizing squared probability error over the previous 60 calendar days. It clips the share to the interval from zero to one. The fitting window ends two target dates before initialization because the previous climate day is still open at 00 UTC. At least 20 matched target dates and a nonzero difference between the inputs are required. Otherwise the learned candidate uses the shipped blend.
 
@@ -41,6 +55,7 @@ mkdir -p data/cache/04-store
 git archive 9621709fdcc2c2323b2f0736e74232ea3776c6b8 kitimat | tar -xf - -C data/cache/04-store
 uv run python backend/scripts/long_rain_test.py --store data/cache/04-store
 uv run python backend/scripts/long_rain_test.py --store data/cache/04-store --split 2026-10-01
+uv run python backend/scripts/long_rain_test.py --store data/cache/04-store --hour-ending-rain
 uv run python backend/scripts/long_rain_proof.py
 uv run pytest -q
 ```
@@ -67,9 +82,9 @@ An optional per-place `experimental_long_rain_chance` accepts `normal` or `learn
 
 The fixture has no live issues. The three live CSV outputs contain matching headers only. The proof prints each hash.
 
-The branch suite passes 287 tests and skips two existing tests that require the original Previous Runs pilot cache. Added cases check date cutoffs, sample size, bounds, missing and equal votes, score compatibility and day-by-day publisher behavior.
+The branch suite passes 288 tests and skips two existing tests that require the original Previous Runs pilot cache. Added cases check date cutoffs, sample size, bounds, missing and equal votes, score compatibility and day-by-day publisher behavior.
 
 ## Decisions for the owner
 
 1. Authorize a shadow comparison of the normal-only candidate, with days 13 and 14 reviewed separately. Keep publishing the current blend until winter coverage and fixed-issue results justify a switch.
-2. Re-run the paired study if the separate climate-day change is adopted. Check the beta condition labels alongside the displayed precipitation chances before enabling a new rule.
+2. If the climate-day correction is adopted, score the shadow trial using hour-ending precipitation. Check the beta condition labels alongside the displayed chances before enabling a new rule.
