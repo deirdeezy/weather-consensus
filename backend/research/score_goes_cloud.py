@@ -154,6 +154,7 @@ def analyze(cache, store, airport=None, iem=None, planned_only=False, rounded_fu
     counts = Counter()
     eligible = Counter()
     site_rows = {}
+    matched_targets = defaultdict(set)
     airport_coverage = Counter()
     for valid, obs in points.items():
         label = season(valid)
@@ -193,17 +194,23 @@ def analyze(cache, store, airport=None, iem=None, planned_only=False, rounded_fu
                 if tcf is None:
                     continue
                 key = f"{place}/{label}/{name}/{lead}h"
+                summary_key = f"{place}/{label}/{name}"
                 if finite(cloud):
                     groups["model_cloud/" + key].append((tcf, cloud))
+                    groups["cloud_all_leads/" + summary_key].append((tcf, cloud))
+                    matched_targets["cloud_all_leads/" + summary_key].add(valid)
                 obs = station_condition(truth.get(valid.strftime("%Y-%m-%dT%H:%M:%SZ")), tcf)
                 if condition and obs:
                     groups["condition/" + key].append((obs, condition))
+                    groups["condition_all_leads/" + summary_key].append((obs, condition))
+                    matched_targets["condition_all_leads/" + summary_key].add(valid)
         site_rows[place] = {"forecast_rows": n, "distinct_valid_hours": len(hours),
                             "series": sorted(models)}
     return {"coverage": dict(counts), "pixel_status": dict(quality), "satellite_hours": len(points),
             "airport_reported_vs_scored": dict(airport_coverage),
             "airport_hours_supplied": len(references), "forecast_inputs": site_rows,
             "eligible_forecast_rows_by_season": dict(eligible),
+            "matched_target_hours": {name: len(hours) for name, hours in sorted(matched_targets.items())},
             "scores": {key: pair_metrics(rows) for key, rows in sorted(groups.items())}}
 
 
