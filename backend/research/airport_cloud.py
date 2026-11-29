@@ -3,7 +3,9 @@
 import argparse
 import csv
 import datetime as dt
+import os
 import subprocess
+import tempfile
 import urllib.parse
 from pathlib import Path
 
@@ -57,7 +59,9 @@ def download(directory, start, stop):
                                             "--connect-timeout", "10", "--max-time", "90", url])
             if not data.startswith(b"station,valid,skyc1,skyc2,skyc3,skyc4") or len(data.splitlines()) < 2:
                 raise ValueError("Missing station data")
-            target.write_bytes(data)
+            with tempfile.NamedTemporaryFile(dir=directory, delete=False) as tmp:
+                tmp.write(data)
+            os.replace(tmp.name, target)
         start = end
 
 

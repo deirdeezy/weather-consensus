@@ -214,7 +214,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("plan", "fetch", "pack", "audit"))
     parser.add_argument("--start", type=dt.date.fromisoformat, default=START)
-    parser.add_argument("--end", type=dt.date.fromisoformat, required=True)
+    parser.add_argument("--end", type=dt.date.fromisoformat)
     parser.add_argument("--every-day", action="store_true", help="All dates within the requested interval")
     parser.add_argument("--cache", type=Path, default=ROOT / "data/cache/goes")
     parser.add_argument("--audit-hour", type=dt.datetime.fromisoformat, help="UTC hour for a single full-disk packing audit")
@@ -223,15 +223,18 @@ def main():
     parser.add_argument("--log", type=Path, help="Additionally sample the valid hours of these logged strips")
     parser.add_argument("--last-valid", type=dt.datetime.fromisoformat, help="UTC cutoff for supplemental logged hours")
     args = parser.parse_args()
+    if args.mode == "audit":
+        if not args.audit_hour or args.audit_hour.utcoffset() != dt.timedelta(0):
+            parser.error("audit requires --audit-hour with UTC offset")
+        print(json.dumps(audit_packing(args.audit_hour), sort_keys=True))
+        return
+    if args.end is None:
+        parser.error("--end is required for sampling")
     hours = sample_hours(args.start, args.end, args.every_day, args.log, args.last_valid)
     places = [p for p in json.loads((ROOT / "config/places.json").read_text())["places"]
               if p["id"] in PLACES]
     counts = Counter(season(h) for h in hours)
     print(json.dumps({"hours_requested": len(hours), "by_season": counts, "places": list(PLACES)}))
-    if args.mode == "audit":
-        if not args.audit_hour or args.audit_hour.utcoffset() != dt.timedelta(0):
-            parser.error("audit requires --audit-hour with UTC offset")
-        print(json.dumps(audit_packing(args.audit_hour), sort_keys=True))
     if args.mode == "pack":
         if not args.output:
             parser.error("pack requires --output")
