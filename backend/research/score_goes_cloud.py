@@ -4,6 +4,7 @@ import argparse
 import csv
 import datetime as dt
 import gzip
+import hashlib
 import json
 import math
 import sys
@@ -206,7 +207,10 @@ def analyze(cache, store, airport=None, iem=None, planned_only=False, rounded_fu
                     matched_targets["condition_all_leads/" + summary_key].add(valid)
         site_rows[place] = {"forecast_rows": n, "distinct_valid_hours": len(hours),
                             "series": sorted(models)}
+    matched_reference = [(valid.isoformat(), references[valid]) for valid in sorted(points) if valid in references]
+    digest = hashlib.sha256(json.dumps(matched_reference, separators=(",", ":")).encode()).hexdigest()
     return {"coverage": dict(counts), "pixel_status": dict(quality), "satellite_hours": len(points),
+            "airport_reference_sha256_on_sample_hours": digest,
             "airport_reported_vs_scored": dict(airport_coverage),
             "airport_hours_supplied": len(references), "forecast_inputs": site_rows,
             "eligible_forecast_rows_by_season": dict(eligible),

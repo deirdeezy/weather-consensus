@@ -136,3 +136,11 @@ def test_point_bundle_reproduces_scores_and_drops_unrelated_data(tmp_path):
     record = json.loads(gzip.decompress(bundle.read_bytes()))
     assert set(record) == {"hour", "key", "pixels"}
     assert "ignored" not in record["pixels"]["kitimat"]
+
+
+def test_sky_categories_preserve_obscuration_and_broken_ambiguity():
+    from airport_cloud import sky_amount
+    assert sky_amount(["M", " "]) is None
+    assert sky_amount(["VV ", "M"]) is None
+    assert sky_amount(["FEW", "BKN"]) == (75., False)
+    assert sky_amount(["FEW", "BKN", "OVC"]) == (100., True)

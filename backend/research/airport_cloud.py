@@ -12,6 +12,14 @@ OKTAS = {"CLR": 0, "SKC": 0, "FEW": 1.5, "SCT": 3.5, "BKN": 6, "OVC": 8}
 URL = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py"
 
 
+def sky_amount(groups):
+    fields = {field.strip() for field in groups} - {"M", ""}
+    if not fields or not fields.issubset(OKTAS):
+        return None
+    top = max(fields, key=OKTAS.__getitem__)
+    return 100 * OKTAS[top] / 8, top != "BKN"
+
+
 def reference(directory):
     out = {}
     for path in sorted(directory.glob("*.csv")):
@@ -22,11 +30,9 @@ def reference(directory):
                 t = dt.datetime.strptime(row["valid"], "%Y-%m-%d %H:%M").replace(tzinfo=dt.UTC)
                 if t.minute:
                     continue
-                fields = {row[f"skyc{i}"].strip() for i in range(1, 5)} - {"M", ""}
-                if not fields or not fields.issubset(OKTAS):
+                obs = sky_amount(row[f"skyc{i}"] for i in range(1, 5))
+                if obs is None:
                     continue
-                top = max(fields, key=OKTAS.__getitem__)
-                obs = (100 * OKTAS[top] / 8, top != "BKN")
                 if t in out and out[t] != obs:
                     raise ValueError("Conflicting reports for one hour")
                 out[t] = obs
