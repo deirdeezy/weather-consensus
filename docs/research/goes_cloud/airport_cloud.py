@@ -70,6 +70,6 @@ if __name__ == "__main__":
     parser.add_argument("--start", type=dt.date.fromisoformat, required=True)
     parser.add_argument("--stop", type=dt.date.fromisoformat, required=True, help="Exclusive UTC date")
     args = parser.parse_args()
-    cache = Path(__file__).resolve().parents[2] / "data/cache/private-airport"
+    cache = Path(__file__).resolve().parents[3] / "data/cache/private-airport"
     download(cache, args.start, args.stop)
     print(f"{len(reference(cache))} usable on-hour sky estimates in the private cache")

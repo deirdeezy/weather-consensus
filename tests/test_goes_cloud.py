@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend/research"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "docs/research/goes_cloud"))
 import goes_cloud as goes
 import score_goes_cloud as score
 

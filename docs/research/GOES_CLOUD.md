@@ -1,5 +1,10 @@
 # Satellite cloud verification
 
+> **Review (29 Nov 2026, merge audit).** Written by ChatGPT on `chatgpt/05-goes-cloud` (`bc0241d`), research only: no production code changed.
+> - Rerun: rescored the committed NOAA point bundle against the frozen store with a freshly downloaded copy of the airport reports. All four seasons under both rules match the tables below, and so does the reference fingerprint (`400bfacf...`). 0 Open-Meteo calls.
+> - Licence: the airport reports are NAV CANADA observations (CYXT, through the Iowa Environmental Mesonet). Under the owner rule they are internal validation only: `airport_cloud.py` saves them to the git-ignored `data/cache/private-airport`, and this repo holds only aggregates (as in `HOURLY_AND_CONDITIONS.md`). The point bundle is NOAA only.
+> - Read with care: the strict samples are tiny (2, 12, 44 and 8 pairs) and biased (the quality filter kept 2 of 71 clear summer hours), so 65.9% describes those hours, not the satellite. The sensitivity rule treats an out-of-range code as overcast; that is a question for NOAA, not a settled fix. The frozen-log "8 of 8" covers 2 distinct hours: no evidence either way.
+
 Keep GOES-18 cloud cover provisional. Good-quality, in-range pixels omit many overcast scenes and some clear scenes. **Summer agreement with Terrace airport was 65.9% on 44 strict pairs. Always predicting cloudy scored 79.5% on those same hours.** The filter retained only 2 of 71 clear summer hours. Treating the packed upper-bound code as overcast raised agreement to 92.0%, while the same-hour cloudy baseline reached 94.2%. The airport comparison uses private observations and reports only aggregates.
 
 ## Measured seasonal coverage
@@ -52,7 +57,7 @@ Data revision `9621709` supplied 1,080 eligible source or blend forecasts across
 | meteofrance_seamless | 9 / 2 | 3.999 | 94 / 17 | 0.425 |
 | ukmo_seamless | 9 / 2 | 3.999 | 94 / 17 | 0.383 |
 
-The published beta condition matched on **8 of 8 forecast pairs across 2 distinct valid hours** under the strict rule, and **76 of 80 forecast pairs across 15 distinct valid hours** in the sensitivity. Wet conditions use the station’s precipitation and estimated phase alongside the satellite quality gate. The short forecast record and uneven sky coverage leave seasonal condition accuracy unverified. In a separate three-model replay, the strict summer median sky class was correct on 10 of 21 Kitimat hours and 3 of 11 Terrace hours. Always predicting cloudy scored 13 of 21 and 11 of 11, respectively. [Fixed-vintage seasonal model checks](05-models.md).
+The published beta condition matched on **8 of 8 forecast pairs across 2 distinct valid hours** under the strict rule, and **76 of 80 forecast pairs across 15 distinct valid hours** in the sensitivity. Wet conditions use the station’s precipitation and estimated phase alongside the satellite quality gate. The short forecast record and uneven sky coverage leave seasonal condition accuracy unverified. In a separate three-model replay, the strict summer median sky class was correct on 10 of 21 Kitimat hours and 3 of 11 Terrace hours. Always predicting cloudy scored 13 of 21 and 11 of 11, respectively. [Fixed-vintage seasonal model checks](GOES_CLOUD_MODELS.md).
 
 Reference fingerprint for the seasonal UTC hours, including normalized sky category and BKN ambiguity flag, is `400bfacfec09796af8c2189c1181740c78d487d6a3b5c08d44dbc8767d5175e5`. The committed point bundle contains NOAA data only.
 
@@ -72,19 +77,19 @@ The November 28, 2026 12 UTC full-disk file has a packed upper limit of 65530, w
 
 ## Reproduce
 
-Extract the frozen store from a checkout with the data and topic refs. The published tables use the committed NOAA-only bundle `data/research/goes-cloud-points.jsonl.gz`. To score it directly, skip the sampler’s plan, fetch, pack and audit commands. To repeat the seasonal and operational sampling from NOAA, include the saved issue log and freeze its valid-hour cutoff. These commands make zero Open-Meteo requests. The sampler requires h5py. Up to four anonymous NOAA downloads run concurrently. It preserves completed point records on restart.
+Extract the frozen store from a checkout with the data and topic refs. The published tables use the committed NOAA-only bundle `docs/research/goes_cloud/goes-cloud-points.jsonl.gz`. To score it directly, skip the sampler’s plan, fetch, pack and audit commands. To repeat the seasonal and operational sampling from NOAA, include the saved issue log and freeze its valid-hour cutoff. These commands make zero Open-Meteo requests. The sampler requires h5py. Up to four anonymous NOAA downloads run concurrently. It preserves completed point records on restart.
 
 ```sh
 mkdir -p data/cache/cloud-inputs
 git archive 9621709 kitimat | tar -x -C data/cache/cloud-inputs
 store=data/cache/cloud-inputs
 log="$store/kitimat/now_log.jsonl"
-base=backend/research
+base=docs/research/goes_cloud
 uv run --with h5py python "$base/goes_cloud.py" plan --end 2026-11-28 --log "$log" --last-valid 2026-11-29T01:00:00Z
 uv run --with h5py python "$base/goes_cloud.py" fetch --workers 4 --end 2026-11-28 --log "$log" --last-valid 2026-11-29T01:00:00Z
 uv run --with h5py python "$base/goes_cloud.py" pack --end 2026-11-28 --log "$log" --last-valid 2026-11-29T01:00:00Z --output data/cache/refetched-cloud-points.jsonl.gz
 uv run --with h5py python "$base/goes_cloud.py" audit --audit-hour 2026-11-28T12:00:00Z
-points=data/research/goes-cloud-points.jsonl.gz
+points=docs/research/goes_cloud/goes-cloud-points.jsonl.gz
 uv run python "$base/airport_cloud.py" --start 2023-05-17 --stop 2026-11-29
 uv run python "$base/score_goes_cloud.py" --cache "$points" --store "$store" --iem data/cache/private-airport --planned-only
 uv run python "$base/score_goes_cloud.py" --cache "$points" --store "$store" --iem data/cache/private-airport --planned-only --rounded-full

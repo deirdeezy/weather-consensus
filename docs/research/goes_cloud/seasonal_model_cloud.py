@@ -360,7 +360,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("action", choices=("plan", "forecasts", "stations", "score", "inventory", "tables"))
     p.add_argument("--cache", type=Path, default=ROOT / "data/cache/model_cloud")
-    p.add_argument("--goes", type=Path, default=ROOT / "data/research/goes-cloud-points.jsonl.gz")
+    p.add_argument("--goes", type=Path, default=ROOT / "docs/research/goes_cloud/goes-cloud-points.jsonl.gz")
     p.add_argument("--rounded-full", action="store_true", help="sensitivity: count one raw step above 100% as 100%")
     p.add_argument("--budget", type=int, default=398)
     p.add_argument("--workers", type=int, choices=(1, 2), default=1)

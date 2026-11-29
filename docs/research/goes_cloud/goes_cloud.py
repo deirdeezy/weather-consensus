@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 ARCHIVE = "https://noaa-goes18.s3.amazonaws.com"
 PRODUCT = "ABI-L2-CCLF"
 START = dt.date(2023, 5, 17)
