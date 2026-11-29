@@ -249,3 +249,4 @@
 {"time": "2026-11-29T12:03:40Z", "place": "kitimat", "source": "eccc_swob_archive", "kind": "network", "detail": "try 3/4: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
 {"time": "2026-11-29T12:04:55Z", "place": "kitimat", "source": "eccc_swob_archive", "kind": "network", "detail": "try 4/4: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
 {"time": "2026-11-29T12:04:55Z", "place": "kitimat", "source": "eccc_swob_archive", "kind": "gave_up", "detail": "no answer after 4 tries: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-11-29T15:58:03Z", "place": "kitimat", "source": "jma_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus (runner setup record)"}
