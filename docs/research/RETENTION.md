@@ -1,5 +1,9 @@
 # 6. Forecast retention and variable trim
 
+> **Review (29 Nov 2026, merge audit).** Written by ChatGPT on `chatgpt/06-retention` (`246d313`). Merged: nothing runs the export, and `refresh.py --trim-shadow` is off by default (no workflow passes it).
+> - Rerun: `retain.py` on data snapshot `9621709` reproduces the storage table exactly (aged and current). Nightly live scores on the raw and the compacted store: 942 rows, identical. The merge proof (fixed clock, offline inputs, 2,509 output files) is byte-identical to main.
+> - Read the headline with care: 6.46 MB is working-tree bytes. In Git, where the `data` branch actually lives, a fresh pack saves 83 KB (2.8%), and migrating existing history would add 0.8 MB. Retention is not worth doing today.
+
 Keep live storage as it is. The proposed 30-day raw window saves nothing on this four-day snapshot. Once those same pulls age out, the offline export saves 6.46 MB of working files. A Git pack containing both the old and the compacted trees is 0.80 MB larger than the original tree alone. A migration on the existing branch would retain the original objects in history.
 
 Candidate branch `chatgpt/06-retention`, review base `088938d`, Kitimat data snapshot `9621709`. No Open-Meteo requests. No workflow or real data-branch change.
