@@ -13,8 +13,6 @@ struct WeatherScreen: View {
     let model: ForecastScreenModel
     var openSettings: () -> Void = {}
     var openConsensus: () -> Void = {}
-    /// Opens Settings at About, where every source and licence is listed.
-    var openSources: () -> Void = {}
 
     @State private var expandedDay: Int?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -88,7 +86,7 @@ struct WeatherScreen: View {
                         HourlyCard(forecast: forecast, now: now)
                         ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus)
                     }
-                    SourceLine(openSources: openSources)
+                    SourceLine()
                 }
             }
         }
@@ -99,14 +97,14 @@ struct WeatherScreen: View {
             PlaceTitlePill(name: model.forecast?.place.name, style: style)
             Spacer(minLength: 0)
             Button(action: openSettings) {
-                Image(systemName: "gearshape")
+                Image(systemName: "line.3.horizontal")
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(Color(style.headerInk))
                     .frame(width: 44, height: 44)
                     .background(Circle().fill(Color(style.headerBackdrop.color).opacity(style.headerBackdrop.opacity)))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("Settings"))
+            .accessibilityLabel(Text("Menu", comment: "Weather tab, top right: opens Settings, and licences and credits"))
         }
     }
 
@@ -355,39 +353,19 @@ struct CertaintyExplainer: View {
 /// Data credits from the file. Required by the licences (CLAUDE.md); they move to About later.
 /// The one credit that stays on the forecast screens (owner, 29 Nov 2026): Open-Meteo's licence asks for
 /// "a link next to any location Open-Meteo data are displayed" (https://open-meteo.com/en/licence, read
-/// 29 Nov 2026). Every other source and licence is in About and Acknowledgements, one tap away.
+/// 29 Nov 2026). Every other source and licence is in the menu, under Licences and credits.
 struct SourceLine: View {
-    let openSources: () -> Void
-
     var body: some View {
-        // The navy pill used for notes on the sky, so both parts read on any sky colour.
-        SkyNote {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 14) { openMeteo; sources }
-                VStack(spacing: 2) { openMeteo; sources }
-            }
-            .font(.inter(12.5, .semibold, relativeTo: .caption))
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 4)
-    }
-
-    private var openMeteo: some View {
         Link(destination: AboutText.openMeteoURL) {
             Text("Weather data by Open-Meteo.com", comment: "Forecast screens: the required Open-Meteo credit, a link")
+                .font(.inter(11.5, .semibold, relativeTo: .caption2))
                 .foregroundStyle(Color(Palette.link))
+                .padding(.horizontal, 12).padding(.vertical, 5)
+                .background(Capsule().fill(Color(Palette.card).opacity(0.92)))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
-    }
-
-    private var sources: some View {
-        Button(action: openSources) {
-            Text("Sources and licences", comment: "Forecast screens: opens About, which lists every data source and licence")
-                .foregroundStyle(Color(Palette.textSecondary))
-                .underline()
-        }
-        .buttonStyle(.plain)
-        .frame(minHeight: 44)
-        .accessibilityHint(Text("Opens About"))
+        .frame(maxWidth: .infinity)
     }
 }
 

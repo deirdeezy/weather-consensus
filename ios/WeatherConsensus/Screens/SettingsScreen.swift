@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Pages pushed inside the Settings sheet.
 enum SettingsPage: String, Hashable {
-    case about, privacy, acknowledgements, interLicence
+    case about, privacy, acknowledgements, interLicence, credits
 }
 
 /// Settings, opened by the gear on the Weather tab, from the design canvas artboard `Settings.dc.html`.
@@ -36,6 +36,7 @@ struct SettingsScreen: View {
             } right: {
                 consensusCard
                 aboutCard
+                licencesCard
                 SkyNote { Text(verbatim: SettingsText.footer(version: AppVersion.current)) }
             }
             .navigationTitle(Text("Settings"))
@@ -51,6 +52,7 @@ struct SettingsScreen: View {
                 case .privacy: PrivacyScreen(model: model)
                 case .acknowledgements: AcknowledgementsScreen(model: model)
                 case .interLicence: LicenceTextScreen(model: model)
+                case .credits: CreditsScreen(model: model)
                 }
             }
         }
@@ -141,6 +143,34 @@ struct SettingsScreen: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint(Text("Opens the Consensus tab"))
+        }
+    }
+
+    /// Below the settings (owner, 29 Nov 2026): where the sources, licences and privacy policy live, instead of
+    /// a card on every forecast screen.
+    private var licencesCard: some View {
+        SectionCard(title: String(localized: "Licences and credits")) {
+            NavigationLink(value: SettingsPage.credits) {
+                SettingsRowLabel(title: String(localized: "Data and credits"),
+                                 subtitle: String(localized: "Forecast sources, stations and their licences")) {
+                    ChipIcon(systemImage: "cloud.sun", colours: ChipColours.blue)
+                }
+            }
+            .buttonStyle(.plain)
+            RowDivider()
+            NavigationLink(value: SettingsPage.acknowledgements) {
+                SettingsRowLabel(title: String(localized: "Acknowledgements")) {
+                    ChipIcon(systemImage: "text.book.closed", colours: ChipColours.violet)
+                }
+            }
+            .buttonStyle(.plain)
+            RowDivider()
+            NavigationLink(value: SettingsPage.privacy) {
+                SettingsRowLabel(title: String(localized: "Privacy policy")) {
+                    ChipIcon(systemImage: "hand.raised", colours: ChipColours.green)
+                }
+            }
+            .buttonStyle(.plain)
         }
     }
 

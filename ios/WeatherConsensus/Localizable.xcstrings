@@ -646,6 +646,9 @@
     "Forecast range" : {
       "comment" : "VoiceOver: track record picker for day 1, 7 or 13"
     },
+    "Forecast sources, stations and their licences" : {
+
+    },
     "Forecasts" : {
 
     },
@@ -818,6 +821,12 @@
     "Latest scores" : {
       "comment" : "Step 2 tile label: the date of the latest scores"
     },
+    "Licence statements" : {
+
+    },
+    "Licences and credits" : {
+
+    },
     "Light" : {
       "comment" : "Rain ribbon key"
     },
@@ -886,6 +895,9 @@
     },
     "Medium" : {
       "comment" : "Certainty tier, 50 to 74%"
+    },
+    "Menu" : {
+      "comment" : "Weather tab, top right: opens Settings, and licences and credits"
     },
     "Mist" : {
       "comment" : "Short label: Environment Canada's forecast names mist"
@@ -1104,9 +1116,6 @@
     "Open-Meteo, under CC BY 4.0" : {
 
     },
-    "Opens About" : {
-
-    },
     "Opens in your browser" : {
 
     },
@@ -1279,9 +1288,6 @@
     },
     "Sources" : {
 
-    },
-    "Sources and licences" : {
-      "comment" : "Forecast screens: opens About, which lists every data source and licence"
     },
     "Sources for the high: %@" : {
       "comment" : "VoiceOver label for the source bar; the list is source names with their share"

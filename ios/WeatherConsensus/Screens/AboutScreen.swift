@@ -17,8 +17,14 @@ struct AboutScreen: View {
             }
             PromiseTiles()
         } right: {
-            creditsCard
             SectionCard(title: String(localized: "More")) {
+                NavigationLink(value: SettingsPage.credits) {
+                    SettingsRowLabel(title: String(localized: "Data and credits")) {
+                        ChipIcon(systemImage: "cloud.sun", colours: ChipColours.blue)
+                    }
+                }
+                .buttonStyle(.plain)
+                RowDivider()
                 NavigationLink(value: SettingsPage.privacy) {
                     SettingsRowLabel(title: String(localized: "Privacy policy")) {
                         ChipIcon(systemImage: "hand.raised", colours: ChipColours.green)
@@ -68,7 +74,48 @@ struct AboutScreen: View {
         }
     }
 
-    private var creditsCard: some View {
+    private func capsHead(_ text: String) -> some View {
+        Text(verbatim: text.uppercased())
+            .font(.inter(12.5, .extraBold, relativeTo: .caption))
+            .tracking(0.9)
+            .foregroundStyle(Color(Palette.textSecondary))
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Data and credits, from the menu's Licences and credits (owner, 29 Nov 2026): who makes the forecasts,
+/// who delivers them, what checks them, and each licence statement for the place on screen.
+struct CreditsScreen: View {
+    let model: ForecastScreenModel
+
+    var body: some View {
+        SkyPage(model: model) {
+            SourcesCard(model: model)
+        } right: {
+            if let credits = model.forecast?.credits, !credits.isEmpty {
+                SectionCard(title: String(localized: "Licence statements")) {
+                    ForEach(credits, id: \.text) { credit in
+                        VStack(alignment: .leading, spacing: 3) {
+                            Paragraph(text: credit.text)
+                            if let url = URL(string: credit.licenceURL ?? credit.url), url.scheme == "https" {
+                                CardLink(title: credit.licence, url: url)
+                            }
+                        }
+                        .padding(.vertical, 8)
+                    }
+                }
+            }
+        }
+        .navigationTitle(Text("Data and credits"))
+        .modifier(NavyBar())
+    }
+}
+
+/// The sources card that used to sit in About.
+private struct SourcesCard: View {
+    let model: ForecastScreenModel
+
+    var body: some View {
         SectionCard(title: String(localized: "Data and credits")) {
             let forecast = model.forecast
             if let forecast, let agencies = AboutText.agencies(forecast) {
@@ -116,14 +163,6 @@ struct AboutScreen: View {
         }
         .padding(.vertical, 10)
         .accessibilityElement(children: .contain)
-    }
-
-    private func capsHead(_ text: String) -> some View {
-        Text(verbatim: text.uppercased())
-            .font(.inter(12.5, .extraBold, relativeTo: .caption))
-            .tracking(0.9)
-            .foregroundStyle(Color(Palette.textSecondary))
-            .accessibilityAddTraits(.isHeader)
     }
 }
 
