@@ -32,7 +32,8 @@ struct ContentView: View {
                                   settingsPath = []
                                   showSettings = true
                               },
-                              openConsensus: { selection = .consensus })
+                              openConsensus: { selection = .consensus },
+                              openCredits: openCredits)
             } label: {
                 Label("Weather", systemImage: "cloud.sun")
             }
@@ -43,7 +44,7 @@ struct ContentView: View {
                 Label("Radar", systemImage: "map")
             }
             Tab(value: TabID.consensus) {
-                ConsensusScreen(model: model)
+                ConsensusScreen(model: model, openCredits: openCredits)
             } label: {
                 Label { Text("Consensus") } icon: { Image(uiImage: ConsensusGlyph.image) }
             }
@@ -95,6 +96,12 @@ struct ContentView: View {
             }
         }
         #endif
+    }
+
+    /// The footer's "Adaptive Consensus™": the menu, opened on Data and credits.
+    private func openCredits() {
+        settingsPath = [.credits]
+        showSettings = true
     }
 
     private func applyChoice(_ choice: ForecastChoice) {

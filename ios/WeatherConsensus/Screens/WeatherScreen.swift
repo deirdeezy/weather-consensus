@@ -13,6 +13,7 @@ struct WeatherScreen: View {
     let model: ForecastScreenModel
     var openSettings: () -> Void = {}
     var openConsensus: () -> Void = {}
+    var openCredits: () -> Void = {}
 
     @State private var expandedDay: Int?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -86,7 +87,7 @@ struct WeatherScreen: View {
                         HourlyCard(forecast: forecast, now: now)
                         ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus)
                     }
-                    SourceLine()
+                    SourceLine(forecast: forecast, openCredits: openCredits)
                 }
             }
         }
@@ -95,6 +96,9 @@ struct WeatherScreen: View {
     private func header(style: SkyStyle) -> some View {
         HStack(spacing: 12) {
             PlaceTitlePill(name: model.forecast?.place.name, style: style)
+            if let forecast = model.forecast, forecast.place.consensusOnly {
+                NoStationInfoButton(forecast: forecast, style: style)
+            }
             Spacer(minLength: 0)
             Button(action: openSettings) {
                 Image(systemName: "line.3.horizontal")
@@ -350,22 +354,118 @@ struct CertaintyExplainer: View {
     }
 }
 
-/// Data credits from the file. Required by the licences (CLAUDE.md); they move to About later.
-/// The one credit that stays on the forecast screens (owner, 29 Nov 2026): Open-Meteo's licence asks for
-/// "a link next to any location Open-Meteo data are displayed" (https://open-meteo.com/en/licence, read
-/// 29 Nov 2026). Every other source and licence is in the menu, under Licences and credits.
+/// The footer on Weather and Consensus (to-do #42, owner, 29 Nov 2026), one line on every place:
+/// "Adaptive Consensus™ · 9 models via Open-Meteo.com". "Adaptive Consensus™" opens Data and credits;
+/// "Open-Meteo.com" stays a link, because Open-Meteo's licence asks for "a link next to any location
+/// Open-Meteo data are displayed" (https://open-meteo.com/en/licence, read 29 Nov 2026).
+/// N is counted from the file on screen (`FooterText.modelCount`), never fixed.
 struct SourceLine: View {
+    let forecast: PlaceForecast
+    var openCredits: () -> Void = {}
+
     var body: some View {
-        Link(destination: AboutText.openMeteoURL) {
-            Text("Weather data by Open-Meteo.com", comment: "Forecast screens: the required Open-Meteo credit, a link")
-                .font(.inter(11.5, .semibold, relativeTo: .caption2))
+        let count = FooterText.modelCount(forecast)
+        // SkyNote's navy pill, one 44 pt row tall (both links keep a 44 pt tap height); two rows only when
+        // the line does not fit (large text sizes).
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) { parts(count) }.fixedSize()
+            VStack(spacing: 0) { parts(count) }
+        }
+        .font(.inter(12, .semibold, relativeTo: .caption))
+        .foregroundStyle(Color(Palette.textBody))
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 14)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.card).opacity(0.92)))
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func parts(_ count: Int) -> some View {
+        Button(action: openCredits) {
+            Text(verbatim: FooterText.brand)
                 .foregroundStyle(Color(Palette.link))
-                .padding(.horizontal, 12).padding(.vertical, 5)
-                .background(Capsule().fill(Color(Palette.card).opacity(0.92)))
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity)
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: FooterText.creditsLabel(count)))
+        .accessibilityHint(Text("Opens Data and credits", comment: "Footer: VoiceOver hint on Adaptive Consensus"))
+        HStack(spacing: 0) {
+            Text(verbatim: FooterText.middle(count))
+                .accessibilityHidden(true)
+            Link(destination: AboutText.openMeteoURL) {
+                Text(verbatim: "Open-Meteo.com")
+                    .foregroundStyle(Color(Palette.link))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(Text("Weather data by Open-Meteo.com", comment: "Footer: VoiceOver label on the Open-Meteo link"))
+            .accessibilityHint(Text("Opens open-meteo.com", comment: "Footer: VoiceOver hint on the Open-Meteo link"))
+        }
+    }
+}
+
+/// Footer and no-station strings, with N counted from the file.
+nonisolated enum FooterText {
+    static let brand = String(localized: "Adaptive Consensus™", comment: "Footer: the feature name, with the trademark sign. Never ®.")
+
+    /// Forecast models used for this place: the file's sources, the climate normal left out.
+    static func modelCount(_ forecast: PlaceForecast) -> Int {
+        forecast.sources.filter { $0.id != "normal" }.count
+    }
+
+    /// " · 9 models via " (the text between the two links).
+    static func middle(_ count: Int) -> String {
+        switch count {
+        case 0: String(localized: " · via ", comment: "Footer, between Adaptive Consensus and Open-Meteo.com, when the file lists no models")
+        case 1: String(localized: " · 1 model via ", comment: "Footer, between Adaptive Consensus and Open-Meteo.com")
+        default: String(localized: " · \(count) models via ", comment: "Footer, between Adaptive Consensus and Open-Meteo.com. Value: models in the file")
+        }
+    }
+
+    /// VoiceOver label on "Adaptive Consensus™" (the trademark sign is left out of speech).
+    static func creditsLabel(_ count: Int) -> String {
+        switch count {
+        case 0: String(localized: "Adaptive Consensus, data and credits", comment: "Footer: VoiceOver label")
+        case 1: String(localized: "Adaptive Consensus of 1 model, data and credits", comment: "Footer: VoiceOver label")
+        default: String(localized: "Adaptive Consensus of \(count) models, data and credits", comment: "Footer: VoiceOver label. Value: models in the file")
+        }
+    }
+
+    static let noStationTitle = String(localized: "No local weather station", comment: "Weather tab, info beside the place name at places without a station: title")
+
+    /// The info text at places without a station, with the same N as the footer.
+    static func noStationBody(_ count: Int) -> String {
+        let models = count == 1
+            ? String(localized: "1 model", comment: "No-station info: the model count")
+            : String(localized: "\(count) models", comment: "No-station info: the model count. Value: models in the file")
+        return String(localized: "There's no official station here, so we can't check forecasts against local readings. Your forecast still combines \(models) with Adaptive Consensus, with less local tuning than places with a station. Certainty is hidden here until we can measure it.",
+                      comment: "Weather tab, info beside the place name at places without a station. Value: '9 models'")
+    }
+}
+
+/// The ⓘ beside the place name at places without a local truth station (Certainty is hidden there).
+struct NoStationInfoButton: View {
+    let forecast: PlaceForecast
+    let style: SkyStyle
+    @State private var showing = false
+
+    var body: some View {
+        Button { showing = true } label: {
+            Image(systemName: "info.circle")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(Color(style.headerInk))
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Color(style.headerBackdrop.color).opacity(style.headerBackdrop.opacity)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: FooterText.noStationTitle))
+        .accessibilityHint(Text("Explains why Certainty is hidden here", comment: "Weather tab: VoiceOver hint on the no-station info button"))
+        .alert(FooterText.noStationTitle, isPresented: $showing) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(verbatim: FooterText.noStationBody(FooterText.modelCount(forecast)))
+        }
     }
 }
 

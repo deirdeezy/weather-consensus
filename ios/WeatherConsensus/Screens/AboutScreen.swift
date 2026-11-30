@@ -57,10 +57,11 @@ struct AboutScreen: View {
                 AppMark()
                     .frame(width: 108, height: 108)
                     .shadow(color: Color(Palette.ink).opacity(0.3), radius: 14, y: 14)
-                Text("Weather Consensus")
+                Text(verbatim: AboutText.appName)
                     .font(.inter(28, .extraBold, relativeTo: .largeTitle))
                     .tracking(-0.5)
                     .padding(.top, 12)
+                    .accessibilityLabel(Text(verbatim: "Weather Consensus"))
                     .accessibilityAddTraits(.isHeader)
                 Text(verbatim: AboutText.version(AppVersion.current))
                     .font(.inter(14, .regular, relativeTo: .subheadline))
@@ -124,10 +125,16 @@ private struct SourcesCard: View {
             }
             creditRow(String(localized: "Delivered by")) {
                 Paragraph(text: AboutText.deliveredBy)
+                Paragraph(text: AboutText.changedFromOriginal)
                 HStack(spacing: 16) {
                     CardLink(title: "Open-Meteo.com", url: AboutText.openMeteoURL)
                     CardLink(title: "CC BY 4.0", url: AboutText.ccByURL)
                 }
+            }
+            RowDivider()
+            creditRow(String(localized: "UK Met Office", comment: "Data and credits: label for the UK Met Office licence row")) {
+                Paragraph(text: AboutText.ukmoLicence)
+                CardLink(title: "CC BY-SA 4.0", url: AboutText.ccBySAURL)
             }
             if let place = forecast?.place, let checked = AboutText.checkedAgainst(place) {
                 RowDivider()
@@ -259,6 +266,8 @@ private struct MountainGlyph: View {
 
 /// Every About string that is fixed or built from the file.
 nonisolated enum AboutText {
+    /// The app name with the trademark sign, shown once on About (to-do #43). Never ®.
+    static let appName = "Weather Consensus™"
     static let tagline = String(localized: "Many forecasts. One answer.")
     static let why = String(localized: "Most weather apps show you one computer model, wrapped in ads. Weather Consensus checks many forecasts against what really happened here, gives the most accurate ones the biggest say, and tells you how sure it is.",
                             comment: "About, Why it exists")
@@ -277,6 +286,14 @@ nonisolated enum AboutText {
     static let oglBCURL = URL(string: "https://www2.gov.bc.ca/gov/content/data/policy-standards/open-data/open-government-licence-bc")!
     static let madeIn = String(localized: "Made in Kitimat, BC", comment: "About footer")
 
+    /// Open-Meteo's CC BY 4.0 asks us to "indicate if changes were made" (https://open-meteo.com/en/licence, read 29 Nov 2026).
+    static let changedFromOriginal = String(localized: "Our forecasts are blended and bias-corrected from the original model data.",
+                                            comment: "Data and credits, Delivered by: the change statement CC BY 4.0 asks for")
+    /// UK Met Office data via Open-Meteo are CC BY-SA 4.0, and derived products go out under the same or a compatible
+    /// licence (https://open-meteo.com/en/docs/ukmo-api and https://open-meteo.com/en/licence, read 29 Nov 2026).
+    static let ukmoLicence = String(localized: "UK Met Office data are used under CC\u{00A0}BY\u{2011}SA\u{00A0}4.0. Published forecasts that include them are shared under the same licence.",
+                                    comment: "Data and credits: the UK Met Office share-alike statement; keep its meaning exact")
+    static let ccBySAURL = URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!
     static let openMeteoURL = URL(string: "https://open-meteo.com/")!
     static let ccByURL = URL(string: "https://creativecommons.org/licenses/by/4.0/")!
 

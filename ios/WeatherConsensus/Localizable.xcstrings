@@ -1,6 +1,15 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    " · %lld models via " : {
+      "comment" : "Footer, between Adaptive Consensus and Open-Meteo.com. Value: models in the file"
+    },
+    " · 1 model via " : {
+      "comment" : "Footer, between Adaptive Consensus and Open-Meteo.com"
+    },
+    " · via " : {
+      "comment" : "Footer, between Adaptive Consensus and Open-Meteo.com, when the file lists no models"
+    },
     "%@ (%@)" : {
       "comment" : "Station name, then its network in brackets",
       "localizations" : {
@@ -236,7 +245,7 @@
       "comment" : "Step 1 heading over the model chips; counted from the file"
     },
     "%lld models" : {
-      "comment" : "Settings, Sources row; counted from the file"
+      "comment" : "No-station info: the model count. Value: models in the file\nSettings, Sources row; counted from the file"
     },
     "%lld models and the normal" : {
       "comment" : "Settings, Sources row; counted from the file"
@@ -298,7 +307,7 @@
 
     },
     "1 model" : {
-
+      "comment" : "No-station info: the model count"
     },
     "1 model and the normal" : {
 
@@ -355,6 +364,18 @@
     },
     "Acknowledgements" : {
 
+    },
+    "Adaptive Consensus of %lld models, data and credits" : {
+      "comment" : "Footer: VoiceOver label. Value: models in the file"
+    },
+    "Adaptive Consensus of 1 model, data and credits" : {
+      "comment" : "Footer: VoiceOver label"
+    },
+    "Adaptive Consensus, data and credits" : {
+      "comment" : "Footer: VoiceOver label"
+    },
+    "Adaptive Consensus™" : {
+      "comment" : "Footer: the feature name, with the trademark sign. Never ®."
     },
     "Afternoon" : {
       "comment" : "Part of the day, noon to 6 PM"
@@ -597,6 +618,9 @@
     },
     "Explains what Beta means" : {
 
+    },
+    "Explains why Certainty is hidden here" : {
+      "comment" : "Weather tab: VoiceOver hint on the no-station info button"
     },
     "Fahrenheit" : {
 
@@ -998,6 +1022,9 @@
     "No forecast yet" : {
 
     },
+    "No local weather station" : {
+      "comment" : "Weather tab, info beside the place name at places without a station: title"
+    },
     "No source weights for this day" : {
 
     },
@@ -1033,6 +1060,9 @@
     },
     "Numbers from" : {
       "comment" : "VoiceOver: track record picker, archived forecasts or our own record"
+    },
+    "OK" : {
+
     },
     "Observed at %@" : {
       "comment" : "Now card label for an old observation. Value: station name"
@@ -1116,8 +1146,14 @@
     "Open-Meteo, under CC BY 4.0" : {
 
     },
+    "Opens Data and credits" : {
+      "comment" : "Footer: VoiceOver hint on Adaptive Consensus"
+    },
     "Opens in your browser" : {
 
+    },
+    "Opens open-meteo.com" : {
+      "comment" : "Footer: VoiceOver hint on the Open-Meteo link"
     },
     "Opens the Consensus tab" : {
 
@@ -1127,6 +1163,9 @@
     },
     "Opens the Weather tab" : {
 
+    },
+    "Our forecasts are blended and bias-corrected from the original model data." : {
+      "comment" : "Data and credits, Delivered by: the change statement CC BY 4.0 asks for"
     },
     "Our own record" : {
       "comment" : "Track record: heading over the live record note"
@@ -1405,6 +1444,9 @@
     "There are no accounts, ads, analytics or tracking. You can use a published place without giving the app access to your location." : {
 
     },
+    "There's no official station here, so we can't check forecasts against local readings. Your forecast still combines %@ with Adaptive Consensus, with less local tuning than places with a station. Certainty is hidden here until we can measure it." : {
+      "comment" : "Weather tab, info beside the place name at places without a station. Value: '9 models'"
+    },
     "This forecast needs an app update." : {
 
     },
@@ -1450,7 +1492,10 @@
 
     },
     "UK Met Office" : {
-      "comment" : "Source name, do not translate"
+      "comment" : "Data and credits: label for the UK Met Office licence row\nSource name, do not translate"
+    },
+    "UK Met Office data are used under CC BY‑SA 4.0. Published forecasts that include them are shared under the same licence." : {
+      "comment" : "Data and credits: the UK Met Office share-alike statement; keep its meaning exact"
     },
     "Units" : {
 
@@ -1542,7 +1587,7 @@
       "comment" : "Settings footer. The value is the version and build, e.g. 1.0 (1)."
     },
     "Weather data by Open-Meteo.com" : {
-      "comment" : "Forecast screens: the required Open-Meteo credit, a link"
+      "comment" : "Footer: VoiceOver label on the Open-Meteo link"
     },
     "Weather data by Open-Meteo.com, under the Creative Commons Attribution 4.0 International licence (CC BY 4.0). Where local station records support it, each source is corrected and weighted. Other places show the average of the available forecasts." : {
 

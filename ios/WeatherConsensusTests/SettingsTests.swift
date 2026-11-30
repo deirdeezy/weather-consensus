@@ -266,6 +266,30 @@ struct NewScreenTests {
         #expect(SettingsText.placeName(try Fixture.forecast()) == "Kitimat")
     }
 
+    @Test func footerCountsModelsFromTheFile() throws {
+        let kitimat = try Fixture.forecast()
+        #expect(FooterText.modelCount(kitimat) == 9)
+        #expect(FooterText.brand + FooterText.middle(9) + "Open-Meteo.com" == "Adaptive Consensus™ · 9 models via Open-Meteo.com")
+        #expect(FooterText.modelCount(try forecast(removeNormal: true)) == 9)
+        let ten = try forecast(extraSource: ["id": "new_x", "label": "New X"])
+        #expect(FooterText.middle(FooterText.modelCount(ten)) == " · 10 models via ")
+        #expect(FooterText.middle(1) == " · 1 model via ")
+        #expect(FooterText.creditsLabel(9) == "Adaptive Consensus of 9 models, data and credits")
+        #expect(!FooterText.brand.contains("®"))
+    }
+
+    @Test func noStationInfoUsesTheFooterCount() {
+        #expect(FooterText.noStationTitle == "No local weather station")
+        #expect(FooterText.noStationBody(9) == "There's no official station here, so we can't check forecasts against local readings. Your forecast still combines 9 models with Adaptive Consensus, with less local tuning than places with a station. Certainty is hidden here until we can measure it.")
+    }
+
+    @Test func creditsSayTheDataWereChangedAndShareAlike() {
+        #expect(AboutText.changedFromOriginal == "Our forecasts are blended and bias-corrected from the original model data.")
+        #expect(AboutText.ukmoLicence.contains("CC\(nbsp)BY\u{2011}SA\(nbsp)4.0"))
+        #expect(AboutText.ccBySAURL.absoluteString == "https://creativecommons.org/licenses/by-sa/4.0/")
+        #expect(AboutText.appName == "Weather Consensus™")
+    }
+
     @Test func agenciesFollowTheCanvasFromTheFile() throws {
         #expect(AboutText.agencies(try Fixture.forecast()) ==
                 "Environment and Climate Change Canada, ECMWF, NOAA, DWD, UK Met Office, JMA, CMA and Météo-France")

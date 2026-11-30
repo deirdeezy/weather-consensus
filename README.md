@@ -14,3 +14,6 @@ Made in Kitimat, BC.
 - [Inter](https://rsms.me/inter/) 4.1 by The Inter Project Authors, under the SIL Open Font License 1.1 (`ios/WeatherConsensus/Fonts/Inter-OFL.txt`).
 
 See `docs/ALGORITHM.md` for how it works and the test results behind it.
+
+## Copyright
+Copyright (c) 2026 the Weather Consensus project. All rights reserved. See [LICENSE](LICENSE) for the terms, including the third-party data licences and the CC BY-SA 4.0 terms for published forecasts that include UK Met Office data.
