@@ -33,6 +33,8 @@ One file per place: `public/<place>.json` (for example `public/kitimat.json`), w
 | `track_record` | object, optional | How each source has done against the station, its weight today and its habit fix (see below). Added 27 Nov 2026 without a version change. |
 | `backtest_file` | object, optional | Pointer to the place's backtest file (see below): `{"path", "sha256", "bytes"}`. Added 27 Nov 2026 without a version change. |
 
+The final forecast credit identifies the changes to Open-Meteo model data. Station-checked places describe temperature bias correction where history supports it. Model-only places identify their uncorrected average. Forecast data containing UK Met Office inputs carry the share-alike notice. Existing credit entries retain their original order and content. [Model source](https://open-meteo.com/en/docs/ukmo-api) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+
 ## `place`
 | Field | Type | Meaning |
 |---|---|---|
@@ -171,7 +173,7 @@ One line per slot, compact (no spaces). Real values, but this line was made on t
 - `days`: `[lead, high, low, precip_mm, precip_chance, certainty, high weights, low weights, precip weights]`. Values exactly as published. Weights in thousandths, in `src` order, null where the source had no weight that day.
 - Optional `weather` stores three arrays in the same order as `days`. `condition` and `snow_share` copy each issued value, with null for an unavailable value. `wind_max_kmh` is the maximum published hourly sustained speed over the complete climate day, null if any hour is unavailable. An absent `weather` means the issue has no archived weather columns. [Offline verification](handoff/41-overall-weather.md)
 - `weights_as_of`, `scores_computed_at`, `stale`: as in the place file at that moment.
-- Size, Kitimat with 9 models and the normal: 2,832 bytes a line, **5,663 bytes a day** (measured 27 Nov 2026 on that copy), about 2 MB a year.
+- Kitimat's first production morning row with `weather` measured 3,119 bytes including its newline (30 November 2026, data snapshot `a7728c3`). Two rows of that size would occupy 6,238 bytes per day, about 2.28 MB per year. The snapshot contained only the morning row for that date. Actual sizes vary with available sources, nulls and slots recorded. The preceding complete day used 5,648 bytes without the new columns.
 - Scored nightly by `score.py` exactly like the consensus log, per slot: `live_issues.csv` (one row per line and lead, with `slot` and `slot_start`) and `scores.json` `live.issues.morning` and `live.issues.evening` (same measures, window and 20-day minimum as `live.consensus`).
 
 ### Shadow collection (not in the place file)

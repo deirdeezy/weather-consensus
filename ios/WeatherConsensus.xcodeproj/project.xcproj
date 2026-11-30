@@ -40,6 +40,7 @@
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
         "DEVELOPMENT_ASSET_PATHS": "WeatherConsensus/PreviewContent",
+        "EXCLUDED_SOURCE_FILE_NAMES[config=Release]": "$(inherited) preview-*.json",
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE": "Config/LocationInfo.plist",
