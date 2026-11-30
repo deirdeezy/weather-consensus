@@ -84,6 +84,12 @@ def configure(stations):
                     raise
                 print(f"refused ({exc.code}) on {name}; waiting 65 s", flush=True)
                 time.sleep(65)
+            except (TimeoutError, error.URLError, ConnectionError) as exc:
+                # Deviation (logged in the report): timeouts and dropped connections are retried too.
+                if attempt == 3:
+                    raise
+                print(f"no reply ({exc!r}) on {name}; waiting 65 s", flush=True)
+                time.sleep(65)
     fetch.get = paced_get
 
 
