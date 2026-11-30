@@ -35,3 +35,7 @@ The owner decision is whether to trial a half-strength temperature correction fr
 Merged into main at `1486792` after the independent review of `89bfd71`. The full backend suite passed 409 tests with 4 skipped, and all 253 Swift tests passed. The review confirmed byte-identical place files and compatibility with mixed old and new ledger rows. The new columns preserve the daily word, snow fraction and peak of a complete hourly wind strip. The task used zero Open-Meteo requests. Two offline pilot runs produced identical output. [Report, coverage and owner decisions](https://github.com/deirdeezy/weather-consensus/blob/89bfd71/docs/handoff/41-overall-weather.md)
 
 In the **preliminary** replay at the old Terrace point, the vote from three cached models correctly called eight of twelve summer days wet or dry against ECCC's RDPA grid. Always dry got eleven correct. There was one wet hit and four false alarms. The grid supplied no independent full-word, phase, sky or wind verification. The remaining owner decision is whether to allocate the estimated 4,032 weighted units after confirming open station coverage. [Pre-registration](https://github.com/deirdeezy/weather-consensus/blob/417f65f/docs/research/overall_weather/PREREGISTRATION.md)
+
+## App Store preparation
+
+In progress on `chatgpt/app-store-prep` from `b2edfe0`. The iOS checkpoint `73fd944` adds the privacy manifest and policy update. A baseline Release build contained ten preview JSON files. The patched bundle passes the resource check. Submission is gated by #38/#45.
