@@ -1,12 +1,7 @@
 import SwiftUI
 
 /// The privacy policy, in plain language, inside the app (pushed from About).
-/// GitHub's wording checked 25 Nov 2026: GitHub Pages, "About GitHub Pages", Data collection
-/// (https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages#data-collection), and the
-/// GitHub General Privacy Statement, effective 27 Apr 2026
-/// (https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
-/// Apple's crash sharing checked 25 Nov 2026: https://www.apple.com/legal/privacy/data/en/app-analytics/ and
-/// https://help.apple.com/xcode/mac/current/en.lproj/deve2819c518.html (TestFlight sends crash data automatically).
+/// Provider policies and the data-flow audit are linked in the App Store handoff.
 struct PrivacyScreen: View {
     let model: ForecastScreenModel
 
@@ -46,37 +41,37 @@ nonisolated enum PrivacyText {
     static let githubPrivacyURL = URL(string: "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement")!
     static let githubPagesDataURL = URL(string: "https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages#data-collection")!
 
-    static let updated = String(localized: "Last updated 29 November 2026", comment: "Privacy policy date")
+    static let updated = String(localized: "Last updated 30 November 2026", comment: "Privacy policy date")
 
     static let sections: [Section] = [
         Section(title: String(localized: "In short"), paragraphs: [
             String(localized: "There are no accounts, ads, analytics or tracking. You can use a published place without giving the app access to your location."),
         ]),
         Section(title: String(localized: "What stays on your phone"), paragraphs: [
-            String(localized: "Your settings and selected place are stored only on this phone. For a location forecast, the saved selection contains the rounded area. A new selection replaces the previous one."),
-            String(localized: "Published forecasts, their test results and the last available catalogue are saved on this phone for offline use. Removing the app deletes them."),
+            String(localized: "The app saves units, display choices, Follow me and the selected place in its settings. A new selection replaces the previous one. For a location forecast it saves only the rounded area. Device backups are controlled by iOS."),
+            String(localized: "Named forecasts and test results are saved per place and replaced when updated. These files are excluded from backup. The last catalogue is saved in settings. Forecasts for other points are held in memory."),
         ]),
         Section(title: String(localized: "What the app downloads"), paragraphs: [
             String(localized: "For named places, GitHub Pages receives a request for the catalogue or selected place file, and from the same site a public file of test results when those change. The host sees your internet address and the requested file name."),
         ]),
         Section(title: String(localized: "Place search and location"), paragraphs: [
-            String(localized: "The named-place list is searched on your phone. Choosing Search Apple Maps sends the town search to Apple. This app does not attach your location to the search."),
-            String(localized: "For a town outside the catalogue or when you use your current location, the phone requests forecasts directly from Open-Meteo. It sends a grid point rounded to about 1 km and the provider sees your internet address. Troubleshooting logs can include those coordinates and are deleted after 90 days."),
-            String(localized: "Location access is optional. Approximate access works. Follow me requests a single fix when you open or return to the app. It does not track movement in the background. Switch it off in Places.")
+            String(localized: "Typing filters the named-place list on your phone. Pressing Search on the keyboard or choosing Search Apple Maps sends the entered text to Apple. The app adds no location to the search. Apple processes Maps requests under its own policy."),
+            String(localized: "For a town outside the catalogue or your current location, Open-Meteo receives a grid point rounded to about 1 km and your internet address. It uses the request to supply the forecast and operate its service. Troubleshooting logs can include the coordinates and are kept for up to 90 days. The app sends no town name or account identifier with that request."),
+            String(localized: "Location access is optional. Approximate access works. Use current location requests one fix. Follow me also requests a fix when the app returns to the foreground. Switch it off in Places to stop new fixes. Select a named place to stop forecasts for the saved area. You can revoke permission in iOS Settings or delete the app to remove its local data.")
         ], links: [
             Link(title: "Open-Meteo privacy", url: URL(string: "https://open-meteo.com/en/terms")!),
             Link(title: "Apple Maps privacy", url: URL(string: "https://www.apple.com/legal/privacy/data/en/apple-maps/")!)
         ]),
         Section(title: String(localized: "What GitHub may keep"), paragraphs: [
             String(localized: "GitHub hosts these files and, like any web host, may keep standard server logs. GitHub says that when a GitHub Pages site is visited, the visitor's IP address is logged and stored for security purposes. Your phone's internet address is part of every request it makes."),
-            String(localized: "Those logs are GitHub's. This app has no access to them."),
+            String(localized: "GitHub does not specify a fixed retention period for these logs. The app cannot read or erase provider logs. A request can associate your internet address with a place file or forecast area. The app uses no advertising identifiers."),
         ], links: [
             Link(title: String(localized: "GitHub Privacy Statement"), url: githubPrivacyURL),
             Link(title: String(localized: "GitHub Pages: data collection"), url: githubPagesDataURL),
         ]),
         Section(title: String(localized: "Links and crash reports"), paragraphs: [
-            String(localized: "Links in the app, such as credits and licences, open in your browser. Those sites have their own privacy policies."),
-            String(localized: "If you have turned on Share With App Developers (Settings, Privacy & Security, Analytics & Improvements), Apple may share crash reports and usage statistics for this app with its developer. Test builds from TestFlight send crash reports to the developer. That is Apple's feature, under Apple's privacy policy; the app adds nothing of its own."),
+            String(localized: "Opening an alert, credit or policy link sends the browser to that site. The site receives the web request and handles it under its own policy."),
+            String(localized: "Apple controls optional App Store analytics and crash sharing in Settings, Privacy & Security, Analytics & Improvements. TestFlight separately sends crash reports. The app has no analytics or crash-reporting SDK."),
         ]),
         Section(title: String(localized: "Changes"), paragraphs: [
             String(localized: "If this policy changes, the new version comes with an app update."),
