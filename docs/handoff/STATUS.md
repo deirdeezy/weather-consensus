@@ -38,4 +38,6 @@ In the **preliminary** replay at the old Terrace point, the vote from three cach
 
 ## App Store preparation
 
-In progress on `chatgpt/app-store-prep` from `b2edfe0`. The iOS checkpoint `73fd944` adds the privacy manifest and policy update. A baseline Release build contained ten preview JSON files. The patched bundle passes the resource check. Submission is gated by #38/#45.
+Completed on `chatgpt/app-store-prep` at `ee0c18a`. Read the submission checklist, listing, privacy policy, trademark screen and owner decisions with `git show ee0c18a:docs/handoff/app-store-prep.md`. Submission is blocked by #38/#45. The owner must also resolve the unfinished Radar tab, beta features, seller identity, bundle ID, public support route and privacy answers.
+
+The device archive and simulator Release product contained the manifest and passed the fixture exclusion test. All 413 backend tests and 255 Swift tests passed, including 270 Swift executions with parameterized cases. The fixed-clock offline publication comparison restored every byte of all four place files after removing the new credit. The other two published outputs and all 2,738 store files matched. Zero Open-Meteo requests.
