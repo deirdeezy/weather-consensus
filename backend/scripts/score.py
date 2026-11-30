@@ -115,6 +115,11 @@ def score_eccc_shadow(place: dict) -> None:
           f"{r['target_days_with_station_data']} target days with station data; morning day 1 high "
           f"{hi.get('days', 0)} paired days, ours {hi.get('ours_mae')} vs ECCC {hi.get('eccc_mae')} deg C "
           f"(numbers from {r['min_days_for_a_number']} days; verdict not before {r['verdict_earliest']})")
+    b = r.get("before_ledger") or {}
+    bh = ((b.get("slots") or {}).get("morning") or {}).get("1", {}).get("high") or {}
+    if b.get("slot_times"):
+        print(f"  ECCC alone before our ledger: {b['slot_times']} slot times; morning day 1 high "
+              f"{bh.get('days', 0)} days, ECCC {bh.get('eccc_mae')} deg C")
 
 
 def main() -> int:

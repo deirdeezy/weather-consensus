@@ -395,3 +395,53 @@ def test_score_gives_numbers_from_twenty_paired_days(tmp_path):
 def test_no_log_means_no_score(tmp_path):
     assert sh.score(tmp_path, KITIMAT) is None
     assert sh.score(tmp_path, MK_BAY) is None       # no truth station
+
+
+# --- issues from before the ledger (backfill, owner decision 30 Nov 2026) ---------------
+
+def _with_earlier_issues(tmp_path, earlier_days, ledger_days):
+    """`ledger_days` paired mornings from 30 Nov, plus ECCC issues (no ledger) on the days before."""
+    store = _store(tmp_path, ledger_days)
+    for k in range(1, earlier_days + 1):
+        d = dt.date(2026, 11, 30) - dt.timedelta(days=k)
+        line = issue(issued=f"{d.isoformat()}T12:00:00Z", fetched=f"{d.isoformat()}T11:50:00Z")
+        nxt = d + dt.timedelta(days=1)
+        line["periods"][0]["label"], line["periods"][1]["label"] = d.strftime("%A"), d.strftime("%A") + " night"
+        line["periods"][2]["label"] = nxt.strftime("%A")
+        line["periods"] = line["periods"][:3]
+        cp.log_forecast(store, line, f"e{k}.xml", line["fetched_at"], recovered="test")
+    p = store / "kitimat" / "history" / "eccc_daily_1064324.json"
+    feats = json.loads(p.read_text())["features"]
+    for k in range(earlier_days):
+        nxt = dt.date(2026, 11, 30) - dt.timedelta(days=k)
+        feats.append({"properties": {"LOCAL_DATE": f"{nxt.isoformat()} 00:00:00", "MAX_TEMPERATURE": -3.0,
+                                     "MIN_TEMPERATURE": -4.0, "TOTAL_PRECIPITATION": 0.0}})
+    p.write_text(json.dumps({"features": feats}))
+    return store
+
+
+def test_slot_times_before_the_ledger_match_the_ledger_rule():
+    log = [issue(issued="2026-11-25T12:00:00Z", fetched="2026-11-25T11:50:00Z")]
+    ledger = [{"slot_start": "2026-11-27T13:00:00Z"}]
+    got = sh.slots_before_ledger(log, ledger, dt.datetime(2026, 11, 30, tzinfo=dt.timezone.utc))
+    assert got == [
+        {"slot": "morning", "slot_start": "2026-11-25T13:00:00Z", "issue_date": "2026-11-25"},
+        {"slot": "evening", "slot_start": "2026-11-26T01:00:00Z", "issue_date": "2026-11-25"},
+        {"slot": "morning", "slot_start": "2026-11-26T13:00:00Z", "issue_date": "2026-11-26"},
+        {"slot": "evening", "slot_start": "2026-11-27T01:00:00Z", "issue_date": "2026-11-26"},
+    ]
+
+
+def test_earlier_issues_are_scored_alone_and_leave_the_paired_numbers_unchanged(tmp_path):
+    paired_only = sh.score(_store(tmp_path / "a", 20), KITIMAT, now=utc(2026, 12, 21, 10))
+    r = sh.score(_with_earlier_issues(tmp_path / "b", 20, 20), KITIMAT, now=utc(2026, 12, 21, 10))
+    assert r["slots"] == paired_only["slots"]                      # the comparison with ours is untouched
+    assert r["verdict_earliest"] == paired_only["verdict_earliest"] == "2027-01-29"
+    assert r["issues_logged"] == 40
+    before = r["before_ledger"]["slots"]["morning"]["1"]
+    assert before["high"] == {"days": 20, "eccc_mae": 2.0}         # ECCC -1 vs station -3
+    assert before["low"] == {"days": 20, "eccc_mae": 0.0}
+    assert r["before_ledger"]["slots"]["evening"]["1"]["days"] > 0  # the evening slot reads the 12 UTC issue
+    rows = pd.read_csv(tmp_path / "b" / "kitimat" / sh.CSV)
+    alone = rows[~rows["ledger"]]
+    assert alone["ours_high"].isna().all() and alone["ledger_issued_at"].isna().all()

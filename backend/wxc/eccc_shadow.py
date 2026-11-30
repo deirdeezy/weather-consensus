@@ -62,9 +62,19 @@ climate day D:
   is not light; a day with no stated wind is not scored for ECCC (counted in
   `wind_not_stated`). Our own value is the ledger's peak hourly wind.
 
-Outputs: data/store/<place>/eccc_shadow.csv (one row per ledger line, lead and
-target day) and eccc_shadow.json (summary by slot and lead). Numbers only
-from LIVE_MIN_DAYS paired days, as for our own live record.
+Before our ledger (owner decision 30 Nov 2026): the issue ledger starts
+27 Nov 2026, but the forecast log holds ECCC issues from earlier (recovered
+from the MSC Datamart's dated folders). Those are scored alone against the
+same station at the ledger's own slot times (13:00 UTC morning, 01:00 UTC
+evening, each with the issue date the ledger would give it), with the issue
+read by the slot's start: rows with ledger = False and no Consensus values.
+They are summarised apart ("before_ledger") and never enter the paired
+numbers or the verdict date, which counts from the first ledger line paired
+with an ECCC issue.
+
+Outputs: data/store/<place>/eccc_shadow.csv (one row per ledger line or
+earlier slot, lead and target day) and eccc_shadow.json (summary by slot and
+lead). Numbers only from LIVE_MIN_DAYS days, as for our own live record.
 """
 from __future__ import annotations
 
@@ -82,6 +92,7 @@ from . import eccc
 from . import swob_archive as sa
 from .daily import CLIMATE_DAY_OFFSET_H
 from .refresh import _write_json, iso
+from .publish import EVENING_UTC_HOUR, MORNING_UTC_HOUR, issue_date_at
 from .score import LEDGER, LEDGER_SLOTS, LIVE_MIN_DAYS
 
 FORMAT = 1
@@ -97,7 +108,7 @@ LEADS = range(1, 7)     # ECCC's city forecast reaches about 6 days
 PRECIP_ICONS = frozenset({6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 27, 28, 36, 37, 38, 39, 40})
 CSV = "eccc_shadow.csv"
 SUMMARY = "eccc_shadow.json"
-COLS = ["slot", "slot_start", "ledger_issued_at", "eccc_issued_at", "eccc_amendment", "lead", "target_date",
+COLS = ["ledger", "slot", "slot_start", "ledger_issued_at", "eccc_issued_at", "eccc_amendment", "lead", "target_date",
         "ours_high", "eccc_high", "obs_high", "ours_low", "eccc_low", "obs_low",
         "ours_precip_mm", "eccc_precip_mm", "obs_precip", "ours_chance", "eccc_chance", "eccc_chance_stated",
         "ours_wind", "eccc_wind", "obs_wind"]
@@ -273,13 +284,40 @@ def _num(x):
     return None if math.isnan(x) else x
 
 
-def rows(store: Path, place: dict, obs: pd.DataFrame | None, wind: dict) -> pd.DataFrame:
+def slots_before_ledger(log: list[dict], ledger: list[dict], now: dt.datetime) -> list[dict]:
+    """The ledger's slot times from the first logged ECCC issue up to the
+    first ledger line (or `now` when there is none): (slot, slot start,
+    issue date) as the ledger would have written them."""
+    if not log:
+        return []
+    first = min(_t(x["issued_at"]) for x in log)
+    end = min((_t(x["slot_start"]) for x in ledger), default=now)
+    out = []
+    day = first.date()
+    while True:
+        for slot, hour in (("evening", EVENING_UTC_HOUR), ("morning", MORNING_UTC_HOUR)):
+            start = dt.datetime.combine(day, dt.time(hour), dt.timezone.utc)
+            if first <= start < end and start <= now:
+                out.append({"slot": slot, "slot_start": iso(int(start.timestamp())),
+                            "issue_date": issue_date_at(int(start.timestamp())).isoformat()})
+        day += dt.timedelta(days=1)
+        if dt.datetime.combine(day, dt.time(), dt.timezone.utc) >= min(end, now):
+            return out
+
+
+def rows(store: Path, place: dict, obs: pd.DataFrame | None, wind: dict,
+         now: dt.datetime | None = None) -> pd.DataFrame:
     site = (place.get("eccc_city_forecast") or {}).get("site")
     log = cp.read_log(store, site) if site else []
     cache: dict[int, dict] = {}
     out = []
-    for led in _lines(store / place["id"] / LEDGER):
-        e = issue_for(log, _t(led["issued_at"]))
+    ledger = _lines(store / place["id"] / LEDGER)
+    now = now or dt.datetime.now(dt.timezone.utc)
+    earlier = [{**x, "issued_at": None, "days": [[L, None, None, None, None] for L in LEADS], "ledger": False}
+               for x in slots_before_ledger(log, ledger, now)]
+    for led in earlier + ledger:
+        paired = led.get("ledger", True)
+        e = issue_for(log, _t(led["issued_at"] if paired else led["slot_start"]))
         if e is None:
             continue
         values = cache.setdefault(id(e), day_values(e))
@@ -293,7 +331,8 @@ def rows(store: Path, place: dict, obs: pd.DataFrame | None, wind: dict) -> pd.D
             if v is None:
                 continue
             o = obs.loc[target] if obs is not None and target in obs.index else None
-            out.append({"slot": led["slot"], "slot_start": led["slot_start"], "ledger_issued_at": led["issued_at"],
+            out.append({"ledger": paired, "slot": led["slot"], "slot_start": led["slot_start"],
+                        "ledger_issued_at": led["issued_at"],
                         "eccc_issued_at": e["issued_at"], "eccc_amendment": e.get("amendment", 0),
                         "lead": lead, "target_date": target,
                         "ours_high": high, "eccc_high": v["high"], "obs_high": _num(o["tmax"]) if o is not None else None,
@@ -316,6 +355,37 @@ def _pair_mae(x: pd.DataFrame, ours: str, theirs: str, truth: str) -> dict:
     return {"days": int(len(d)),
             "ours_mae": round(float((d[ours] - d[truth]).abs().mean()), 3) if enough else None,
             "eccc_mae": round(float((d[theirs] - d[truth]).abs().mean()), 3) if enough else None}
+
+
+def _mae(x: pd.DataFrame, theirs: str, truth: str) -> dict:
+    d = _paired(x, [theirs, truth])
+    enough = len(d) >= LIVE_MIN_DAYS
+    return {"days": int(len(d)), "eccc_mae": round(float((d[theirs] - d[truth]).abs().mean()), 3) if enough else None}
+
+
+def summary_alone(r: pd.DataFrame) -> dict:
+    """ECCC alone at the ledger's slot times before the ledger starts."""
+    out = {}
+    for slot in LEDGER_SLOTS:
+        s = r[r["slot"] == slot] if len(r) else r
+        leads = {}
+        for lead in LEADS:
+            x = s[s["lead"] == lead] if len(s) else s
+            if not len(x):
+                leads[str(lead)] = {"days": 0}
+                continue
+            c = _paired(x, ["eccc_chance", "obs_precip"])
+            wet = (c["obs_precip"] >= cs.WET_MM).astype(float)
+            leads[str(lead)] = {
+                "days": int(x["target_date"].nunique()),
+                "high": _mae(x, "eccc_high", "obs_high"), "low": _mae(x, "eccc_low", "obs_low"),
+                "precip": _mae(x, "eccc_precip_mm", "obs_precip"),
+                "chance": {"days": int(len(c)),
+                           "eccc_brier": round(float(((c["eccc_chance"] / 100 - wet) ** 2).mean()), 4)
+                           if len(c) >= LIVE_MIN_DAYS else None},
+                "wind": {**_mae(x, "eccc_wind", "obs_wind"), "wind_not_stated": int(x["eccc_wind"].isna().sum())}}
+        out[slot] = leads
+    return out
 
 
 def summary(r: pd.DataFrame) -> dict:
@@ -356,19 +426,32 @@ def score(store: Path, place: dict, now: int | None = None) -> dict | None:
     log = cp.read_log(store, site)
     if not log:
         return None
-    r = rows(store, place, station_daily(store, place), station_wind(store, place["id"]))
+    r = rows(store, place, station_daily(store, place), station_wind(store, place["id"]),
+             now=dt.datetime.fromtimestamp(now, dt.timezone.utc))
     first = min((_t(x["issued_at"]) for x in log), default=None)
-    paired_days = int(r.dropna(subset=["obs_high"])["target_date"].nunique()) if len(r) else 0
+    led = r[r["ledger"].astype(bool)] if len(r) else r
+    alone = r[~r["ledger"].astype(bool)] if len(r) else r
+    first_paired = _t(led["ledger_issued_at"].min()) if len(led) else None
+    paired_days = int(led.dropna(subset=["obs_high"])["target_date"].nunique()) if len(led) else 0
     out = {"format": FORMAT, "computed_at": iso(now), "place": place["id"], "site": site,
            "status": "shadow", "weight": 0, "published": False,
            "verdict": None, "verdict_needs_days": VERDICT_DAYS,
-           "verdict_earliest": (first.date() + dt.timedelta(days=VERDICT_DAYS)).isoformat() if first else None,
+           "verdict_earliest": ((first_paired.date() + dt.timedelta(days=VERDICT_DAYS)).isoformat()
+                                if first_paired else None),
+           "verdict_counts_from": "the first ledger line paired with an ECCC issue",
            "min_days_for_a_number": LIVE_MIN_DAYS,
            "issues_logged": len(log), "first_issue": iso(int(first.timestamp())) if first else None,
            "target_days_with_station_data": paired_days,
            "truth": f"{place['truth']['station']} (ECCC daily; hourly records for wind)",
            "method": "backend/wxc/eccc_shadow.py (module notes): climate day 06 to 06 UTC; ECCC periods by overlap",
-           "slots": summary(r)}
+           "slots": summary(led),
+           "before_ledger": {
+               "note": ("ECCC alone at the ledger's slot times before our issue ledger starts: no Consensus "
+                        "to compare, never in the paired numbers or the verdict"),
+               "slot_times": int(alone["slot_start"].nunique()) if len(alone) else 0,
+               "target_days_with_station_data": (int(alone.dropna(subset=["obs_high"])["target_date"].nunique())
+                                                 if len(alone) else 0),
+               "slots": summary_alone(alone)}}
     r.to_csv(store / place["id"] / CSV, index=False)
     _write_json(store / place["id"] / SUMMARY, out)
     return out

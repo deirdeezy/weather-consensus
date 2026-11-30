@@ -386,6 +386,6 @@ When the optional named-place catalogue is enabled, `places.json` contains versi
 | `forecast_hash` | First 16 hex digits of SHA-256 over the periods (the deduplication key with `issued_at`). |
 | `regional_normals` | `[{"class", "value"}]` as sent. |
 | `periods[]` | Per forecast period: `name` (textForecastName: Today, Tonight, Tuesday...), `label`, `text` (textSummary as sent), and the XML's structured values: `temperatures` `[{"class": "high"/"low", "value"}]`, `pop` (percent or null when ECCC states none), `precip` `{"type", "start", "end", "accumulation": [{"name", "amount", "units"}]}` (start and end as sent: on 30 Nov 2026 they read as hours from 00 UTC of the issue date; not documented by MSC, not used), `winds` `[{"index", "rank", "speed", "gust", "direction", "bearing"}]` (km/h), `wind_chill` and `humidex` `[{"class", "value"}]`, `frostbite`, `icon` (ECCC icon code), `summary` (abbreviated forecast), `humidity`. |
-| `recovered` | Only on lines added later by `backend/scripts/eccc_backfill.py`: where the line came from. |
+| `recovered` | Only on lines added later by `backend/scripts/eccc_backfill.py`: where the line came from. On lines from the MSC Datamart's dated folders (`--datamart`), `fetched_at` is the send time of the file read, at or after the issue's first file (never earlier), because we did not read it live. |
 
 Size: about 5.2 KB a line raw, 1.0 KB compressed (Kitimat, 30 Nov 2026 12:00 UTC issue).
