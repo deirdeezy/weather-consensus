@@ -99,6 +99,8 @@ In the fitted 80% to 100% bin at leads 1 to 6, the mean chance was 90% and only 
 
 ## Wind and feels like
 
+> **30 Nov 2026:** the feels-like rule changed (owner decision): wind chill now applies at 10 °C [50 °F] or below with wind 5 km/h [3 mph] or more, never above the air temperature. The results below were scored under the old rule (wind chill only at 0 °C [32 °F] or below) and are left as they were.
+
 The experimental fit uses the median error of the model-median 10 m wind against Forest Ave's two-minute mean, falling back to its ten-minute mean. Each observed hour enters once through the next-hour forecast. Fit separately at each issue from the preceding 30 days with at least 12 unique hours. Exclude future, late-processed or missing station values. A fit expires after 30 days and must match the place and station. Subtract the bias and floor speed at zero only when calculating feels like, with the displayed wind left at its original value. The switch is off by default.
 
 Across 10 held-out forecast pairs, four issues and **four distinct observed hours**, wind MAE fell from **2.88 to 0.92 km/h [1.79 to 0.57 mph]**. Signed error fell from +2.88 to +0.41 km/h [+1.79 to +0.25 mph]. All targets were above freezing. The forecast feels-like MAE against the same formula evaluated with observed weather was **0.56 °C [1.01 °F]** with either method. This is a calculated station reference. Perceived temperature was not measured. The final fit used 16 unique hours and had a median error of +2.4 km/h [+1.5 mph]. [ECCC wind chill guidance](https://www.canada.ca/en/services/environment/weather/severeweather/wind-chill-index.html).

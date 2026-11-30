@@ -38,15 +38,19 @@ Methods:
   0.8 or more snow, 0.2 or less rain, between mixed; no snowfall data:
   temperature 0 deg C or below snow, 2.0 or above rain, between mixed);
   otherwise from cloud: under 30% clear, 30 to 70% partly, over 70% cloudy.
-- Feels like: ECCC wind chill at 0 deg C or below with wind 5 km/h or more
-  (https://www.canada.ca/en/services/environment/weather/severeweather/wind-chill-index.html:
-  "When temperatures are zero or below and the wind speed is 5 km/h or
-  higher, we include wind chill in the weather conditions and forecasts");
+- Feels like: wind chill at 10 deg C (50 deg F) or below with wind 5 km/h
+  (3 mph) or more, never above the air temperature (owner decision, 30 Nov
+  2026). Our own rule: the temperature range is the NWS one (wind chill for
+  50 deg F or below, https://www.weather.gov/safety/cold-wind-chill-chart),
+  the formula and the 5 km/h wind threshold are ECCC's. ECCC itself shows
+  wind chill only at 0 deg C or below
+  (https://www.canada.ca/en/services/environment/weather/severeweather/wind-chill-index.html);
   humidex at 25 deg C or more when at least 1 degree above the temperature,
   the forecast rule (https://www.canada.ca/en/services/environment/weather/severeweather/humidex.html:
   "For 24-hour forecasts: when the temperature reaches 25°C or higher and the
   Humidex is at least one degree higher"; current conditions use 20 deg C).
-  Both checked 28 Nov 2026. Otherwise the temperature. Wind chill uses the
+  Humidex page checked 28 Nov 2026, wind chill pages 30 Nov 2026. Otherwise
+  the temperature. Wind chill uses the
   models' 10 m wind, which runs high at a sheltered station (unverified).
 - Day condition: over the climate day (the same 24 hours as the high, low and
   precipitation): rain, snow or mixed when the day's chance of 1 mm or more is
@@ -108,6 +112,10 @@ def phase_from_share(share, temp=None) -> str | None:
     return "snow" if temp <= 0 else "rain" if temp >= 2.0 else "mixed"
 
 
+WIND_CHILL_MAX_T = 10.0  # deg C; wind chill at or below this air temperature
+WIND_CHILL_MIN_WIND = 5.0  # km/h; ... and at or above this wind
+
+
 def wind_chill(t, v):
     return 13.12 + 0.6215 * t - 11.37 * v ** 0.16 + 0.3965 * t * v ** 0.16
 
@@ -126,11 +134,11 @@ def humidex(t, td):
 
 
 def feels_like(t, wind_kmh, rh):
-    """ECCC rules for forecasts (module docstring)."""
+    """Wind chill from 10 deg C down, humidex from 25 deg C up (module docstring)."""
     if t is None:
         return None
-    if t <= 0 and wind_kmh is not None and wind_kmh >= 5:
-        return wind_chill(t, wind_kmh)
+    if t <= WIND_CHILL_MAX_T and wind_kmh is not None and wind_kmh >= WIND_CHILL_MIN_WIND:
+        return min(wind_chill(t, wind_kmh), t)
     if t >= 25:
         td = dew_point(t, rh)
         if td is not None:

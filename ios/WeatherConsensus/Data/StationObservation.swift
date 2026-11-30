@@ -323,7 +323,7 @@ nonisolated struct ObservationAge: Equatable, Sendable {
     }
 }
 
-/// "Feels like": Environment and Climate Change Canada's wind chill and humidex, otherwise the air temperature.
+/// "Feels like": wind chill or humidex, using Environment and Climate Change Canada's formulas, otherwise the air temperature.
 ///
 /// Formulas, as printed in ECCC's "Technical documentation: Historical Hourly Climate Station Data"
 /// (https://www.canada.ca/en/environment-climate-change/services/climate-change/canadian-centre-climate-services/display-download/technical-documentation-hourly-data.html,
@@ -332,19 +332,22 @@ nonisolated struct ObservationAge: Equatable, Sendable {
 /// - Humidex: Humidex = Tair + h, h = 0.5555 (e − 10.0), e = 6.11 exp[5417.7530 (1/273.15 − 1/dewpoint)],
 ///   dewpoint in kelvins, e in hPa.
 ///
-/// When each is shown, as ECCC shows them in current conditions:
-/// - Wind chill: "When temperatures are zero or below and the wind speed is 5 km/h or higher"
-///   (https://www.canada.ca/en/services/environment/weather/severeweather/wind-chill-index.html, checked 25 Nov 2026).
+/// When each is shown:
+/// - Wind chill: our own rule (owner decision, 30 Nov 2026): air temperature 10 °C (50 °F) or below and wind 5 km/h
+///   (3 mph) or more, never above the air temperature. The temperature range is the NWS one (wind chill is defined at or
+///   below 50 °F, https://www.weather.gov/safety/cold-wind-chill-chart); the 5 km/h threshold is ECCC's. ECCC itself
+///   shows wind chill only at 0 °C or below
+///   (https://www.canada.ca/en/services/environment/weather/severeweather/wind-chill-index.html). Both checked 30 Nov 2026.
 ///   ECCC's second formula for winds under 5 km/h is for its hourly archive, not current conditions, so it is not used.
-/// - Humidex: "if the temperature is currently 20°C or higher and the Humidex is at least one degree higher than
+/// - Humidex, as ECCC shows it in current conditions: "if the temperature is currently 20°C or higher and the Humidex is at least one degree higher than
 ///   the temperature" (https://www.canada.ca/en/services/environment/weather/severeweather/humidex.html, checked 25 Nov 2026).
 nonisolated enum FeelsLike: Equatable, Sendable {
     case windChill(Double)
     case humidex(Double)
     case air(Double)
 
-    /// Wind chill shown at or below this air temperature, deg C.
-    static let windChillMaxTemp = 0.0
+    /// Wind chill shown at or below this air temperature, deg C (10 °C, 50 °F; our rule from 30 Nov 2026).
+    static let windChillMaxTemp = 10.0
     /// ... and at or above this wind, km/h.
     static let windChillMinWind = 5.0
     /// Humidex shown at or above this air temperature, deg C.
@@ -372,7 +375,8 @@ nonisolated enum FeelsLike: Equatable, Sendable {
     static func from(temp: Double?, windKMH: Double?, dewPoint: Double?) -> FeelsLike? {
         guard let temp else { return nil }
         if temp <= windChillMaxTemp, let windKMH, windKMH >= windChillMinWind {
-            return .windChill(windChill(temp: temp, windKMH: windKMH))
+            // Never warmer than the air (a guard: at 10 °C or below and 5 km/h or more the formula stays under it).
+            return .windChill(min(windChill(temp: temp, windKMH: windKMH), temp))
         }
         if temp >= humidexMinTemp, let dewPoint {
             let h = humidex(temp: temp, dewPoint: dewPoint)

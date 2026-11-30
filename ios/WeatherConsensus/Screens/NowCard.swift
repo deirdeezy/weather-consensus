@@ -14,7 +14,8 @@ import SwiftUI
 /// - Tiles: Feels like and Wind always; Humidity, Pressure, Last hour and Sunrise/Sunset behind "More".
 /// - Over 3 h old: values dimmed, "Last observation X h ago". Over 12 h: values hidden, label only.
 /// - Units follow Settings. Clock times use the phone's own time zone.
-/// - Feels like: ECCC wind chill or humidex (`FeelsLike`), otherwise the air temperature.
+/// - Feels like: wind chill from 10 °C (50 °F) down, a wider range than Environment Canada shows, or humidex
+///   (`FeelsLike`), otherwise the air temperature.
 /// - Sunrise and sunset come from `SolarTimes` (worked out on the phone, not observed).
 struct NowCard: View {
     let observation: StationObservation

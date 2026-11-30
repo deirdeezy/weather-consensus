@@ -47,11 +47,36 @@ def scores(mse=None):
 
 # --- feels like (ECCC rules) ------------------------------------------------------
 
-def test_wind_chill_at_zero_or_below_with_wind_5_kmh_or_more():
+def test_wind_chill_at_10_or_below_with_wind_5_kmh_or_more():
+    # Our rule from 30 Nov 2026: NWS temperature range, ECCC formula and 5 km/h threshold.
     assert hr.feels_like(0.0, 5.0, 80) == pytest.approx(hr.wind_chill(0.0, 5.0))
     assert hr.feels_like(-10.0, 20.0, 80) == pytest.approx(-17.9, abs=0.1)  # ECCC table value
-    assert hr.feels_like(0.5, 30.0, 80) == 0.5
+    assert hr.feels_like(0.5, 30.0, 80) == pytest.approx(hr.wind_chill(0.5, 30.0))
+    assert hr.feels_like(0.5, 30.0, 80) < 0.5
     assert hr.feels_like(-5.0, 4.9, 80) == -5.0
+
+
+@pytest.mark.parametrize("t, wind, expected", [
+    (2.0, 11.0, -1.2),     # the raw morning of 30 Nov 2026 at Forest Ave
+    (1.0, 22.0, -4.3),
+    (10.0, 5.0, 9.8),      # top of the range
+    (-10.0, 20.0, -17.9),  # unchanged below freezing
+])
+def test_wind_chill_values(t, wind, expected):
+    assert hr.feels_like(t, wind, 80) == pytest.approx(expected, abs=0.05)
+    assert hr.feels_like(t, wind, 80) <= t
+
+
+def test_air_temperature_outside_the_wind_chill_range():
+    assert hr.feels_like(10.1, 30.0, 80) == 10.1
+    assert hr.feels_like(5.0, 4.9, 80) == 5.0
+    assert hr.feels_like(5.0, None, 80) == 5.0
+
+
+def test_wind_chill_never_above_the_air_temperature():
+    for t in [x / 2 for x in range(-80, 21)]:
+        for wind in (5.0, 6.0, 10.0, 20.0, 40.0, 80.0, 120.0):
+            assert hr.feels_like(t, wind, 80) <= t
 
 
 def test_humidex_uses_the_forecast_threshold_of_25():
