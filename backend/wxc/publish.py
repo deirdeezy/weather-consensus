@@ -454,11 +454,24 @@ def ledger_line(doc: dict, used: dict, pulls: dict, now: int) -> dict:
         u = used.get(d["day"]) or {}
         days.append([d["day"], d["high"], d["low"], d["precip_mm"], d["precip_chance"], d["certainty"]]
                     + [[_permille(u.get(v), m) for m in ids] for v in ("tmax", "tmin", "pcp")])
-    return {"slot": slot, "slot_start": start, "issue_date": doc["issue_date"],
+    line = {"slot": slot, "slot_start": start, "issue_date": doc["issue_date"],
             "issued_at": doc["issued_at"], "weights_as_of": doc["weights_as_of"],
             "scores_computed_at": doc.get("scores_computed_at"), "stale": doc["stale"],
             "src": ids, "run": [iso(pulls[m]["run_unix"]) if m in pulls else None for m in ids],
             "days": days}
+    if any("condition" in d for d in doc["days"]):
+        strip = doc.get("hourly", {})
+        wind = dict(zip(strip.get("time", []), strip.get("wind_kmh", [])))
+        peaks = []
+        for d in doc["days"]:
+            start_utc = dt.datetime.fromisoformat(d["date"]) - dt.timedelta(hours=CLIMATE_DAY_OFFSET_H)
+            speeds = [wind.get((start_utc + dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:00:00Z"))
+                      for h in range(24)]
+            peaks.append(max(speeds) if all(v is not None for v in speeds) else None)
+        line["weather"] = {"condition": [d.get("condition") for d in doc["days"]],
+                           "snow_share": [d.get("snow_share") for d in doc["days"]],
+                           "wind_max_kmh": peaks}
+    return line
 
 
 def log_issue(store: Path, place_id: str, line: dict) -> int:

@@ -9,6 +9,7 @@ Studies behind the build plan. Each report leads with its answer; scripts and ta
 | `HOURLY_TESTS.md` | Does the hourly beta beat the raw median? Rain-chance calibration, station wind fit | `hourly_tests/` |
 | `GOES_CLOUD.md` | Is GOES-18 cloud good enough to verify sky conditions? | `goes_cloud/` |
 | `GOES_CLOUD_MODELS.md` | Archived model cloud and derived conditions against GOES and the station | `goes_cloud/` |
+| [Daily condition verification](../handoff/41-overall-weather.md) | Can independent observations verify the issued daily word and wind? | [Scorer, preliminary pilot and pre-registration](overall_weather/) |
 | `RAIN_CHANCE.md` | Better chance of rain for days 10 to 14 | `rain_chance/` |
 | `FIXED_RUNS_AND_CLIMATE_DAY.md` | Fixed 00 UTC runs vs Previous Runs; the climate-day boundary | `batch2/` |
 | `ANNUAL_REPLAY.md` | Reproduce the Tested card from its inputs | `batch2/annual_pilot.py` |

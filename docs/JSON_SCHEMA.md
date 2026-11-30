@@ -169,6 +169,7 @@ One line per slot, compact (no spaces). Real values, but this line was made on t
 
 - `src`: every source with a saved run, in pool order, then `normal` if it had weight on any day. `run`: each one's newest run start (UTC), null for the normal. A source with a run but no weight on any day was late (its run more than 24 h behind the newest).
 - `days`: `[lead, high, low, precip_mm, precip_chance, certainty, high weights, low weights, precip weights]`. Values exactly as published. Weights in thousandths, in `src` order, null where the source had no weight that day.
+- Optional `weather` stores three arrays in the same order as `days`. `condition` and `snow_share` copy each issued value, with null for an unavailable value. `wind_max_kmh` is the maximum published hourly sustained speed over the complete climate day, null if any hour is unavailable. An absent `weather` means the issue has no archived weather columns. [Offline verification](handoff/41-overall-weather.md)
 - `weights_as_of`, `scores_computed_at`, `stale`: as in the place file at that moment.
 - Size, Kitimat with 9 models and the normal: 2,832 bytes a line, **5,663 bytes a day** (measured 27 Nov 2026 on that copy), about 2 MB a year.
 - Scored nightly by `score.py` exactly like the consensus log, per slot: `live_issues.csv` (one row per line and lead, with `slot` and `slot_start`) and `scores.json` `live.issues.morning` and `live.issues.evening` (same measures, window and 20-day minimum as `live.consensus`).
