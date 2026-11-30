@@ -171,6 +171,27 @@
         }
       }
     },
+    "alerts": {
+      "description": "Optional (added 30 Nov 2026). Every event on Environment and Climate Change Canada's public city page for the place, exactly as sent (backend/wxc/citypage.py), with when the city page was last checked. Present for every place with a city page, even when no check has worked yet: a reader must not show 'no alerts' when stale is true or checked_at is null. Credit 'Data Source: Environment and Climate Change Canada'; alerts are reproduced without changing content or intent (ECCC licence).",
+      "type": "object",
+      "required": ["source", "credit", "licence_url", "product", "site", "site_name", "page_url", "checked_at", "file_sent_at", "stale_after_minutes", "stale", "note", "events", "ended"],
+      "properties": {
+        "source": {"type": "string"},
+        "credit": {"type": "string"},
+        "licence_url": {"type": "string", "format": "uri"},
+        "product": {"type": "string"},
+        "site": {"type": ["string", "null"]},
+        "site_name": {"type": ["string", "null"]},
+        "page_url": {"type": "string", "format": "uri", "description": "ECCC's own page for the place's coordinates."},
+        "checked_at": {"oneOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}], "description": "Last successful check of the city page (newest file found and read, or found unchanged). Null: never."},
+        "file_sent_at": {"oneOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}], "description": "When ECCC sent the newest file read (from its name)."},
+        "stale_after_minutes": {"type": "integer", "minimum": 1},
+        "stale": {"type": "boolean", "description": "At publish time: checked_at is null or more than stale_after_minutes old. Readers should also compare checked_at with their own clock."},
+        "note": {"type": "string"},
+        "events": {"type": "array", "items": {"$ref": "#/$defs/eccc_event"}, "description": "Events in effect: not ended and not expired at publish time, in ECCC's order."},
+        "ended": {"type": "array", "items": {"$ref": "#/$defs/eccc_event"}, "description": "Events ECCC lists as ended, as sent. Never show these as in effect."}
+      }
+    },
     "today": {
       "description": "Optional (added 28 Nov 2026, beta, unverified). The current climate day: high and low from the station so far and the forecast for the rest of the day.",
       "type": "object",
@@ -446,6 +467,19 @@
         "cloud_pct": {"type": "array", "items": {"type": ["integer", "null"], "minimum": 0, "maximum": 100}},
         "wind_kmh": {"type": "array", "items": {"type": ["number", "null"], "minimum": 0}},
         "wind_dir_deg": {"type": "array", "items": {"type": ["integer", "null"], "minimum": 0, "maximum": 359}}
+      }
+    },
+    "eccc_event": {
+      "type": "object",
+      "required": ["type", "priority", "colour", "description", "issued_at", "expires_at", "url"],
+      "properties": {
+        "type": {"type": ["string", "null"], "description": "As sent: warning, watch, advisory, statement, ended; accept other values."},
+        "priority": {"type": ["string", "null"]},
+        "colour": {"type": ["string", "null"], "description": "ECCC's alert colour level as sent: yellow, orange, red; accept other values."},
+        "description": {"type": ["string", "null"], "description": "Exactly as sent, e.g. 'YELLOW ADVISORY - FOG'."},
+        "issued_at": {"oneOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}]},
+        "expires_at": {"oneOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}]},
+        "url": {"type": ["string", "null"], "description": "ECCC's page for the alert."}
       }
     },
     "utc": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"},

@@ -11,7 +11,10 @@ Inputs (all under data/store/<place>/):
   source, shown for comparison only.
 - eccc_forecast.json (obs.py, backend/wxc/citypage.py): Environment Canada's
   public city forecast, for the "fog" block: each period whose text names
-  fog or mist, and fog advisories, as ECCC sent them (to-do 35).
+  fog or mist, and fog advisories, as ECCC sent them (to-do 35); and for the
+  "alerts" block every event on the city page, as sent, with
+  eccc_checked.json (when the city page was last checked) for its freshness
+  (owner decision 30 Nov 2026).
 - now.json (hourly, backend/wxc/obs.py): the latest station observation, for
   places with an approved station only. Published in "now" as is, plus
   "condition" and "basis" (backend/wxc/nowcast.py: measured first, the
@@ -165,7 +168,8 @@ def _precip(F: pd.Series, st: dict):
 def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFrame | None,
           now: int, now_block: dict | None = None, backtest: dict | None = None,
           used_out: dict | None = None, hourly_inputs: dict | None = None,
-          station_block: dict | None = None, fog: dict | None = None) -> dict:
+          station_block: dict | None = None, fog: dict | None = None,
+          alerts: dict | None = None) -> dict:
     """The public document for one place. Pure: no reading or writing.
     used_out, if given, gets the weights used per lead and variable (for the
     issue ledger). hourly_inputs ({"sources", "hourly_scores"}, from
@@ -174,8 +178,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
     it the document is as before 28 Nov 2026. station_block: the place's own
     station's block before the blend (backend/wxc/nowblend.py); the hourly
     nudge and today's so-far values use it, so a blended "now" leaves every
-    forecast unchanged. Default: now_block. fog: the "fog" block
-    (backend/wxc/citypage.py), added as is when given."""
+    forecast unchanged. Default: now_block. fog: the "fog" block, alerts: the
+    "alerts" block (backend/wxc/citypage.py), each added as is when given."""
     pool = cfg["deterministic_pool"]
     issue = issue_date_at(now)
     newest_run = max((p["run_unix"] for p in pulls.values()), default=None)
@@ -310,6 +314,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             doc["verification"]["unverified"].append("now.blend")
     if fog is not None:
         doc["fog"] = fog
+    if alerts is not None:
+        doc["alerts"] = alerts
     return doc
 
 
@@ -624,7 +630,8 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
                 now_pub, backtest, used_out=used,
                 hourly_inputs={"sources": sources, "hourly_scores": hscores,
                                "wind_bias_kmh": hr.wind_bias(hourly_wind_fit, place, now)},
-                station_block=now_station, fog=citypage.load_fog(store, place, now))
+                station_block=now_station, fog=citypage.load_fog(store, place, now),
+                alerts=citypage.load_alerts(store, place, now))
     if backtest:  # written first, so the pointer never names a file that is not there yet
         path = out_dir / BACKTEST_DIR / f"{pid}.json"
         path.parent.mkdir(parents=True, exist_ok=True)

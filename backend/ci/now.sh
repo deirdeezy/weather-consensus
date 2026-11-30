@@ -3,8 +3,11 @@
 # minute 55 (started by the Cloudflare Worker). Run from the repo root with the
 # data branch checked out at data/store. No model is pulled: 0 Open-Meteo calls.
 # 1. obs.py: the station's newest observation (ECCC SWOB, 2 requests), its
-#    hourly record archive (1 request) and the Province's air station file
-#    (1 request; backend/wxc/bcair.py).
+#    hourly record archive (1 request), the Province's air station file
+#    (1 request; backend/wxc/bcair.py) and ECCC's city pages for the alerts
+#    (backend/wxc/citypage.py: one listing shared by all places, a site's file
+#    only when it changed; retries with backoff), so alerts are checked twice
+#    an hour.
 # 2. publish.py --now-only: rewrite public/<place>.json and the now log from
 #    the saved pulls; the consensus log and the issue ledger are left alone.
 # 3. Save data/store to the data branch.

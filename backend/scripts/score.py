@@ -9,6 +9,9 @@ Run from the repo root:
 
 Writes data/store/<place>/scores.json (for publish.py) and
 live_scores.csv (our stored pulls vs the station). How: backend/wxc/score.py.
+Also scores ECCC's public city forecast against the same station on the same
+issue times as our Consensus (shadow only, zero weight, never published:
+eccc_shadow.csv and eccc_shadow.json; backend/wxc/eccc_shadow.py).
 Exit code 1 if a place could not be scored, including when the new scores
 were not good enough to replace the last good ones (backend/wxc/score.py,
 why_unusable): then scores.json is left as it was and the reasons are in
@@ -28,7 +31,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from wxc import places as catalogue_places
 from wxc import openmeteo as om  # noqa: E402
-from wxc import hourly, nowcast  # noqa: E402
+from wxc import eccc_shadow, hourly, nowcast  # noqa: E402
 from wxc.score import already_scored, issue_date_now, score  # noqa: E402
 
 STORE = ROOT / "data" / "store"
@@ -94,6 +97,26 @@ def score_hourly(place: dict, cfg: dict, issue) -> None:
           f"(station {r['station_from']} to {r['station_to']})")
 
 
+def score_eccc_shadow(place: dict) -> None:
+    """ECCC's city forecast against the station, paired with the issue ledger
+    (backend/wxc/eccc_shadow.py). Nothing new is downloaded; zero weight.
+    Never fails the run."""
+    try:
+        r = eccc_shadow.score(STORE, place)
+    except Exception as e:
+        print(f"  ECCC shadow score not computed: {e}")
+        return
+    if r is None:
+        print("  ECCC shadow score: no logged ECCC issues yet")
+        return
+    d1 = (r["slots"].get("morning") or {}).get("1") or {}
+    hi = d1.get("high") or {}
+    print(f"  ECCC shadow score (zero weight): {r['issues_logged']} issues logged since {r['first_issue']}, "
+          f"{r['target_days_with_station_data']} target days with station data; morning day 1 high "
+          f"{hi.get('days', 0)} paired days, ours {hi.get('ours_mae')} vs ECCC {hi.get('eccc_mae')} deg C "
+          f"(numbers from {r['min_days_for_a_number']} days; verdict not before {r['verdict_earliest']})")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--place")
@@ -127,6 +150,7 @@ def main() -> int:
             print(f"  already scored for {issue} with station data through the day before"
                   " and every download fresh; skipped")
             score_hourly(place, cfg, issue)
+            score_eccc_shadow(place)
             continue
         try:
             r = score(place, cfg, STORE, issue=issue)
@@ -138,6 +162,7 @@ def main() -> int:
             print("  " + line)
         print(f"  live pulls scored: {len(r['live'])} rows")
         score_hourly(place, cfg, issue)
+        score_eccc_shadow(place)
     print(om.usage_summary())
     return 0 if ok else 1
 

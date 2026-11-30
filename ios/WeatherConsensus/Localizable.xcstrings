@@ -1,6 +1,60 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Environment Canada alerts not checked yet" : {
+      "comment" : "Weather tab: the backend has never read Environment Canada's alerts for the place"
+    },
+    "Alerts checked %@" : {
+      "comment" : "When Environment Canada's alerts were last checked. Value: local time ('10:56 AM' or 'Mon 10:56 AM')"
+    },
+    "No Environment Canada alerts as of %@" : {
+      "comment" : "Weather tab: the last check of Environment Canada's alerts found none. Value: local time"
+    },
+    "Alerts not checked yet" : {
+      "comment" : "Weather tab: Environment Canada's alerts have never been read for this place"
+    },
+    "Alerts not checked since %@" : {
+      "comment" : "Weather tab: the last check of Environment Canada's alerts is old. Value: local time"
+    },
+    "Environment Canada alerts may be in effect. Check weather.gc.ca." : {
+      "comment" : "Weather tab: under 'Alerts not checked since...'; plain safety advice"
+    },
+    "Shown exactly as Environment Canada sent it. Weather Consensus is an independent app, not Environment Canada." : {
+      "comment" : "Alert details: the alert is repeated as sent; no official status or endorsement"
+    },
+    "Environment Canada's city page gives this headline. The full alert is on its page." : {
+      "comment" : "Alert details: why the full text is one tap away"
+    },
+    "Environment Canada alert: %1$@.%2$@" : {
+      "comment" : "VoiceOver: an alert banner. Values: ECCC's description as sent, then ' Until 12:01 PM.' or nothing"
+    },
+    "Opens the alert details" : {
+      "comment" : "VoiceOver hint on an alert banner"
+    },
+    "Open weather.gc.ca" : {
+      "comment" : "Alerts not checked: opens Environment Canada's page for the place"
+    },
+    "Type" : {
+      "comment" : "Alert details: ECCC's alert type, as sent (warning, watch, advisory, statement)"
+    },
+    "Issued" : {
+      "comment" : "Alert details: when ECCC issued the alert"
+    },
+    "Expires" : {
+      "comment" : "Alert details: when ECCC's alert expires"
+    },
+    "Read the full alert on weather.gc.ca" : {
+      "comment" : "Alert details: opens ECCC's page for the alert"
+    },
+    "Alert" : {
+      "comment" : "Alert details: sheet title"
+    },
+    "Alerts" : {
+      "comment" : "About, Data and credits: label for Environment Canada's alerts"
+    },
+    "Environment Canada's public alerts for the place, shown exactly as sent, with when we last checked them. Weather Consensus is an independent app. Data Source: Environment and Climate Change Canada." : {
+      "comment" : "About, Data and credits: the alert banners. Keep 'Data Source: Environment and Climate Change Canada' exact."
+    },
     " · %lld models via " : {
       "comment" : "Footer, between Adaptive Consensus and Open-Meteo.com. Value: models in the file"
     },
@@ -560,7 +614,7 @@
       "comment" : "Now card, under humidity"
     },
     "Done" : {
-
+      "comment" : "Closes a sheet"
     },
     "Dry" : {
       "comment" : "Day row: the forecast precipitation is exactly zero\nNext 24 hours: no precipitation in this part\nRain ribbon: a stretch of hours with no precipitation\nRain ribbon: no precipitation in the shown hours"
@@ -1501,7 +1555,7 @@
 
     },
     "Until %@" : {
-      "comment" : "Fog advisory: when ECCC's alert expires. Value: local day and time"
+      "comment" : "When Environment Canada's alert expires. Value: local time, with the weekday when not today"
     },
     "Updated %lld hours ago" : {
       "comment" : "How long ago the backend last got new forecast data. Plural by hour count.",

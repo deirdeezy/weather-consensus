@@ -31,17 +31,36 @@ Source (checked 29 Nov 2026):
   ECCC's own link. Forecast sentences are published exactly as sent too.
 
 Requests: one directory listing per run (the current UTC hour, then up to
-LOOK_BACK_H hours back while none is found), and the XML (about 34 KB) only
-when its name differs from the saved one. 0 Open-Meteo calls.
+LOOK_BACK_H hours back while a site's file is not found), shared by every
+place and site in the run (RunCache: all BC sites are in the same folder), and
+each site's XML (about 34 KB) only when its name differs from the saved one.
+Refused requests are retried with backoff (BACKOFF_S), longer when ECCC sends
+Retry-After (capped at RETRY_AFTER_MAX_S); ECCC answered HTTP 429 once during
+local CI on 30 Nov 2026. 0 Open-Meteo calls.
+MSC asks clients to use its AMQP notices rather than directory listings to
+find new files (https://eccc-msc.github.io/open-data/msc-datamart/readme_en/,
+checked 30 Nov 2026); a listing a run is the lightest polling a short GitHub
+Actions job can do. Usage threshold: 86,400 requests a day (same page).
 
-Saved: data/store/<place>/eccc_forecast.json (the newest file's name, when it
-was fetched, issue time, periods and warnings as sent). publish.py builds the
-"fog" block from it (fog_block). A saved forecast issued more than MAX_AGE_H
-hours ago publishes nothing; no saved forecast publishes nothing.
+Saved, per place:
+- data/store/<place>/eccc_forecast.json (the newest file's name, when it was
+  fetched, issue time, each period's name and text, and warnings as sent; the
+  structured values are kept in the forecast log only). publish.py builds
+  the "fog" block (fog_block) and the "alerts" block (alerts_block) from it.
+  A saved forecast issued more than MAX_AGE_H hours ago publishes no fog
+  block; no saved forecast publishes nothing about fog.
+- data/store/<place>/eccc_checked.json: when the city page was last checked
+  successfully (the newest file found and read, or found unchanged), for the
+  alerts block's freshness.
+Per city page site (owner decision 30 Nov 2026; shadow only, never published):
+- data/store/eccc_forecast_log/<site>/<YYYY-MM>.jsonl: every new forecast
+  issue, append-only (log_forecast). Scored nightly against the station by
+  backend/wxc/eccc_shadow.py with zero weight.
 """
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import re
 import time
@@ -59,6 +78,13 @@ SAVED = "eccc_forecast.json"
 LOOK_BACK_H = 3   # the file is sent at least hourly; look back a little for a late one
 MAX_AGE_H = 24    # forecasts are issued several times a day; older than this: show nothing
 TRIES = 3
+BACKOFF_S = (10, 30)     # wait before try 2 and try 3
+RETRY_AFTER_MAX_S = 60   # never wait longer than this for one Retry-After
+CHECKED = "eccc_checked.json"
+LOG_DIR = "eccc_forecast_log"
+LOG_FORMAT = 1
+ALERTS_STALE_AFTER_MIN = 90  # see docs/JSON_SCHEMA.md, "alerts": one missed check plus margin
+PAGE_URL = "https://weather.gc.ca/en/location/index.html?coords={lat:.3f},{lon:.3f}"
 SOURCE = "Environment and Climate Change Canada"
 CREDIT_TEXT = "Data Source: Environment and Climate Change Canada"
 LICENCE_URL = "https://eccc-msc.github.io/open-data/licence/readme_en/"
@@ -68,26 +94,73 @@ NOTE = ("Repeated from Environment Canada's public forecast for the place, as is
 
 # --- fetching ---------------------------------------------------------------
 
-def get_bytes(url: str, tries: int = TRIES, log=print, sleep=time.sleep) -> bytes | None:
-    """GET with retries. None for a 404 (an hour folder not made yet). log(kind,
-    detail) for each failed try."""
+def _retry_after(value) -> float | None:
+    """Seconds from a Retry-After header (seconds or an HTTP date), None if absent or unreadable."""
+    if not value:
+        return None
+    try:
+        return max(0.0, float(value))
+    except ValueError:
+        pass
+    try:
+        from email.utils import parsedate_to_datetime
+        return max(0.0, parsedate_to_datetime(value).timestamp() - time.time())
+    except Exception:
+        return None
+
+
+def get_bytes(url: str, tries: int = TRIES, log=print, sleep=time.sleep,
+              opener=urllib.request.urlopen) -> bytes | None:
+    """GET with retries and backoff (BACKOFF_S; for HTTP 429 or 503 at least
+    ECCC's Retry-After, capped at RETRY_AFTER_MAX_S). None for a 404 (an hour
+    folder not made yet). log(kind, detail) for each failed try."""
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     last = None
     for k in range(tries):
+        wait = BACKOFF_S[min(k, len(BACKOFF_S) - 1)]
         try:
-            with urllib.request.urlopen(req, timeout=60) as r:
+            with opener(req, timeout=60) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return None
             last = f"HTTP {e.code}"
+            if e.code in (429, 503):
+                ra = _retry_after(e.headers.get("Retry-After") if e.headers else None)
+                if ra is not None:
+                    wait = min(max(wait, ra), RETRY_AFTER_MAX_S)
             log("limit" if e.code in (429, 503) else "network", f"try {k + 1}/{tries}: {last}")
         except Exception as e:
             last = e
             log("network", f"try {k + 1}/{tries}: {e}")
         if k < tries - 1:
-            sleep(5 * (k + 1))
+            sleep(wait)
     raise RuntimeError(f"no answer after {tries} tries: {last}")
+
+
+class RunCache:
+    """Answers shared by every place in one run: a folder listing or a file is
+    asked for once (Kitimat and MK Bay Marina share a city page; every BC site
+    is in the same hour folder). Failures are remembered too, so a refused
+    listing is not asked for again by the next place."""
+
+    def __init__(self):
+        self.answers: dict[str, bytes | None | Exception] = {}
+        self.requests = 0
+
+    def wrap(self, get):
+        def cached(url):
+            if url not in self.answers:
+                self.requests += 1
+                try:
+                    self.answers[url] = get(url)
+                except Exception as e:
+                    self.answers[url] = e
+            a = self.answers[url]
+            if isinstance(a, Exception):
+                raise a
+            return a
+        return cached
 
 
 def file_names(listing: str, site: str) -> list[str]:
@@ -120,10 +193,13 @@ def _name_time(name: str) -> int | None:
         return None
 
 
-def fetch(place: dict, store: Path, now: int | None = None, get=None, echo=print) -> dict | None:
-    """Save the place's newest city forecast if it changed. Returns
-    {"file", "new", "issued_at"} or None when nothing could be read (logged;
-    the saved forecast stays and ages out after MAX_AGE_H)."""
+def fetch(place: dict, store: Path, now: int | None = None, get=None, echo=print,
+          cache: RunCache | None = None) -> dict | None:
+    """Save the place's newest city forecast if it changed, note the successful
+    check (eccc_checked.json) and log a new forecast issue for the site
+    (log_forecast). Returns {"file", "new", "issued_at", "logged"} or None when
+    nothing could be read (logged; the saved forecast stays, ages out of the
+    fog block after MAX_AGE_H, and the alerts block says the check is old)."""
     cfg = place.get("eccc_city_forecast")
     if not cfg:
         return None
@@ -132,6 +208,8 @@ def fetch(place: dict, store: Path, now: int | None = None, get=None, echo=print
     if get is None:
         def get(url):
             return get_bytes(url, log=lambda kind, detail: log(SOURCE_ID, kind, detail))
+    if cache is not None:
+        get = cache.wrap(get)
     path = store / place["id"] / SAVED
     try:
         url = newest_file(cfg["province"], cfg["site"], now, get)
@@ -141,7 +219,8 @@ def fetch(place: dict, store: Path, now: int | None = None, get=None, echo=print
         name = url.rsplit("/", 1)[1]
         saved = json.loads(path.read_text()) if path.exists() else {}
         if saved.get("file") == name:
-            return {"file": name, "new": False, "issued_at": saved.get("issued_at")}
+            _checked(store, place, name, now)
+            return {"file": name, "new": False, "issued_at": saved.get("issued_at"), "logged": False}
         body = get(url)
         if not body:
             log(SOURCE_ID, "missing", f"{name} listed but not served")
@@ -153,8 +232,81 @@ def fetch(place: dict, store: Path, now: int | None = None, get=None, echo=print
     if rec.get("site") != cfg["site"]:
         log(SOURCE_ID, "format", f"file is for {rec.get('site')}, expected {cfg['site']}")
         return None
-    _write_json(path, {"file": name, "fetched_at": iso(now), **rec})
-    return {"file": name, "new": True, "issued_at": rec.get("issued_at")}
+    _write_json(path, {"file": name, "fetched_at": iso(now), **lean(rec)})
+    _checked(store, place, name, now)
+    logged = log_forecast(store, rec, name, iso(now)) > 0
+    return {"file": name, "new": True, "issued_at": rec.get("issued_at"), "logged": logged}
+
+
+def lean(rec: dict) -> dict:
+    """The saved copy: periods with name, label and text only (the fog lines'
+    inputs); the structured values go to the forecast log, so the file that is
+    rewritten hourly stays small (about 1.5 KB)."""
+    return {**{k: v for k, v in rec.items() if k != "regional_normals"},
+            "periods": [{k: p.get(k) for k in ("name", "label", "text")} for p in rec.get("periods") or []]}
+
+
+def _checked(store: Path, place: dict, name: str, now: int) -> None:
+    _write_json(store / place["id"] / CHECKED,
+                {"checked_at": iso(now), "file": name, "file_sent_at": _name_iso(name)})
+
+
+def _name_iso(name: str) -> str | None:
+    t = _name_time(name or "")
+    return iso(t) if t is not None else None
+
+
+# --- the forecast log (shadow only) -------------------------------------------
+
+def forecast_hash(periods: list[dict]) -> str:
+    """What makes an issue's forecast itself: the periods, text and values."""
+    text = json.dumps(periods, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def log_path(store: Path, site: str, issued_at: str) -> Path:
+    return store / LOG_DIR / site / f"{issued_at[:7]}.jsonl"
+
+
+def read_log(store: Path, site: str) -> list[dict]:
+    """Every logged issue for a site, oldest month first, in file order."""
+    out = []
+    for p in sorted((store / LOG_DIR / site).glob("*.jsonl")):
+        for x in p.read_text().splitlines():
+            if x.strip():
+                try:
+                    out.append(json.loads(x))
+                except ValueError:
+                    continue
+    return out
+
+
+def log_forecast(store: Path, rec: dict, file: str | None, fetched_at: str | None,
+                 recovered: str | None = None) -> int:
+    """Append one forecast issue to the site's log unless that issue time and
+    content is already there (append-only: lines are never changed). A second
+    content for the same issue time is an amendment: "amendment" counts them
+    (0 for the first). Returns the bytes added, 0 when already logged."""
+    site, issued = rec.get("site"), rec.get("issued_at")
+    if not site or not issued:
+        return 0
+    h = forecast_hash(rec.get("periods") or [])
+    same = [x for x in read_log(store, site) if x.get("issued_at") == issued]
+    if any(x.get("forecast_hash") == h for x in same):
+        return 0
+    line = {"format": LOG_FORMAT, "site": site, "name": rec.get("name"), "issued_at": issued,
+            "amendment": len(same), "utc_offset_h": rec.get("utc_offset_h"),
+            "file": file, "file_sent_at": _name_iso(file) if file else None,
+            "fetched_at": fetched_at, "forecast_hash": h,
+            "regional_normals": rec.get("regional_normals"), "periods": rec.get("periods") or []}
+    if recovered:
+        line["recovered"] = recovered
+    text = json.dumps(line, separators=(",", ":"), ensure_ascii=False) + "\n"
+    path = log_path(store, site, issued)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as f:
+        f.write(text)
+    return len(text.encode())
 
 
 # --- parsing ----------------------------------------------------------------
@@ -194,17 +346,72 @@ def parse(xml: bytes) -> dict:
         if p is None:
             continue
         periods.append({"name": p.get("textForecastName") or "", "label": (p.text or "").strip(),
-                        "text": (f.findtext("textSummary") or "").strip()})
+                        "text": (f.findtext("textSummary") or "").strip(), **values(f)})
     warnings = []
     for e in root.findall("warnings/event"):
         i = _issue(e, True)
-        warnings.append({"type": e.get("type"), "colour": e.get("alertColourLevel"),
+        warnings.append({"type": e.get("type"), "priority": e.get("priority"),
+                         "colour": e.get("alertColourLevel"),
                          "description": e.get("description"),
                          "issued_at": _stamp(i.findtext("timeStamp")) if i is not None else None,
                          "expires_at": _stamp(e.get("expiryTime")), "url": e.get("url")})
+    rn = fg.find("regionalNormals")
+    normals = ([{"class": t.get("class"), "value": _num(t.text)} for t in rn.findall("temperature")]
+               if rn is not None else None)
     return {"site": name.get("code") if name is not None else None,
             "name": (name.text or "").strip() if name is not None else None,
-            "issued_at": issued, "utc_offset_h": offset, "periods": periods, "warnings": warnings}
+            "issued_at": issued, "utc_offset_h": offset, "regional_normals": normals,
+            "periods": periods, "warnings": warnings}
+
+
+def _num(text):
+    """A number as sent ("-4" -> -4, "2.5" -> 2.5); None when empty."""
+    try:
+        v = float((text or "").strip())
+    except ValueError:
+        return None
+    return int(v) if v.is_integer() else v
+
+
+def _blank(text):
+    text = (text or "").strip()
+    return text or None
+
+
+def values(f) -> dict:
+    """One forecast period's structured values, from the XML's own elements
+    (no text parsing): temperatures with their class, chance of precipitation
+    (pop, empty when ECCC states none), precipitation type with its start and
+    end hours as sent, accumulations, winds, wind chill, humidex, icon code,
+    abbreviated summary and relative humidity."""
+    pt = f.find("precipitation/precipType")
+    acc = []
+    for a in f.findall("precipitation/accumulation"):
+        amount = a.find("amount")
+        acc.append({"name": _blank(a.findtext("name")),
+                    "amount": _num(amount.text) if amount is not None else None,
+                    "units": amount.get("units") if amount is not None else None})
+    winds = [{"index": w.get("index"), "rank": w.get("rank"), "speed": _num(w.findtext("speed")),
+              "gust": _num(w.findtext("gust")), "direction": _blank(w.findtext("direction")),
+              "bearing": _num(w.findtext("bearing"))} for w in f.findall("winds/wind")]
+    pop = f.find("abbreviatedForecast/pop")
+    return {
+        "temperatures": [{"class": t.get("class"), "value": _num(t.text)}
+                         for t in f.findall("temperatures/temperature")],
+        "pop": _num(pop.text) if pop is not None else None,
+        "precip": {"type": _blank(pt.text) if pt is not None else None,
+                   "start": _blank(pt.get("start")) if pt is not None else None,
+                   "end": _blank(pt.get("end")) if pt is not None else None,
+                   "accumulation": acc},
+        "winds": winds,
+        "wind_chill": [{"class": c.get("class"), "value": _num(c.text)}
+                       for c in f.findall("windChill/calculated")],
+        "frostbite": _blank(f.findtext("windChill/frostbite")),
+        "humidex": [{"class": c.get("class"), "value": _num(c.text)} for c in f.findall("humidex/calculated")],
+        "icon": _blank(f.findtext("abbreviatedForecast/iconCode")),
+        "summary": _blank(f.findtext("abbreviatedForecast/textSummary")),
+        "humidity": _num(f.findtext("relativeHumidity")),
+    }
 
 
 # --- fog and mist in the forecast text ---------------------------------------
@@ -358,3 +565,66 @@ def load_fog(store: Path, place: dict, now: int) -> dict | None:
         return fog_block(json.loads(path.read_text()), now) if path.exists() else None
     except Exception:
         return None
+
+
+# --- alerts (every event on the city page; owner decision 30 Nov 2026) --------
+
+ALERTS_NOTE = ("Alerts repeated from Environment Canada's public city page for the place, exactly as sent. "
+               "Weather Consensus is not Environment Canada and does not issue alerts.")
+
+
+def _unix(stamp: str | None) -> float | None:
+    try:
+        return dt.datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp() if stamp else None
+    except ValueError:
+        return None
+
+
+def alerts_block(place: dict, saved: dict | None, checked: dict | None, now: int) -> dict:
+    """The published "alerts" block for a place with a city page. Always
+    published for such a place, even when no check has worked yet, so a reader
+    can tell "no alerts as of <checked_at>" from "not checked": `events` are the
+    city page's events in effect (not ended, not expired), `ended` the ended
+    ones still listed, each exactly as sent; `checked_at` is the last successful
+    check and `stale` is true when it is more than ALERTS_STALE_AFTER_MIN old
+    (or there is none). Events come from the newest file read; a file is never
+    replaced by an older one."""
+    events, ended = [], []
+    for w in (saved or {}).get("warnings") or []:
+        exp = _unix(w.get("expires_at"))
+        if exp is not None and exp <= now:
+            continue
+        item = {"type": w.get("type"), "priority": w.get("priority"), "colour": w.get("colour"),
+                "description": w.get("description"), "issued_at": w.get("issued_at"),
+                "expires_at": w.get("expires_at"), "url": w.get("url")}
+        (ended if (w.get("type") or "").lower() == "ended" else events).append(item)
+    checked_at = (checked or {}).get("checked_at")
+    t = _unix(checked_at)
+    stale = t is None or now - t > ALERTS_STALE_AFTER_MIN * 60
+    cfg = place.get("eccc_city_forecast") or {}
+    return {"source": SOURCE, "credit": CREDIT_TEXT, "licence_url": LICENCE_URL,
+            "product": "public city page alerts", "site": cfg.get("site"),
+            "site_name": (saved or {}).get("name") or cfg.get("name"),
+            "page_url": PAGE_URL.format(lat=place["lat"], lon=place["lon"]),
+            "checked_at": checked_at, "file_sent_at": (checked or {}).get("file_sent_at"),
+            "stale_after_minutes": ALERTS_STALE_AFTER_MIN, "stale": stale,
+            "note": ALERTS_NOTE, "events": events, "ended": ended}
+
+
+def load_alerts(store: Path, place: dict, now: int) -> dict | None:
+    """alerts_block from the saved files; None only for a place without a city
+    page. Unreadable or missing files publish a block with no events and
+    stale true."""
+    if not place.get("eccc_city_forecast"):
+        return None
+
+    def read(name):
+        p = store / place["id"] / name
+        try:
+            return json.loads(p.read_text()) if p.exists() else None
+        except Exception:
+            return None
+    saved, checked = read(SAVED), read(CHECKED)
+    if saved and (place.get("eccc_city_forecast") or {}).get("site") not in (None, saved.get("site")):
+        saved = None
+    return alerts_block(place, saved, checked, now)

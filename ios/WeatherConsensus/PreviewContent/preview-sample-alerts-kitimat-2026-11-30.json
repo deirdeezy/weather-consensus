@@ -1,0 +1,2363 @@
+{
+ "schema_version": 1,
+ "place": {
+  "id": "kitimat",
+  "name": "Kitimat",
+  "lat": 54.0536,
+  "lon": -128.6336,
+  "elevation_m": 98,
+  "timezone": "America/Vancouver",
+  "truth_station": {
+   "network": "ECCC",
+   "id": "1064324",
+   "name": "Kitimat Forest Ave"
+  },
+  "consensus_only": false
+ },
+ "issued_at": "2026-11-30T17:11:14Z",
+ "issue_date": "2026-11-30",
+ "newest_run_at": "2026-11-30T12:00:00Z",
+ "fresh_data_at": "2026-11-30T17:11:00Z",
+ "stale": false,
+ "stale_after_hours": 6,
+ "weights_as_of": "2026-11-30",
+ "scores_computed_at": "2026-11-30T09:55:50Z",
+ "units": {
+  "temperature": "degC",
+  "precipitation": "mm",
+  "chance": "percent"
+ },
+ "sources": [
+  {
+   "id": "ecmwf_ifs",
+   "label": "ECMWF IFS"
+  },
+  {
+   "id": "ecmwf_aifs025_single",
+   "label": "ECMWF AIFS"
+  },
+  {
+   "id": "gfs_seamless",
+   "label": "NOAA GFS"
+  },
+  {
+   "id": "gem_seamless",
+   "label": "ECCC GEM (HRDPS near term)"
+  },
+  {
+   "id": "icon_seamless",
+   "label": "DWD ICON"
+  },
+  {
+   "id": "ukmo_seamless",
+   "label": "UK Met Office"
+  },
+  {
+   "id": "jma_seamless",
+   "label": "JMA"
+  },
+  {
+   "id": "cma_grapes_global",
+   "label": "CMA"
+  },
+  {
+   "id": "meteofrance_seamless",
+   "label": "Meteo-France"
+  },
+  {
+   "id": "normal",
+   "label": "1991 to 2020 normal"
+  }
+ ],
+ "days": [
+  {
+   "day": 1,
+   "date": "2026-12-01",
+   "high": 2.0,
+   "low": -3.1,
+   "precip_mm": 4.5,
+   "precip_chance": 89,
+   "certainty": 94,
+   "tier": "High",
+   "weights": [
+    {
+     "id": "icon_seamless",
+     "weight": 0.169
+    },
+    {
+     "id": "ukmo_seamless",
+     "weight": 0.169
+    },
+    {
+     "id": "gem_seamless",
+     "weight": 0.151
+    },
+    {
+     "id": "ecmwf_aifs025_single",
+     "weight": 0.142
+    },
+    {
+     "id": "ecmwf_ifs",
+     "weight": 0.099
+    },
+    {
+     "id": "meteofrance_seamless",
+     "weight": 0.089
+    },
+    {
+     "id": "gfs_seamless",
+     "weight": 0.079
+    },
+    {
+     "id": "jma_seamless",
+     "weight": 0.06
+    },
+    {
+     "id": "cma_grapes_global",
+     "weight": 0.041
+    }
+   ],
+   "source_counts": {
+    "high": 9,
+    "low": 9,
+    "precip": 9
+   },
+   "normal": {
+    "high": 1.9,
+    "low": -2.5
+   },
+   "condition": "rain",
+   "snow_share": 0.02
+  },
+  {
+   "day": 2,
+   "date": "2026-12-02",
+   "high": 2.7,
+   "low": 0.8,
+   "precip_mm": 21.6,
+   "precip_chance": 100,
+   "certainty": 86,
+   "tier": "High",
+   "weights": [
+    {
+     "id": "icon_seamless",
+     "weight": 0.17
+    },
+    {
+     "id": "ukmo_seamless",
+     "weight": 0.165
+    },
+    {
+     "id": "ecmwf_aifs025_single",
+     "weight": 0.155
+    },
+    {
+     "id": "ecmwf_ifs",
+     "weight": 0.127
+    },
+    {
+     "id": "gem_seamless",
+     "weight": 0.121
+    },
+    {
+     "id": "meteofrance_seamless",
+     "weight": 0.091
+    },
+    {
+     "id": "gfs_seamless",
+     "weight": 0.068
+    },
+    {
+     "id": "jma_seamless",
+     "weight": 0.054
+    },
+    {
+     "id": "cma_grapes_global",
+     "weight": 0.051
+    }
+   ],
+   "source_counts": {
+    "high": 9,
+    "low": 9,
+    "precip": 9
+   },
+   "normal": {
+    "high": 1.8,
+    "low": -2.6
+   },
+   "condition": "rain",
+   "snow_share": 0.0
+  },
+  {
+   "day": 3,
+   "date": "2026-12-03",
+   "high": 2.2,
+   "low": -2.9,
+   "precip_mm": 5.8,
+   "precip_chance": 33,
+   "certainty": 81,
+   "tier": "High",
+   "weights": [
+    {
+     "id": "ukmo_seamless",
+     "weight": 0.18
+    },
+    {
+     "id": "ecmwf_aifs025_single",
+     "weight": 0.155
+    },
+    {
+     "id": "icon_seamless",
+     "weight": 0.145
+    },
+    {
+     "id": "ecmwf_ifs",
+     "weight": 0.129
+    },
+    {
+     "id": "gem_seamless",
+     "weight": 0.126
+    },
+    {
+     "id": "meteofrance_seamless",
+     "weight": 0.082
+    },
+    {
+     "id": "gfs_seamless",
+     "weight": 0.075
+    },
+    {
+     "id": "jma_seamless",
+     "weight": 0.056
+    },
+    {
+     "id": "cma_grapes_global",
+     "weight": 0.052
+    }
+   ],
+   "source_counts": {
+    "high": 9,
+    "low": 9,
+    "precip": 9
+   },
+   "normal": {
+    "high": 1.8,
+    "low": -2.7
+   },
+   "condition": "cloudy"
+  },
+  {
+   "day": 4,
+   "date": "2026-12-04",
+   "high": 4.1,
+   "low": -0.2,
+   "precip_mm": 23.7,
+   "precip_chance": 100,
+   "certainty": 76,
+   "tier": "High",
+   "weights": [
+    {
+     "id": "ecmwf_aifs025_single",
+     "weight": 0.217
+    },
+    {
+     "id": "ukmo_seamless",
+     "weight": 0.196
+    },
+    {
+     "id": "icon_seamless",
+     "weight": 0.18
+    },
+    {
+     "id": "gem_seamless",
+     "weight": 0.133
+    },
+    {
+     "id": "ecmwf_ifs",
+     "weight": 0.122
+    },
+    {
+     "id": "gfs_seamless",
+     "weight": 0.086
+    },
+    {
+     "id": "jma_seamless",
+     "weight": 0.066
+    }
+   ],
+   "source_counts": {
+    "high": 7,
+    "low": 7,
+    "precip": 7
+   },
+   "normal": {
+    "high": 1.8,
+    "low": -2.7
+   },
+   "condition": "rain",
+   "snow_share": 0.0
+  },
+  {
+   "day": 5,
+   "date": "2026-12-05",
+   "high": 4.7,
+   "low": 0.4,
+   "precip_mm": 7.2,
+   "precip_chance": 71,
+   "certainty": 73,
+   "tier": "Medium",
+   "weights": [
+    {
+     "id": "ecmwf_aifs025_single",
+     "weight": 0.233
+    },
+    {
+     "id": "icon_seamless",
+     "weight": 0.172
+    },
+    {
+     "id": "gem_seamless",
+     "weight": 0.166
+    },
+    {
+     "id": "ukmo_seamless",
+     "weight": 0.147
+    },
+    {
+     "id": "ecmwf_ifs",
+     "weight": 0.131
+    },
+    {
+     "id": "gfs_seamless",
+     "weight": 0.087
+    },
+    {
+     "id": "jma_seamless",
+     "weight": 0.063
+    }
+   ],
+   "source_counts": {
+    "high": 7,
+    "low": 7,
+    "precip": 7
+   },
+   "normal": {
+    "high": 1.7,
+    "low": -2.8
+   },
+   "condition": "rain",
+   "snow_share": 0.0
+  },
+  {
+   "day": 6,
+   "date": "2026-12-06",
+   "high": 5.4,
+   "low": 2.5,
+   "precip_mm": 16.0,
+   "precip_chance": 83,
+   "certainty": 77,
+   "tier": "High",
+   "weights": [
+    {
+     "id": "ecmwf_aifs025_single",
+     "weight": 0.27
+    },
+    {
+     "id": "icon_seamless",
+     "weight": 0.18
+    },
+    {
+     "id": "gem_seamless",
+     "weight": 0.175
+    },
+    {
+     "id": "ecmwf_ifs",
+     "weight": 0.142
+    },
+    {
+     "id": "jma_seamless",
+     "weight": 0.126
+    },
+    {
+     "id": "gfs_seamless",
+     "weight": 0.107
+    }
+   ],
+   "source_counts": {
+    "high": 6,
+    "low": 6,
+    "precip": 6
+   },
+   "normal": {
+    "high": 1.7,
+    "low": -2.8
+   },
+   "condition": "rain",
+   "snow_share": 0.0
+  },
+  {
+   "day": 7,
+   "date": "2026-12-07",
+   "high": 5.2,
+   "low": 3.3,
+   "precip_mm": 14.9,
+   "precip_chance": 100,
+   "certainty": 85,
+   "tier": "High",
+   "weights": [
+    {
+     "id": "ecmwf_aifs025_single",
+     "weight": 0.326
+    },
+    {
+     "id": "gem_seamless",
+     "weight": 0.208
+    },
+    {
+     "id": "jma_seamless",
+     "weight": 0.162
+    },
+    {
+     "id": "gfs_seamless",
+     "weight": 0.157
+    },
+    {
+     "id": "ecmwf_ifs",
+     "weight": 0.147
+    }
+   ],
+   "source_counts": {
+    "high": 5,
+    "low": 5,
+    "precip": 5
+   },
+   "normal": {
+    "high": 1.6,
+    "low": -2.8
+   },
+   "condition": "rain",
+   "snow_share": 0.0
+  },
+  {
+   "day": 8,
+   "date": "2026-12-08",
+   "high": 4.6,
+   "low": 2.7,
+   "precip_mm": 21.5,
+   "precip_chance": 83,
+   "certainty": 71,
+   "tier": "Medium",
+   "weights": [
+    {
+     "id": "ecmwf_aifs025_single",
+     "weight": 0.237
+    },
+    {
+     "id": "normal",
+     "weight": 0.224
+    },
+    {
+     "id": "gem_seamless",
+     "weight": 0.198
+    },
+    {
+     "id": "ecmwf_ifs",
+     "weight": 0.156
+    },
+    {
+     "id": "gfs_seamless",
+     "weight": 0.105
+    },
+    {
+     "id": "jma_seamless",
+     "weight": 0.081
+    }
+   ],
+   "source_counts": {
+    "high": 6,
+    "low": 6,
+    "precip": 5
+   },
+   "normal": {
+    "high": 1.6,
+    "low": -2.9
+   },
+   "condition": "rain",
+   "snow_share": 0.0
+  },
+  {
+   "day": 9,
+   "date": "2026-12-09",
+   "high": 4.2,
+   "low": 1.8,
+   "precip_mm": 39.9,
+   "precip_chance": 83,
+   "certainty": 65,
+   "tier": "Medium",
+   "weights": [
+    {
+     "id": "ecmwf_aifs025_single",
+     "weight": 0.313
+    },
+    {
+     "id": "normal",
+     "weight": 0.304
+    },
+    {
+     "id": "ecmwf_ifs",
+     "weight": 0.154
+    },
+    {
+     "id": "gfs_seamless",
+     "weight": 0.141
+    },
+    {
+     "id": "jma_seamless",
+     "weight": 0.088
+    }
+   ],
+   "source_counts": {
+    "high": 5,
+    "low": 5,
+    "precip": 4
+   },
+   "normal": {
+    "high": 1.5,
+    "low": -2.9
+   },
+   "condition": "rain",
+   "snow_share": 0.0
+  },
+  {
+   "day": 10,
+   "date": "2026-12-10",
+   "high": 3.6,
+   "low": 0.4,
+   "precip_mm": 16.8,
+   "precip_chance": 84,
+   "certainty": 68,
+   "tier": "Medium",
+   "weights": [
+    {
+     "id": "normal",
+     "weight": 0.35
+    },
+    {
+     "id": "ecmwf_aifs025_single",
+     "weight": 0.267
+    },
+    {
+     "id": "ecmwf_ifs",
+     "weight": 0.198
+    },
+    {
+     "id": "gfs_seamless",
+     "weight": 0.185
+    }
+   ],
+   "source_counts": {
+    "high": 4,
+    "low": 4,
+    "precip": 4
+   },
+   "normal": {
+    "high": 1.5,
+    "low": -2.9
+   },
+   "condition": "rain",
+   "snow_share": 0.0
+  },
+  {
+   "day": 11,
+   "date": "2026-12-11",
+   "high": 3.0,
+   "low": 0.1,
+   "precip_mm": 13.0,
+   "precip_chance": 85,
+   "certainty": 73,
+   "tier": "Medium",
+   "weights": [
+    {
+     "id": "normal",
+     "weight": 0.35
+    },
+    {
+     "id": "ecmwf_aifs025_single",
+     "weight": 0.29
+    },
+    {
+     "id": "ecmwf_ifs",
+     "weight": 0.192
+    },
+    {
+     "id": "gfs_seamless",
+     "weight": 0.169
+    }
+   ],
+   "source_counts": {
+    "high": 4,
+    "low": 4,
+    "precip": 4
+   },
+   "normal": {
+    "high": 1.5,
+    "low": -2.9
+   },
+   "condition": "rain",
+   "snow_share": 0.0
+  },
+  {
+   "day": 12,
+   "date": "2026-12-12",
+   "high": 2.8,
+   "low": -1.2,
+   "precip_mm": 19.3,
+   "precip_chance": 85,
+   "certainty": 60,
+   "tier": "Medium",
+   "weights": [
+    {
+     "id": "normal",
+     "weight": 0.35
+    },
+    {
+     "id": "ecmwf_aifs025_single",
+     "weight": 0.258
+    },
+    {
+     "id": "ecmwf_ifs",
+     "weight": 0.209
+    },
+    {
+     "id": "gfs_seamless",
+     "weight": 0.183
+    }
+   ],
+   "source_counts": {
+    "high": 4,
+    "low": 4,
+    "precip": 4
+   },
+   "normal": {
+    "high": 1.5,
+    "low": -2.8
+   },
+   "condition": "rain",
+   "snow_share": 0.0
+  },
+  {
+   "day": 13,
+   "date": "2026-12-13",
+   "high": 3.2,
+   "low": -2.0,
+   "precip_mm": 10.8,
+   "precip_chance": 85,
+   "certainty": 58,
+   "tier": "Medium",
+   "weights": [
+    {
+     "id": "normal",
+     "weight": 0.35
+    },
+    {
+     "id": "ecmwf_ifs",
+     "weight": 0.24
+    },
+    {
+     "id": "ecmwf_aifs025_single",
+     "weight": 0.209
+    },
+    {
+     "id": "gfs_seamless",
+     "weight": 0.201
+    }
+   ],
+   "source_counts": {
+    "high": 4,
+    "low": 4,
+    "precip": 4
+   },
+   "normal": {
+    "high": 1.5,
+    "low": -2.9
+   },
+   "condition": "rain",
+   "snow_share": 0.0
+  },
+  {
+   "day": 14,
+   "date": "2026-12-14",
+   "high": 3.0,
+   "low": -2.8,
+   "precip_mm": 13.2,
+   "precip_chance": 85,
+   "certainty": 59,
+   "tier": "Medium",
+   "weights": [
+    {
+     "id": "normal",
+     "weight": 0.35
+    },
+    {
+     "id": "ecmwf_aifs025_single",
+     "weight": 0.34
+    },
+    {
+     "id": "gfs_seamless",
+     "weight": 0.31
+    }
+   ],
+   "source_counts": {
+    "high": 3,
+    "low": 3,
+    "precip": 2
+   },
+   "normal": {
+    "high": 1.4,
+    "low": -2.9
+   },
+   "condition": "mixed",
+   "snow_share": 0.21
+  }
+ ],
+ "credits": [
+  {
+   "text": "Weather data by Open-Meteo.com",
+   "licence": "CC BY 4.0",
+   "url": "https://open-meteo.com/",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+   "text": "Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada.",
+   "licence": "ECCC Data Servers End-use Licence",
+   "url": "https://eccc-msc.github.io/open-data/licence/readme_en/",
+   "licence_url": "https://eccc-msc.github.io/open-data/licence/readme_en/"
+  },
+  {
+   "text": "Contains information licensed under the Open Government Licence – British Columbia.",
+   "licence": "Open Government Licence – British Columbia",
+   "url": "https://catalogue.data.gov.bc.ca/dataset/air-quality-and-climate-monitoring-unverified-hourly-air-quality-and-meteorological-data",
+   "licence_url": "https://www2.gov.bc.ca/gov/content/data/policy-standards/open-data/open-government-licence-bc"
+  }
+ ],
+ "normals": {
+  "station": {
+   "network": "ECCC",
+   "id": "1064320",
+   "name": "Kitimat Townsite"
+  },
+  "years": [
+   1991,
+   2020
+  ],
+  "window_days": 15,
+  "method": "Mean of the station's daily highs and lows on the 15 calendar days centred on the date, 1991 to 2020 (ECCC daily climate records). The same normal the forecast uses as one more source from day 8."
+ },
+ "track_record": {
+  "leads": [
+   1,
+   7,
+   13
+  ],
+  "scored_on": "2026-11-30",
+  "station_through": "2026-11-29",
+  "archive": {
+   "basis": "archive",
+   "miss_window": {
+    "from": "2026-10-01",
+    "to": "2026-11-29",
+    "days": 60
+   },
+   "bias_window": {
+    "from": "2026-10-31",
+    "to": "2026-11-29",
+    "days": 30
+   },
+   "min_days": 20,
+   "consensus": [
+    {
+     "lead": 1,
+     "high": {
+      "miss": 0.94,
+      "days": 59
+     },
+     "low": {
+      "miss": 0.82,
+      "days": 59
+     },
+     "rain": {
+      "miss": 2.81,
+      "days": 59
+     }
+    },
+    {
+     "lead": 7,
+     "high": {
+      "miss": 1.47,
+      "days": 59
+     },
+     "low": {
+      "miss": 1.47,
+      "days": 59
+     },
+     "rain": {
+      "miss": 7.24,
+      "days": 59
+     }
+    },
+    {
+     "lead": 13,
+     "high": {
+      "miss": 2.01,
+      "days": 59
+     },
+     "low": {
+      "miss": 2.6,
+      "days": 59
+     },
+     "rain": {
+      "miss": 11.45,
+      "days": 59
+     }
+    }
+   ],
+   "sources": [
+    {
+     "id": "ecmwf_ifs",
+     "lead": 1,
+     "high": {
+      "weight": 0.099,
+      "miss": 1.29,
+      "days": 59,
+      "bias": 0.47,
+      "bias_days": 29
+     },
+     "low": {
+      "weight": 0.122,
+      "miss": 1.08,
+      "days": 59,
+      "bias": 0.03,
+      "bias_days": 29
+     },
+     "rain": {
+      "weight": 0.122,
+      "miss": 3.34,
+      "days": 59
+     }
+    },
+    {
+     "id": "ecmwf_aifs025_single",
+     "lead": 1,
+     "high": {
+      "weight": 0.142,
+      "miss": 1.12,
+      "days": 59,
+      "bias": -0.1,
+      "bias_days": 29
+     },
+     "low": {
+      "weight": 0.165,
+      "miss": 1.49,
+      "days": 59,
+      "bias": 1.47,
+      "bias_days": 29
+     },
+     "rain": {
+      "weight": 0.094,
+      "miss": 4.37,
+      "days": 59
+     }
+    },
+    {
+     "id": "gfs_seamless",
+     "lead": 1,
+     "high": {
+      "weight": 0.079,
+      "miss": 1.51,
+      "days": 59,
+      "bias": -1.02,
+      "bias_days": 29
+     },
+     "low": {
+      "weight": 0.077,
+      "miss": 1.34,
+      "days": 59,
+      "bias": 0.19,
+      "bias_days": 29
+     },
+     "rain": {
+      "weight": 0.076,
+      "miss": 5.39,
+      "days": 59
+     }
+    },
+    {
+     "id": "gem_seamless",
+     "lead": 1,
+     "high": {
+      "weight": 0.151,
+      "miss": 0.96,
+      "days": 59,
+      "bias": 0.68,
+      "bias_days": 29
+     },
+     "low": {
+      "weight": 0.112,
+      "miss": 1.13,
+      "days": 59,
+      "bias": 0.34,
+      "bias_days": 29
+     },
+     "rain": {
+      "weight": 0.139,
+      "miss": 2.96,
+      "days": 59
+     }
+    },
+    {
+     "id": "icon_seamless",
+     "lead": 1,
+     "high": {
+      "weight": 0.169,
+      "miss": 1.1,
+      "days": 59,
+      "bias": 1.32,
+      "bias_days": 29
+     },
+     "low": {
+      "weight": 0.14,
+      "miss": 1.8,
+      "days": 59,
+      "bias": 1.83,
+      "bias_days": 29
+     },
+     "rain": {
+      "weight": 0.112,
+      "miss": 3.67,
+      "days": 59
+     }
+    },
+    {
+     "id": "ukmo_seamless",
+     "lead": 1,
+     "high": {
+      "weight": 0.169,
+      "miss": 1.13,
+      "days": 59,
+      "bias": 0.78,
+      "bias_days": 29
+     },
+     "low": {
+      "weight": 0.166,
+      "miss": 0.96,
+      "days": 59,
+      "bias": 0.22,
+      "bias_days": 29
+     },
+     "rain": {
+      "weight": 0.13,
+      "miss": 3.16,
+      "days": 59
+     }
+    },
+    {
+     "id": "jma_seamless",
+     "lead": 1,
+     "high": {
+      "weight": 0.06,
+      "miss": 1.63,
+      "days": 59,
+      "bias": -0.52,
+      "bias_days": 29
+     },
+     "low": {
+      "weight": 0.06,
+      "miss": 1.53,
+      "days": 59,
+      "bias": -0.73,
+      "bias_days": 29
+     },
+     "rain": {
+      "weight": 0.131,
+      "miss": 3.12,
+      "days": 59
+     }
+    },
+    {
+     "id": "cma_grapes_global",
+     "lead": 1,
+     "high": {
+      "weight": 0.041,
+      "miss": 1.96,
+      "days": 59,
+      "bias": 1.0,
+      "bias_days": 29
+     },
+     "low": {
+      "weight": 0.074,
+      "miss": 1.58,
+      "days": 59,
+      "bias": -0.93,
+      "bias_days": 29
+     },
+     "rain": {
+      "weight": 0.114,
+      "miss": 3.61,
+      "days": 59
+     }
+    },
+    {
+     "id": "meteofrance_seamless",
+     "lead": 1,
+     "high": {
+      "weight": 0.089,
+      "miss": 2.9,
+      "days": 59,
+      "bias": 3.52,
+      "bias_days": 29
+     },
+     "low": {
+      "weight": 0.085,
+      "miss": 4.15,
+      "days": 59,
+      "bias": 4.07,
+      "bias_days": 29
+     },
+     "rain": {
+      "weight": 0.083,
+      "miss": 4.94,
+      "days": 59
+     }
+    },
+    {
+     "id": "ecmwf_ifs",
+     "lead": 7,
+     "high": {
+      "weight": 0.147,
+      "miss": 2.16,
+      "days": 59,
+      "bias": -0.75,
+      "bias_days": 29
+     },
+     "low": {
+      "weight": 0.179,
+      "miss": 1.93,
+      "days": 59,
+      "bias": -1.51,
+      "bias_days": 29
+     },
+     "rain": {
+      "weight": 0.226,
+      "miss": 7.95,
+      "days": 59
+     }
+    },
+    {
+     "id": "ecmwf_aifs025_single",
+     "lead": 7,
+     "high": {
+      "weight": 0.326,
+      "miss": 1.41,
+      "days": 59,
+      "bias": 0.14,
+      "bias_days": 29
+     },
+     "low": {
+      "weight": 0.299,
+      "miss": 1.8,
+      "days": 59,
+      "bias": 1.5,
+      "bias_days": 29
+     },
+     "rain": {
+      "weight": 0.192,
+      "miss": 9.34,
+      "days": 59
+     }
+    },
+    {
+     "id": "gfs_seamless",
+     "lead": 7,
+     "high": {
+      "weight": 0.157,
+      "miss": 2.17,
+      "days": 59,
+      "bias": -1.79,
+      "bias_days": 29
+     },
+     "low": {
+      "weight": 0.153,
+      "miss": 2.04,
+      "days": 59,
+      "bias": -0.94,
+      "bias_days": 29
+     },
+     "rain": {
+      "weight": 0.17,
+      "miss": 10.58,
+      "days": 59
+     }
+    },
+    {
+     "id": "gem_seamless",
+     "lead": 7,
+     "high": {
+      "weight": 0.208,
+      "miss": 1.82,
+      "days": 59,
+      "bias": 0.66,
+      "bias_days": 29
+     },
+     "low": {
+      "weight": 0.244,
+      "miss": 1.98,
+      "days": 59,
+      "bias": 0.77,
+      "bias_days": 29
+     },
+     "rain": {
+      "weight": 0.168,
+      "miss": 10.67,
+      "days": 59
+     }
+    },
+    {
+     "id": "jma_seamless",
+     "lead": 7,
+     "high": {
+      "weight": 0.162,
+      "miss": 2.15,
+      "days": 59,
+      "bias": 0.14,
+      "bias_days": 29
+     },
+     "low": {
+      "weight": 0.125,
+      "miss": 2.09,
+      "days": 59,
+      "bias": -1.39,
+      "bias_days": 29
+     },
+     "rain": {
+      "weight": 0.243,
+      "miss": 7.39,
+      "days": 59
+     }
+    },
+    {
+     "id": "ecmwf_ifs",
+     "lead": 13,
+     "high": {
+      "weight": 0.24,
+      "miss": 2.63,
+      "days": 58,
+      "bias": -0.41,
+      "bias_days": 29
+     },
+     "low": {
+      "weight": 0.251,
+      "miss": 2.82,
+      "days": 58,
+      "bias": 0.2,
+      "bias_days": 29
+     },
+     "rain": {
+      "weight": 0.314,
+      "miss": 9.75,
+      "days": 59
+     }
+    },
+    {
+     "id": "ecmwf_aifs025_single",
+     "lead": 13,
+     "high": {
+      "weight": 0.209,
+      "miss": 2.36,
+      "days": 59,
+      "bias": 0.08,
+      "bias_days": 29
+     },
+     "low": {
+      "weight": 0.265,
+      "miss": 3.01,
+      "days": 59,
+      "bias": 1.06,
+      "bias_days": 29
+     },
+     "rain": {
+      "weight": 0.195,
+      "miss": 15.63,
+      "days": 59
+     }
+    },
+    {
+     "id": "gfs_seamless",
+     "lead": 13,
+     "high": {
+      "weight": 0.201,
+      "miss": 2.66,
+      "days": 59,
+      "bias": -0.9,
+      "bias_days": 29
+     },
+     "low": {
+      "weight": 0.18,
+      "miss": 3.3,
+      "days": 59,
+      "bias": 0.96,
+      "bias_days": 29
+     },
+     "rain": {
+      "weight": 0.211,
+      "miss": 14.47,
+      "days": 59
+     }
+    },
+    {
+     "id": "normal",
+     "lead": 13,
+     "high": {
+      "weight": 0.35,
+      "miss": 1.84,
+      "days": 59,
+      "bias": -1.34,
+      "bias_days": 29
+     },
+     "low": {
+      "weight": 0.303,
+      "miss": 2.79,
+      "days": 59,
+      "bias": -1.84,
+      "bias_days": 29
+     },
+     "rain": {
+      "weight": 0.28,
+      "miss": 10.93,
+      "days": 59
+     }
+    }
+   ]
+  },
+  "live": {
+   "basis": "live",
+   "since": "2026-11-25",
+   "window": {
+    "from": "2026-10-01",
+    "to": "2026-11-29",
+    "days": 60
+   },
+   "min_days": 20,
+   "days": [
+    {
+     "lead": 1,
+     "days": 4
+    },
+    {
+     "lead": 7,
+     "days": 0
+    },
+    {
+     "lead": 13,
+     "days": 0
+    }
+   ],
+   "consensus": [
+    {
+     "lead": 1,
+     "high": {
+      "miss": null,
+      "days": 3
+     },
+     "low": {
+      "miss": null,
+      "days": 3
+     },
+     "rain": {
+      "miss": null,
+      "days": 3
+     }
+    },
+    {
+     "lead": 7,
+     "high": {
+      "miss": null,
+      "days": 0
+     },
+     "low": {
+      "miss": null,
+      "days": 0
+     },
+     "rain": {
+      "miss": null,
+      "days": 0
+     }
+    },
+    {
+     "lead": 13,
+     "high": {
+      "miss": null,
+      "days": 0
+     },
+     "low": {
+      "miss": null,
+      "days": 0
+     },
+     "rain": {
+      "miss": null,
+      "days": 0
+     }
+    }
+   ],
+   "sources": [
+    {
+     "id": "ecmwf_ifs",
+     "lead": 1,
+     "high": {
+      "miss": null,
+      "days": 4
+     },
+     "low": {
+      "miss": null,
+      "days": 4
+     },
+     "rain": {
+      "miss": null,
+      "days": 4
+     }
+    },
+    {
+     "id": "ecmwf_aifs025_single",
+     "lead": 1,
+     "high": {
+      "miss": null,
+      "days": 4
+     },
+     "low": {
+      "miss": null,
+      "days": 4
+     },
+     "rain": {
+      "miss": null,
+      "days": 4
+     }
+    },
+    {
+     "id": "gfs_seamless",
+     "lead": 1,
+     "high": {
+      "miss": null,
+      "days": 4
+     },
+     "low": {
+      "miss": null,
+      "days": 4
+     },
+     "rain": {
+      "miss": null,
+      "days": 4
+     }
+    },
+    {
+     "id": "gem_seamless",
+     "lead": 1,
+     "high": {
+      "miss": null,
+      "days": 4
+     },
+     "low": {
+      "miss": null,
+      "days": 4
+     },
+     "rain": {
+      "miss": null,
+      "days": 4
+     }
+    },
+    {
+     "id": "icon_seamless",
+     "lead": 1,
+     "high": {
+      "miss": null,
+      "days": 4
+     },
+     "low": {
+      "miss": null,
+      "days": 4
+     },
+     "rain": {
+      "miss": null,
+      "days": 4
+     }
+    },
+    {
+     "id": "ukmo_seamless",
+     "lead": 1,
+     "high": {
+      "miss": null,
+      "days": 4
+     },
+     "low": {
+      "miss": null,
+      "days": 4
+     },
+     "rain": {
+      "miss": null,
+      "days": 4
+     }
+    },
+    {
+     "id": "jma_seamless",
+     "lead": 1,
+     "high": {
+      "miss": null,
+      "days": 4
+     },
+     "low": {
+      "miss": null,
+      "days": 4
+     },
+     "rain": {
+      "miss": null,
+      "days": 4
+     }
+    },
+    {
+     "id": "cma_grapes_global",
+     "lead": 1,
+     "high": {
+      "miss": null,
+      "days": 4
+     },
+     "low": {
+      "miss": null,
+      "days": 4
+     },
+     "rain": {
+      "miss": null,
+      "days": 4
+     }
+    },
+    {
+     "id": "meteofrance_seamless",
+     "lead": 1,
+     "high": {
+      "miss": null,
+      "days": 4
+     },
+     "low": {
+      "miss": null,
+      "days": 4
+     },
+     "rain": {
+      "miss": null,
+      "days": 4
+     }
+    }
+   ]
+  }
+ },
+ "backtest_file": {
+  "path": "backtest/kitimat.json",
+  "sha256": "f9e8a90b62bbea8b4003d20a5d3fd6b2b26a53f5efb014c515b9464cc1e8131d",
+  "bytes": 13045
+ },
+ "now": {
+  "observed_at": "2026-11-30T17:09:00Z",
+  "fetched_at": "2026-11-30T17:11:11Z",
+  "source": "ECCC SWOB real-time (MSC GeoMet swob-realtime)",
+  "station": {
+   "network": "ECCC",
+   "id": "1064324",
+   "name": "Kitimat Forest Ave",
+   "distance_km": 2.0
+  },
+  "values_from": {
+   "minute_at": "2026-11-30T17:09:00Z",
+   "hourly_at": "2026-11-30T17:00:00Z",
+   "temp": "blend",
+   "dew_point": "blend",
+   "humidity": "blend",
+   "wind": "hourly",
+   "gust": "hourly"
+  },
+  "temp": 1.9,
+  "dew_point": -2.4,
+  "humidity": 73,
+  "wind_kmh": 8.2,
+  "wind_dir_deg": 10,
+  "gust_kmh": 23.2,
+  "pressure_kpa": 100.09,
+  "pressure_tendency": "falling",
+  "pressure_change_3h_kpa": -0.07,
+  "precip_1h_mm": 0.0,
+  "high_so_far": 2.3,
+  "low_so_far": 1.5,
+  "precip_so_far_mm": 0.0,
+  "so_far_since": "2026-11-30T06:00:00Z",
+  "so_far_hours": 11,
+  "precip_now": {
+   "observed_at": "2026-11-30T17:09:00Z",
+   "falling": false,
+   "phase": null,
+   "gauge_10min_mm": 0.0,
+   "rain_gauge_10min_mm": 0.0,
+   "wet_bulb": 0.2,
+   "wet_bulb_from": "minute",
+   "air_temp": 2.1
+  },
+  "condition": {
+   "class": "cloudy",
+   "falling": false,
+   "phase": null,
+   "cloud_pct": 100,
+   "forecast_hour": "2026-11-30T17:00:00Z",
+   "method": "median_v0"
+  },
+  "basis": {
+   "temp": "blended",
+   "dew_point": "blended",
+   "humidity": "blended",
+   "wind_kmh": "measured",
+   "wind_dir_deg": "measured",
+   "gust_kmh": "measured",
+   "pressure_kpa": "measured",
+   "pressure_tendency": "measured",
+   "pressure_change_3h_kpa": "measured",
+   "precip_1h_mm": "measured",
+   "high_so_far": "measured",
+   "low_so_far": "measured",
+   "precip_so_far_mm": "measured",
+   "condition": "forecast",
+   "falling": "measured",
+   "cloud_pct": "forecast"
+  },
+  "blend": {
+   "status": "blended",
+   "reason": null,
+   "method": "oi_v1",
+   "at": "2026-11-30T17:11:14Z",
+   "first_guess": -0.2,
+   "station_count": 7,
+   "oldest_at": "2026-11-30T16:00:00Z",
+   "newest_at": "2026-11-30T17:09:00Z",
+   "stations": [
+    {
+     "id": "1064324",
+     "name": "Kitimat Forest Ave",
+     "network": "ECCC",
+     "role": "station",
+     "distance_km": 2.0,
+     "observed_at": "2026-11-30T17:09:00Z",
+     "age_min": 2,
+     "temp": 2.1,
+     "dew_point": -2.7,
+     "status": "used",
+     "checks_failed": [],
+     "weight": 0.413,
+     "used_for_dew_point": true
+    },
+    {
+     "id": "E223615",
+     "name": "Kitimat Whitesail",
+     "network": "BC-ENV-AQ",
+     "role": "nearby",
+     "distance_km": 1.5,
+     "observed_at": "2026-11-30T17:00:00Z",
+     "age_min": 11,
+     "temp": 1.5,
+     "dew_point": -2.1,
+     "status": "used",
+     "checks_failed": [],
+     "weight": 0.318,
+     "used_for_dew_point": true
+    },
+    {
+     "id": "E216670",
+     "name": "Kitimat Riverlodge",
+     "network": "BC-ENV-AQ",
+     "role": "nearby",
+     "distance_km": 2.5,
+     "observed_at": "2026-11-30T17:00:00Z",
+     "age_min": 11,
+     "temp": 2.6,
+     "dew_point": null,
+     "status": "used",
+     "checks_failed": [],
+     "weight": 0.099,
+     "used_for_dew_point": false
+    },
+    {
+     "id": "E320051",
+     "name": "Kitimat Industrial Ave",
+     "network": "BC-ENV-AQ",
+     "role": "nearby",
+     "distance_km": 3.6,
+     "observed_at": "2026-11-30T16:00:00Z",
+     "age_min": 71,
+     "temp": 1.5,
+     "dew_point": -2.6,
+     "status": "used",
+     "checks_failed": [],
+     "weight": 0.052,
+     "used_for_dew_point": true
+    },
+    {
+     "id": "E223616",
+     "name": "Kitimat Haul Road",
+     "network": "BC-ENV-AQ",
+     "role": "nearby",
+     "distance_km": 5.3,
+     "observed_at": "2026-11-30T17:00:00Z",
+     "age_min": 11,
+     "temp": 1.7,
+     "dew_point": null,
+     "status": "used",
+     "checks_failed": [],
+     "weight": 0.055,
+     "used_for_dew_point": false
+    },
+    {
+     "id": "E286269",
+     "name": "Kitimat Yacht Club",
+     "network": "BC-ENV-AQ",
+     "role": "nearby",
+     "distance_km": 7.1,
+     "observed_at": "2026-11-30T17:00:00Z",
+     "age_min": 11,
+     "temp": 2.5,
+     "dew_point": null,
+     "status": "used",
+     "checks_failed": [],
+     "weight": 0.025,
+     "used_for_dew_point": false
+    },
+    {
+     "id": "E282711",
+     "name": "Kitimat Haisla Village",
+     "network": "BC-ENV-AQ",
+     "role": "nearby",
+     "distance_km": 9.0,
+     "observed_at": "2026-11-30T17:00:00Z",
+     "age_min": 11,
+     "temp": 4.1,
+     "dew_point": null,
+     "status": "used",
+     "checks_failed": [],
+     "weight": 0.041,
+     "used_for_dew_point": false
+    }
+   ],
+   "credit": "Contains information licensed under the Open Government Licence – British Columbia."
+  },
+  "station_values": {
+   "temp": 2.1,
+   "dew_point": -2.7,
+   "humidity": 69
+  }
+ },
+ "today": {
+  "date": "2026-11-30",
+  "hours": {
+   "from": "2026-11-30T06:00:00Z",
+   "to": "2026-12-01T06:00:00Z"
+  },
+  "high": 3.0,
+  "low": 0.3,
+  "high_from": "forecast",
+  "low_from": "forecast",
+  "precip_so_far_mm": 0.0,
+  "precip_rest_mm": 0.1,
+  "precip_mm": 0.1,
+  "precip_chance_rest": 11,
+  "condition": "cloudy",
+  "verified": false
+ },
+ "hourly": {
+  "from": "2026-11-30T17:00:00Z",
+  "step_h": 1,
+  "method": "beta_v1",
+  "verified": false,
+  "time": [
+   "2026-11-30T17:00:00Z",
+   "2026-11-30T18:00:00Z",
+   "2026-11-30T19:00:00Z",
+   "2026-11-30T20:00:00Z",
+   "2026-11-30T21:00:00Z",
+   "2026-11-30T22:00:00Z",
+   "2026-11-30T23:00:00Z",
+   "2026-12-01T00:00:00Z",
+   "2026-12-01T01:00:00Z",
+   "2026-12-01T02:00:00Z",
+   "2026-12-01T03:00:00Z",
+   "2026-12-01T04:00:00Z",
+   "2026-12-01T05:00:00Z",
+   "2026-12-01T06:00:00Z",
+   "2026-12-01T07:00:00Z",
+   "2026-12-01T08:00:00Z",
+   "2026-12-01T09:00:00Z",
+   "2026-12-01T10:00:00Z",
+   "2026-12-01T11:00:00Z",
+   "2026-12-01T12:00:00Z",
+   "2026-12-01T13:00:00Z",
+   "2026-12-01T14:00:00Z",
+   "2026-12-01T15:00:00Z",
+   "2026-12-01T16:00:00Z",
+   "2026-12-01T17:00:00Z",
+   "2026-12-01T18:00:00Z",
+   "2026-12-01T19:00:00Z",
+   "2026-12-01T20:00:00Z",
+   "2026-12-01T21:00:00Z",
+   "2026-12-01T22:00:00Z",
+   "2026-12-01T23:00:00Z",
+   "2026-12-02T00:00:00Z",
+   "2026-12-02T01:00:00Z",
+   "2026-12-02T02:00:00Z",
+   "2026-12-02T03:00:00Z",
+   "2026-12-02T04:00:00Z",
+   "2026-12-02T05:00:00Z",
+   "2026-12-02T06:00:00Z",
+   "2026-12-02T07:00:00Z",
+   "2026-12-02T08:00:00Z",
+   "2026-12-02T09:00:00Z",
+   "2026-12-02T10:00:00Z",
+   "2026-12-02T11:00:00Z",
+   "2026-12-02T12:00:00Z",
+   "2026-12-02T13:00:00Z",
+   "2026-12-02T14:00:00Z",
+   "2026-12-02T15:00:00Z",
+   "2026-12-02T16:00:00Z"
+  ],
+  "condition": [
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "clear",
+   "clear",
+   "clear",
+   "partly",
+   "partly",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "rain",
+   "rain",
+   "rain",
+   "rain",
+   "rain",
+   "rain",
+   "rain",
+   "rain",
+   "rain",
+   "rain",
+   "rain",
+   "rain",
+   "rain",
+   "rain",
+   "rain",
+   "rain",
+   "rain",
+   "rain"
+  ],
+  "temp": [
+   2.0,
+   2.2,
+   2.6,
+   2.7,
+   2.9,
+   3.0,
+   3.0,
+   2.6,
+   2.0,
+   1.5,
+   1.1,
+   0.8,
+   0.3,
+   -0.4,
+   -1.0,
+   -1.7,
+   -2.1,
+   -2.4,
+   -2.5,
+   -2.4,
+   -2.2,
+   -1.8,
+   -1.7,
+   -1.7,
+   -1.4,
+   -0.9,
+   -0.1,
+   0.4,
+   0.9,
+   1.2,
+   1.3,
+   1.0,
+   0.8,
+   0.5,
+   0.8,
+   1.0,
+   1.2,
+   1.5,
+   1.5,
+   1.6,
+   1.7,
+   1.6,
+   1.6,
+   1.7,
+   1.6,
+   1.7,
+   1.7,
+   1.5
+  ],
+  "feels_like": [
+   -1.2,
+   -1.0,
+   -0.7,
+   -0.5,
+   -0.1,
+   0.2,
+   0.6,
+   0.3,
+   -0.4,
+   -0.8,
+   -0.9,
+   0.8,
+   0.3,
+   -0.4,
+   -1.0,
+   -1.7,
+   -2.1,
+   -2.4,
+   -2.5,
+   -2.4,
+   -2.2,
+   -1.8,
+   -1.7,
+   -1.7,
+   -1.4,
+   -2.6,
+   -0.1,
+   0.4,
+   0.9,
+   1.2,
+   1.3,
+   1.0,
+   0.8,
+   0.5,
+   0.8,
+   1.0,
+   1.2,
+   -0.2,
+   1.5,
+   0.0,
+   1.7,
+   1.6,
+   1.6,
+   1.7,
+   1.6,
+   1.7,
+   1.7,
+   1.5
+  ],
+  "precip_chance": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   22,
+   33,
+   33,
+   44,
+   56,
+   67,
+   78,
+   89,
+   89,
+   89,
+   100,
+   100,
+   100,
+   100,
+   100,
+   89,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100
+  ],
+  "precip_mm": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.1,
+   0.1,
+   0.1,
+   0.2,
+   0.3,
+   0.3,
+   0.5,
+   0.5,
+   0.7,
+   0.8,
+   0.8,
+   0.9,
+   1.3,
+   1.3,
+   1.3,
+   1.1,
+   1.0,
+   1.0,
+   0.8,
+   0.9,
+   1.0,
+   1.0
+  ],
+  "cloud_pct": [
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   98,
+   95,
+   93,
+   97,
+   95,
+   3,
+   7,
+   6,
+   41,
+   61,
+   83,
+   88,
+   86,
+   95,
+   94,
+   98,
+   86,
+   95,
+   94,
+   99,
+   100,
+   97,
+   95,
+   100,
+   100,
+   100,
+   99,
+   99,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   100,
+   98,
+   99,
+   99,
+   100,
+   100
+  ],
+  "wind_kmh": [
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   11.0,
+   10.0,
+   9.0,
+   8.0,
+   8.0,
+   8.0,
+   6.0,
+   5.0,
+   4.0,
+   4.0,
+   3.0,
+   2.0,
+   2.0,
+   3.0,
+   2.0,
+   3.0,
+   3.0,
+   4.0,
+   4.0,
+   5.0,
+   5.0,
+   5.0,
+   5.0,
+   4.0,
+   4.0,
+   4.0,
+   4.0,
+   3.0,
+   3.0,
+   2.0,
+   2.0,
+   4.0,
+   3.0,
+   6.0,
+   5.0,
+   5.0,
+   4.0,
+   4.0,
+   3.0,
+   4.0,
+   3.0,
+   4.0,
+   4.0,
+   4.0
+  ],
+  "wind_dir_deg": [
+   14,
+   13,
+   12,
+   11,
+   9,
+   10,
+   9,
+   9,
+   10,
+   13,
+   16,
+   17,
+   22,
+   20,
+   36,
+   45,
+   73,
+   108,
+   133,
+   142,
+   152,
+   159,
+   161,
+   163,
+   161,
+   163,
+   165,
+   166,
+   167,
+   167,
+   166,
+   162,
+   156,
+   157,
+   157,
+   164,
+   166,
+   168,
+   165,
+   166,
+   164,
+   160,
+   157,
+   166,
+   159,
+   160,
+   173,
+   169
+  ]
+ },
+ "blocks": {
+  "from": "2026-12-02T17:00:00Z",
+  "step_h": 3,
+  "method": "beta_v1",
+  "verified": false,
+  "time": [
+   "2026-12-02T17:00:00Z",
+   "2026-12-02T20:00:00Z",
+   "2026-12-02T23:00:00Z",
+   "2026-12-03T02:00:00Z",
+   "2026-12-03T05:00:00Z",
+   "2026-12-03T08:00:00Z",
+   "2026-12-03T11:00:00Z",
+   "2026-12-03T14:00:00Z",
+   "2026-12-03T17:00:00Z",
+   "2026-12-03T20:00:00Z",
+   "2026-12-03T23:00:00Z",
+   "2026-12-04T02:00:00Z",
+   "2026-12-04T05:00:00Z",
+   "2026-12-04T08:00:00Z",
+   "2026-12-04T11:00:00Z",
+   "2026-12-04T14:00:00Z"
+  ],
+  "condition": [
+   "rain",
+   "rain",
+   "rain",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "partly",
+   "partly",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "cloudy",
+   "rain",
+   "rain"
+  ],
+  "temp": [
+   1.7,
+   2.0,
+   1.9,
+   1.3,
+   0.9,
+   0.1,
+   -0.6,
+   -1.9,
+   -2.3,
+   0.4,
+   0.9,
+   0.4,
+   1.1,
+   1.2,
+   1.5,
+   1.5
+  ],
+  "feels_like": [
+   1.7,
+   2.0,
+   1.9,
+   1.3,
+   -0.6,
+   0.1,
+   -2.3,
+   -1.9,
+   -2.3,
+   0.4,
+   0.9,
+   0.4,
+   1.1,
+   1.2,
+   1.5,
+   1.5
+  ],
+  "precip_chance": [
+   100,
+   100,
+   89,
+   44,
+   44,
+   33,
+   33,
+   11,
+   22,
+   22,
+   22,
+   22,
+   33,
+   38,
+   62,
+   88
+  ],
+  "precip_mm": [
+   2.6,
+   2.6,
+   2.6,
+   1.6,
+   1.3,
+   0.6,
+   0.2,
+   0.1,
+   0.3,
+   0.7,
+   1.1,
+   1.5,
+   1.5,
+   0.9,
+   1.6,
+   3.3
+  ],
+  "cloud_pct": [
+   100,
+   100,
+   100,
+   97,
+   95,
+   98,
+   97,
+   62,
+   40,
+   80,
+   95,
+   99,
+   99,
+   100,
+   94,
+   100
+  ],
+  "wind_kmh": [
+   2.0,
+   3.0,
+   3.0,
+   3.0,
+   5.0,
+   5.0,
+   5.0,
+   4.0,
+   4.0,
+   3.0,
+   4.0,
+   4.0,
+   4.0,
+   4.0,
+   5.0,
+   4.0
+  ],
+  "wind_dir_deg": [
+   171,
+   171,
+   183,
+   23,
+   46,
+   45,
+   63,
+   97,
+   125,
+   168,
+   179,
+   165,
+   173,
+   178,
+   186,
+   193
+  ]
+ },
+ "verification": {
+  "verified": [],
+  "unverified": [
+   "days.condition",
+   "days.snow_share",
+   "today",
+   "hourly",
+   "blocks",
+   "now.condition",
+   "now.blend"
+  ],
+  "conditions_verified": [],
+  "day_condition_hours": "the climate day, 06 UTC to 06 UTC, the same 24 hours as the day's high, low and precipitation",
+  "note": "Beta. Not yet checked against station history. No accuracy claim is made for these values (docs/BUILD_PLAN.md)."
+ },
+ "fog": {
+  "source": "Environment and Climate Change Canada",
+  "credit": "Data Source: Environment and Climate Change Canada",
+  "licence_url": "https://eccc-msc.github.io/open-data/licence/readme_en/",
+  "product": "public city forecast",
+  "site": "s0000756",
+  "site_name": "Kitimat",
+  "issued_at": "2026-11-30T12:00:00Z",
+  "fetched_at": "2026-11-30T17:11:11Z",
+  "verified": false,
+  "note": "Repeated from Environment Canada's public forecast for the place, as issued. Not checked by Weather Consensus; no accuracy claim.",
+  "mentions": [],
+  "alerts": []
+ },
+ "alerts": {
+  "source": "Environment and Climate Change Canada",
+  "credit": "Data Source: Environment and Climate Change Canada",
+  "licence_url": "https://eccc-msc.github.io/open-data/licence/readme_en/",
+  "product": "public city page alerts",
+  "site": "s0000756",
+  "site_name": "Kitimat",
+  "page_url": "https://weather.gc.ca/en/location/index.html?coords=54.054,-128.634",
+  "checked_at": "2026-11-30T17:56:00Z",
+  "file_sent_at": "2026-11-30T17:41:12Z",
+  "stale_after_minutes": 90,
+  "stale": false,
+  "note": "SAMPLE for app previews and the -sampleAlerts debug run only. Not Environment Canada alerts for Kitimat; every description starts with SAMPLE.",
+  "events": [
+   {
+    "type": "warning",
+    "priority": "high",
+    "colour": "orange",
+    "description": "SAMPLE - ORANGE WARNING - SNOWFALL",
+    "issued_at": "2026-11-30T17:40:00Z",
+    "expires_at": "2026-12-01T19:00:00Z",
+    "url": "https://weather.gc.ca/en/location/index.html?coords=54.054,-128.634"
+   },
+   {
+    "type": "advisory",
+    "priority": "medium",
+    "colour": "yellow",
+    "description": "SAMPLE - YELLOW ADVISORY - FOG",
+    "issued_at": "2026-11-30T14:24:00Z",
+    "expires_at": "2026-11-30T20:00:00Z",
+    "url": "https://weather.gc.ca/en/location/index.html?coords=54.054,-128.634"
+   }
+  ],
+  "ended": []
+ }
+}

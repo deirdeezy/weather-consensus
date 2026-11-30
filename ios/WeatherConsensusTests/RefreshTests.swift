@@ -34,12 +34,15 @@ actor FakeServer {
 
 @Suite("When to refresh")
 struct RefreshPolicyTests {
-    @Test func nextFileIsExpectedFromMinute15OfTheNextHour() {
-        #expect(RefreshPolicy.nextExpectedIssue(after: utc("2026-11-27T13:11:20Z")) == utc("2026-11-27T14:15:00Z"))
+    @Test func nextFileIsExpectedAfterEachOfTheTwoRuns() {
+        // The hourly file (minute 10 run): the "now only" file is due at minute 2 of the next hour.
+        #expect(RefreshPolicy.nextExpectedIssue(after: utc("2026-11-27T13:11:20Z")) == utc("2026-11-27T14:02:00Z"))
+        #expect(RefreshPolicy.nextExpectedIssue(after: utc("2026-11-27T13:15:00Z")) == utc("2026-11-27T14:02:00Z"))
+        // The "now only" file (minute 55 run): the hourly one is due at minute 15 of the next hour.
+        #expect(RefreshPolicy.nextExpectedIssue(after: utc("2026-11-27T13:56:30Z")) == utc("2026-11-27T14:15:00Z"))
         #expect(RefreshPolicy.nextExpectedIssue(after: utc("2026-11-27T13:58:00Z")) == utc("2026-11-27T14:15:00Z"))
-        // A file from before minute 15 (a nightly run, say): the hourly one is due the same hour.
+        // A file from before minute 10 (a nightly run, a late "now only" run): the hourly one is due the same hour.
         #expect(RefreshPolicy.nextExpectedIssue(after: utc("2026-11-27T13:05:00Z")) == utc("2026-11-27T13:15:00Z"))
-        #expect(RefreshPolicy.nextExpectedIssue(after: utc("2026-11-27T13:15:00Z")) == utc("2026-11-27T14:15:00Z"))
     }
 
     @Test func dueRules() {
@@ -49,13 +52,13 @@ struct RefreshPolicyTests {
         }
         #expect(due("2026-11-27T13:30:00Z", issued: nil))      // nothing on screen
         #expect(!due("2026-11-27T13:30:00Z"))                   // 19 min old, next not out yet
-        #expect(!due("2026-11-27T14:10:00Z"))                   // 59 min old, 14:10 run not out
+        #expect(!due("2026-11-27T14:01:00Z"))                   // the "now only" file is not out yet
+        #expect(due("2026-11-27T14:02:00Z"))                    // the "now only" file should be out
         #expect(due("2026-11-27T14:11:01Z"))                    // just over an hour old
-        #expect(due("2026-11-27T14:15:00Z"))                    // the next hourly file should be out
-        #expect(!due("2026-11-27T14:09:00Z", issued: utc("2026-11-27T13:10:00Z")))  // 59 min, 14:10 run not out
-        #expect(due("2026-11-27T14:11:00Z", issued: utc("2026-11-27T13:10:00Z")))   // 61 min: over an hour
-        #expect(due("2026-11-27T14:11:00Z", issued: utc("2026-11-27T13:05:00Z")))  // over an hour old
-        #expect(due("2026-11-27T14:16:00Z", issued: utc("2026-11-27T13:58:00Z")))  // 18 min old, but a newer one is due
+        #expect(!due("2026-11-27T14:10:00Z", issued: utc("2026-11-27T13:56:00Z")))  // 14 min, hourly file not out
+        #expect(due("2026-11-27T14:15:00Z", issued: utc("2026-11-27T13:56:00Z")))   // the hourly file should be out
+        #expect(due("2026-11-27T14:11:00Z", issued: utc("2026-11-27T13:05:00Z")))   // over an hour old
+        #expect(due("2026-11-27T14:16:00Z", issued: utc("2026-11-27T13:58:00Z")))   // 18 min old, but a newer one is due
         #expect(!due("2026-11-27T15:00:00Z", last: "2026-11-27T14:59:30Z"))        // tried 30 s ago
         #expect(due("2026-11-27T15:00:00Z", last: "2026-11-27T14:58:59Z"))
     }

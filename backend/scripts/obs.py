@@ -20,11 +20,15 @@ refused file is logged and does not change the exit code: "now" then falls
 back to the station alone.
 
 Also fetches Environment Canada's public city forecast for places with
-`eccc_city_forecast` (backend/wxc/citypage.py; one directory listing a run,
-the file only when it changed) and saves data/store/<place>/eccc_forecast.json
-for the "fog" block. A refused fetch is logged and does not change the exit
-code: the saved forecast stays until it is MAX_AGE_H old, then the place
-file shows no fog block.
+`eccc_city_forecast` (backend/wxc/citypage.py; one directory listing a run
+shared by every place, each site's file only when it changed) and saves
+data/store/<place>/eccc_forecast.json and eccc_checked.json for the "fog"
+and "alerts" blocks, and appends each new forecast issue to
+data/store/eccc_forecast_log/<site>/ (shadow only). Runs in the hourly job and
+in the light "now only" job at minute 55, so alerts are checked twice an hour.
+A refused fetch is logged and does not change the exit code: the saved
+forecast stays until it is MAX_AGE_H old, then the place file shows no fog
+block, and the alerts block says the last check is old.
 """
 from __future__ import annotations
 
@@ -50,11 +54,13 @@ def main() -> int:
     places = catalogue_places.selected(args.place)
 
     ok = True
+    city_pages = citypage.RunCache()
     for place in places:
         if place.get("eccc_city_forecast"):
-            c = citypage.fetch(place, STORE)
+            c = citypage.fetch(place, STORE, cache=city_pages)
             print(f"{place['name']}: ECCC city forecast: "
                   + (f"{c['file']} ({'new' if c['new'] else 'unchanged'}), issued {c['issued_at']}"
+                     + (", new issue logged" if c.get("logged") else "")
                      if c else "not received (logged)"))
         st = place.get("obs_station")
         if not st:
@@ -80,6 +86,8 @@ def main() -> int:
               f"{b['temp']} deg C, wind {b['wind_kmh']} km/h ({b['values_from']['wind']}), "
               f"so far high {b['high_so_far']} low {b['low_so_far']} "
               f"precip {b['precip_so_far_mm']} mm ({b['so_far_hours']} h)")
+    if city_pages.requests:
+        print(f"ECCC city page: {city_pages.requests} requests this run (listings and files, retries not counted)")
     return 0 if ok else 1
 
 

@@ -7,7 +7,8 @@ extension EnvironmentValues {
 
 /// The Weather tab, built from the design canvas (v8): living sky, navy cards, Inter, and the 14 days as
 /// canvas compact rows that open into a Certainty breakdown (`DayRows.swift`). Only values the published file has are shown.
-/// At the top, the Now card (`NowCard.swift`) when the file has a station observation. The hourly strip
+/// At the top, Environment Canada's alerts (`AlertViews.swift`), then the Now card (`NowCard.swift`) when the file has
+/// a station observation. The hourly strip
 /// (`HourlyCard.swift`) and the condition icons are a beta (28 Nov 2026): shown when the file has them, no accuracy claim.
 struct WeatherScreen: View {
     let model: ForecastScreenModel
@@ -63,9 +64,12 @@ struct WeatherScreen: View {
             VStack(spacing: 14) {
                 header(style: style)
                 if let forecast = model.forecast {
-                    if let fog = forecast.fog {
-                        FogAlertCard(fog: fog, now: now,
-                                     timeZone: forecast.place.timezone.flatMap(TimeZone.init(identifier:)) ?? .current)
+                    let timeZone = forecast.place.timezone.flatMap(TimeZone.init(identifier:)) ?? .current
+                    if let alerts = forecast.alerts {
+                        // Every ECCC alert, fog advisories included, so the fog card is not shown as well.
+                        AlertsSection(alerts: alerts, now: now, timeZone: timeZone)
+                    } else if let fog = forecast.fog {
+                        FogAlertCard(fog: fog, now: now, timeZone: timeZone)
                     }
                     if let observation = forecast.now {
                         NowCard(observation: observation, place: forecast.place, now: now, today: forecast.today, fog: forecast.fog)

@@ -159,6 +159,13 @@ private struct SourcesCard: View {
                     CardLink(title: AboutText.ecccLicenceTitle, url: AboutText.ecccLicenceURL)
                 }
             }
+            if forecast?.alerts != nil {
+                RowDivider()
+                creditRow(String(localized: "Alerts", comment: "About, Data and credits: label for Environment Canada's alerts")) {
+                    Paragraph(text: AboutText.alerts)
+                    CardLink(title: AboutText.ecccLicenceTitle, url: AboutText.ecccLicenceURL)
+                }
+            }
         }
     }
 
@@ -276,6 +283,10 @@ nonisolated enum AboutText {
     /// v2.1.1, checked 29 Nov 2026; its attribution example is "Data Source: Environment and Climate Change Canada").
     static let fog = String(localized: "Environment Canada's public forecast for the place, shown as issued and not checked by us. Data Source: Environment and Climate Change Canada.",
                             comment: "About, Data and credits: the fog and mist lines. Keep 'Data Source: Environment and Climate Change Canada' exact.")
+    /// The alert banners repeat Environment Canada's public alerts for the place unaltered (licence: alerts are reproduced
+    /// without changing content or intent; no official status or endorsement implied).
+    static let alerts = String(localized: "Environment Canada's public alerts for the place, shown exactly as sent, with when we last checked them. Weather Consensus is an independent app. Data Source: Environment and Climate Change Canada.",
+                               comment: "About, Data and credits: the alert banners. Keep 'Data Source: Environment and Climate Change Canada' exact.")
     static let ecccLicenceTitle = String(localized: "ECCC End-use Licence")
     static let ecccLicenceURL = URL(string: "https://eccc-msc.github.io/open-data/licence/readme_en/")!
     /// The Open Government Licence – British Columbia's own attribution statement (licence page, checked 28 Nov 2026:

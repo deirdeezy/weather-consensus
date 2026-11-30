@@ -206,7 +206,7 @@ def test_fetch_saves_the_newest_english_file_and_skips_it_when_unchanged(tmp_pat
     now = utc(2026, 11, 29, 16, 5)
     r = cp.fetch(KITIMAT, tmp_path, now=now, get=fake_get(files, calls), echo=lambda *a: None)
     assert r == {"file": "20261129T150036.704Z_MSC_CitypageWeather_s0000756_en.xml", "new": True,
-                 "issued_at": "2026-11-29T12:00:00Z"}
+                 "issued_at": "2026-11-29T12:00:00Z", "logged": True}
     assert calls == [f"{cp.BASE}/BC/16/", folder, folder + r["file"]]  # hour 16 not made yet (404)
     rec = json.loads((tmp_path / "kitimat" / cp.SAVED).read_text())
     assert rec["file"] == r["file"] and rec["fetched_at"] == "2026-11-29T16:05:00Z"

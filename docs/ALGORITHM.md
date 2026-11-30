@@ -153,6 +153,12 @@ Off by default in code. Turned on: `--freshest-day` in the nightly job (owner de
 - `publish.py --hourly-wind-fit`: station wind correction for feels like only. 4 distinct test hours, no feels-like gain (`HOURLY_TESTS.md`).
 - `refresh.py --trim-shadow`: drop visibility and cloud layers from the shadow request (`RETENTION.md`).
 
+## ECCC's forecast in the shadow (from 30 Nov 2026; zero weight)
+Owner decision, 30 Nov 2026: ECCC's 5 AM forecast for Kitimat that day named snow (2 cm), north wind 20 km/h gusting 40 and a wind chill of -9 while every model we blend showed no snow and wind under 15 km/h. To learn whether ECCC's human forecast beats our blend at Kitimat, every new city forecast issue is logged with the XML's structured values (`eccc_forecast_log/` on the `data` branch) and scored nightly against Forest Ave on the same issue times as our Consensus (the issue ledger's morning and evening lines). Code and the exact period mapping: `backend/wxc/eccc_shadow.py` (module notes), tests in `tests/test_eccc_alerts_shadow.py`.
+- Mapping onto our climate day (06 UTC to 06 UTC; 23:00 to 23:00 at Kitimat's UTC-7): high from the day period whose midday falls in the day; low from the night period whose 06:00 end falls in it (the night before); precipitation from each overlapping period's stated amount times its share of hours inside the day (snow cm to water with the app's 0.7 cm per mm rule), unknown if a period expects precipitation but states no amount; chance from the larger of those two periods' chances (ECCC's percent, or 100% for a precipitation icon with no percent, 0% otherwise), Brier against 1 mm or more; wind (best effort) from the largest stated speed against the station's largest hourly mean.
+- Numbers from 20 paired days; a verdict needs 60 days (about 29 Jan 2027 for Kitimat) and then a backtest before ECCC could join the blend. Not published, not in the app.
+- Known differences, not corrected: ECCC's chance is for 0.2 mm or more, ours for 1 mm or more; ECCC's night low covers 18:00 to 06:00 local, five hours of which fall in the previous climate day; ECCC states amounts only above a threshold.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).

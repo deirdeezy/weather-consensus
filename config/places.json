@@ -1,5 +1,5 @@
 {
-  "_note": "Forecast point = truth station location, so forecasts and scoring match. Places with status 'later' are not live yet. Fields marked CONFIRM need the owner's answer. obs_station: the one station whose live observations the place shows (the now block); owner-approved per place, run by ECCC, within about 10 km (backend/wxc/obs.py). Places without it show no observations. nearby_stations: openly licensed stations blended into the now block (owner decision 28 Nov 2026; backend/wxc/bcair.py, backend/wxc/nowblend.py): BC air network, Open Government Licence - British Columbia. eccc_city_forecast: Environment Canada's public city forecast for the place (MSC Datamart citypage_weather site code), read for fog and mist mentions and fog advisories only (backend/wxc/citypage.py).",
+  "_note": "Forecast point = truth station location, so forecasts and scoring match. Places with status 'later' are not live yet. Fields marked CONFIRM need the owner's answer. obs_station: the one station whose live observations the place shows (the now block); owner-approved per place, run by ECCC, within about 10 km (backend/wxc/obs.py). Places without it show no observations. nearby_stations: openly licensed stations blended into the now block (owner decision 28 Nov 2026; backend/wxc/bcair.py, backend/wxc/nowblend.py): BC air network, Open Government Licence - British Columbia. eccc_city_forecast: Environment Canada's public city forecast for the place (MSC Datamart citypage_weather site code), read for fog and mist mentions, every alert on the city page (the alerts block) and a shadow-only log of ECCC's forecast (backend/wxc/citypage.py, backend/wxc/eccc_shadow.py). Kitimat and MK Bay Marina use Kitimat's page; Terrace and Lakelse Lake use Terrace's (site list checked 30 Nov 2026: s0000756 Kitimat 54.05 N 128.65 W, s0000757 Terrace 54.52 N 128.60 W).",
   "places": [
     {
       "id": "kitimat",
@@ -30,6 +30,7 @@
       "timezone": "America/Vancouver",
       "truth": null,
       "comparison_station": {"id": "E300350", "name": "Terrace Skeena Middle School"},
+      "eccc_city_forecast": {"site": "s0000757", "province": "BC", "name": "Terrace"},
       "status": "catalogue"
     },
     {
@@ -40,6 +41,7 @@
       "elevation_m": 76,
       "timezone": "America/Vancouver",
       "truth": null,
+      "eccc_city_forecast": {"site": "s0000757", "province": "BC", "name": "Terrace"},
       "status": "catalogue"
     },
     {
@@ -51,6 +53,7 @@
       "timezone": "America/Vancouver",
       "truth": null,
       "comparison_station": {"id": "E282711", "name": "Kitimat Haisla Village"},
+      "eccc_city_forecast": {"site": "s0000756", "province": "BC", "name": "Kitimat"},
       "status": "catalogue"
     }
   ]

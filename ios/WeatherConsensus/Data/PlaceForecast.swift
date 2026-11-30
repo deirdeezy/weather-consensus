@@ -38,6 +38,8 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
     var normals: NormalsInfo? = nil
     /// Environment Canada's fog and mist forecast and fog advisories, as issued (29 Nov 2026).
     var fog: FogForecast? = nil
+    /// Environment Canada's alerts for the place, as sent, and when they were last checked (30 Nov 2026).
+    var alerts: EcccAlerts? = nil
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion = "schema_version"
@@ -52,7 +54,7 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         case units, sources, days, credits, now
         case trackRecord = "track_record"
         case backtestFile = "backtest_file"
-        case today, hourly, blocks, verification, normals, fog
+        case today, hourly, blocks, verification, normals, fog, alerts
     }
 
     init(schemaVersion: Int, place: Place, issuedAt: Date, issueDate: LocalDate, newestRunAt: Date?,
@@ -60,7 +62,7 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
          sources: [Source], days: [Day], credits: [Credit], now: StationObservation? = nil,
          trackRecord: TrackRecord? = nil, backtestFile: BacktestRef? = nil, today: TodayForecast? = nil,
          hourly: ForecastSeries? = nil, blocks: ForecastSeries? = nil, verification: Verification? = nil,
-         normals: NormalsInfo? = nil, fog: FogForecast? = nil) {
+         normals: NormalsInfo? = nil, fog: FogForecast? = nil, alerts: EcccAlerts? = nil) {
         self.schemaVersion = schemaVersion
         self.place = place
         self.issuedAt = issuedAt
@@ -83,6 +85,7 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         self.verification = verification
         self.normals = normals
         self.fog = fog
+        self.alerts = alerts
     }
 
     /// As synthesized, except `now`, `track_record` and `backtest_file`: optional, and a block that cannot be read is dropped
@@ -111,6 +114,7 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         verification = c.lenient(Verification.self, .verification)
         normals = c.lenient(NormalsInfo.self, .normals)
         fog = c.lenient(FogForecast.self, .fog)
+        alerts = c.lenient(EcccAlerts.self, .alerts)
     }
 
     /// The hourly entries, then the 3-hour blocks, as the strip shows them (beta, unverified).

@@ -97,6 +97,38 @@ Fog and mist as Environment and Climate Change Canada's public city forecast for
 | `mentions[].from`, `.to` | UTC time | Start of the first part and end of the last. |
 | `alerts[]` | array | Fog advisories (and any other ECCC alert whose description names fog) on the city page, not ended and not expired: `{"type", "colour", "description", "issued_at", "expires_at", "url"}`. `description` exactly as sent ("YELLOW ADVISORY - FOG"); `url` is ECCC's page for the alert. The licence asks that alerts are not altered: show the description as is and link to ECCC for the text. |
 
+## `alerts` (optional, added 30 Nov 2026)
+Every event on Environment and Climate Change Canada's public city page for the place, passed through exactly as sent, and when that page was last checked (`backend/wxc/citypage.py`, `alerts_block`). Owner decision 30 Nov 2026: an ECCC warning is never hidden by the blend. Present for every place with a city page (`config/places.json` `eccc_city_forecast`; Kitimat and MK Bay Marina use Kitimat's page `s0000756`, Terrace and Lakelse Lake Terrace's `s0000757`), even before any check has worked; absent for other places.
+
+Safety rule for readers: never show or imply "no alerts" unless `checked_at` is recent on your own clock. When `checked_at` is null or older than `stale_after_minutes`, say when the last check was and point to `page_url`. The app compares `checked_at` with the phone's clock, because the file on a phone can itself be old.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `source`, `credit`, `licence_url` | string | "Environment and Climate Change Canada", "Data Source: Environment and Climate Change Canada", the ECCC licence page. Show the credit with the alerts. |
+| `product`, `site`, `site_name` | string | "public city page alerts", ECCC's site code and name. |
+| `page_url` | string | ECCC's own page for the place's coordinates (`https://weather.gc.ca/en/location/index.html?coords=<lat>,<lon>`). |
+| `checked_at` | UTC time or null | Last successful check: the newest city page file was found and read, or found unchanged. Null: never. |
+| `file_sent_at` | UTC time or null | When ECCC sent the newest file read (from its name). |
+| `stale_after_minutes` | integer | 90. Why: the checks run at about minute 11 (hourly run) and minute 56 (light run), so the longest normal gap is about 45 minutes, plus up to about 8 minutes for the run and the Pages deploy and up to 10 minutes of Pages caching (`max-age=600`): about an hour. 90 minutes allows one late or missed run, and flags two. |
+| `stale` | boolean | At publish time, `checked_at` null or older than `stale_after_minutes`. |
+| `note` | string | Repeated from ECCC as sent; we are not ECCC and do not issue alerts. |
+| `events[]` | array | Events in effect at publish time (type not `ended`, `expires_at` not passed), in ECCC's order: `{"type", "priority", "colour", "description", "issued_at", "expires_at", "url"}`, each exactly as on the city page. `type`: warning, watch, advisory, statement (accept others). `colour`: ECCC's `alertColourLevel` (yellow, orange, red). `description` as sent ("YELLOW ADVISORY - FOG"). `url`: ECCC's page with the full alert. Readers check `expires_at` again on their own clock. |
+| `ended[]` | array | Events ECCC lists as `ended`, as sent. Never show these as in effect. |
+
+The city page carries each alert's headline, times and link, not the bulletin text; the full text is on ECCC's page (`url`). The ECCC licence asks that alerts are reproduced without changing their content or intent, and that nothing suggests official status or endorsement: show the description unaltered, credit ECCC, link to ECCC, and do not call the alerts ours or official.
+
+Example (SAMPLE, not a real alert for Kitimat):
+```json
+"alerts": {"source": "Environment and Climate Change Canada", "credit": "Data Source: Environment and Climate Change Canada",
+  "licence_url": "https://eccc-msc.github.io/open-data/licence/readme_en/", "product": "public city page alerts",
+  "site": "s0000756", "site_name": "Kitimat", "page_url": "https://weather.gc.ca/en/location/index.html?coords=54.054,-128.634",
+  "checked_at": "2026-11-30T17:56:00Z", "file_sent_at": "2026-11-30T17:41:12Z", "stale_after_minutes": 90, "stale": false,
+  "note": "...", "events": [{"type": "advisory", "priority": "medium", "colour": "yellow", "description": "SAMPLE - YELLOW ADVISORY - FOG",
+  "issued_at": "2026-11-30T14:24:00Z", "expires_at": "2026-11-30T20:00:00Z", "url": "https://weather.gc.ca/..."}], "ended": []}
+```
+
+The `fog` block above keeps its own `alerts[]` (fog advisories only) unchanged for older readers.
+
 ## `track_record` (optional)
 What the Consensus tab shows in step 2 ("We check their homework") and step 3 ("We fix their habits"). Written by `backend/wxc/publish.py` from the nightly `scores.json` (`backend/wxc/score.py`). Temperatures are deg C (a miss or a bias converts as x 1.8 for deg F, with no +32); rain is mm (in = mm / 25.4).
 
@@ -339,3 +371,21 @@ Day 1 and day 14 from the first live run, Kitimat (real data, issued 25 Nov 2026
 ```
 
 When the optional named-place catalogue is enabled, `places.json` contains version 1 and a `places` array with id, name, coordinates, timezone and `station_checked`. Model-only place files carry `place.verification_note` with “local track record unavailable”. Their high, low and precipitation amount are the separate arithmetic means of available deterministic models. Certainty and tier are null.
+
+
+## ECCC forecast log (data branch only, not published; added 30 Nov 2026)
+`eccc_forecast_log/<site>/<YYYY-MM>.jsonl` on the `data` branch: one line per new ECCC city forecast issue for the site (`backend/wxc/citypage.py`, `log_forecast`), append-only, deduplicated by issue time plus content. Used only by the shadow score (`backend/wxc/eccc_shadow.py`, `<place>/eccc_shadow.json` and `.csv`), never published or shown.
+
+| Field | Meaning |
+|---|---|
+| `format` | 1. |
+| `site`, `name` | ECCC site code and name. |
+| `issued_at`, `utc_offset_h` | ECCC's `forecastIssue` (UTC) and the local offset it states. |
+| `amendment` | 0 for the first content seen for this issue time; 1, 2 ... for later different content with the same issue time. |
+| `file`, `file_sent_at`, `fetched_at` | The Datamart file it came from, when ECCC sent it (from the name), when we first read it. |
+| `forecast_hash` | First 16 hex digits of SHA-256 over the periods (the deduplication key with `issued_at`). |
+| `regional_normals` | `[{"class", "value"}]` as sent. |
+| `periods[]` | Per forecast period: `name` (textForecastName: Today, Tonight, Tuesday...), `label`, `text` (textSummary as sent), and the XML's structured values: `temperatures` `[{"class": "high"/"low", "value"}]`, `pop` (percent or null when ECCC states none), `precip` `{"type", "start", "end", "accumulation": [{"name", "amount", "units"}]}` (start and end as sent: on 30 Nov 2026 they read as hours from 00 UTC of the issue date; not documented by MSC, not used), `winds` `[{"index", "rank", "speed", "gust", "direction", "bearing"}]` (km/h), `wind_chill` and `humidex` `[{"class", "value"}]`, `frostbite`, `icon` (ECCC icon code), `summary` (abbreviated forecast), `humidity`. |
+| `recovered` | Only on lines added later by `backend/scripts/eccc_backfill.py`: where the line came from. |
+
+Size: about 5.2 KB a line raw, 1.0 KB compressed (Kitimat, 30 Nov 2026 12:00 UTC issue).

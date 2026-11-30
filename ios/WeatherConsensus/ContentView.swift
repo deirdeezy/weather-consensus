@@ -195,6 +195,9 @@ enum ConsensusGlyph {
 ///   (real data; Kitimat's forecast named no fog that day).
 /// - `-sampleFog`: with `-fixture`, the same file with a SAMPLE fog block made from other places' real ECCC text
 ///   (`FogPreview`), to show the fog lines and the advisory card. Use with `-now 2026-11-29T16:30:00Z`.
+/// - `-sampleAlerts`: with `-fixture`, a real 30 Nov 2026 file with a SAMPLE alerts block (`AlertsPreview`; every
+///   description starts "SAMPLE"). Use with `-now 2026-11-30T18:20:00Z` (checked recently) or `-now 2026-11-30T21:20:00Z`
+///   (the check is old).
 /// - `-now 2026-11-25T16:30:00Z`: pretend it is this time (for the stale-data case).
 /// - `-tab consensus`: open on that tab.
 /// - `-settings` (or `-settings about`, `privacy`, `acknowledgements`): open the Settings sheet, on that page.
@@ -205,6 +208,7 @@ enum DebugLaunch {
 
     static func model() -> ForecastScreenModel? {
         guard arguments.contains("-fixture") else { return nil }
+        if arguments.contains("-sampleAlerts") { return AlertsPreview.model() }
         if arguments.contains("-sampleFog") { return FogPreview.model(sampleFog: true) }
         if arguments.contains("-normals") { return FogPreview.model(sampleFog: false) }
         return .previewFixture(offline: arguments.contains("-offline"), withNow: arguments.contains("-withNow"),

@@ -353,9 +353,9 @@ ADDED = ("normal", "normals", "fog")
 
 
 def without_added(doc):
-    """The document minus the fields added on 29 Nov 2026, serialised as the file is."""
+    """The document minus the fields added on 29 and 30 Nov 2026, serialised as the file is."""
     d = copy.deepcopy(doc)
-    for k in ("normals", "fog"):
+    for k in ("normals", "fog", "alerts"):
         d.pop(k, None)
     for day in d["days"]:
         day.pop("normal", None)
@@ -413,3 +413,27 @@ def test_publish_reads_the_saved_city_forecast(tmp_path):
     assert doc2["fog"]["mentions"] == [] and doc2["fog"]["issued_at"] == "2026-11-25T11:00:00Z"
     validate(json.loads((out / f"{PLACE['id']}.json").read_text()), strict(SCHEMA))
     assert without_added(doc2) == without_added(doc)
+
+
+def test_alerts_block_is_added_as_is_and_changes_nothing_else(tmp_path):
+    from wxc import citypage
+    store = make_store(tmp_path)
+    place = {**PLACE, "eccc_city_forecast": {"site": "s0000756", "province": "BC", "name": "Kitimat"}}
+    out = tmp_path / "public"
+    before = pb.publish(PLACE, CFG, store, out, now=NOW, echo=lambda *a: None)
+    assert "alerts" not in before  # no city page: no block
+    doc = pb.publish(place, CFG, store, out, now=NOW, echo=lambda *a: None)
+    assert doc["alerts"]["stale"] is True and doc["alerts"]["checked_at"] is None  # never checked: not "no alerts"
+    rec = citypage.parse((ROOT / "tests/fixtures/eccc_citypage/sault-ste-marie-fog-advisory-2026-11-29T15Z_en.xml").read_bytes())
+    rec["site"] = "s0000756"
+    advisory = {**rec["warnings"][0], "expires_at": "2026-11-25T18:00:00Z"}
+    _write_json(store / PLACE["id"] / citypage.SAVED,
+                {"file": "f", "fetched_at": "2026-11-25T11:10:00Z", **rec, "warnings": [advisory]})
+    _write_json(store / PLACE["id"] / citypage.CHECKED, {"checked_at": "2026-11-25T11:50:00Z", "file": "f",
+                                                          "file_sent_at": None})
+    doc2 = pb.publish(place, CFG, store, out, now=NOW, echo=lambda *a: None)
+    ev = doc2["alerts"]["events"]
+    assert [e["description"] for e in ev] == ["YELLOW ADVISORY - FOG"] and doc2["alerts"]["stale"] is False
+    assert ev[0]["url"] == advisory["url"] and ev[0]["colour"] == "yellow"
+    validate(json.loads((out / f"{PLACE['id']}.json").read_text()), strict(SCHEMA))
+    assert without_added(doc2) == without_added(before)

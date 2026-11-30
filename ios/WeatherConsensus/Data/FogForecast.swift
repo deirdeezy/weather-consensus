@@ -183,6 +183,6 @@ nonisolated enum FogText {
     /// "Until 12:01 PM", in the place's time zone.
     static func until(_ date: Date, timeZone: TimeZone) -> String {
         let time = date.formatted(Date.FormatStyle(timeZone: timeZone).weekday(.abbreviated).hour().minute())
-        return String(localized: "Until \(time)", comment: "Fog advisory: when ECCC's alert expires. Value: local day and time")
+        return String(localized: "Until \(time)", comment: "When Environment Canada's alert expires. Value: local time, with the weekday when not today")
     }
 }
