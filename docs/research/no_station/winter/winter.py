@@ -79,9 +79,10 @@ def configure(stations):
             try:
                 return original_get(name, url, reserve)
             except error.HTTPError as exc:
-                if exc.code != 429 or attempt == 3:
+                # Deviation (logged in the report): 502, 503 and 504 are retried like 429.
+                if exc.code not in (429, 502, 503, 504) or attempt == 3:
                     raise
-                print(f"refused (429) on {name}; waiting 65 s", flush=True)
+                print(f"refused ({exc.code}) on {name}; waiting 65 s", flush=True)
                 time.sleep(65)
     fetch.get = paced_get
 
