@@ -116,7 +116,8 @@ struct BetaDisplayTests {
         #expect(HourlyText.chance(entry) == "60%")
         let dry = ForecastHour(time: entry.time, hours: 1, condition: .cloudy, temp: 4, feelsLike: 4,
                                precipChance: 22, precipMM: 0, windKMH: 5)
-        #expect(HourlyText.chance(dry) == "")  // shown from 30%, as the canvas
+        #expect(HourlyText.chance(dry) == "22%")  // every tile shows its chance (owner, 29 Nov 2026)
+        #expect(HourlyText.chanceStands(entry) && !HourlyText.chanceStands(dry))  // muted below 30%
     }
 
     @Test func passedHoursDropAndDaysAndBlocksGroupApart() throws {

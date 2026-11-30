@@ -17,6 +17,8 @@ struct HourlyCard: View {
 
     var body: some View {
         let entries = HourlyText.upcoming(forecast.hourlyStrip, now: now)
+        // Nothing falling anywhere in the strip: a short lane with its "Dry" marks, and no colour key.
+        let anyWet = entries.contains { RibbonText.band($0) != .none }
         if !entries.isEmpty {
             Card(padding: EdgeInsets(top: 16, leading: 12, bottom: 14, trailing: 12)) {
                 VStack(alignment: .leading, spacing: 12) {
@@ -63,7 +65,10 @@ struct HourlyCard: View {
                                         }
                                     }
                                     // The rain ribbon under this day's hours (dry days get a quiet "Dry").
-                                    HourRibbon(entries: group.entries, tile: tileWidth, step: tileWidth + 6)
+                                    HourRibbon(entries: group.entries, tile: tileWidth, step: tileWidth + 6,
+                                               height: anyWet ? HourRibbon.height : HourRibbon.dryHeight,
+                                               now: HourlyText.nowSpot(group.entries, now: now,
+                                                                       tile: tileWidth, step: tileWidth + 6))
                                 }
                             }
                         }
@@ -72,17 +77,26 @@ struct HourlyCard: View {
                     }
                     .scrollIndicators(.hidden)
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "drop.fill").font(.system(size: 10)).accessibilityHidden(true)
-                            Text(verbatim: RibbonText.spell(Array(entries.prefix(12)), unit: units.rain))
-                                .font(.inter(12, .bold, relativeTo: .caption))
-                                .fixedSize(horizontal: false, vertical: true)
+                    // The next 12 hours in one line, only when something falls in them (owner, 29 Nov 2026): a
+                    // "Dry" here sat beside a rain drop, read as part of the key, and could sit under rain shown
+                    // later in the strip. The ribbon's own "Dry" marks cover dry hours.
+                    let next12 = Array(entries.prefix(12))
+                    let wetSoon = next12.contains { ($0.precipMM ?? 0) >= 0.05 }
+                    if wetSoon || anyWet {
+                        VStack(alignment: .leading, spacing: 6) {
+                            if wetSoon {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "drop.fill").font(.system(size: 10)).accessibilityHidden(true)
+                                    Text(verbatim: RibbonText.spell(next12, unit: units.rain))
+                                        .font(.inter(12, .bold, relativeTo: .caption))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .foregroundStyle(Color(Palette.rain))
+                            }
+                            if anyWet { RibbonKey() }
                         }
-                        .foregroundStyle(Color(Palette.rain))
-                        RibbonKey()
+                        .padding(.horizontal, 4)
                     }
-                    .padding(.horizontal, 4)
                 }
             }
         }
@@ -94,7 +108,8 @@ struct HourlyCard: View {
     }
 }
 
-/// One hour or one 3-hour block: time, icon, temperature, chance (shown at 30% or more, as the canvas), and when
+/// One hour or one 3-hour block: time, icon, temperature, chance (every tile; muted below 30% so dry hours never
+/// look blank, owner 29 Nov 2026), and when
 /// it is wet, a small drop or flake with a rough amount (owner, 28 Nov 2026). The icon shows how cloudy and how
 /// hard it rains (`SkyLook`).
 struct HourTile: View {
@@ -117,9 +132,10 @@ struct HourTile: View {
                           cloudPct: entry.cloudPct, rate: HourlyText.rate(entry))
             Text(verbatim: ValueText.shortTemperature(entry.temp, in: units.temperature))
                 .font(.inter(15, .bold, relativeTo: .subheadline))
+            let strong = HourlyText.chanceStands(entry)
             Text(verbatim: HourlyText.chance(entry))
-                .font(.inter(11, .bold, relativeTo: .caption2))
-                .foregroundStyle(Color(Palette.link))
+                .font(.inter(11, strong ? .bold : .semibold, relativeTo: .caption2))
+                .foregroundStyle(strong ? Color(Palette.link) : Color(Palette.textSecondary).opacity(0.55))
                 .frame(minHeight: 14)
             HStack(spacing: 2) {
                 if let amount {
@@ -151,6 +167,24 @@ nonisolated enum HourlyText {
     /// Entries from the current hour on (an hour or block that has fully passed is dropped).
     static func upcoming(_ entries: [ForecastHour], now: Date) -> [ForecastHour] {
         entries.filter { $0.time.addingTimeInterval(Double($0.hours) * 3600) > now }
+    }
+
+    /// The tile now falls in, and where along the group (points from its left edge) the now stem goes:
+    /// across that tile, 3 pt in from each side, by how much of its hour (or 3-hour block) has passed.
+    struct NowSpot: Equatable {
+        let index: Int
+        let x: CGFloat
+    }
+
+    static func nowSpot(_ entries: [ForecastHour], now: Date, tile: CGFloat, step: CGFloat) -> NowSpot? {
+        for (i, entry) in entries.enumerated() {
+            let span = Double(max(entry.hours, 1)) * 3600
+            let passed = now.timeIntervalSince(entry.time)
+            if passed >= 0, passed < span {
+                return NowSpot(index: i, x: CGFloat(i) * step + 3 + CGFloat(passed / span) * (tile - 6))
+            }
+        }
+        return nil
     }
 
     struct Group: Identifiable {
@@ -243,9 +277,14 @@ nonisolated enum HourlyText {
         }
     }
 
+    /// Every tile shows its chance (owner, 29 Nov 2026); blank only when the file has none.
     static func chance(_ entry: ForecastHour) -> String {
-        guard let c = entry.precipChance, c >= chanceShownFrom else { return "" }
-        return ValueText.percent(c)
+        entry.precipChance.map { ValueText.percent($0) } ?? ""
+    }
+
+    /// 30% or more stands out in blue; lower chances are muted so dry hours read as checked, not empty.
+    static func chanceStands(_ entry: ForecastHour) -> Bool {
+        (entry.precipChance ?? 0) >= chanceShownFrom
     }
 
     /// "3 PM, rain, 5°, chance of precipitation 60%." For a block: "3 PM to 6 PM, ...".

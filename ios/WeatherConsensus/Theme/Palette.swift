@@ -58,6 +58,8 @@ nonisolated enum Palette {
     static let textBody = RGB(0xDCE7F6)      // body copy on navy
     static let link = RGB(0x8CC8FF)          // links, chance of precipitation
     static let rain = RGB(0x8CC8FF)
+    /// Hour by hour: the stem that marks now (owner, 29 Nov 2026). Its own yellow, apart from the Certainty tiers.
+    static let nowMarker = RGB(0xFFD166)
     /// Now card (canvas top card): feels-like chip and the high arrow, wind chip and arrow.
     static let warm = RGB(0xFFB37A)
     static let windTint = RGB(0xBFE3FF)

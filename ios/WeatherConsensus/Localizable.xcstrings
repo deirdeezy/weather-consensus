@@ -563,7 +563,7 @@
 
     },
     "Dry" : {
-      "comment" : "Day row: the forecast precipitation is exactly zero\nNext 24 hours: no precipitation in this part\nRain ribbon: a day group with no precipitation\nRain ribbon: no precipitation in the shown hours"
+      "comment" : "Day row: the forecast precipitation is exactly zero\nNext 24 hours: no precipitation in this part\nRain ribbon: a stretch of hours with no precipitation\nRain ribbon: no precipitation in the shown hours"
     },
     "Dry for the next 12 hours, %@." : {
       "comment" : "Summary line when no hour is wet. Value: one of the app's sky words, 'clear', 'partly cloudy' or 'cloudy'"
