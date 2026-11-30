@@ -281,6 +281,15 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
     if unverified:
         doc["credits"] = [OPEN_METEO]
         doc["place"]["verification_note"] = UNVERIFIED
+    doc["credits"].append({
+        "text": ("Forecasts blend Open-Meteo model data. "
+                 + ("This place uses an uncorrected model average. " if unverified else
+                    "Temperatures are bias-corrected where station history supports it. ")
+                 + "Forecast data including UK Met Office inputs are shared under CC BY-SA 4.0."),
+        "licence": "CC BY-SA 4.0",
+        "url": "https://open-meteo.com/en/docs/ukmo-api",
+        "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    })
     if N is not None:
         nm = place.get("normal") or {}
         doc["normals"] = {"station": {"network": "ECCC", "id": nm.get("climate_id"), "name": nm.get("station")},
