@@ -16,6 +16,16 @@ def check(app: Path) -> None:
         if argument in executable:
             raise ValueError(f"Release contains a fixture launch hook: {argument!r}")
     manifest = plistlib.loads((app / "PrivacyInfo.xcprivacy").read_bytes())
+    expected = {"NSPrivacyCollectedDataTypeCoarseLocation", "NSPrivacyCollectedDataTypeOtherDiagnosticData"}
+    entries = manifest["NSPrivacyCollectedDataTypes"]
+    if {entry["NSPrivacyCollectedDataType"] for entry in entries} != expected:
+        raise ValueError("Reconcile the shipped data types with the App Privacy answers")
+    if manifest["NSPrivacyTracking"] or any(
+        entry["NSPrivacyCollectedDataTypeTracking"] or not entry["NSPrivacyCollectedDataTypeLinked"]
+        or entry["NSPrivacyCollectedDataTypePurposes"] != ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
+        for entry in entries
+    ):
+        raise ValueError("Reconcile the shipped tracking, linkage and purposes with the App Privacy answers")
     if not any(entry["NSPrivacyAccessedAPIType"] == "NSPrivacyAccessedAPICategoryUserDefaults"
                and "CA92.1" in entry["NSPrivacyAccessedAPITypeReasons"]
                for entry in manifest["NSPrivacyAccessedAPITypes"]):
