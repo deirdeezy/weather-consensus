@@ -5,6 +5,7 @@ import SwiftUI
 /// Shapes follow the canvas `Sky` component, laid out on its 390 pt wide frame and scaled to fit.
 struct SkyView: View {
     let style: SkyStyle
+    var staticSky = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -26,7 +27,7 @@ struct SkyView: View {
                     startRadius: 0, endRadius: 210
                 )
                 if let weather = style.weather {
-                    if reduceMotion {
+                    if reduceMotion || staticSky {
                         SkyLayer(time: style.time, weather: weather, phase: 0)
                     } else {
                         TimelineView(.animation(minimumInterval: 1 / 30)) { context in

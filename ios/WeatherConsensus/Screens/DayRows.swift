@@ -274,7 +274,7 @@ struct DayRow: View {
     }
 }
 
-nonisolated enum DayRowText {
+nonisolated extension DayRowText {
     /// "Wednesday 25 November. Precipitation 21 mm, chance 100%. High 6°, low 2°. Certainty 91 percent, High tier."
     static func label(_ day: PlaceForecast.Day, units: UnitChoice = .metric) -> String {
         let amount = ValueText.rowPrecipitation(day.precipMM, in: units.rain)
@@ -290,48 +290,6 @@ nonisolated enum DayRowText {
             ?? ValueText.spokenDate(day.date)
         return String(localized: "\(date). \(precipitation), chance \(ValueText.percent(day.precipChance)). High \(ValueText.shortTemperature(day.high, in: units.temperature)), low \(ValueText.shortTemperature(day.low, in: units.temperature)). \(CertaintyText.ringLabel(day)).",
                       comment: "VoiceOver label for a closed day row: date, precipitation, chance, high, low, Certainty and tier")
-    }
-
-    struct Amount: Equatable {
-        enum Kind: Equatable { case rain, snow, mixed, dry }
-        let kind: Kind
-        /// The whole amount; on a split rain and snow day, the rain part.
-        let text: String
-        /// A rain and snow day with the file's snow share: the snow part as a rough depth.
-        var snowText: String? = nil
-    }
-
-    /// A day's amount for the closed row. Rain: the water amount ("6 mm", "<1 mm"); snow: a rough depth at
-    /// the usual 10 to 1 snow-to-water rule of thumb ("≈11 cm", "<1 cm"); exactly 0: "Dry". Rain and snow:
-    /// with the file's snow share (beta), the rain part in mm and the snow part as a depth; without, the
-    /// water total.
-    static func amount(_ day: PlaceForecast.Day, unit: RainUnit) -> Amount {
-        guard let mm = day.precipMM else { return Amount(kind: .rain, text: ValueText.missing) }
-        if mm == 0 { return Amount(kind: .dry, text: String(localized: "Dry", comment: "Day row: the forecast precipitation is exactly zero")) }
-        switch day.condition {
-        case .snow:
-            return Amount(kind: .snow, text: snowDepth(waterMM: mm, unit: unit))
-        case .mixed:
-            if let share = day.snowShare, (0...1).contains(share) {
-                return Amount(kind: .mixed, text: ValueText.rowPrecipitation(mm * (1 - share), in: unit),
-                              snowText: snowDepth(waterMM: mm * share, unit: unit))
-            }
-            return Amount(kind: .mixed, text: ValueText.rowPrecipitation(mm, in: unit))
-        default:
-            return Amount(kind: .rain, text: ValueText.rowPrecipitation(mm, in: unit))
-        }
-    }
-
-    /// Snow depth from water at 10 to 1 (1 mm of water ≈ 1 cm of snow): "≈3 cm", "<1 cm", "≈1.2 in".
-    static func snowDepth(waterMM mm: Double, unit: RainUnit) -> String {
-        let cm = mm   // 10 mm of snow per 1 mm of water
-        switch unit {
-        case .millimetres:
-            return cm < 0.5 ? "<1\u{00A0}cm" : "≈" + Int(cm.rounded()).formatted() + "\u{00A0}cm"
-        case .inches:
-            let inches = cm / 2.54
-            return inches < 0.05 ? "<0.1\u{00A0}in" : "≈" + inches.formatted(.number.precision(.fractionLength(1))) + "\u{00A0}in"
-        }
     }
 
     /// "91% Certainty · High".

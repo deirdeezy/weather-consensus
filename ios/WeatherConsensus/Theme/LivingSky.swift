@@ -168,7 +168,7 @@ nonisolated struct SkyStyle: Equatable, Sendable {
     ]
 }
 
-extension SkyStyle {
+nonisolated extension SkyStyle {
     /// "Living sky" off (Settings): one calm, fixed sky, the plain daytime gradient with no weather drawn.
     /// The same sky the header contrast tests check (6:1 or more for the header on its backdrop).
     static let calm = SkyStyle(time: .day, weather: nil)

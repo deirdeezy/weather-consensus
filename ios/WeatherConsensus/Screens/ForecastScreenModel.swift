@@ -55,6 +55,13 @@ final class ForecastScreenModel {
         }
     }
 
+    /// The extension can publish while this scene is still displaying an older issue.
+    func adoptWidgetCopy(_ saved: PlaceForecast) {
+        guard saved.place.id == placeID, saved.issuedAt >= (forecast?.issuedAt ?? .distantPast) else { return }
+        forecast = saved
+        origin = .savedCopy
+    }
+
     /// Loads now (pull to refresh). If a load is already running, waits for that one instead of starting
     /// a second request.
     func load() async {
