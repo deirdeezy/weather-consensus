@@ -38,6 +38,19 @@ nonisolated enum RefreshPolicy {
         return Date(timeIntervalSince1970: hourStart + 3600 + TimeInterval(expectedMinute * 60))
     }
 
+    /// While the Weather screen stays visible it asks again about this often (to-do #56), so a new Environment Canada
+    /// warning reaches an open screen within about 10 minutes of its file, not only on the next launch or foreground.
+    static let visibleRecheck: TimeInterval = 600
+
+    /// Due while the Weather screen is visible: due as above, or the last attempt (or, with none, the moment the
+    /// screen appeared) is `visibleRecheck` old.
+    /// At most one request every 10 minutes from this, plus the files the run times above say are out.
+    static func isDueWhileVisible(issuedAt: Date?, lastAttempt: Date?, now: Date) -> Bool {
+        if isDue(issuedAt: issuedAt, lastAttempt: lastAttempt, now: now) { return true }
+        guard let lastAttempt else { return true }
+        return now.timeIntervalSince(lastAttempt) >= visibleRecheck
+    }
+
     static func isDue(issuedAt: Date?, lastAttempt: Date?, now: Date) -> Bool {
         if let lastAttempt, now.timeIntervalSince(lastAttempt) < minInterval { return false }
         guard let issuedAt else { return true }

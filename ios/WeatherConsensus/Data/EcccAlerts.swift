@@ -8,21 +8,32 @@ nonisolated struct EcccAlerts: Codable, Equatable, Sendable {
     let source: String
     let credit: String
     let licenceURL: String?
+    /// ECCC's reporting area for the place: Lakelse Lake uses Terrace's city page, MK Bay Marina Kitimat's.
     let siteName: String?
     /// ECCC's own page for the place.
     let pageURL: String?
-    /// Last successful check of ECCC's city page. Nil: never checked.
+    /// Last successful check of ECCC's city page. Nil: never checked (or unreadable).
     let checkedAt: Date?
     let staleAfterMinutes: Int
     let events: [Event]
+    /// The file's own `stale` flag: the backend could not vouch for the check when it published.
+    let fileStale: Bool
+    /// The backend bound the check to the saved city file (`check_verified`, to-do #56). False when absent.
+    let checkVerified: Bool
+    /// Why `checkVerified` is false, as the backend says it.
+    let checkProblem: String?
+    /// Events (or the whole list) this app could not read. Readable events are kept; the check is then incomplete.
+    let unreadableEvents: Int
 
     enum CodingKeys: String, CodingKey {
-        case source, credit, events
+        case source, credit, events, stale
         case licenceURL = "licence_url"
         case siteName = "site_name"
         case pageURL = "page_url"
         case checkedAt = "checked_at"
         case staleAfterMinutes = "stale_after_minutes"
+        case checkVerified = "check_verified"
+        case checkProblem = "check_problem"
     }
 
     nonisolated struct Event: Codable, Equatable, Sendable, Identifiable {
@@ -64,23 +75,75 @@ nonisolated struct EcccAlerts: Codable, Equatable, Sendable {
         return now.timeIntervalSince(checkedAt) > TimeInterval(staleAfterMinutes * 60)
     }
 
+    /// Everything about the check could be read and the backend vouched for it.
+    var isComplete: Bool { unreadableEvents == 0 && checkVerified && !fileStale }
+
+    /// Complete and recent on the device's clock: the only state in which "nothing in effect" may be said.
+    func isCheckGood(now: Date) -> Bool { isComplete && !isStale(now: now) }
+
+    /// The all-clear (owner rule, 30 Nov 2026; to-do #56): a complete, recent, verified check with nothing in effect.
+    func allClear(now: Date) -> Bool { isCheckGood(now: now) && active(now: now).isEmpty }
+
     /// Fallback when a file has no threshold: the backend's own (citypage.ALERTS_STALE_AFTER_MIN).
     static let defaultStaleAfterMinutes = 90
+    static let eccc = "Environment and Climate Change Canada"
+    static let ecccCredit = "Data Source: Environment and Climate Change Canada"
 
+    /// A block that is there but cannot be read at all: shown as "not checked", never as nothing.
+    static let unreadable = EcccAlerts(source: eccc, credit: ecccCredit, licenceURL: nil, siteName: nil, pageURL: nil,
+                                       checkedAt: nil, staleAfterMinutes: defaultStaleAfterMinutes, events: [],
+                                       fileStale: true, checkVerified: false, checkProblem: "unreadable",
+                                       unreadableEvents: 1)
+
+    /// Reads what it can and never throws: a field that cannot be read makes the check incomplete instead of
+    /// dropping the block, and events are read one by one so one bad event never drops a valid warning.
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        source = try c.decode(String.self, forKey: .source)
-        credit = try c.decode(String.self, forKey: .credit)
-        licenceURL = try c.decodeIfPresent(String.self, forKey: .licenceURL)
-        siteName = try c.decodeIfPresent(String.self, forKey: .siteName)
-        pageURL = try c.decodeIfPresent(String.self, forKey: .pageURL)
-        checkedAt = try c.decodeIfPresent(Date.self, forKey: .checkedAt)
-        staleAfterMinutes = (try c.decodeIfPresent(Int.self, forKey: .staleAfterMinutes)) ?? Self.defaultStaleAfterMinutes
-        events = (try? c.decode([Event].self, forKey: .events)) ?? []
+        func read<T: Decodable>(_ type: T.Type, _ key: CodingKeys) -> (value: T?, ok: Bool) {
+            guard c.contains(key) else { return (nil, true) }
+            if (try? c.decodeNil(forKey: key)) == true { return (nil, true) }
+            guard let value = try? c.decode(type, forKey: key) else { return (nil, false) }
+            return (value, true)
+        }
+        source = read(String.self, .source).value ?? Self.eccc
+        credit = read(String.self, .credit).value ?? Self.ecccCredit
+        licenceURL = read(String.self, .licenceURL).value
+        siteName = read(String.self, .siteName).value
+        pageURL = read(String.self, .pageURL).value
+        let checked = read(Date.self, .checkedAt)
+        checkedAt = checked.value
+        staleAfterMinutes = read(Int.self, .staleAfterMinutes).value ?? Self.defaultStaleAfterMinutes
+        let stale = read(Bool.self, .stale)
+        fileStale = stale.value ?? true
+        checkVerified = read(Bool.self, .checkVerified).value ?? false
+        checkProblem = read(String.self, .checkProblem).value
+
+        var kept: [Event] = []
+        var bad = (checked.ok && stale.ok) ? 0 : 1
+        if var list = try? c.nestedUnkeyedContainer(forKey: .events) {
+            while !list.isAtEnd {
+                if let event = try? list.decode(Event.self) {
+                    kept.append(event)
+                } else {
+                    bad += 1
+                    _ = try? list.decode(Skip.self)   // step past the unreadable element
+                }
+            }
+        } else {
+            bad += 1   // no list of events at all: nothing can be said about what is in effect
+        }
+        events = kept
+        unreadableEvents = bad
+    }
+
+    /// Consumes one JSON value of any shape.
+    private struct Skip: Decodable {
+        init(from decoder: any Decoder) throws {}
     }
 
     init(source: String, credit: String, licenceURL: String?, siteName: String?, pageURL: String?,
-         checkedAt: Date?, staleAfterMinutes: Int, events: [Event]) {
+         checkedAt: Date?, staleAfterMinutes: Int, events: [Event], fileStale: Bool = false,
+         checkVerified: Bool = true, checkProblem: String? = nil, unreadableEvents: Int = 0) {
         self.source = source
         self.credit = credit
         self.licenceURL = licenceURL
@@ -89,6 +152,25 @@ nonisolated struct EcccAlerts: Codable, Equatable, Sendable {
         self.checkedAt = checkedAt
         self.staleAfterMinutes = staleAfterMinutes
         self.events = events
+        self.fileStale = fileStale
+        self.checkVerified = checkVerified
+        self.checkProblem = checkProblem
+        self.unreadableEvents = unreadableEvents
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(source, forKey: .source)
+        try c.encode(credit, forKey: .credit)
+        try c.encodeIfPresent(licenceURL, forKey: .licenceURL)
+        try c.encodeIfPresent(siteName, forKey: .siteName)
+        try c.encodeIfPresent(pageURL, forKey: .pageURL)
+        try c.encodeIfPresent(checkedAt, forKey: .checkedAt)
+        try c.encode(staleAfterMinutes, forKey: .staleAfterMinutes)
+        try c.encode(events, forKey: .events)
+        try c.encode(fileStale, forKey: .stale)
+        try c.encode(checkVerified, forKey: .checkVerified)
+        try c.encodeIfPresent(checkProblem, forKey: .checkProblem)
     }
 }
 
@@ -151,14 +233,30 @@ nonisolated enum AlertText {
                       comment: "Weather tab: the last check of Environment Canada's alerts found none. Value: local time")
     }
 
-    /// Title of the warning shown when the last check is old or missing.
+    /// Title of the warning shown when the last check is old, missing, incomplete or not verified.
     static func notChecked(_ alerts: EcccAlerts, now: Date, timeZone: TimeZone) -> String {
+        if alerts.checkedAt != nil, !alerts.isStale(now: now), !alerts.isComplete {
+            return String(localized: "Alerts check incomplete",
+                          comment: "Weather tab: the last check of Environment Canada's alerts could not be fully read or confirmed")
+        }
         guard let at = alerts.checkedAt else {
             return String(localized: "Alerts not checked yet",
                           comment: "Weather tab: Environment Canada's alerts have never been read for this place")
         }
         return String(localized: "Alerts not checked since \(time(at, now: now, timeZone: timeZone))",
                       comment: "Weather tab: the last check of Environment Canada's alerts is old. Value: local time")
+    }
+
+    /// ECCC's reporting area for the place: "Checked: Terrace" after a good check, "Area: Terrace" otherwise.
+    /// Lakelse Lake uses Terrace's city page and MK Bay Marina Kitimat's, so the area is always named.
+    /// `plain`: always "Area: Terrace" (the details sheet, where the check time is already on the line).
+    static func area(_ alerts: EcccAlerts, now: Date, plain: Bool = false) -> String? {
+        guard let name = alerts.siteName?.trimmingCharacters(in: .whitespaces), !name.isEmpty else { return nil }
+        return alerts.isCheckGood(now: now) && !plain
+            ? String(localized: "Checked: \(name)",
+                     comment: "Alerts: the Environment Canada reporting area whose city page was checked. Value: area name ('Terrace')")
+            : String(localized: "Area: \(name)",
+                     comment: "Alerts not fully checked: the Environment Canada reporting area for the place. Value: area name ('Terrace')")
     }
 
     static let mayBeInEffect = String(localized: "Environment Canada alerts may be in effect. Check weather.gc.ca.",
@@ -179,10 +277,11 @@ nonisolated enum AlertText {
     static let fullText = String(localized: "Environment Canada's city page gives this headline. The full alert is on its page.",
                                  comment: "Alert details: why the full text is one tap away")
 
-    /// VoiceOver: "Environment Canada alert: YELLOW ADVISORY - FOG. Until 12:01 PM."
-    static func spoken(_ event: EcccAlerts.Event, now: Date, timeZone: TimeZone) -> String {
+    /// VoiceOver: "Environment Canada alert: YELLOW ADVISORY - FOG. Until 12:01 PM. Checked: Terrace."
+    static func spoken(_ event: EcccAlerts.Event, area: String? = nil, now: Date, timeZone: TimeZone) -> String {
         let until = event.expiresAt.map { " " + Self.until($0, now: now, timeZone: timeZone) + "." } ?? ""
-        return String(localized: "Environment Canada alert: \(event.description ?? "").\(until)",
-                      comment: "VoiceOver: an alert banner. Values: ECCC's description as sent, then ' Until 12:01 PM.' or nothing")
+        let text = String(localized: "Environment Canada alert: \(event.description ?? "").\(until)",
+                          comment: "VoiceOver: an alert banner. Values: ECCC's description as sent, then ' Until 12:01 PM.' or nothing")
+        return area.map { text + " " + $0 + "." } ?? text
     }
 }

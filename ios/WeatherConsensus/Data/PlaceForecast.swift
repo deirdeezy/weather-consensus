@@ -115,6 +115,10 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         normals = c.lenient(NormalsInfo.self, .normals)
         fog = c.lenient(FogForecast.self, .fog)
         alerts = c.lenient(EcccAlerts.self, .alerts)
+        // A block that is there but cannot be read at all says "not checked", never nothing (to-do #56).
+        if alerts == nil, c.contains(.alerts), (try? c.decodeNil(forKey: .alerts)) != true {
+            alerts = .unreadable
+        }
     }
 
     /// The hourly entries, then the 3-hour blocks, as the strip shows them (beta, unverified).

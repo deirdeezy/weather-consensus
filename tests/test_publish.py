@@ -427,13 +427,14 @@ def test_alerts_block_is_added_as_is_and_changes_nothing_else(tmp_path):
     rec = citypage.parse((ROOT / "tests/fixtures/eccc_citypage/sault-ste-marie-fog-advisory-2026-11-29T15Z_en.xml").read_bytes())
     rec["site"] = "s0000756"
     advisory = {**rec["warnings"][0], "expires_at": "2026-11-25T18:00:00Z"}
-    _write_json(store / PLACE["id"] / citypage.SAVED,
-                {"file": "f", "fetched_at": "2026-11-25T11:10:00Z", **rec, "warnings": [advisory]})
-    _write_json(store / PLACE["id"] / citypage.CHECKED, {"checked_at": "2026-11-25T11:50:00Z", "file": "f",
-                                                          "file_sent_at": None})
+    saved = {"format": citypage.SAVED_FORMAT, "file": "f", "fetched_at": "2026-11-25T11:10:00Z", **rec,
+             "warnings": [advisory]}
+    _write_json(store / PLACE["id"] / citypage.SAVED, saved)
+    _write_json(store / PLACE["id"] / citypage.CHECKED, citypage.receipt(saved, NOW - 10 * 60))
     doc2 = pb.publish(place, CFG, store, out, now=NOW, echo=lambda *a: None)
     ev = doc2["alerts"]["events"]
     assert [e["description"] for e in ev] == ["YELLOW ADVISORY - FOG"] and doc2["alerts"]["stale"] is False
+    assert doc2["alerts"]["check_verified"] is True and doc2["alerts"]["check_problem"] is None
     assert ev[0]["url"] == advisory["url"] and ev[0]["colour"] == "yellow"
     validate(json.loads((out / f"{PLACE['id']}.json").read_text()), strict(SCHEMA))
     assert without_added(doc2) == without_added(before)

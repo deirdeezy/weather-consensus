@@ -159,9 +159,10 @@ def test_an_unchanged_file_still_counts_as_a_check(tmp_path):
     r = cp.fetch(KITIMAT, tmp_path, now=utc(2026, 11, 29, 15, 55), get=get, echo=lambda *a: None)
     assert r["new"] is False and r["logged"] is False
     checked = json.loads((tmp_path / "kitimat" / cp.CHECKED).read_text())
-    assert checked == {"checked_at": "2026-11-29T15:55:00Z",
+    saved = json.loads((tmp_path / "kitimat" / cp.SAVED).read_text())
+    assert checked == {"checked_at": "2026-11-29T15:55:00Z", "site": "s0000756",
                        "file": "20261129T150036.704Z_MSC_CitypageWeather_s0000756_en.xml",
-                       "file_sent_at": "2026-11-29T15:00:36Z"}
+                       "file_sent_at": "2026-11-29T15:00:36Z", "binding": cp.binding(saved)}
 
 
 def test_a_failed_check_leaves_the_last_check_time(tmp_path):
@@ -203,7 +204,14 @@ def test_log_line_size_is_small():
 # --- the alerts block ------------------------------------------------------------
 
 def _saved_with(warnings):
-    return {**kitimat_rec(), "fetched_at": "2026-11-29T15:20:00Z", "warnings": warnings}
+    return {"format": cp.SAVED_FORMAT, "file": "20261129T150036.704Z_MSC_CitypageWeather_s0000756_en.xml",
+            **kitimat_rec(), "fetched_at": "2026-11-29T15:20:00Z", "warnings": warnings}
+
+
+def _receipt(saved, checked_at):
+    """A check receipt bound to `saved`, written at `checked_at`."""
+    t = int(dt.datetime.fromisoformat(checked_at.replace("Z", "+00:00")).timestamp())
+    return cp.receipt(saved, t)
 
 
 ADVISORY = {"type": "advisory", "priority": "medium", "colour": "yellow", "description": "YELLOW ADVISORY - FOG",
@@ -215,9 +223,8 @@ def test_every_event_is_published_exactly_as_sent():
     snow = {**ADVISORY, "type": "warning", "colour": "orange", "description": "ORANGE WARNING - SNOWFALL",
             "expires_at": None}
     ended = {**ADVISORY, "type": "ended", "description": "ENDED - YELLOW ADVISORY - FOG"}
-    b = cp.alerts_block(KITIMAT, _saved_with([ADVISORY, snow, ended]),
-                        {"checked_at": "2026-11-29T15:20:00Z", "file_sent_at": "2026-11-29T15:00:36Z"},
-                        utc(2026, 11, 29, 15, 30))
+    saved = _saved_with([ADVISORY, snow, ended])
+    b = cp.alerts_block(KITIMAT, saved, _receipt(saved, "2026-11-29T15:20:00Z"), utc(2026, 11, 29, 15, 30))
     assert b["events"] == [ADVISORY, snow]          # byte for byte, in ECCC's order
     assert b["ended"] == [ended]
     assert b["stale"] is False and b["credit"] == "Data Source: Environment and Climate Change Canada"
@@ -233,7 +240,8 @@ def test_expired_events_are_not_in_effect():
 @pytest.mark.parametrize("minutes, stale", [(0, False), (89, False), (90, False), (91, True), (600, True)])
 def test_stale_after_ninety_minutes_without_a_check(minutes, stale):
     now = utc(2026, 11, 29, 15, 20) + minutes * 60
-    b = cp.alerts_block(KITIMAT, _saved_with([]), {"checked_at": "2026-11-29T15:20:00Z"}, now)
+    saved = _saved_with([])
+    b = cp.alerts_block(KITIMAT, saved, _receipt(saved, "2026-11-29T15:20:00Z"), now)
     assert b["stale"] is stale and b["stale_after_minutes"] == 90
 
 

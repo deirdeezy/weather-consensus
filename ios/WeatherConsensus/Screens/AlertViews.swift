@@ -11,27 +11,61 @@ struct AlertsSection: View {
     let alerts: EcccAlerts
     let now: Date
     let timeZone: TimeZone
-    @State private var opened: EcccAlerts.Event?
+    /// The alert whose details are open, by id. The sheet always shows the event as it is in the current file and
+    /// closes when the event ends, expires or is gone (to-do #56).
+    @State private var opened: OpenedAlert?
+
+    struct OpenedAlert: Identifiable, Equatable {
+        let id: String
+    }
+
+    /// Whether the screen shows the all-clear line ("No Environment Canada alerts as of ..."): only after a complete,
+    /// recent, verified check with nothing in effect (owner rule; to-do #56).
+    static func showsAllClear(_ alerts: EcccAlerts, now: Date) -> Bool {
+        alerts.allClear(now: now)
+    }
+
+    /// Whether the screen shows "Alerts not checked ... may be in effect": any check that is not complete, recent
+    /// and verified. Shown alongside any warnings that could be read.
+    static func showsNotChecked(_ alerts: EcccAlerts, now: Date) -> Bool {
+        !alerts.isCheckGood(now: now)
+    }
+
+    /// The event an open sheet should show now: the same alert in the current file, still in effect; nil closes it.
+    static func current(_ id: String?, in alerts: EcccAlerts, now: Date) -> EcccAlerts.Event? {
+        guard let id else { return nil }
+        return alerts.active(now: now).first { $0.id == id }
+    }
 
     var body: some View {
         let active = alerts.active(now: now)
-        let stale = alerts.isStale(now: now)
         VStack(spacing: 10) {
             ForEach(active) { event in
-                Button { opened = event } label: { AlertBanner(event: event, now: now, timeZone: timeZone) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text(verbatim: AlertText.spoken(event, now: now, timeZone: timeZone)))
-                    .accessibilityHint(Text("Opens the alert details", comment: "VoiceOver hint on an alert banner"))
+                Button { opened = OpenedAlert(id: event.id) } label: {
+                    AlertBanner(event: event, area: AlertText.area(alerts, now: now), now: now, timeZone: timeZone)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: AlertText.spoken(event, area: AlertText.area(alerts, now: now),
+                                                                    now: now, timeZone: timeZone)))
+                .accessibilityHint(Text("Opens the alert details", comment: "VoiceOver hint on an alert banner"))
             }
-            if stale {
+            if Self.showsNotChecked(alerts, now: now) {
                 NotCheckedBanner(alerts: alerts, now: now, timeZone: timeZone)
-            } else if active.isEmpty {
-                NoAlertsLine(text: AlertText.none(alerts, now: now, timeZone: timeZone))
+            } else if Self.showsAllClear(alerts, now: now) {
+                NoAlertsLine(text: [AlertText.none(alerts, now: now, timeZone: timeZone),
+                                    AlertText.area(alerts, now: now)].compactMap { $0 }.joined(separator: " · "))
             }
         }
-        .sheet(item: $opened) { event in
-            AlertDetailSheet(event: event, alerts: alerts, now: now, timeZone: timeZone)
-                .presentationDetents([.medium, .large])
+        .sheet(item: $opened) { item in
+            if let event = Self.current(item.id, in: alerts, now: now) {
+                AlertDetailSheet(event: event, alerts: alerts, now: now, timeZone: timeZone)
+                    .presentationDetents([.medium, .large])
+            } else {
+                Color.clear.onAppear { opened = nil }
+            }
+        }
+        .onChange(of: active.map(\.id)) { _, ids in
+            if let id = opened?.id, !ids.contains(id) { opened = nil }
         }
     }
 }
@@ -39,6 +73,8 @@ struct AlertsSection: View {
 /// One alert: ECCC's colour level as the fill, the description as sent, its expiry.
 struct AlertBanner: View {
     let event: EcccAlerts.Event
+    /// ECCC's reporting area ("Checked: Terrace"), nil when the file does not name it.
+    var area: String? = nil
     let now: Date
     let timeZone: TimeZone
 
@@ -54,6 +90,10 @@ struct AlertBanner: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let expires = event.expiresAt {
                     Text(verbatim: AlertText.until(expires, now: now, timeZone: timeZone))
+                        .font(.inter(13, .semibold, relativeTo: .footnote))
+                }
+                if let area {
+                    Text(verbatim: area)
                         .font(.inter(13, .semibold, relativeTo: .footnote))
                 }
             }
@@ -91,6 +131,10 @@ struct NotCheckedBanner: View {
             Text(verbatim: AlertText.mayBeInEffect)
                 .font(.inter(13.5, .medium, relativeTo: .footnote))
                 .fixedSize(horizontal: false, vertical: true)
+            if let area = AlertText.area(alerts, now: now) {
+                Text(verbatim: area)
+                    .font(.inter(13, .semibold, relativeTo: .footnote))
+            }
             if let link = alerts.pageURL.flatMap(URL.init(string:)) {
                 Link(destination: link) {
                     Text("Open weather.gc.ca", comment: "Alerts not checked: opens Environment Canada's page for the place")
@@ -182,8 +226,10 @@ struct AlertDetailSheet: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(verbatim: AlertText.independence)
                         Text(verbatim: alerts.credit)
-                        Text(verbatim: AlertText.checked(alerts, now: now, timeZone: timeZone)
-                             + (alerts.isStale(now: now) ? " · " + AlertText.mayBeInEffect : ""))
+                        Text(verbatim: [AlertText.checked(alerts, now: now, timeZone: timeZone),
+                                        AlertText.area(alerts, now: now, plain: true),
+                                        alerts.isCheckGood(now: now) ? nil : AlertText.mayBeInEffect]
+                            .compactMap { $0 }.joined(separator: " · "))
                     }
                     .font(.inter(12.5, .regular, relativeTo: .caption))
                     .foregroundStyle(.secondary)
@@ -216,9 +262,19 @@ struct AlertDetailSheet: View {
 /// `data` branch with a SAMPLE `alerts` block. Every description starts "SAMPLE"; they are not Environment Canada
 /// alerts for Kitimat. File: `PreviewContent/preview-sample-alerts-kitimat-2026-11-30.json`.
 enum AlertsPreview {
-    static func model() -> ForecastScreenModel {
-        ForecastScreenModel.previewFile("preview-sample-alerts-kitimat-2026-11-30")
+    /// `incomplete`: the same SAMPLE file with the second event's expiry not a time, so the check is incomplete
+    /// (`preview-sample-alerts-incomplete-kitimat-2026-11-30.json`, debug run `-sampleAlertsIncomplete`).
+    static func model(incomplete: Bool = false) -> ForecastScreenModel {
+        ForecastScreenModel.previewFile(incomplete ? "preview-sample-alerts-incomplete-kitimat-2026-11-30"
+                                                   : "preview-sample-alerts-kitimat-2026-11-30")
     }
+    /// Real data: Lakelse Lake's file from the to-do #56 proof (new backend code, `data` branch of 1 Dec 2026, clock
+    /// 15:05 UTC). Lakelse Lake reads Terrace's city page; nothing was in effect. Debug run `-lakelseAlerts`.
+    static func lakelseLake() -> ForecastScreenModel {
+        ForecastScreenModel.previewFile("preview-lakelse-lake-2026-12-01T1505Z")
+    }
+    /// 1 Dec 2026 15:10 UTC, five minutes after the Lakelse Lake file's check.
+    static let lakelseClock = ISO8601DateFormatter().date(from: "2026-12-01T15:10:00Z")!
     /// 30 Nov 2026 18:20 UTC, 11:20 AM in Kitimat, 24 minutes after the sample's last check.
     static let clock = ISO8601DateFormatter().date(from: "2026-11-30T18:20:00Z")!
     /// Three hours later: the last check is old.
@@ -233,6 +289,16 @@ enum AlertsPreview {
 #Preview("SAMPLE alerts: check is old") {
     WeatherScreen(model: AlertsPreview.model())
         .environment(\.nowOverride, AlertsPreview.staleClock)
+}
+
+#Preview("SAMPLE alerts: check incomplete") {
+    WeatherScreen(model: AlertsPreview.model(incomplete: true))
+        .environment(\.nowOverride, AlertsPreview.clock)
+}
+
+#Preview("Lakelse Lake: checked Terrace") {
+    WeatherScreen(model: AlertsPreview.lakelseLake())
+        .environment(\.nowOverride, AlertsPreview.lakelseClock)
 }
 
 #Preview("SAMPLE alert details") {

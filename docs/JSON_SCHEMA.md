@@ -100,7 +100,9 @@ Fog and mist as Environment and Climate Change Canada's public city forecast for
 ## `alerts` (optional, added 30 Nov 2026)
 Every event on Environment and Climate Change Canada's public city page for the place, passed through exactly as sent, and when that page was last checked (`backend/wxc/citypage.py`, `alerts_block`). Owner decision 30 Nov 2026: an ECCC warning is never hidden by the blend. Present for every place with a city page (`config/places.json` `eccc_city_forecast`; Kitimat and MK Bay Marina use Kitimat's page `s0000756`, Terrace and Lakelse Lake Terrace's `s0000757`), even before any check has worked; absent for other places.
 
-Safety rule for readers: never show or imply "no alerts" unless `checked_at` is recent on your own clock. When `checked_at` is null or older than `stale_after_minutes`, say when the last check was and point to `page_url`. The app compares `checked_at` with the phone's clock, because the file on a phone can itself be old.
+Safety rule for readers (owner, 30 Nov 2026; to-do #56, 1 Dec 2026): show or imply "no alerts" only after a complete, recent, verified check: `check_verified` true, `stale` false, `checked_at` recent on your own clock, and every event readable. Anything less: say the alerts were not checked and may be in effect, point to `page_url`, and still show every event you could read. The app compares `checked_at` with the phone's clock, because the file on a phone can itself be old, and reads events one by one so one bad event never drops a valid warning.
+
+How the backend binds a check (to-do #56): a city file is accepted only forward in time for its site (Kitimat and MK Bay Marina share `s0000756`, so a file older than either place's saved one is refused), it is parsed and checked (right site, an issue time, never an older forecast issue) before the saved copy is replaced, and the check receipt names the site, the file and a SHA-256 of the saved events. A receipt that does not match the saved copy, a missing saved copy, or an event that could not be fully read makes `check_verified` false and `stale` true, so older app builds show "not checked" too.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -108,9 +110,11 @@ Safety rule for readers: never show or imply "no alerts" unless `checked_at` is 
 | `product`, `site`, `site_name` | string | "public city page alerts", ECCC's site code and name. |
 | `page_url` | string | ECCC's own page for the place's coordinates (`https://weather.gc.ca/en/location/index.html?coords=<lat>,<lon>`). |
 | `checked_at` | UTC time or null | Last successful check: the newest city page file was found and read, or found unchanged. Null: never. |
-| `file_sent_at` | UTC time or null | When ECCC sent the newest file read (from its name). |
+| `file_sent_at` | UTC time or null | When ECCC sent the saved city file the events come from (from its name). Only moves forward. |
 | `stale_after_minutes` | integer | 90. Why: the checks run at about minute 11 (hourly run) and minute 56 (light run), so the longest normal gap is about 45 minutes, plus up to about 8 minutes for the run and the Pages deploy and up to 10 minutes of Pages caching (`max-age=600`): about an hour. 90 minutes allows one late or missed run, and flags two. |
-| `stale` | boolean | At publish time, `checked_at` null or older than `stale_after_minutes`. |
+| `stale` | boolean | At publish time, `checked_at` null or older than `stale_after_minutes`, or `check_verified` false. |
+| `check_verified` | boolean | Added 1 Dec 2026. True only when the receipt is bound to the saved city file (site, file and events hash match) and every event was fully readable. |
+| `check_problem` | string or null | Why `check_verified` is false: `never_checked`, `no_saved_file`, `site_mismatch`, `receipt_mismatch`, `not_validated` (a city file saved before 1 Dec 2026; the next check re-reads it once), `malformed_event`. Null when verified. |
 | `note` | string | Repeated from ECCC as sent; we are not ECCC and do not issue alerts. |
 | `events[]` | array | Events in effect at publish time (type not `ended`, `expires_at` not passed), in ECCC's order: `{"type", "priority", "colour", "description", "issued_at", "expires_at", "url"}`, each exactly as on the city page. `type`: warning, watch, advisory, statement (accept others). `colour`: ECCC's `alertColourLevel` (yellow, orange, red). `description` as sent ("YELLOW ADVISORY - FOG"). `url`: ECCC's page with the full alert. Readers check `expires_at` again on their own clock. |
 | `ended[]` | array | Events ECCC lists as `ended`, as sent. Never show these as in effect. |
@@ -123,7 +127,7 @@ Example (SAMPLE, not a real alert for Kitimat):
   "licence_url": "https://eccc-msc.github.io/open-data/licence/readme_en/", "product": "public city page alerts",
   "site": "s0000756", "site_name": "Kitimat", "page_url": "https://weather.gc.ca/en/location/index.html?coords=54.054,-128.634",
   "checked_at": "2026-11-30T17:56:00Z", "file_sent_at": "2026-11-30T17:41:12Z", "stale_after_minutes": 90, "stale": false,
-  "note": "...", "events": [{"type": "advisory", "priority": "medium", "colour": "yellow", "description": "SAMPLE - YELLOW ADVISORY - FOG",
+  "check_verified": true, "check_problem": null, "note": "...", "events": [{"type": "advisory", "priority": "medium", "colour": "yellow", "description": "SAMPLE - YELLOW ADVISORY - FOG",
   "issued_at": "2026-11-30T14:24:00Z", "expires_at": "2026-11-30T20:00:00Z", "url": "https://weather.gc.ca/..."}], "ended": []}
 ```
 

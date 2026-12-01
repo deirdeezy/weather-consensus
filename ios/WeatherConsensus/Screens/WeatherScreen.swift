@@ -47,7 +47,8 @@ struct WeatherScreen: View {
             }
             .refreshable { await model.load() }
         }
-        .task { await model.refreshIfDue() }
+        // On appear, then about every 10 minutes while Weather stays on screen (to-do #56); restarts for a new place.
+        .task(id: ObjectIdentifier(model)) { await model.recheckWhileVisible() }
     }
 
     // MARK: Layout

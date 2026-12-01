@@ -75,6 +75,22 @@ final class ForecastScreenModel {
         await load()
     }
 
+    /// While a screen stays visible: check now (as `refreshIfDue`), then every `RefreshPolicy.visibleRecheck` until the task is
+    /// cancelled (the screen goes away). Loads only when `RefreshPolicy.isDueWhileVisible` says so. `sleep` is
+    /// injectable for tests; when it throws (cancellation) the loop ends.
+    func recheckWhileVisible(sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) async {
+        await refreshIfDue()   // on appear: the usual rule
+        let shown = clock()
+        while !Task.isCancelled {
+            do { try await sleep(.seconds(RefreshPolicy.visibleRecheck)) } catch { return }
+            showSavedCopy()
+            if RefreshPolicy.isDueWhileVisible(issuedAt: forecast?.issuedAt, lastAttempt: lastAttempt ?? shown,
+                                               now: clock()) {
+                await load()
+            }
+        }
+    }
+
     private func performLoad() async {
         showSavedCopy()
         lastAttempt = clock()

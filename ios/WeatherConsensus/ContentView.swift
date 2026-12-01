@@ -208,7 +208,9 @@ enum DebugLaunch {
 
     static func model() -> ForecastScreenModel? {
         guard arguments.contains("-fixture") else { return nil }
+        if arguments.contains("-sampleAlertsIncomplete") { return AlertsPreview.model(incomplete: true) }
         if arguments.contains("-sampleAlerts") { return AlertsPreview.model() }
+        if arguments.contains("-lakelseAlerts") { return AlertsPreview.lakelseLake() }
         if arguments.contains("-sampleFog") { return FogPreview.model(sampleFog: true) }
         if arguments.contains("-normals") { return FogPreview.model(sampleFog: false) }
         return .previewFixture(offline: arguments.contains("-offline"), withNow: arguments.contains("-withNow"),

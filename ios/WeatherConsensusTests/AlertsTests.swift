@@ -64,11 +64,16 @@ struct AlertsTests {
         #expect(try NormalsFogFixture.forecast().alerts == nil)
     }
 
-    @Test func unreadableBlockIsDroppedNotTheForecast() throws {
+    /// Since to-do #56 an unreadable block keeps the forecast and says "not checked" instead of vanishing.
+    @Test func unreadableBlockKeepsTheForecastAndSaysNotChecked() throws {
         var object = try Fixture.jsonObject()
         object["alerts"] = ["events": "nonsense"]
         let forecast = try ForecastDecoder.decode(Fixture.encode(object))
-        #expect(forecast.alerts == nil && forecast.days.count == 14)
+        #expect(forecast.days.count == 14)
+        let alerts = try #require(forecast.alerts)
+        #expect(!alerts.isComplete && alerts.events.isEmpty)
+        object["alerts"] = "nonsense"
+        #expect(try ForecastDecoder.decode(Fixture.encode(object)).alerts == .unreadable)
     }
 
     @Test func descriptionIsShownExactlyAsSent() throws {
@@ -123,7 +128,8 @@ struct AlertsTests {
         let texts = [AlertText.none(alerts, now: now, timeZone: vancouver),
                      AlertText.notChecked(alerts, now: now, timeZone: vancouver),
                      AlertText.checked(alerts, now: now, timeZone: vancouver),
-                     AlertText.mayBeInEffect, AlertText.independence, AlertText.fullText, AboutText.alerts]
+                     AlertText.mayBeInEffect, AlertText.independence, AlertText.fullText, AboutText.alerts,
+                     AlertText.area(alerts, now: now) ?? ""]
         let promise = try Regex(#"(?i)\bevery (hour|night|morning|evening|week|\d+ (hours?|minutes?))\b|\bhourly\b|\bnightly\b|\bdaily\b"#)
         let claim = try Regex(#"(?i)accura|verified|tested|checked against|reliable|precise|\bofficial\b|endorse"#)
         for text in texts {

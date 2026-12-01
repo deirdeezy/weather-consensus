@@ -49,9 +49,15 @@ Saved, per place:
   the "fog" block (fog_block) and the "alerts" block (alerts_block) from it.
   A saved forecast issued more than MAX_AGE_H hours ago publishes no fog
   block; no saved forecast publishes nothing about fog.
-- data/store/<place>/eccc_checked.json: when the city page was last checked
-  successfully (the newest file found and read, or found unchanged), for the
-  alerts block's freshness.
+- data/store/<place>/eccc_checked.json: the check receipt: when the city page
+  was last checked successfully (the newest file found and read, or found
+  unchanged), with the site, the file and a SHA-256 of the saved warnings
+  (binding), for the alerts block's freshness. Written after the saved file;
+  a receipt that does not match it vouches for nothing (to-do #56).
+Safety (to-do #56, 1 Dec 2026): city files are accepted only forward in time
+per site (site_newest), parsed and validated before the saved copy is
+replaced (problems), and alert events that cannot be fully read are kept as
+sent but counted (warnings_malformed), so the check is not called complete.
 Per city page site (owner decision 30 Nov 2026; shadow only, never published):
 - data/store/eccc_forecast_log/<site>/<YYYY-MM>.jsonl: every new forecast
   issue, append-only (log_forecast). Scored nightly against the station by
@@ -81,6 +87,7 @@ TRIES = 3
 BACKOFF_S = (10, 30)     # wait before try 2 and try 3
 RETRY_AFTER_MAX_S = 60   # never wait longer than this for one Retry-After
 CHECKED = "eccc_checked.json"
+SAVED_FORMAT = 2   # 2: validated before saving, malformed alert events counted, receipt bound (to-do #56)
 LOG_DIR = "eccc_forecast_log"
 LOG_FORMAT = 1
 ALERTS_STALE_AFTER_MIN = 90  # see docs/JSON_SCHEMA.md, "alerts": one missed check plus margin
@@ -193,13 +200,62 @@ def _name_time(name: str) -> int | None:
         return None
 
 
+def _file_key(name: str | None) -> tuple:
+    """Sort key for one site's file names: send time, then the full name
+    (the milliseconds). None sorts first."""
+    if not name:
+        return (-1, "")
+    t = _name_time(name)
+    return (t if t is not None else -1, name)
+
+
+def _read_json(path: Path) -> dict | None:
+    try:
+        return json.loads(path.read_text()) if path.exists() else None
+    except Exception:
+        return None
+
+
+def site_newest(store: Path, site: str) -> str | None:
+    """The newest file name any place has accepted for this city page site
+    (Kitimat and MK Bay Marina share s0000756). City files are accepted only
+    forward in time per site, so a listing that is behind can never replace a
+    newer file, for this place or a sibling (to-do #56)."""
+    best = None
+    for path in store.glob(f"*/{SAVED}"):
+        saved = _read_json(path) or {}
+        if saved.get("site") == site and _file_key(saved.get("file")) > _file_key(best):
+            best = saved.get("file")
+    return best
+
+
+def problems(rec: dict, site: str, saved: dict | None) -> str | None:
+    """Why a parsed city file must not replace the saved one, or None. Checked
+    before anything is written: the right site, an issue time, and never an
+    older forecast issue than the saved file's."""
+    if rec.get("site") != site:
+        return f"file is for {rec.get('site')}, expected {site}"
+    if not rec.get("issued_at"):
+        return "no forecast issue time"
+    if saved and saved.get("site") == site and saved.get("issued_at") \
+            and rec["issued_at"] < saved["issued_at"]:
+        return f"issued {rec['issued_at']}, older than the saved {saved['issued_at']}"
+    return None
+
+
 def fetch(place: dict, store: Path, now: int | None = None, get=None, echo=print,
           cache: RunCache | None = None) -> dict | None:
-    """Save the place's newest city forecast if it changed, note the successful
-    check (eccc_checked.json) and log a new forecast issue for the site
-    (log_forecast). Returns {"file", "new", "issued_at", "logged"} or None when
-    nothing could be read (logged; the saved forecast stays, ages out of the
-    fog block after MAX_AGE_H, and the alerts block says the check is old)."""
+    """Save the place's newest city forecast if it changed, write the check
+    receipt (eccc_checked.json, bound to the saved file: receipt()) and log a
+    new forecast issue for the site (log_forecast). Returns {"file", "new",
+    "issued_at", "logged"} or None when no check could be completed (logged;
+    the saved forecast and its receipt stay, the fog block ages out after
+    MAX_AGE_H, and the alerts block goes stale after ALERTS_STALE_AFTER_MIN).
+
+    Safety (to-do #56): a file is accepted only forward in time for its site
+    (site_newest), is parsed and validated (problems) before the saved file is
+    replaced, and the receipt names the site, the file and a hash of the saved
+    warnings, so a receipt never vouches for other data."""
     cfg = place.get("eccc_city_forecast")
     if not cfg:
         return None
@@ -211,15 +267,21 @@ def fetch(place: dict, store: Path, now: int | None = None, get=None, echo=print
     if cache is not None:
         get = cache.wrap(get)
     path = store / place["id"] / SAVED
+    site = cfg["site"]
     try:
-        url = newest_file(cfg["province"], cfg["site"], now, get)
+        url = newest_file(cfg["province"], site, now, get)
         if url is None:
-            log(SOURCE_ID, "missing", f"no {cfg['site']} file in the last {LOOK_BACK_H + 1} hour folders")
+            log(SOURCE_ID, "missing", f"no {site} file in the last {LOOK_BACK_H + 1} hour folders")
             return None
         name = url.rsplit("/", 1)[1]
-        saved = json.loads(path.read_text()) if path.exists() else {}
-        if saved.get("file") == name:
-            _checked(store, place, name, now)
+        newest = site_newest(store, site)
+        if _file_key(name) < _file_key(newest):
+            log(SOURCE_ID, "format", f"listing is behind: newest listed {name}, already have {newest}")
+            return None
+        saved = _read_json(path)
+        if saved and saved.get("file") == name and saved.get("site") == site \
+                and saved.get("format") == SAVED_FORMAT:
+            _checked(store, place, saved, now)
             return {"file": name, "new": False, "issued_at": saved.get("issued_at"), "logged": False}
         body = get(url)
         if not body:
@@ -229,11 +291,15 @@ def fetch(place: dict, store: Path, now: int | None = None, get=None, echo=print
     except Exception as e:
         log(SOURCE_ID, "network", e)
         return None
-    if rec.get("site") != cfg["site"]:
-        log(SOURCE_ID, "format", f"file is for {rec.get('site')}, expected {cfg['site']}")
+    why = problems(rec, site, saved)
+    if why:
+        log(SOURCE_ID, "format", f"{name}: {why}")
         return None
-    _write_json(path, {"file": name, "fetched_at": iso(now), **lean(rec)})
-    _checked(store, place, name, now)
+    new = {"format": SAVED_FORMAT, "file": name, "fetched_at": iso(now), **lean(rec)}
+    _write_json(path, new)
+    _checked(store, place, new, now)
+    if rec.get("warnings_malformed"):
+        log(SOURCE_ID, "format", f"{name}: {rec['warnings_malformed']} alert event(s) not fully readable")
     logged = log_forecast(store, rec, name, iso(now)) > 0
     return {"file": name, "new": True, "issued_at": rec.get("issued_at"), "logged": logged}
 
@@ -246,9 +312,24 @@ def lean(rec: dict) -> dict:
             "periods": [{k: p.get(k) for k in ("name", "label", "text")} for p in rec.get("periods") or []]}
 
 
-def _checked(store: Path, place: dict, name: str, now: int) -> None:
-    _write_json(store / place["id"] / CHECKED,
-                {"checked_at": iso(now), "file": name, "file_sent_at": _name_iso(name)})
+def binding(saved: dict) -> str:
+    """What a check receipt vouches for: the site, the file and the warnings
+    exactly as saved, with the count of events that could not be fully read."""
+    text = json.dumps({"site": saved.get("site"), "file": saved.get("file"),
+                       "warnings": saved.get("warnings"),
+                       "warnings_malformed": saved.get("warnings_malformed")},
+                      sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def receipt(saved: dict, now: int) -> dict:
+    """The check receipt for a saved city file (written after the file)."""
+    return {"checked_at": iso(now), "site": saved.get("site"), "file": saved.get("file"),
+            "file_sent_at": _name_iso(saved.get("file")), "binding": binding(saved)}
+
+
+def _checked(store: Path, place: dict, saved: dict, now: int) -> None:
+    _write_json(store / place["id"] / CHECKED, receipt(saved, now))
 
 
 def _name_iso(name: str) -> str | None:
@@ -347,21 +428,28 @@ def parse(xml: bytes) -> dict:
             continue
         periods.append({"name": p.get("textForecastName") or "", "label": (p.text or "").strip(),
                         "text": (f.findtext("textSummary") or "").strip(), **values(f)})
-    warnings = []
+    warnings, malformed = [], 0
     for e in root.findall("warnings/event"):
         i = _issue(e, True)
-        warnings.append({"type": e.get("type"), "priority": e.get("priority"),
-                         "colour": e.get("alertColourLevel"),
-                         "description": e.get("description"),
-                         "issued_at": _stamp(i.findtext("timeStamp")) if i is not None else None,
-                         "expires_at": _stamp(e.get("expiryTime")), "url": e.get("url")})
+        issued_raw = i.findtext("timeStamp") if i is not None else None
+        w = {"type": e.get("type"), "priority": e.get("priority"),
+             "colour": e.get("alertColourLevel"),
+             "description": e.get("description"),
+             "issued_at": _stamp(issued_raw) if issued_raw else None,
+             "expires_at": _stamp(e.get("expiryTime")) if e.get("expiryTime") else None, "url": e.get("url")}
+        # Kept as sent either way (a warning is never dropped); counted so the
+        # check is not called complete (to-do #56).
+        if not (w["type"] or "").strip() or not (w["description"] or "").strip() \
+                or (issued_raw and w["issued_at"] is None) or (e.get("expiryTime") and w["expires_at"] is None):
+            malformed += 1
+        warnings.append(w)
     rn = fg.find("regionalNormals")
     normals = ([{"class": t.get("class"), "value": _num(t.text)} for t in rn.findall("temperature")]
                if rn is not None else None)
     return {"site": name.get("code") if name is not None else None,
             "name": (name.text or "").strip() if name is not None else None,
             "issued_at": issued, "utc_offset_h": offset, "regional_normals": normals,
-            "periods": periods, "warnings": warnings}
+            "periods": periods, "warnings": warnings, "warnings_malformed": malformed}
 
 
 def _num(text):
@@ -580,17 +668,44 @@ def _unix(stamp: str | None) -> float | None:
         return None
 
 
+def check_problem(place: dict, saved: dict | None, checked: dict | None) -> str | None:
+    """Why the last check cannot vouch for the saved alerts, or None when it
+    can (to-do #56): the receipt must exist and name this place's site and the
+    saved file, and its binding must match the saved warnings exactly; every
+    event must have been fully readable."""
+    site = (place.get("eccc_city_forecast") or {}).get("site")
+    if not checked or not checked.get("checked_at"):
+        return "never_checked"
+    if not saved:
+        return "no_saved_file"
+    if saved.get("site") != site:
+        return "site_mismatch"
+    if checked.get("site") != site or checked.get("file") != saved.get("file") \
+            or checked.get("binding") != binding(saved):
+        return "receipt_mismatch"
+    if saved.get("warnings_malformed") is None:
+        return "not_validated"
+    if saved.get("warnings_malformed"):
+        return "malformed_event"
+    return None
+
+
 def alerts_block(place: dict, saved: dict | None, checked: dict | None, now: int) -> dict:
     """The published "alerts" block for a place with a city page. Always
     published for such a place, even when no check has worked yet, so a reader
     can tell "no alerts as of <checked_at>" from "not checked": `events` are the
     city page's events in effect (not ended, not expired), `ended` the ended
     ones still listed, each exactly as sent; `checked_at` is the last successful
-    check and `stale` is true when it is more than ALERTS_STALE_AFTER_MIN old
-    (or there is none). Events come from the newest file read; a file is never
-    replaced by an older one."""
+    check. `check_verified` is true only when the receipt is bound to the saved
+    file (check_problem); `stale` is true when the check is more than
+    ALERTS_STALE_AFTER_MIN old, missing, or not verified, so no reader (older
+    app builds included) can turn an unverified check into an all-clear. Saved
+    events for this site are published even when unverified: a warning is
+    never hidden."""
+    cfg = place.get("eccc_city_forecast") or {}
+    usable = saved if saved and saved.get("site") == cfg.get("site") else None
     events, ended = [], []
-    for w in (saved or {}).get("warnings") or []:
+    for w in (usable or {}).get("warnings") or []:
         exp = _unix(w.get("expires_at"))
         if exp is not None and exp <= now:
             continue
@@ -598,33 +713,25 @@ def alerts_block(place: dict, saved: dict | None, checked: dict | None, now: int
                 "description": w.get("description"), "issued_at": w.get("issued_at"),
                 "expires_at": w.get("expires_at"), "url": w.get("url")}
         (ended if (w.get("type") or "").lower() == "ended" else events).append(item)
+    problem = check_problem(place, saved, checked)
     checked_at = (checked or {}).get("checked_at")
     t = _unix(checked_at)
-    stale = t is None or now - t > ALERTS_STALE_AFTER_MIN * 60
-    cfg = place.get("eccc_city_forecast") or {}
+    stale = t is None or now - t > ALERTS_STALE_AFTER_MIN * 60 or problem is not None
     return {"source": SOURCE, "credit": CREDIT_TEXT, "licence_url": LICENCE_URL,
             "product": "public city page alerts", "site": cfg.get("site"),
-            "site_name": (saved or {}).get("name") or cfg.get("name"),
+            "site_name": (usable or {}).get("name") or cfg.get("name"),
             "page_url": PAGE_URL.format(lat=place["lat"], lon=place["lon"]),
-            "checked_at": checked_at, "file_sent_at": (checked or {}).get("file_sent_at"),
+            "checked_at": checked_at, "file_sent_at": _name_iso((usable or {}).get("file")),
             "stale_after_minutes": ALERTS_STALE_AFTER_MIN, "stale": stale,
+            "check_verified": problem is None, "check_problem": problem,
             "note": ALERTS_NOTE, "events": events, "ended": ended}
 
 
 def load_alerts(store: Path, place: dict, now: int) -> dict | None:
     """alerts_block from the saved files; None only for a place without a city
-    page. Unreadable or missing files publish a block with no events and
-    stale true."""
+    page. Unreadable or missing files publish a block that is not verified
+    and stale."""
     if not place.get("eccc_city_forecast"):
         return None
-
-    def read(name):
-        p = store / place["id"] / name
-        try:
-            return json.loads(p.read_text()) if p.exists() else None
-        except Exception:
-            return None
-    saved, checked = read(SAVED), read(CHECKED)
-    if saved and (place.get("eccc_city_forecast") or {}).get("site") not in (None, saved.get("site")):
-        saved = None
-    return alerts_block(place, saved, checked, now)
+    folder = store / place["id"]
+    return alerts_block(place, _read_json(folder / SAVED), _read_json(folder / CHECKED), now)
