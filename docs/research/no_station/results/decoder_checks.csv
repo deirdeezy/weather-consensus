@@ -1,0 +1,5 @@
+product,field,first_utc,last_utc,fields,point_checks
+analysis,TMAX,2026-07-28T08:00:00,2026-08-25T08:00:00,29,348
+analysis,TMIN,2026-07-28T20:00:00,2026-08-25T20:00:00,29,348
+analysis,pcp_01h,2026-07-28T07:00:00,2026-08-25T08:00:00,58,696
+analysis,pcp_06h,2026-07-28T12:00:00,2026-08-25T18:00:00,114,1368

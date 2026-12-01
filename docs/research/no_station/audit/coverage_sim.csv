@@ -1,0 +1,5 @@
+var,method,lag1_autocorr,mean_cross_site_corr,sims,coverage_block7,coverage_block14,coverage_site_t
+tmax,local,0.163,0.070,400,0.943,0.943,0.930
+tmin,local,0.398,0.029,400,0.950,0.950,0.945
+tmax,half_terrain,0.325,0.086,400,0.930,0.927,0.915
+tmin,half_terrain,0.324,0.038,400,0.945,0.945,0.950

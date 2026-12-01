@@ -1,0 +1,22 @@
+station,name,country,warmup_tmax,warmup_tmin,warmup_pcp,test_tmax,test_tmin,test_pcp,included,rain_scored
+1064324,Kitimat Forest Ave,Canada,0.967,0.967,0.967,1.000,1.000,1.000,True,True
+3050519,Banff CS,Canada,0.978,0.978,0.978,1.000,1.000,1.000,True,True
+5023262,Winnipeg The Forks,Canada,1.000,1.000,1.000,1.000,1.000,1.000,True,True
+USW00024233,Seattle Tacoma,US,1.000,1.000,1.000,1.000,1.000,0.989,True,True
+USW00024234,Seattle Boeing Field,US,0.297,0.297,0.297,1.000,1.000,1.000,False,False
+USW00024227,Olympia,US,0.967,0.967,0.945,1.000,1.000,0.989,True,True
+USW00003017,Denver International,US,1.000,1.000,1.000,1.000,1.000,1.000,True,True
+USW00014914,Fargo Hector,US,1.000,1.000,1.000,1.000,1.000,1.000,True,True
+3053536,Jasper Warden,Canada,1.000,1.000,1.000,1.000,1.000,1.000,True,True
+11790J1,Yoho Park,Canada,0.813,0.813,0.813,0.056,0.056,0.056,False,False
+3050778,Bow Valley,Canada,0.967,0.967,0.967,1.000,1.000,1.000,True,True
+502I001,Carman U of M CS,Canada,1.000,1.000,1.000,1.000,1.000,1.000,True,True
+5010490,Brandon RCS,Canada,1.000,1.000,1.000,1.000,1.000,1.000,True,True
+1077501,Smithers Airport Auto,Canada,0.967,0.967,0.967,1.000,1.000,1.000,True,True
+USW00024217,Bellingham,US,1.000,1.000,0.989,1.000,1.000,1.000,True,True
+USW00024229,Portland International,US,1.000,1.000,1.000,1.000,1.000,1.000,True,True
+USW00094224,Astoria,US,1.000,1.000,1.000,0.778,0.778,0.833,False,False
+USW00024131,Boise Air Terminal,US,1.000,1.000,1.000,1.000,1.000,1.000,True,True
+USW00024143,Great Falls,US,1.000,1.000,1.000,1.000,1.000,1.000,True,True
+USW00024033,Billings,US,1.000,1.000,1.000,1.000,1.000,1.000,True,True
+USW00024011,Bismarck,US,1.000,1.000,1.000,1.000,1.000,1.000,True,True
