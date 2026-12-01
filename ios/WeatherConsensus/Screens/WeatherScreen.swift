@@ -16,6 +16,8 @@ struct WeatherScreen: View {
     var openConsensus: () -> Void = {}
     var openCredits: () -> Void = {}
 
+    var widgetAlert: Binding<WidgetRoute?> = .constant(nil)
+
     @State private var expandedDay: Int?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -68,7 +70,7 @@ struct WeatherScreen: View {
                     let timeZone = forecast.place.timezone.flatMap(TimeZone.init(identifier:)) ?? .current
                     if let alerts = forecast.alerts {
                         // Every ECCC alert, fog advisories included, so the fog card is not shown as well.
-                        AlertsSection(alerts: alerts, now: now, timeZone: timeZone)
+                        AlertsSection(alerts: alerts, now: now, timeZone: timeZone, widgetAlert: widgetAlert, placeID: model.placeID)
                     } else if let fog = forecast.fog {
                         FogAlertCard(fog: fog, now: now, timeZone: timeZone)
                     }

@@ -11,6 +11,8 @@ struct AlertsSection: View {
     let alerts: EcccAlerts
     let now: Date
     let timeZone: TimeZone
+    var widgetAlert: Binding<WidgetRoute?> = .constant(nil)
+    var placeID: String?
     /// The alert whose details are open, by id. The sheet always shows the event as it is in the current file and
     /// closes when the event ends, expires or is gone (to-do #56).
     @State private var opened: OpenedAlert?
@@ -55,6 +57,13 @@ struct AlertsSection: View {
                 NoAlertsLine(text: [AlertText.none(alerts, now: now, timeZone: timeZone),
                                     AlertText.area(alerts, now: now)].compactMap { $0 }.joined(separator: " · "))
             }
+        }
+        .onChange(of: widgetAlert.wrappedValue, initial: true) { _, route in
+            guard let route, route.placeID == placeID else { return }
+            if let event = Self.current(route.eventID, in: alerts, now: now) {
+                opened = OpenedAlert(id: event.id)
+            }
+            widgetAlert.wrappedValue = nil
         }
         .sheet(item: $opened) { item in
             if let event = Self.current(item.id, in: alerts, now: now) {

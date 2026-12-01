@@ -49,6 +49,9 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
     /// nil in older files and for places without nearby stations.
     var blend: NowBlend? = nil
 
+    struct StationValues: Codable, Equatable, Sendable { let temp: Double? }
+    var stationValues: StationValues? = nil
+
     /// True when temperature, dew point and humidity are the stations' blend, not the station's own reading.
     var isBlended: Bool { blend?.isBlended == true }
 
@@ -231,6 +234,7 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
         case soFarHours = "so_far_hours"
         case valuesFrom = "values_from"
         case condition, blend
+        case stationValues = "station_values"
     }
 
     init(observedAt: Date, fetchedAt: Date? = nil, source: String? = nil, station: Station? = nil,
@@ -288,6 +292,7 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
         valuesFrom = c.lenient(ValuesFrom.self, .valuesFrom)
         condition = c.lenient(NowCondition.self, .condition)
         blend = c.lenient(NowBlend.self, .blend)
+        stationValues = c.lenient(StationValues.self, .stationValues)
     }
 }
 

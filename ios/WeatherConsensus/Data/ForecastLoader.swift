@@ -35,19 +35,21 @@ nonisolated struct ForecastLoader: Sendable {
     typealias Fetch = @Sendable (URL) async throws -> Data
 
     let store: ForecastStore
+    let didSave: @Sendable () -> Void
     let fetch: Fetch
 
     private static let log = Logger(subsystem: "WeatherConsensus", category: "data")
 
-    init(store: ForecastStore, fetch: @escaping Fetch) {
+    init(store: ForecastStore, didSave: @escaping @Sendable () -> Void = {}, fetch: @escaping Fetch) {
         self.store = store
+        self.didSave = didSave
         self.fetch = fetch
     }
 
     /// The loader the app uses: GitHub Pages over an ephemeral session
     /// (no cookies, credentials or cache written to disk).
     static func live(store: ForecastStore = .appDefault()) -> ForecastLoader {
-        ForecastLoader(store: store, fetch: liveFetch())
+        ForecastLoader(store: store, didSave: { WidgetPreferences.reload() }, fetch: liveFetch())
     }
 
     /// Published-file transport: a GET to GitHub Pages, refused for any other host.
@@ -96,20 +98,18 @@ nonisolated struct ForecastLoader: Sendable {
             return fallback(placeID: placeID, problem: .unreadable("Unexpected place in response"))
         }
 
-        // A cache somewhere on the way can still hand out an older file: never let it replace a newer one.
-        if let saved = store.savedForecast(placeID: placeID), saved.issuedAt > forecast.issuedAt {
-            Self.log.notice("Downloaded \(placeID, privacy: .public) is older than the saved file; kept the saved one")
-            return LoadResult(forecast: saved, origin: .savedCopy, problem: nil)
-        }
-
         do throws(LoadProblem) {
-            try store.save(data, placeID: placeID)
+            let saved = try store.accept(data, forecast: forecast)
+            if saved.changed { didSave() }
+            return saved.result
         } catch {
-            // The new file is good; show it even if it could not be saved.
+            // A persistence error must not roll back the widget's in-memory timeline either.
+            if let saved = store.savedForecast(placeID: placeID), saved.issuedAt > forecast.issuedAt {
+                return LoadResult(forecast: saved, origin: .savedCopy, problem: error)
+            }
             Self.log.error("Could not save \(placeID, privacy: .public): \(String(describing: error), privacy: .public)")
             return LoadResult(forecast: forecast, origin: .network, problem: error)
         }
-        return LoadResult(forecast: forecast, origin: .network, problem: nil)
     }
 
     /// The saved file for a place, without touching the network.

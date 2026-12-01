@@ -1,0 +1,215 @@
+import Foundation
+import WidgetKit
+
+nonisolated enum ForecastLayout: String, CaseIterable {
+    case small, medium, large, portrait, inline, circular, rectangular
+
+    var family: WidgetFamily {
+        switch self {
+        case .small: .systemSmall
+        case .medium: .systemMedium
+        case .large: .systemLarge
+        case .portrait: .systemExtraLargePortrait
+        case .inline: .accessoryInline
+        case .circular: .accessoryCircular
+        case .rectangular: .accessoryRectangular
+        }
+    }
+
+    var accessory: Bool { self == .inline || self == .circular || self == .rectangular }
+    var days: Int {
+        switch self { case .medium: 4; case .large: 7; case .portrait: 14; default: 0 }
+    }
+    var hours: Int { self == .portrait ? 24 : self == .large ? 12 : 0 }
+    var linkedCredit: Bool { days > 0 }
+}
+
+/// A URL identifies an event in a place file. URLs from outside the app never supply alert text.
+nonisolated struct WidgetRoute: Equatable {
+    let placeID: String
+    let eventID: String?
+
+    var url: URL? {
+        var parts = URLComponents()
+        parts.scheme = "weatherconsensus"
+        parts.host = "forecast"
+        parts.path = "/" + placeID
+        parts.queryItems = eventID.map { [URLQueryItem(name: "alert", value: $0)] }
+        return parts.url
+    }
+
+    init(placeID: String, eventID: String?) { self.placeID = placeID; self.eventID = eventID }
+
+    init?(_ url: URL) {
+        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              parts.scheme == "weatherconsensus", parts.host == "forecast", parts.path.hasPrefix("/") else { return nil }
+        let id = String(parts.path.dropFirst())
+        guard ForecastStore.isValidPlaceID(id) else { return nil }
+        self.init(placeID: id, eventID: parts.queryItems?.first { $0.name == "alert" }?.value)
+    }
+}
+
+nonisolated struct WidgetDay: Identifiable {
+    let day: PlaceForecast.Day
+    let certainty: Int?
+    var id: LocalDate { day.date }
+}
+
+/// No alert-status string exists in this presentation model. Only a vetted, still-active event can appear.
+nonisolated struct WidgetForecast: TimelineEntry {
+    let date: Date
+    let layout: ForecastLayout
+    let name: String
+    let units: UnitChoice
+    let zone: TimeZone
+    let sky: SkyStyle
+    let night: Bool
+    let freshness: Freshness?
+    let alert: EcccAlerts.Event?
+    let route: WidgetRoute?
+    let current: Double?
+    let high: Double?
+    let low: Double?
+    let extremaSoFar: Bool
+    let currentBeta: Bool
+    let condition: WeatherCondition?
+    let wetCall: String?
+    let days: [WidgetDay]
+    let hours: [ForecastHour]
+    let todayCertainty: Int?
+    let weights: [PlaceForecast.Weight]
+    let modelCount: Int?
+    var hourlyBeta: Bool { !hours.isEmpty }
+    var skyAndPhaseBeta: Bool { days.contains { $0.day.condition != nil } }
+    let isPoint: Bool
+
+    init(layout: ForecastLayout, forecast f: PlaceForecast?, place: WidgetPlace, preferences: WidgetPreferences,
+         date: Date) {
+        self.layout = layout
+        self.date = date
+        units = preferences.units
+        name = f?.place.name ?? place.name
+        isPoint = place.id == nil
+        zone = f?.place.timezone.flatMap(TimeZone.init(identifier:)) ?? .gmt
+        freshness = f.map { Freshness(forecast: $0, now: date) }
+        let time = f.map { SkyTime.at(date, place: $0.place) } ?? .day
+        night = time == .night
+        sky = SkyStyle.current(for: f, now: date, living: preferences.livingSky)
+        modelCount = f?.sources.filter { $0.id != "normal" }.count
+        let warning = f?.alerts.flatMap { Self.warning($0, at: date) }
+        alert = warning
+        route = place.id.map { WidgetRoute(placeID: $0, eventID: warning?.id) }
+
+        // Published climate days run from 06 UTC to 06 UTC. Day 1 normally starts tomorrow.
+        let todayDate = LocalDate.of(date.addingTimeInterval(-6 * 3600), in: .gmt)
+        let today = f?.today.flatMap { $0.date == todayDate ? $0 : nil }
+        let dated = f?.days.first { $0.date == todayDate }
+        let obs = f?.now.flatMap { (0...ObservationAge.dimAfter).contains(date.timeIntervalSince($0.observedAt)) ? $0 : nil }
+        let measured = obs.flatMap { $0.isBlended ? $0.stationValues?.temp : $0.temp }
+        let hour = f?.hourly?.entries.first { $0.time <= date && date < $0.time.addingTimeInterval(3600) }
+        let usableBlend = obs.flatMap { date.timeIntervalSince($0.cardAsOf) <= ObservationAge.dimAfter ? $0.temp : nil }
+        current = layout.accessory ? measured : usableBlend ?? measured ?? hour?.temp
+        let observedDay = obs.flatMap { o in
+            o.soFarSince.map { LocalDate.of($0.addingTimeInterval(-6 * 3600), in: .gmt) == todayDate } == true ? o : nil
+        }
+        let verifiedToday = today?.verified == true
+        // The existing daily blend is verified at station places. No-station files explicitly hide Certainty.
+        let station = f.map { !$0.place.consensusOnly && $0.place.truthStation != nil
+            && !["terrace", "lakelse-lake", "mk-bay-marina"].contains($0.place.id) } ?? false
+        if layout.accessory && !verifiedToday {
+            if station, let dated {
+                high = dated.high
+                low = dated.low
+                extremaSoFar = false
+            } else {
+                high = observedDay?.highSoFar ?? (today?.highFrom == "observed" ? today?.high : nil)
+                low = observedDay?.lowSoFar ?? (today?.lowFrom == "observed" ? today?.low : nil)
+                extremaSoFar = high != nil || low != nil
+            }
+        } else {
+            high = today?.high ?? dated?.high
+            low = today?.low ?? dated?.low
+            extremaSoFar = false
+        }
+        currentBeta = !layout.accessory && ((usableBlend != nil && obs?.isBlended == true)
+            || (current != nil && usableBlend == nil && measured == nil)
+            || (today != nil && !verifiedToday && (today?.high != nil || today?.low != nil)))
+        condition = layout.accessory || alert != nil ? nil : obs?.condition?.condition ?? hour?.condition ?? today?.condition
+        // A wet call is about total precipitation (rain or snow), never a claim about phase.
+        if layout == .rectangular, verifiedToday, let mm = today?.precipMM {
+            wetCall = mm >= 1 ? "Wet" : "Dry"
+        } else {
+            wetCall = nil
+        }
+        let future = (f?.days ?? []).filter { $0.date > todayDate }
+        days = future.prefix(layout.days).map { WidgetDay(day: $0, certainty: station ? $0.certainty : nil) }
+        todayCertainty = layout == .medium && station ? dated?.certainty : nil
+        weights = layout.hours > 0 ? (dated ?? future.first)?.weights ?? [] : []
+        let end = date.addingTimeInterval(Double(layout.hours) * 3600)
+        hours = layout.hours == 0 ? [] : (f?.hourly?.entries ?? []).filter {
+            $0.hours == 1 && $0.time >= date && $0.time < end
+        }.prefix(layout.hours).map { $0 }
+    }
+
+    static func warning(_ alerts: EcccAlerts, at date: Date) -> EcccAlerts.Event? {
+        guard alerts.isCheckGood(now: date), let checked = alerts.checkedAt, checked <= date,
+              alerts.checkProblem == nil, alerts.staleAfterMinutes > 0,
+              alerts.events.allSatisfy({ $0.description?.isEmpty == false && $0.type?.isEmpty == false })
+        else { return nil }
+        let active = alerts.active(now: date).filter { ($0.issuedAt ?? .distantPast) <= date }
+        let warnings = active.filter { $0.type?.lowercased() == "warning" }
+        for level in [AlertLevel.red, .orange, .yellow] {
+            if let event = warnings.first(where: { $0.level == level }) { return event }
+        }
+        return warnings.first ?? active.first
+    }
+
+    func temp(_ c: Double?) -> String { ValueText.shortTemperature(c, in: units.temperature) }
+
+    var age: String {
+        guard let freshness else { return "Age unavailable" }
+        let hours = freshness.hoursSinceUpdate
+        let elapsed = hours == 0 ? "<1\u{00a0}h" : "\(hours)\u{00a0}h"
+        if hours >= 24 && layout.accessory {
+            let day = freshness.updatedAt.formatted(Date.FormatStyle(timeZone: zone).month(.abbreviated).day())
+            return "Stale · " + day
+        }
+        if hours >= 24 {
+            let stamp = freshness.updatedAt.formatted(Date.FormatStyle(timeZone: zone).month(.abbreviated).day().hour().minute())
+            return "Stale · \(stamp)"
+        }
+        if layout.accessory { return freshness.isStale ? "Stale \(elapsed)" : "\(elapsed) ago" }
+        return freshness.isStale ? "Stale · Updated \(elapsed) ago" : "Updated \(elapsed) ago"
+    }
+}
+
+nonisolated enum WidgetSchedule {
+    /// Cache-only transitions remain available when WidgetKit defers the next network reload.
+    static func dates(_ forecast: PlaceForecast?, from now: Date) -> [Date] {
+        guard let f = forecast else { return [now] }
+        let updated = f.freshDataAt ?? f.issuedAt
+        var dates = Set([now])
+        for h in 1...24 { dates.insert(updated.addingTimeInterval(Double(h) * 3600)) }
+        dates.insert(min(f.issuedAt, updated).addingTimeInterval(f.staleAfterHours * 3600 + 1))
+        if let a = f.alerts, let checked = a.checkedAt {
+            dates.insert(checked.addingTimeInterval(Double(a.staleAfterMinutes) * 60 + 1))
+            for event in a.events {
+                if let end = event.expiresAt { dates.insert(end) }
+                if let start = event.issuedAt { dates.insert(start) }
+            }
+        }
+        if let obs = f.now {
+            for time in [obs.observedAt, obs.cardAsOf] { dates.insert(time.addingTimeInterval(ObservationAge.dimAfter + 1)) }
+        }
+        // Keep the daily rollover and current forecast hour correct while offline.
+        let hourStart = floor(now.timeIntervalSince1970 / 3600) * 3600
+        for h in 1...24 { dates.insert(Date(timeIntervalSince1970: hourStart + Double(h) * 3600)) }
+        return dates.filter { $0 >= now && $0 <= now.addingTimeInterval(86400) }.sorted()
+    }
+
+    static func reload(after now: Date) -> Date {
+        let hourStart = floor(now.timeIntervalSince1970 / 3600) * 3600
+        let publish = Date(timeIntervalSince1970: hourStart + Double(RefreshPolicy.expectedMinute * 60))
+        return publish > now ? publish : publish.addingTimeInterval(3600)
+    }
+}

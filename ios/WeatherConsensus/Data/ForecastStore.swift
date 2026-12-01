@@ -1,8 +1,9 @@
+import Darwin
 import Foundation
 
 /// Keeps the latest good file for each place on the phone, and nothing else.
 ///
-/// Layout: `Application Support/Forecasts/<place id>.json`, one file per place.
+/// Layout: `Forecasts/<place id>.json` in the App Group, one file per published place.
 /// Saving replaces the file atomically, then removes anything in the folder that is not
 /// a `<place id>.json` file (older copies, leftovers from an interrupted write), so storage
 /// never grows over time (docs/BUILD_PLAN.md, Stage 3).
@@ -18,10 +19,42 @@ nonisolated struct ForecastStore: Sendable {
         self.directory = directory
     }
 
-    /// The store the app uses: `Application Support/Forecasts`.
-    static func appDefault() -> ForecastStore {
-        let base = URL.applicationSupportDirectory
-        return ForecastStore(directory: base.appending(path: "Forecasts", directoryHint: .isDirectory))
+    /// Import pre-widget downloads without removing the private copies. If the group is
+    /// unavailable (e.g. local signing), the app still works from its original store.
+    private static let appStore: ForecastStore = {
+        let legacy = ForecastStore(directory: URL.applicationSupportDirectory.appending(path: "Forecasts"))
+        guard let shared = WidgetPreferences.store else { return legacy }
+        for file in legacy.storedFiles() where file.pathExtension == "json" {
+            let id = file.deletingPathExtension().lastPathComponent
+            if let data = legacy.savedData(placeID: id), let forecast = try? ForecastDecoder.decode(data),
+               id == forecast.place.id {
+                _ = try? shared.accept(data, forecast: forecast)
+            }
+        }
+        return shared
+    }()
+
+    static func appDefault() -> ForecastStore { appStore }
+
+    /// A directory lock spans compare, atomic replacement and cleanup across *both processes*.
+    /// Readers see a whole old or new file. A process exit releases its descriptor automatically.
+    func accept(_ data: Data, forecast: PlaceForecast) throws(LoadProblem) -> (result: LoadResult, changed: Bool) {
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        } catch { throw .storage(error.localizedDescription) }
+        let fd = open(directory.path, O_RDONLY | O_DIRECTORY)
+        guard fd >= 0 else { throw .storage("Cannot open forecast directory") }
+        defer { close(fd) }
+        guard flock(fd, LOCK_EX) == 0 else { throw .storage("Cannot lock forecast directory") }
+        if let bytes = savedData(placeID: forecast.place.id) {
+            if data == bytes { return (LoadResult(forecast: forecast, origin: .network, problem: nil), false) }
+            if let saved = try? ForecastDecoder.decode(bytes), saved.place.id == forecast.place.id,
+               saved.issuedAt > forecast.issuedAt {
+                return (LoadResult(forecast: saved, origin: .savedCopy, problem: nil), false)
+            }
+        }
+        try save(data, placeID: forecast.place.id)
+        return (LoadResult(forecast: forecast, origin: .network, problem: nil), true)
     }
 
     /// Place ids are `^[a-z0-9-]+$` (docs/place-v1.schema.json).

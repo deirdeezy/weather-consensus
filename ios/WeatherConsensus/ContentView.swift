@@ -15,7 +15,9 @@ struct ContentView: View {
     @State private var settings: AppSettings
     // Kept per scene, so the open tab survives folding and unfolding iPhone Duo and app relaunches.
     @SceneStorage("selectedTab") private var selection: TabID = .weather
+    @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @State private var widgetAlert: WidgetRoute?
     @State private var showSettings = false
     @State private var settingsPath: [SettingsPage] = []
 
@@ -33,7 +35,7 @@ struct ContentView: View {
                                   showSettings = true
                               },
                               openConsensus: { selection = .consensus },
-                              openCredits: openCredits)
+                              openCredits: openCredits, widgetAlert: $widgetAlert)
             } label: {
                 Label("Weather", systemImage: "cloud.sun")
             }
@@ -80,6 +82,25 @@ struct ContentView: View {
                 places.cancelFix()
             }
         }
+        .onChange(of: widgetPreferences, initial: true) { _, prefs in prefs.publish() }
+        .onOpenURL { url in
+            if url == AboutText.openMeteoURL {
+                openURL(url)
+                return
+            }
+            guard let route = WidgetRoute(url),
+                  let saved = ForecastStore.appDefault().savedForecast(placeID: route.placeID) else { return }
+            let place = saved.place
+            if model.placeID != place.id {
+                let choice = ForecastChoice(name: place.name, placeID: place.id, latitude: place.lat, longitude: place.lon)
+                places.select(choice)
+                applyChoice(choice)
+            }
+            model.adoptWidgetCopy(saved)
+            showSettings = false
+            selection = .weather
+            widgetAlert = route.eventID == nil ? nil : route
+        }
         .onChange(of: expandedPlaces) { _, enabled in
             if !enabled { places.disable() }
             applyChoice(enabled ? places.choice : .kitimat)
@@ -96,6 +117,16 @@ struct ContentView: View {
             }
         }
         #endif
+    }
+
+    private var widgetPreferences: WidgetPreferences {
+        let choice = expandedPlaces ? places.choice : .kitimat
+        let published = places.catalogue.compactMap { item in
+            item.placeID.map { WidgetPlace(id: $0, name: item.name) }
+        }
+        return WidgetPreferences(selected: WidgetPlace(id: choice.placeID, name: choice.name),
+                                 places: published, temperature: settings.temperatureUnit.rawValue,
+                                 rain: settings.rainUnit.rawValue, livingSky: settings.livingSky)
     }
 
     /// The footer's "Adaptive Consensus™": the menu, opened on Data and credits.

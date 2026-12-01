@@ -309,3 +309,11 @@ Then:
 - Lakelse Lake has no open truth station. (MK Bay Marina at 53.9806 N, 128.652 W, 2 m and Terrace in town, 81 m: confirmed by the owner 29 Nov 2026.)
 - Add NOAA AI-GFS as source 13?
 - Short Home Screen name ("Consensus"?). Bundle ID.
+
+### Home Screen and Lock Screen widgets (to-do #61, 1 Dec 2026)
+
+- Seven iOS 27 families share published place files, units and the selected place through an App Group. A widget can pin a published place. An app-selected map point prompts for a published place. The provider requests the next hourly publish and schedules local age, stale and alert-expiry transitions. A directory lock protects the issue comparison and atomic write across processes.
+- Complete, recent, verified ECCC checks can show an active warning and open its details. Lock Screen weather uses measured or verified values. Observed extrema are identified as such. The rectangular wet/dry line requires a verified total for today. Small shows plain Open-Meteo.com credit. Medium and larger link the credit. The three Lock Screen accessories reserve the space for weather, warnings and age.
+- [ImageRenderer proofs](widgets/). Every family has a light and dark PNG. Additional cases show a SAMPLE warning and a stale forecast. The fixed data and clocks come from repository fixtures. WidgetKit controls actual refresh delivery and system tint, including warning colours in monochrome contexts.
+- Device setup for audit: assign the same registered App Group to the app and widget identifiers and their provisioning profiles. Set `WEATHER_APP_GROUP` and `DEVELOPMENT_TEAM` in the ignored `ios/Config/Signing.local.xcconfig`. Both targets use `Config/WeatherGroup.entitlements`. The simulator default is `group.com.example.WeatherConsensus`.
+- Checked against the iOS 27.2 SDK and Apple’s [widget families](https://developer.apple.com/documentation/widgetkit/widgetfamily), [configuration](https://developer.apple.com/documentation/widgetkit/making-a-configurable-widget), [timeline budget](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date), [links](https://developer.apple.com/documentation/widgetkit/linking-to-specific-app-scenes-from-your-widget-or-live-activity) and [CarPlay and rendering modes](https://developer.apple.com/documentation/widgetkit/preparing-widgets-for-additional-contexts-and-appearances).

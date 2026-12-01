@@ -1,0 +1,179 @@
+import Foundation
+import Testing
+@testable import WeatherConsensus
+
+@MainActor
+struct WidgetTests {
+    private func entry(_ layout: ForecastLayout, _ file: PlaceForecast, at date: Date? = nil,
+                       units: WidgetPreferences = .init()) -> WidgetForecast {
+        WidgetForecast(layout: layout, forecast: file, place: WidgetPlace(id: file.place.id, name: file.place.name),
+                       preferences: units, date: date ?? file.issuedAt)
+    }
+
+    @Test func eachFamilyUsesItsOwnHorizonAndHonestyRules() throws {
+        let f = try BlendFixture.forecast()
+        for (layout, days, hours) in [(ForecastLayout.small, 0, 0), (.medium, 4, 0), (.large, 7, 12),
+                                      (.portrait, 14, 24), (.inline, 0, 0), (.circular, 0, 0), (.rectangular, 0, 0)] {
+            let e = entry(layout, f)
+            #expect(e.days.count == days)
+            #expect(e.hours.count == hours)
+            #expect(e.hourlyBeta == (hours > 0))
+            #expect(e.skyAndPhaseBeta == (days > 0))
+            #expect(e.hours.allSatisfy { $0.time > f.issuedAt })
+            #expect(e.days.allSatisfy { $0.id > f.issueDate })
+            #expect(e.age.contains("ago"))
+            #expect(layout.linkedCredit == (days > 0))
+            #expect(e.currentBeta == !layout.accessory)
+            #expect((e.condition == nil) == layout.accessory)
+            #expect(e.current == (layout.accessory ? f.now?.stationValues?.temp : f.now?.temp))
+            #expect(e.high == (layout.accessory ? f.now?.highSoFar : f.today?.high))
+            #expect(e.extremaSoFar == layout.accessory)
+            #expect(e.wetCall == nil)
+            #expect(e.todayCertainty == nil) // Day 1 in this file is tomorrow.
+            #expect(e.modelCount == FooterText.modelCount(f))
+        }
+    }
+
+    @Test func everyFamilyRoutesOnlyActiveVerifiedAlerts() throws {
+        var f = try BlendFixture.forecast()
+        let t = f.issuedAt
+        let end = t.addingTimeInterval(15 * 60)
+        let event = EcccAlerts.Event(type: "warning", priority: "high", colour: "orange",
+                                     description: "SAMPLE - ORANGE WARNING - SNOWFALL", issuedAt: t, expiresAt: end, url: nil)
+        func alerts(_ events: [EcccAlerts.Event], verified: Bool = true, stale: Bool = false, bad: Int = 0) -> EcccAlerts {
+            EcccAlerts(source: EcccAlerts.eccc, credit: EcccAlerts.ecccCredit, licenceURL: nil, siteName: "Kitimat",
+                       pageURL: nil, checkedAt: t, staleAfterMinutes: 10, events: events, fileStale: stale,
+                       checkVerified: verified, unreadableEvents: bad)
+        }
+        for layout in ForecastLayout.allCases {
+            f.alerts = alerts([event])
+            let e = entry(layout, f)
+            #expect(e.alert == event)
+            #expect(e.alert?.level == .orange)
+            #expect(e.condition == nil)
+            #expect(WidgetRoute(try #require(e.route?.url)) == WidgetRoute(placeID: "kitimat", eventID: event.id))
+            #expect(entry(layout, f, at: t.addingTimeInterval(601)).alert == nil)
+            #expect(entry(layout, f, at: end).alert == nil)
+            #expect(entry(layout, f, at: t.addingTimeInterval(-1)).alert == nil)
+            for block in [nil, alerts([]), alerts([event], verified: false), alerts([event], stale: true),
+                          alerts([event], bad: 1), EcccAlerts.unreadable] {
+                f.alerts = block
+                let hidden = entry(layout, f)
+                #expect(hidden.alert == nil)
+                #expect(hidden.route?.eventID == nil)
+            }
+        }
+        f.alerts = alerts([event])
+        let dates = WidgetSchedule.dates(f, from: t)
+        #expect(dates.contains(end))
+        #expect(dates.contains(t.addingTimeInterval(601)))
+        #expect(WidgetRoute(URL(string: "weatherconsensus://forecast/a/b")!) == nil)
+    }
+
+    @Test func noStationPlacesSuppressEvenAccidentalCertainty() throws {
+        var object = try #require(JSONSerialization.jsonObject(with: BlendFixture.data()) as? [String: Any])
+        var place = try #require(object["place"] as? [String: Any])
+        for id in ["terrace", "lakelse-lake", "mk-bay-marina"] {
+            place["id"] = id
+            object["place"] = place
+            let f = try ForecastDecoder.decode(Fixture.encode(object))
+            #expect(f.days.contains { $0.certainty != nil })
+            for layout in ForecastLayout.allCases {
+                let e = entry(layout, f)
+                #expect(e.todayCertainty == nil)
+                #expect(e.days.allSatisfy { $0.certainty == nil })
+            }
+        }
+    }
+
+    @Test func ageUnitsAndPublishBoundary() throws {
+        let f = try BlendFixture.forecast()
+        var prefs = WidgetPreferences()
+        prefs.temperature = "fahrenheit"
+        for layout in ForecastLayout.allCases {
+            let e = entry(layout, f, units: prefs)
+            #expect(e.temp(e.current) == ValueText.shortTemperature(e.current, in: .fahrenheit))
+            #expect(entry(layout, f, at: f.issuedAt.addingTimeInterval(6 * 3600 + 1)).age.contains("Stale"))
+        }
+        var obj = try #require(JSONSerialization.jsonObject(with: BlendFixture.data()) as? [String: Any])
+        obj["stale"] = true
+        let flagged = try ForecastDecoder.decode(Fixture.encode(obj))
+        #expect(entry(.circular, flagged).age.contains("Stale"))
+        let dates = WidgetSchedule.dates(f, from: f.issuedAt)
+        let staleAt = min(f.freshDataAt ?? f.issuedAt, f.issuedAt).addingTimeInterval(6 * 3600 + 1)
+        #expect(dates.contains(staleAt))
+        let publish = WidgetSchedule.reload(after: f.issuedAt)
+        #expect(publish > f.issuedAt && publish <= f.issuedAt.addingTimeInterval(3600))
+        #expect(WidgetSchedule.reload(after: publish) == publish.addingTimeInterval(3600))
+    }
+
+
+    @Test func lockScreenWetCallAndExtremaNeedEvidenceForThisDate() throws {
+        var obj = try #require(JSONSerialization.jsonObject(with: BlendFixture.data()) as? [String: Any])
+        var today = try #require(obj["today"] as? [String: Any])
+        let f = try BlendFixture.forecast()
+        for (mm, call) in [(0.0, "Dry"), (1.2, "Wet")] {
+            // SAMPLE verification states on a real fixture.
+            today["precip_mm"] = mm
+            today["verified"] = true
+            obj["today"] = today
+            let verified = try ForecastDecoder.decode(Fixture.encode(obj))
+            #expect(entry(.rectangular, verified).wetCall == call)
+            #expect(entry(.rectangular, verified).high == verified.today?.high)
+            #expect(entry(.rectangular, verified, at: f.issuedAt.addingTimeInterval(86400)).wetCall == nil)
+            today["verified"] = false
+            today["low_from"] = "forecast"
+            today["high_from"] = "forecast"
+            obj["today"] = today
+            obj["now"] = NSNull()
+            let unverified = try ForecastDecoder.decode(Fixture.encode(obj))
+            let lock = entry(.rectangular, unverified)
+            #expect(lock.wetCall == nil && lock.high == nil && lock.low == nil && lock.current == nil)
+            #expect(entry(.small, unverified).currentBeta)
+        }
+    }
+
+    @Test func betaSnowSplitAndMissingCertainty() throws {
+        var obj = try #require(JSONSerialization.jsonObject(with: BlendFixture.data()) as? [String: Any])
+        var days = try #require(obj["days"] as? [[String: Any]])
+        // SAMPLE mixed-phase row with no Certainty.
+        days[0]["condition"] = "mixed"
+        days[0]["snow_share"] = 0.5
+        days[0]["precip_mm"] = 4
+        days[0]["certainty"] = NSNull()
+        obj["days"] = days
+        let f = try ForecastDecoder.decode(Fixture.encode(obj))
+        for layout in [ForecastLayout.medium, .large, .portrait] {
+            let e = entry(layout, f)
+            let d = try #require(e.days.first)
+            let amount = DayRowText.amount(d.day, unit: .millimetres)
+            #expect(amount.snowText == "≈2\u{00a0}cm")
+            #expect(amount.text == "2\u{00a0}mm")
+            #expect(e.skyAndPhaseBeta && d.certainty == nil)
+            #expect(!amount.text.contains(" "))
+        }
+    }
+
+    @Test func competingAppAndWidgetWritesConvergeOnNewestIssue() async throws {
+        let store = makeTemporaryStore()
+        let pairs = try (0..<12).map { i in
+            let data = try Fixture.data(issuedHoursLater: i)
+            return (data, try ForecastDecoder.decode(data))
+        }
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for (data, f) in pairs.reversed() {
+                group.addTask {
+                    _ = try ForecastStore(directory: store.directory).accept(data, forecast: f)
+                }
+            }
+            try await group.waitForAll()
+        }
+        let latest = try #require(pairs.last)
+        #expect(store.savedData(placeID: "kitimat") == latest.0)
+        let loader = ForecastLoader(store: store, didSave: { Issue.record("Unexpected reload for an older issue") }) { _ in
+            pairs[0].0
+        }
+        let kept = await loader.load(placeID: "kitimat")
+        #expect(kept.origin == .savedCopy && kept.forecast == latest.1)
+    }
+}
