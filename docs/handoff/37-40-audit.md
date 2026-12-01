@@ -9,7 +9,7 @@ Read-only review of `chatgpt/37-40-no-station` at `22b0a04` ([report](37-40-no-s
 | 1. Reproduce | **Confirmed** | Replay is byte-identical, every table matches, 393 tests pass. |
 | 2. Leakage | **Corrected** | No date leakage in the code. But 8 of the 20 stations and all 55 holdout dates were already scored in the step 29 pilot that shaped this design, and "fixed before scoring" cannot be verified. The main conclusions still hold on the 12 unseen stations. |
 | 3. Independence | **Can't verify** | Neither NOAA nor ECCC publishes which stations went into each analysis. No subset of stations can be shown to be outside the analyses. Treat every analysis-trained result as an upper bound. |
-| 4. Winter | **Feasible, not run** | About **3,390 weighted units** under the same rules (two days at about 1,420 and 1,970), or about 2,210 with a shorter warm-up. |
+| 4. Winter | **Run: primary NOT SHOWN (fail for adoption)** | Half terrain gained on winter highs (+0.16 °C, interval +0.05 to +0.28) but not lows (+0.01, interval −0.08 to +0.09). 18 stations, 2,886.3 units charged. See `docs/research/no_station/winter/REPORT.md`. |
 | 5. Intervals | **Confirmed, with caveats** | Coverage 93 to 95% in simulation. Site resampling sets the width, not the block length. Clustered sites and many comparisons make the intervals somewhat optimistic. |
 | 6. Licence | **Corrected** | The Data and credits page does not say the data are changed. Wording to add is below. |
 
@@ -84,6 +84,8 @@ ERA5 was not in scope. It is a model reanalysis and its rain is not a gauge anal
 To get a clean answer, verify against gauges that are known to be outside the analysis. Candidates are research or agency networks that do not report in real time; confirm each with NOAA/ECCC before use. Or ask NCEP and ECCC for the station lists used on the study dates.
 
 ## 4. Winter 2025-26: feasible, cost estimate only (not run)
+
+**Update:** the winter replay has since been pre-registered and run. Results are in `docs/research/no_station/winter/REPORT.md`. The cost notes below are the estimate made before it ran.
 
 **Archive availability.**
 - Open-Meteo Previous Runs: "most models are archived from January 2024" ([docs](https://open-meteo.com/en/docs/previous-runs-api)). The step 31 to 32 backfill already pulled all nine models from January 2024 at three places, and the committed Kitimat inputs already run from 1 November 2025.
