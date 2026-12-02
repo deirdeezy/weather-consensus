@@ -342,3 +342,4 @@
 {"time": "2026-12-02T07:27:57Z", "place": "kitimat", "source": "meteofrance_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus2 (runner setup record)"}
 {"time": "2026-12-02T07:30:09Z", "place": "kitimat", "source": "icon_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus2 (runner setup record)"}
 {"time": "2026-12-02T07:30:17Z", "place": "kitimat", "source": "jma_seamless", "kind": "single_run", "detail": "2026-11-30: open-meteo error: No data is available for this location", "runner": "Azure westus2 (runner setup record)"}
+{"time": "2026-12-02T09:56:11Z", "place": "kitimat", "source": "jma_seamless", "kind": "single_run", "detail": "2026-11-30: open-meteo error: No data is available for this location", "runner": "AWS us-west-2 (runner setup record)"}
