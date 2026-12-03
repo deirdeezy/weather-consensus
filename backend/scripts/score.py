@@ -80,15 +80,19 @@ def score_now_log(place: dict) -> None:
               f"station only {a['station_only_miss']} vs blend {a['miss_same_readings']} on the same {a['n_vs_station_only']}")
 
 
-def score_hourly(place: dict, cfg: dict, issue) -> None:
+def score_hourly(place: dict, cfg: dict, issue, done: dict | None = None) -> None:
     """Hourly habit fix by hour of day (backend/wxc/hourly.py) from the saved
     Previous Runs copies and station records: nothing new is downloaded.
-    Never fails the run."""
-    try:
-        r = hourly.score(STORE, place, cfg, issue, int(time.time()))
-    except Exception as e:
-        print(f"  hourly habit fix not computed: {e}")
-        return
+    Never fails the run. done: the result score() already wrote together
+    with the other score files (to-do #57); then only reported here."""
+    if done is not None:
+        r = done["hourly"]
+    else:
+        try:
+            r = hourly.score(STORE, place, cfg, issue, int(time.time()))
+        except Exception as e:
+            print(f"  hourly habit fix not computed: {e}")
+            return
     if r is None:
         print("  hourly habit fix: no Previous Runs copies or station records yet")
         return
@@ -166,7 +170,7 @@ def main() -> int:
         for line in summary_lines(r["scores"]):
             print("  " + line)
         print(f"  live pulls scored: {len(r['live'])} rows")
-        score_hourly(place, cfg, issue)
+        score_hourly(place, cfg, issue, done=r)
         score_eccc_shadow(place)
     print(om.usage_summary())
     return 0 if ok else 1

@@ -601,10 +601,13 @@ def _with_normal(F: pd.Series, N, T, var: str, lead: int,
 
 def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None = None,
             echo=print, backtest_dir: Path | None = None, now_only: bool = False,
-            hourly_wind_fit: dict | None = None) -> dict:
+            hourly_wind_fit: dict | None = None, ledger_out: list | None = None) -> dict:
     """Write public/<place>.json and the logs. now_only (the light run at about
     minute 55): the same file and the now log, but the consensus log and the
-    issue ledger are left alone (they belong to the hourly refresh)."""
+    issue ledger are left alone (they belong to the hourly refresh).
+    ledger_out (to-do #57): when given, the issue ledger line is appended to
+    it as (store, place id, line) instead of being written, so the caller
+    records it only once every place of the run has published."""
     now = int(time.time() if now is None else now)
     pid = place["id"]
     log = refusal_logger(store, pid, echo)
@@ -641,7 +644,11 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
     _write_json(out_dir / f"{pid}.json", doc)
     if not now_only:
         log_consensus(store, pid, doc)
-        log_issue(store, pid, ledger_line(doc, used, pulls, now))
+        line = ledger_line(doc, used, pulls, now)
+        if ledger_out is None:
+            log_issue(store, pid, line)
+        else:
+            ledger_out.append((store, pid, line))
     nowcast.log_now(store, pid, nowcast.log_line(now_pub, sources, now, doc.get("hourly"),
                                                  blend_detail=nowblend.log_detail(blended)))
     return doc

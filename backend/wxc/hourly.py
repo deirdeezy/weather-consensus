@@ -235,10 +235,12 @@ def station_hourly_temps(store: Path, place_id: str) -> pd.Series:
     return pd.Series({t[:13] + ":00": v for t, v in T["temp"].items() if v is not None}, dtype=float)
 
 
-def score(store: Path, place: dict, cfg: dict, issue: dt.date, now: int) -> dict | None:
+def score(store: Path, place: dict, cfg: dict, issue: dt.date, now: int, write: bool = True) -> dict | None:
     """Nightly: hourly_scores.json from the saved Previous Runs copies
     (history/prev_<source>.json, the nightly's own downloads; nothing new is
-    fetched) and the station's saved hourly records. None without inputs."""
+    fetched) and the station's saved hourly records. None without inputs.
+    write=False: only return it (backend/wxc/score.py writes it together with
+    the other score files, to-do #57)."""
     hist = store / place["id"] / "history"
     prev = {}
     for m in cfg["deterministic_pool"]:
@@ -256,7 +258,8 @@ def score(store: Path, place: dict, cfg: dict, issue: dt.date, now: int) -> dict
            "truth": "station hourly records (swob/), air_temp passed checks",
            "station_from": truth.index.min(), "station_to": truth.index.max(),
            "sources": hourly_habit(prev, truth, issue, cfg["deterministic_pool"])}
-    _write_json(store / place["id"] / SCORES, out)
+    if write:
+        _write_json(store / place["id"] / SCORES, out)
     return out
 
 

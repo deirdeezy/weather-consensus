@@ -12,7 +12,18 @@
    data/store/refusals.jsonl.
 
 If no metadata path of a source can be read, the source is pulled anyway once
-our last pull is FALLBACK_HOURS old, so a metadata outage cannot freeze us.
+our last pull (or our last check, checked_unix) is FALLBACK_HOURS old, so a
+metadata outage cannot freeze us.
+
+Guards (to-do #57, outside review 2, 30 Nov 2026):
+- An answer is checked before it is saved (pull_problem): an empty, truncated
+  or malformed answer is logged (kind "malformed") and counts as a failed
+  source; the last good pull and state.json stay as they were.
+- An answer identical to the saved pull (the same run fetched again, after a
+  metadata outage or while the API still serves the previous run) is not
+  saved and its run times are not recorded, so fetched_unix (fresh_data_at in
+  the place file) does not move and the run is asked for again. It is logged
+  (kind "same_run"); state.json records only checked_unix, for the fallback.
 
 Shadow collection (from 27 Nov 2026; owner decision after the hourly and
 conditions research): after each deterministic pull, one more call asks for
@@ -122,10 +133,46 @@ def decide(sources, meta: dict, state: dict, now: int) -> list[tuple[Source, dic
         if readable:
             new = any(t > had.get(p, 0) for p, t in ready.items())
         else:
-            new = now - seen.get("fetched_unix", 0) >= FALLBACK_HOURS * 3600
+            last = max(seen.get("fetched_unix", 0), seen.get("checked_unix", 0))
+            new = now - last >= FALLBACK_HOURS * 3600
         if new:
             todo.append((s, ready))
     return todo
+
+
+def pull_problem(payload) -> str | None:
+    """Why a forecast or Previous Runs answer must not be saved, or None.
+    It needs an hourly block with times, at least one temperature series with
+    a value, and every series as long as the times (a shorter one is cut off)."""
+    if not isinstance(payload, dict):
+        return "answer is not a JSON object"
+    h = payload.get("hourly")
+    if not isinstance(h, dict):
+        return "answer without an hourly block"
+    times = h.get("time")
+    if not isinstance(times, list) or not times:
+        return "answer without hourly times"
+    for k, v in h.items():
+        if isinstance(v, list) and len(v) != len(times):
+            return f"{k}: {len(v)} values for {len(times)} times"
+    temps = [v for k, v in h.items() if k.startswith("temperature_2m") and isinstance(v, list)]
+    if not temps:
+        return "answer without temperatures"
+    if not any(isinstance(x, (int, float)) and not isinstance(x, bool) for v in temps for x in v):
+        return "answer without a temperature value"
+    return None
+
+
+def same_answer(store: Path, seen: dict, payload: dict) -> bool:
+    """True when the saved pull this state entry points to holds the same
+    hourly values: the same run fetched again."""
+    f = seen.get("file")
+    if not f:
+        return False
+    try:
+        return json.loads((store / f).read_text())["response"]["hourly"] == payload["hourly"]
+    except Exception:
+        return False
 
 
 def _write_json(path: Path, obj) -> None:
@@ -223,7 +270,7 @@ def refresh(place: dict, cfg: dict, store: Path, now: int | None = None,
     state = load_state(store, pid)
     todo = decide(sources, meta, state, now)
     result = {"place": pid, "checked": len(sources), "new": [s.id for s, _ in todo],
-              "pulled": [], "failed": [], "extra": [], "extra_failed": []}
+              "pulled": [], "failed": [], "unchanged": [], "extra": [], "extra_failed": []}
     if dry_run:
         return result
 
@@ -245,6 +292,17 @@ def refresh(place: dict, cfg: dict, store: Path, now: int | None = None,
         except Exception as e:
             log(s.id, "error", e)
             result["failed"].append(s.id)
+            continue
+        problem = pull_problem(payload)
+        if problem:
+            log(s.id, "malformed", problem)
+            result["failed"].append(s.id)
+            continue
+        if same_answer(store, state.get(s.id, {}), payload):
+            log(s.id, "same_run", "answer identical to the saved pull; not saved, run not recorded")
+            state[s.id] = {**state[s.id], "checked_unix": now}
+            _write_json(store / pid / "state.json", state)
+            result["unchanged"].append(s.id)
             continue
         path = save_raw(store, pid, s, url, payload, ready, now)
         had = state.get(s.id, {}).get("runs", {})

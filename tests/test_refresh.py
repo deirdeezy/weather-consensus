@@ -40,7 +40,9 @@ class FakeAPI:
         if model in self.refuse:
             log("limit", "try 1/8: Minutely API request limit exceeded")
             raise om.LimitRefused("Minutely API request limit exceeded")
-        return {"hourly": {"time": [], "model": model}}
+        # a valid answer, different on every pull (a new run); to-do #57 checks both
+        return {"hourly": {"time": ["2026-12-03T00:00"], "temperature_2m": [float(len(self.pulls))],
+                           "model": model}}
 
 
 def meta(init, avail):

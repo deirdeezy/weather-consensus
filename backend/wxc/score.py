@@ -35,18 +35,28 @@ Open-Meteo answered it does not have are expected gaps, not stale.
 
 New scores are a candidate. They replace scores.json only if every lead 1 to
 7 has usable highs and lows (why_unusable(): at least one source with a habit fix
-and an error, and the consensus's own recent miss). Otherwise the last good
+and an error, and the consensus's own recent miss), and (to-do #57) every lead
+1 to 14 has precipitation (a source with an error) and every lead 8 to 14 has
+highs and lows (a source other than the normal with a habit fix and an
+error). Otherwise the last good
 scores.json stays, the reasons go to scores_rejected.json and the refusal log,
 and score() raises ScoresRejected so the nightly run fails (or, when Open-Meteo
 refused calls for a rate limit, the retry job on a fresh runner decides). This
 stops an empty download cache plus refused downloads from replacing good
 scores with ones that only cover days 8 to 14 (review finding 2, 27 Nov 2026).
+
+A promoted candidate replaces the five score files together (to-do #57):
+scores.json, hourly_scores.json (backend/wxc/hourly.py), live_scores.csv,
+live_consensus.csv and live_issues.csv are all built in memory, written to
+temporary files, then renamed; if any step fails, the files already renamed
+get their old bytes back, so a failure never leaves a mix of old and new.
 """
 from __future__ import annotations
 
 import datetime as dt
 import json
 import math
+import os
 import time
 from pathlib import Path
 
@@ -55,11 +65,12 @@ import pandas as pd
 from . import consensus as cs
 from . import eccc
 from . import horizon as hz
+from . import hourly as hr
 from . import openmeteo as om
 from . import previous_history
 from .retention import pull_paths, read_pull
 from .daily import CLIMATE_DAY_OFFSET_H, hourly_to_daily, previous_runs_daily
-from .refresh import _write_json, api_id, iso, refusal_logger
+from .refresh import _write_json, api_id, iso, pull_problem, refusal_logger
 
 HISTORY_DAYS = 200  # 60-day windows on top of 60 + 30 days of windows, plus leads
 LEADS = range(1, 8)  # Previous Runs API offers previous_day1 to previous_day7
@@ -114,12 +125,28 @@ def _why(e: BaseException) -> str:
     return "limit" if om.is_limit(e) else "error"
 
 
+def station_problem(payload) -> str | None:
+    """Why an ECCC climate-daily answer must not replace the saved copy, or None."""
+    feats = payload.get("features") if isinstance(payload, dict) else None
+    if not isinstance(feats, list) or not feats:
+        return "answer without daily records"
+    if not all(isinstance(f, dict) and isinstance(f.get("properties"), dict)
+               and f["properties"].get("LOCAL_DATE") for f in feats):
+        return "daily record without a date"
+    return None
+
+
 def _fetch_or_stale(name: str, path: Path, fetch, log, stale: list | None = None,
-                    download: str = "", *, read_saved=None) -> dict | None:
+                    download: str = "", *, read_saved=None, check=None) -> dict | None:
     """Download and save; on failure, fall back to the last saved copy.
-    A failure is appended to stale (scores.json downloads_stale)."""
+    A failure is appended to stale (scores.json downloads_stale). check(payload)
+    (to-do #57) names a problem with the answer, or None: an answer with a
+    problem counts as a failure, so it never replaces the saved copy."""
     try:
         payload = fetch()
+        problem = check(payload) if check is not None else None
+        if problem:
+            raise ValueError(f"malformed answer: {problem}")
     except Exception as e:
         log(name, "error", e)
         rec = {"download": download or name, "source": name, "why": _why(e), "used": None}
@@ -169,7 +196,8 @@ def fetch_history(place: dict, cfg: dict, store: Path, issue: dt.date,
     end = issue.isoformat() if cfg.get("freshest_day") else (issue - dt.timedelta(days=1)).isoformat()
     cid = place["truth"]["climate_id"]
     obs = _fetch_or_stale(f"eccc_{cid}", hist / f"eccc_daily_{cid}.json",
-                          lambda: fetch_obs(cid, start, issue.isoformat()), log, stale, "station")
+                          lambda: fetch_obs(cid, start, issue.isoformat()), log, stale, "station",
+                          check=station_problem)
     fast = bool(cfg.get("fast_nightly"))
     weekly = fast and cfg.get("weekly_rebuild", True)
     state = (_read(hist / REBUILD_STATE) or {}) if weekly else {}
@@ -234,9 +262,11 @@ def fetch_history(place: dict, cfg: dict, store: Path, issue: dt.date,
                                 read_saved=lambda cached=cached, rejected=rejected:
                                 cached if cached is not None else None if rejected
                                 else previous_history.read_legacy(path, place["lat"], place["lon"],
-                                                                  place["elevation_m"]))
+                                                                  place["elevation_m"]),
+                                check=pull_problem)
         else:
-            p = _fetch_or_stale(m, path, lambda: request(start, end), log, stale, "previous_runs")
+            p = _fetch_or_stale(m, path, lambda: request(start, end), log, stale, "previous_runs",
+                                check=pull_problem)
         if p is not None:
             prev[m] = p
     if out["due"]:
@@ -585,19 +615,28 @@ def why_unusable(scores: dict) -> list[str]:
     """Why a candidate cannot replace the last good scores; empty if it can.
     Every lead 1 to 7 needs, for highs and for lows, at least one source with
     a habit fix and an error (so the blend has a number) and the consensus's
-    own recent miss (so Certainty has one)."""
+    own recent miss (so Certainty has one). Every lead 1 to 14 also needs
+    precipitation (a source with an error) and every lead 8 to 14 highs and
+    lows (a source with a habit fix and an error), each from a source other
+    than the normal (to-do #57: a candidate without Single Runs or without
+    precipitation stats is not promoted)."""
     missing: dict[str, list[int]] = {}
-    for L in LEADS:
+    for L in ALL_LEADS:
         lead = (scores.get("leads") or {}).get(str(L)) or {}
-        for var in ("tmax", "tmin"):
+        for var in ("tmax", "tmin", "pcp"):
             v = lead.get(var) or {}
-            ok = any(st.get("habit_fix") is not None and st.get("mse") is not None
-                     for st in (v.get("sources") or {}).values())
+            srcs = v.get("sources") or {}
+            if var == "pcp":
+                ok = any(st.get("mae") is not None for m, st in srcs.items() if m != NORMAL)
+            else:
+                ok = any(st.get("habit_fix") is not None and st.get("mse") is not None
+                         for m, st in srcs.items() if L in LEADS or m != NORMAL)
             if not lead:
                 key = "no stats"
             elif not ok:
-                key = f"{var}: no source with a habit fix and an error"
-            elif v.get("consensus_mae") is None:
+                key = (f"{var}: no source with an error" if var == "pcp"
+                       else f"{var}: no source with a habit fix and an error")
+            elif var != "pcp" and L in LEADS and v.get("consensus_mae") is None:
                 key = f"{var}: no recent consensus miss"
             else:
                 continue
@@ -709,9 +748,42 @@ def score(place: dict, cfg: dict, store: Path, issue: dt.date | None = None,
         err = ScoresRejected(why, kept)
         log("scores", "scores_rejected", str(err))
         raise err
-    _write_json(store / pid / "scores.json", scores)
+    # The five score files, all built before any is written (to-do #57).
+    files = {store / pid / "scores.json": json.dumps(scores, separators=(",", ":")).encode()}
+    hourly = hr.score(store, place, cfg, issue, now, write=False)
+    if hourly is not None:  # None: no saved station hours yet, the old file stays
+        files[store / pid / hr.SCORES] = json.dumps(hourly, separators=(",", ":")).encode()
+    files[store / pid / "live_scores.csv"] = live.to_csv(index=False).encode()
+    files[store / pid / "live_consensus.csv"] = ours.to_csv(index=False).encode()
+    files[store / pid / "live_issues.csv"] = issues.to_csv(index=False).encode()
+    replace_together(files)
     (store / pid / REJECTED).unlink(missing_ok=True)
-    live.to_csv(store / pid / "live_scores.csv", index=False)
-    ours.to_csv(store / pid / "live_consensus.csv", index=False)
-    issues.to_csv(store / pid / "live_issues.csv", index=False)
-    return {"scores": scores, "live": live}
+    return {"scores": scores, "live": live, "hourly": hourly}
+
+
+def replace_together(files: dict[Path, bytes]) -> None:
+    """Replace every file or none: write each to a temporary file, then rename
+    them all; on any failure remove the temporary files and give the files
+    already renamed their old bytes back, then raise."""
+    old = {p: p.read_bytes() if p.exists() else None for p in files}
+    tmps: dict[Path, Path] = {}
+    done: list[Path] = []
+    try:
+        for p, data in files.items():
+            p.parent.mkdir(parents=True, exist_ok=True)
+            tmps[p] = p.with_name(p.name + ".tmp")
+            tmps[p].write_bytes(data)
+        for p, tmp in tmps.items():
+            os.replace(tmp, p)
+            done.append(p)
+    except BaseException:
+        for tmp in tmps.values():
+            tmp.unlink(missing_ok=True)
+        for p in done:
+            if old[p] is None:
+                p.unlink(missing_ok=True)
+            else:
+                back = p.with_name(p.name + ".restore")
+                back.write_bytes(old[p])
+                os.replace(back, p)
+        raise

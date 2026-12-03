@@ -33,6 +33,9 @@ data/store/<place>/bc_air/hourly-<YYYY-MM>.jsonl, one line per station and
 hour, the station's meteorological columns as sent (air quality columns are
 not kept). A row sent again with different content replaces the saved line.
 The file holds only the newest hour, so a missed run leaves a gap.
+Guards (to-do #57): a file whose header lacks a column we read is not used at
+all (logged "malformed"), and a row cut short (a column of the header left
+empty by the reader) is dropped, so neither replaces a saved line.
 
 Credit (Open Government Licence - British Columbia, required statement):
 "Contains information licensed under the Open Government Licence – British Columbia."
@@ -111,12 +114,27 @@ def number(row: dict, col: str):
     return v if math.isfinite(v) else None
 
 
+# Columns every row must have: the id, the time and each value with its unit.
+REQUIRED = ("EMS_ID", "DATE_PST", "TEMP", "TEMP_UNIT", "HUMIDITY", "HUMIDITY_UNIT",
+            "WSPD_SCLR", "WSPD_UNIT", "WDIR_VEC", "WDIR_UNIT")
+
+
+def file_problem(text) -> str | None:
+    """Why the file cannot be used at all, or None."""
+    if not isinstance(text, str):
+        return "answer is not text"
+    header = next(csv.reader(io.StringIO(text)), [])
+    missing = [c for c in REQUIRED if c not in header]
+    return f"header without {', '.join(missing)}" if missing else None
+
+
 def parse(text: str, ids: list[str]) -> list[dict]:
     """The kept columns of the rows for the approved station ids, plus "t"
-    (UTC end of the hour, ISO) for rows whose time can be read."""
+    (UTC end of the hour, ISO) for rows whose time can be read. A row with
+    fewer fields than the header (cut short) is dropped."""
     out = []
     for row in csv.DictReader(io.StringIO(text)):
-        if row.get("EMS_ID") not in ids:
+        if row.get("EMS_ID") not in ids or any(v is None for v in row.values()):
             continue
         t = hour_end_utc(row.get("DATE_PST", ""))
         if t is None:
@@ -207,6 +225,10 @@ def fetch(place: dict, store: Path, now: int | None = None, get=get_text, echo=p
         text = get(log=lambda k, d: log(SOURCE_ID, k, d))
     except Exception as e:
         log(SOURCE_ID, "gave_up", e)
+        return None
+    problem = file_problem(text)
+    if problem:
+        log(SOURCE_ID, "malformed", problem)
         return None
     rows = parse(text, ids)
     missing = sorted(set(ids) - {r["EMS_ID"] for r in rows})

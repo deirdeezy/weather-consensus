@@ -64,7 +64,11 @@ precipitation-type sensor. So:
 Output: data/store/<place>/now.json, the block publish.py puts in the file.
 It is replaced only by a good answer, so after a refusal the last block stays
 and its `observed_at` shows its age (the app dims it after 3 h and hides the
-values after 12 h).
+values after 12 h). Also kept (to-do #57): after an answer that is not a
+GeoJSON object with a feature list (logged "malformed"), and when the answer's
+newest reading is older than the saved block's (a lagging server; logged
+"older_reading"), so `observed_at` never moves back and an old reading is
+never saved with a new `fetched_at`.
 """
 from __future__ import annotations
 
@@ -371,6 +375,10 @@ def fetch_now(place: dict, store: Path, now: int | None = None, get=get_json,
     except Exception as e:
         log("eccc_swob", "gave_up", e)
         return None
+    problem = swob_problem(payload)
+    if problem:
+        log("eccc_swob", "malformed", problem)
+        return None
 
     feats = [f for f in payload.get("features", []) or []
              if isinstance(f, dict) and isinstance(f.get("properties"), dict)]
@@ -393,8 +401,22 @@ def fetch_now(place: dict, store: Path, now: int | None = None, get=get_json,
     if km is None or km > MAX_KM:
         log("eccc_swob", "obs", f"station {station['climate_id']} at {km} km, over {MAX_KM:g} km: not shown")
         return None
+    saved = load_now(store, place)
+    if saved and str(saved.get("observed_at") or "") > block["observed_at"]:
+        log("eccc_swob", "older_reading",
+            f"newest reading {block['observed_at']} is older than the saved {saved['observed_at']}; saved block kept")
+        return None
     _write_json(store / place["id"] / "now.json", block)
     return block
+
+
+def swob_problem(payload) -> str | None:
+    """Why a SWOB answer cannot be read at all, or None."""
+    if not isinstance(payload, dict):
+        return "answer is not a JSON object"
+    if not isinstance(payload.get("features", []), list):
+        return "answer without a feature list"
+    return None
 
 
 def fetch_minute(station: dict, since: dt.datetime, get, log) -> dict | None:
@@ -412,6 +434,10 @@ def fetch_minutes(station: dict, since: dt.datetime, get, log) -> list[dict]:
                       log=lambda k, d: log("eccc_swob", k, f"minute record: {d}"))
     except Exception as e:
         log("eccc_swob", "gave_up", f"minute record: {e}")
+        return []
+    problem = swob_problem(payload)
+    if problem:
+        log("eccc_swob", "malformed", f"minute record: {problem}")
         return []
     recs = [f["properties"] for f in payload.get("features", []) or []
             if isinstance(f, dict) and isinstance(f.get("properties"), dict)]

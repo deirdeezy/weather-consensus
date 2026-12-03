@@ -55,9 +55,24 @@ def obs_payload(*_):
     return {"type": "FeatureCollection", "features": feats}
 
 
+def single_payload(url):
+    """A 16-day 00 UTC Single Run with each model's habit, so days 8 to 14 get
+    stats (to-do #57: scores without days 8 to 14 are not promoted)."""
+    model = url.split("models=")[1].split("&")[0]
+    run = dt.date.fromisoformat(url.split("run=")[1][:10])
+    rng = np.random.default_rng(run.toordinal() + len(model))
+    times, temp = [], []
+    for k in range(24 * 16):
+        t = dt.datetime.combine(run, dt.time(0)) + dt.timedelta(hours=k)
+        d = (t - dt.timedelta(hours=6)).date()
+        times.append(t.strftime("%Y-%m-%dT%H:%M"))
+        temp.append(TRUTH.get(d, 5.0) + HABIT[model] + rng.normal(0, NOISE[model]) - 0.2 * ((k - 6) % 24))
+    return {"hourly": {"time": times, "temperature_2m": temp, "precipitation": [0.1] * len(times)}}
+
+
 def fake_get(url, tries=8, log=print):
     if "single-runs" in url:
-        return {"hourly": {"time": [], "temperature_2m": [], "precipitation": []}}
+        return single_payload(url)
     model = url.split("models=")[1].split("&")[0]
     return prev_payload(model)
 

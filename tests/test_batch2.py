@@ -37,8 +37,10 @@ def test_last_training_day_request_and_guard(tmp_path, freshest, expected):
     def download(url, **_):
         urls.append(url)
         return {"hourly": {}}
-    sc.fetch_history(place, cfg, tmp_path, issue, get=download, fetch_obs=lambda *_: {})
+    sc.fetch_history(place, cfg, tmp_path, issue, get=download, fetch_obs=lambda *_: {},
+                     log=lambda *_: None)  # the stub answers are malformed (to-do #57): logged, not saved
     assert parse_qs(urlparse(urls[0]).query)["end_date"] == [expected]
+    (tmp_path / "test").mkdir(parents=True, exist_ok=True)
     (tmp_path / "test/scores.json").write_text(json.dumps({
         "issue_date": issue.isoformat(), "obs_through": "2026-11-24", "format": sc.SCORES_FORMAT,
         "method": {"freshest_day": True} if freshest else {},

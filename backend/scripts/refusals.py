@@ -18,7 +18,17 @@ refused runs. Every failed try is one line in the log; kinds:
   publish    publish.py could not use something
   obs        a station observation was not usable or not allowed (obs.py)
   scores_rejected  new nightly scores lacked usable highs or lows for days 1
-             to 7, so the last good scores.json was kept (score.py)
+             to 7, highs or lows for days 8 to 14, or precipitation for any
+             day, so the last good score files were kept (score.py)
+  malformed  an answer was empty, cut short or not in the expected format;
+             nothing was saved from it and the last good copy stays
+             (refresh.py, obs.py, bc_air; the nightly logs it as error)
+  same_run   Open-Meteo answered with the run already saved; not saved and
+             not recorded, so freshness does not move and it is asked again
+  older_reading  the station's newest reading was older than the saved one;
+             the saved "now" block was kept (obs.py)
+  ledger_held  a place of the run was not published, so no issue ledger line
+             was written for any place (publish.py)
 Source "eccc_swob" is the ECCC real-time station feed (limit = HTTP 429 or 503).
 Source "eccc_citypage" is ECCC's public city page for the fog and alerts
 blocks and the forecast log (missing = no file for the site in the hour

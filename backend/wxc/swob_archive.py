@@ -49,7 +49,7 @@ import time
 import urllib.parse
 from pathlib import Path
 
-from .obs import ECCC_PROVIDER, URL, _time, get_json
+from .obs import ECCC_PROVIDER, URL, _time, get_json, swob_problem
 from .refresh import _write_json, iso, refusal_logger
 
 SOURCE_ID = "eccc_swob_archive"
@@ -237,6 +237,10 @@ def archive(place: dict, store: Path, now: int | None = None, get=get_json,
                           log=lambda k, d: log(SOURCE_ID, k, d))
         except Exception as e:
             log(SOURCE_ID, "gave_up", e)
+            return None
+        problem = swob_problem(payload)
+        if problem:  # to-do #57: nothing saved from an answer that cannot be read
+            log(SOURCE_ID, "malformed", problem)
             return None
         page = [f for f in payload.get("features", []) or []
                 if isinstance(f, dict) and isinstance(f.get("properties"), dict)]

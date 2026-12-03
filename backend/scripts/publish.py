@@ -13,6 +13,12 @@ left alone.
 File format: docs/JSON_SCHEMA.md. How: backend/wxc/publish.py.
 Problems are logged to data/store/refusals.jsonl. Exit code 1 if a place
 could not be published.
+
+The issue ledger (to-do #57) gets this run's lines only when every place
+published: a failed place fails the job, so no place file of the run is
+deployed, and a ledger line would record a forecast nobody was served. The
+held lines are logged (kind "ledger_held"); the next complete run in the same
+slot records its own.
 """
 from __future__ import annotations
 
@@ -26,7 +32,8 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from wxc import places as catalogue_places
 from wxc.refresh import _write_json
-from wxc.publish import publish  # noqa: E402
+from wxc.publish import log_issue, publish  # noqa: E402
+from wxc.refresh import refusal_logger  # noqa: E402
 
 STORE = ROOT / "data" / "store"
 OUT = ROOT / "public"
@@ -45,11 +52,12 @@ def main() -> int:
     places = catalogue_places.selected(args.place)
 
     ok = True
+    ledger: list = []
     for place in places:
         print(f"{place['name']}:")
         try:
             doc = publish(place, cfg, STORE, OUT, backtest_dir=ROOT / "data" / "backtest",
-                          now_only=args.now_only, hourly_wind_fit=wind_fit)
+                          now_only=args.now_only, hourly_wind_fit=wind_fit, ledger_out=ledger)
         except Exception as e:
             print(f"  not published: {e}")
             ok = False
@@ -70,6 +78,13 @@ def main() -> int:
                   + (f"; {b['reason']}" if b.get("reason") else "")
                   + f"), station alone {(n.get('station_values') or {}).get('temp', n.get('temp'))}")
         print(f"  wrote public/{place['id']}.json ({size:,} bytes)")
+    for store, pid, line in ledger:
+        if ok:
+            log_issue(store, pid, line)
+        else:
+            refusal_logger(store, pid, print)("publish", "ledger_held",
+                                              f"{line['slot']} {line['slot_start']}: not recorded, "
+                                              "a place of this run was not published")
     if ok and not args.place and any(p.get("status") == "catalogue" for p in places):
         _write_json(OUT / "places.json", catalogue_places.catalogue(places))
     return 0 if ok else 1

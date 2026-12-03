@@ -52,7 +52,8 @@ class Night:
 
     def observations(self, station, first, last):
         self.stations.append((first, last))
-        return {"features": []}
+        # one daily record: an empty answer is malformed since to-do #57
+        return {"features": [{"properties": {"LOCAL_DATE": f"{first} 00:00:00"}}]}
 
     def run(self, issue=ISSUE, fast=True, freshest=True, place=PLACE, rebuild=None):
         cfg = {"deterministic_pool": ["gem_seamless"], "fast_nightly": fast, "freshest_day": freshest}
