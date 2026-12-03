@@ -7,7 +7,8 @@ import SwiftUI
 /// Under each day's hours, the rain ribbon (`RainRibbon.swift`); under the strip, a one-line summary of the next
 /// 12 hours and the ribbon's colour key (owner, 28 Nov 2026).
 /// Left out on purpose: the canvas's coloured confidence dot under each hour and its explanation (there is no
-/// hourly Certainty, and the app makes no accuracy claim for the beta). Times on the phone's own clock.
+/// hourly Certainty, and the app makes no accuracy claim for the beta). Times on the place's clock (`timezone` in the
+/// file), never the phone's (to-do #58).
 struct HourlyCard: View {
     let forecast: PlaceForecast
     let now: Date
@@ -18,7 +19,7 @@ struct HourlyCard: View {
     var body: some View {
         let entries = HourlyText.upcoming(forecast.hourlyStrip, now: now)
         // Nothing falling anywhere in the strip: a short lane with its "Dry" marks, and no colour key.
-        let anyWet = entries.contains { RibbonText.band($0) != .none }
+        let anyWet = entries.contains { ![.none, .unknown].contains(RibbonText.band($0)) }
         if !entries.isEmpty {
             Card(padding: EdgeInsets(top: 16, leading: 12, bottom: 14, trailing: 12)) {
                 VStack(alignment: .leading, spacing: 12) {
@@ -50,7 +51,7 @@ struct HourlyCard: View {
                                         .accessibilityHidden(true)
                                 }
                                 VStack(alignment: .leading, spacing: 6) {
-                                    Text(verbatim: HourlyText.shortTitle(group))
+                                    Text(verbatim: HourlyText.shortTitle(group, place: forecast.place, now: now))
                                         .font(.inter(12.5, .bold, relativeTo: .footnote))
                                         .foregroundStyle(Color(Palette.textBody))
                                         .lineLimit(1)
@@ -87,7 +88,7 @@ struct HourlyCard: View {
                             if wetSoon {
                                 HStack(spacing: 4) {
                                     Image(systemName: "drop.fill").font(.system(size: 10)).accessibilityHidden(true)
-                                    Text(verbatim: RibbonText.spell(next12, unit: units.rain))
+                                    Text(verbatim: RibbonText.spell(next12, unit: units.rain, timeZone: forecast.place.timeZone))
                                         .font(.inter(12, .bold, relativeTo: .caption))
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
@@ -123,7 +124,7 @@ struct HourTile: View {
         let night = Daylight.isNight(entry.time, place: place)
         let amount = HourlyText.amount(entry, unit: units.rain)
         VStack(spacing: 2) {
-            Text(verbatim: HourlyText.time(entry))
+            Text(verbatim: HourlyText.time(entry, timeZone: place.timeZone))
                 .font(.inter(11.5, .semibold, relativeTo: .caption2))
                 .foregroundStyle(Color(Palette.textSecondary))
                 .lineLimit(1)
@@ -156,7 +157,8 @@ struct HourTile: View {
         .padding(.horizontal, 2)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(RGB(0x091A36)).opacity(0.32)))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: [HourlyText.spoken(entry, night: night, unit: units.temperature),
+        .accessibilityLabel(Text(verbatim: [HourlyText.spoken(entry, night: night, unit: units.temperature,
+                                                              timeZone: place.timeZone),
                                             amount?.spoken].compactMap { $0 }.joined(separator: " ")))
     }
 }
@@ -193,9 +195,17 @@ nonisolated enum HourlyText {
         let entries: [ForecastHour]
     }
 
-    /// Entries grouped by local day (phone's time zone), hours and 3-hour blocks apart.
+    /// A Gregorian calendar on the place's clock.
+    static func calendar(_ place: PlaceForecast.Place) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = place.timeZone
+        return calendar
+    }
+
+    /// Entries grouped by the place's local day, hours and 3-hour blocks apart.
     static func groups(_ entries: [ForecastHour], place: PlaceForecast.Place, now: Date = .now,
-                       calendar: Calendar = .current) -> [Group] {
+                       calendar: Calendar? = nil) -> [Group] {
+        let calendar = calendar ?? Self.calendar(place)
         var out: [Group] = []
         for entry in entries {
             let day = calendar.startOfDay(for: entry.time)
@@ -209,29 +219,31 @@ nonisolated enum HourlyText {
         return out
     }
 
-    static func title(_ day: Date, hours: Int, now: Date = .now, calendar: Calendar = .current) -> String {
+    static func title(_ day: Date, hours: Int, now: Date = .now, calendar: Calendar) -> String {
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) ?? now
         let name = calendar.isDate(day, inSameDayAs: now) ? String(localized: "Today")
             : calendar.isDate(day, inSameDayAs: tomorrow) ? String(localized: "Tomorrow")
-            : day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+            : day.formatted(Date.FormatStyle(timeZone: calendar.timeZone).weekday(.wide).month(.abbreviated).day())
         return hours > 1 ? String(localized: "\(name), in 3-hour steps", comment: "Hourly strip: day heading for 3-hour blocks") : name
     }
 
     /// Above each day in the strip: "Today", "Tomorrow", "Sun 30"; blocks add "· 3 h" (the full title is spoken).
-    static func shortTitle(_ group: Group, now: Date = .now, calendar: Calendar = .current) -> String {
+    static func shortTitle(_ group: Group, place: PlaceForecast.Place, now: Date = .now) -> String {
+        let calendar = Self.calendar(place)
         guard let first = group.entries.first else { return group.title }
         let day = calendar.startOfDay(for: first.time)
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) ?? now
         let name = calendar.isDate(day, inSameDayAs: now) ? String(localized: "Today")
             : calendar.isDate(day, inSameDayAs: tomorrow) ? String(localized: "Tomorrow")
-            : day.formatted(.dateTime.weekday(.abbreviated).day())
+            : day.formatted(Date.FormatStyle(timeZone: calendar.timeZone).weekday(.abbreviated).day())
         return first.hours > 1
             ? String(localized: "\(name) · 3 h steps", comment: "Hourly strip: short day label over 3-hour blocks")
             : name
     }
 
-    static func time(_ entry: ForecastHour) -> String {
-        entry.time.formatted(.dateTime.hour())
+    /// "3 PM" on the place's clock.
+    static func time(_ entry: ForecastHour, timeZone: TimeZone) -> String {
+        entry.time.formatted(Date.FormatStyle(timeZone: timeZone).hour())
     }
 
     /// Rain in mm per hour: a block's total spread over its hours. Nil when the file has no amount.
@@ -288,10 +300,11 @@ nonisolated enum HourlyText {
     }
 
     /// "3 PM, rain, 5°, chance of precipitation 60%." For a block: "3 PM to 6 PM, ...".
-    static func spoken(_ entry: ForecastHour, night: Bool, unit: TemperatureUnit) -> String {
-        let start = entry.time.formatted(.dateTime.hour())
+    static func spoken(_ entry: ForecastHour, night: Bool, unit: TemperatureUnit, timeZone: TimeZone) -> String {
+        let style = Date.FormatStyle(timeZone: timeZone).hour()
+        let start = entry.time.formatted(style)
         let when = entry.hours > 1
-            ? String(localized: "\(start) to \(entry.time.addingTimeInterval(Double(entry.hours) * 3600).formatted(.dateTime.hour()))")
+            ? String(localized: "\(start) to \(entry.time.addingTimeInterval(Double(entry.hours) * 3600).formatted(style))")
             : start
         let cond = entry.condition.map { ConditionText.moment($0, night: night) } ?? String(localized: "no condition")
         let temp = ValueText.shortTemperature(entry.temp, in: unit)

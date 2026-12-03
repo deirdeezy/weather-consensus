@@ -68,11 +68,21 @@ struct ForecastCard: View {
                         .foregroundStyle(Color(Palette.textSecondary))
                         .fixedSize(horizontal: false, vertical: true)
                     }
+                    // The rows' sky conditions are new and not yet scored (to-do #58), as the widgets say.
+                    if DayRowText.conditionsAreBeta(forecast.days) {
+                        HStack(spacing: 8) {
+                            Text("Sky conditions", comment: "14-day card: the day rows' condition words and icons, a beta")
+                                .font(.inter(12.5, .semibold, relativeTo: .caption))
+                                .foregroundStyle(Color(Palette.textSecondary))
+                                .fixedSize(horizontal: false, vertical: true)
+                            BetaPill()
+                        }
+                    }
                 }
                 .padding(.horizontal, 4)
                 .padding(.bottom, 12)
 
-                let timeZone = forecast.place.timezone.flatMap(TimeZone.init(identifier:)) ?? .current
+                let timeZone = forecast.place.timeZone
                 ForEach(forecast.days) { day in
                     DayRow(day: day, names: names, isExpanded: expandedDay == day.day,
                            hours: DayRowText.hours(for: day.date, in: forecast.hourlyStrip,
@@ -223,7 +233,8 @@ struct DayRow: View {
                 }
                 Text(verbatim: amount.text)
                     .font(font)
-                    .foregroundStyle(amount.kind == .snow ? Color.white : amount.kind == .dry ? Color(Palette.textBody) : Color(Palette.rain))
+                    .foregroundStyle(amount.kind == .snow ? Color.white
+                                 : amount.kind == .dry || amount.kind == .unknown ? Color(Palette.textBody) : Color(Palette.rain))
             }
         }
         .lineLimit(1)

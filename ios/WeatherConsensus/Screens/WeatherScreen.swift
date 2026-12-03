@@ -72,7 +72,7 @@ struct WeatherScreen: View {
             VStack(spacing: 14) {
                 header(style: style)
                 if let forecast = model.forecast {
-                    let timeZone = forecast.place.timezone.flatMap(TimeZone.init(identifier:)) ?? .current
+                    let timeZone = forecast.place.timeZone
                     if let alerts = forecast.alerts {
                         // Every ECCC alert, fog advisories included, so the fog card is not shown as well.
                         AlertsSection(alerts: alerts, now: now, timeZone: timeZone, widgetAlert: widgetAlert, placeID: model.placeID)
@@ -427,9 +427,9 @@ struct SourceLine: View {
 nonisolated enum FooterText {
     static let brand = String(localized: "Adaptive Consensus™", comment: "Footer: the feature name, with the trademark sign. Never ®.")
 
-    /// Forecast models used for this place: the file's sources, the climate normal left out.
+    /// Forecast models used for this place, each once, the climate normal left out (`PlaceForecast.modelIDs`).
     static func modelCount(_ forecast: PlaceForecast) -> Int {
-        forecast.sources.filter { $0.id != "normal" }.count
+        forecast.modelIDs.count
     }
 
     /// " · 9 models via " (the text between the two links).

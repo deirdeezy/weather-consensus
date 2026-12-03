@@ -84,7 +84,8 @@ struct WidgetTests {
             place["id"] = id
             object["place"] = place
             let f = try ForecastDecoder.decode(Fixture.encode(object))
-            #expect(f.days.contains { $0.certainty != nil })
+            // Since to-do #58 the decoder refuses the file's Certainty at these places; the widget rule stays as a guard.
+            #expect(f.days.allSatisfy { $0.certainty == nil })
             #expect(f.days.contains { !$0.weights.isEmpty })
             for layout in ForecastLayout.allCases {
                 let e = entry(layout, f)

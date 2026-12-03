@@ -33,7 +33,7 @@ struct NowCard: View {
     @State private var showsInfo = false
     @State private var showsFog = false
 
-    private var placeTimeZone: TimeZone { place.timezone.flatMap(TimeZone.init(identifier:)) ?? .current }
+    private var placeTimeZone: TimeZone { place.timeZone }
 
     /// ECCC's sentences that cover the part of the day we are in now (night, morning, afternoon, evening at the place).
     private var fogNow: [FogForecast.Mention] {
@@ -80,12 +80,19 @@ struct NowCard: View {
     /// blend and what the high and low mean are in the popup. Over 3 h old, the age line also shows on the card,
     /// so old values are never passed off as fresh.
     private func header(age: ObservationAge) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
+        // At accessibility sizes the info button goes under the heading, so the heading has the card's width and
+        // breaks only between words (to-do #58), as the 14-day card's heading does.
+        let headingLayout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 6))
+        return VStack(alignment: .leading, spacing: 4) {
+            headingLayout {
                 Text(verbatim: NowText.title)
                     .font(.inter(12.5, .extraBold, relativeTo: .caption))
                     .tracking(0.9)
                     .foregroundStyle(Color(Palette.textSecondary))
+                    // Grows and wraps at the largest text sizes, never cut off (to-do #58).
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 Button { showsInfo = true } label: {
                     Image(systemName: "info.circle")
@@ -98,9 +105,9 @@ struct NowCard: View {
                 .padding(.leading, -12)
                 .accessibilityLabel(Text("About this observation"))
                 .popover(isPresented: $showsInfo) { infoPopup(age: age) }
-                Spacer(minLength: 0)
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
             }
-            .frame(height: 20)
+            .frame(minHeight: 20)
             if age.state != .fresh {
                 ForEach(NowText.label(observation, age: age), id: \.self) { line in
                     Text(verbatim: line)
@@ -159,8 +166,8 @@ struct NowCard: View {
             Text(verbatim: NowText.infoTitle)
                 .font(.inter(17, .extraBold, relativeTo: .headline))
                 .accessibilityAddTraits(.isHeader)
-            ForEach(NowText.infoLines(observation, now: now, age: age, hasTodayForecast: NowText.today(today, unit: units.temperature) != nil),
-                    id: \.self) { line in
+            ForEach(NowText.infoLines(observation, now: now, age: age, hasTodayForecast: NowText.today(today, unit: units.temperature) != nil,
+                                      timeZone: placeTimeZone), id: \.self) { line in
                 Text(verbatim: line)
                     .font(.inter(15, .regular, relativeTo: .body))
                     .foregroundStyle(Color(Palette.textBody))
@@ -186,25 +193,36 @@ struct NowCard: View {
         }
     }
 
+    private var betaMarks: NowText.BetaMarks { NowText.betaMarks(observation, today: today) }
+
     private var temperatureColumn: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 2) {
-                Text(verbatim: NowText.bigTemperature(observation.temp, unit: units.temperature))
-                    .font(.inter(84, .bold, relativeTo: .largeTitle))
-                    .tracking(-3.4)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                Text(verbatim: units.temperature == .celsius ? "°C" : "°F")
-                    .font(.inter(28, .semibold, relativeTo: .title))
-                    .padding(.top, 8)
+            HStack(alignment: .top, spacing: 8) {
+                HStack(alignment: .top, spacing: 2) {
+                    Text(verbatim: NowText.bigTemperature(observation.temp, unit: units.temperature))
+                        .font(.inter(84, .bold, relativeTo: .largeTitle))
+                        .tracking(-3.4)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                    Text(verbatim: units.temperature == .celsius ? "°C" : "°F")
+                        .font(.inter(28, .semibold, relativeTo: .title))
+                        .padding(.top, 8)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: NowText.spokenTemperature(observation.temp, unit: units.temperature)))
+                // A blend of nearby stations is not one station's reading (to-do #58). Its own element for VoiceOver.
+                if betaMarks.blend { BetaPill().padding(.top, 14) }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: NowText.spokenTemperature(observation.temp, unit: units.temperature)))
             // Feels like sits under the big number (owner, 28 Nov 2026), no longer a tile.
             let feels = FeelsLike.from(temp: observation.temp, windKMH: observation.windKMH, dewPoint: observation.dewPoint)
-            Text(verbatim: NowText.feelsLine(feels, unit: units.temperature))
-                .font(.inter(15, .semibold, relativeTo: .subheadline))
-                .foregroundStyle(Color(Palette.textBody))
+            HStack(spacing: 8) {
+                Text(verbatim: NowText.feelsLine(feels, unit: units.temperature))
+                    .font(.inter(15, .semibold, relativeTo: .subheadline))
+                    .foregroundStyle(Color(Palette.textBody))
+                    .fixedSize(horizontal: false, vertical: true)
+                // Worked out on the phone from the readings, not measured (to-do #58).
+                if betaMarks.feelsLike { BetaPill() }
+            }
             if let condition = observation.condition?.condition {
                 let word = ConditionText.now(condition, night: Daylight.isNight(now, place: place))
                 HStack(spacing: 8) {
@@ -229,16 +247,20 @@ struct NowCard: View {
                 let layout = dynamicTypeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                     : AnyLayout(HStackLayout(spacing: 14))
-                VStack(alignment: .leading, spacing: 2) {
-                    layout {
-                        arrowValue("arrow.up", Palette.warm, today.high)
-                        arrowValue("arrow.down", Palette.link, today.low)
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        layout {
+                            arrowValue("arrow.up", Palette.warm, today.high)
+                            arrowValue("arrow.down", Palette.link, today.low)
+                        }
+                        // No caption here (owner, 28 Nov 2026); the info popup explains the high and low.
                     }
-                    // No caption here (owner, 28 Nov 2026); the info popup explains the high and low.
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: today.spoken))
+                    // Partly forecast, so unverified (to-do #58).
+                    if betaMarks.today { BetaPill() }
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: today.spoken))
-            } else if let soFar = NowText.soFar(observation, unit: units.temperature, now: now) {
+            } else if let soFar = NowText.soFar(observation, unit: units.temperature, now: now, timeZone: placeTimeZone) {
                 let layout = dynamicTypeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                     : AnyLayout(HStackLayout(spacing: 14))
@@ -265,11 +287,11 @@ struct NowCard: View {
     }
 
     private var tiles: some View {
-        let sun = SolarTimes(date: now, latitude: place.lat, longitude: place.lon, timeZone: .current)
+        let sun = SolarTimes(date: now, latitude: place.lat, longitude: place.lon, timeZone: placeTimeZone)
         let rain = Tile(title: String(localized: "Last hour"), icon: "cloud.rain", tint: Palette.rain,
                         value: ValueText.precipitation(observation.precip1hMM, in: units.rain),
-                        note: NowText.precipSoFarNote(observation, unit: units.rain, now: now),
-                        spoken: NowText.spokenPrecip(observation, unit: units.rain, now: now))
+                        note: NowText.precipSoFarNote(observation, unit: units.rain, now: now, timeZone: placeTimeZone),
+                        spoken: NowText.spokenPrecip(observation, unit: units.rain, now: now, timeZone: placeTimeZone))
         let wind = Tile(title: String(localized: "Wind"), icon: "wind", tint: Palette.windTint,
                         value: NowText.windValue(observation, unit: units.wind),
                         note: NowText.windNote(observation, unit: units.wind),
@@ -283,7 +305,7 @@ struct NowCard: View {
                             value: ValueText.pressure(observation.pressureKPA, in: units.pressure),
                             note: NowText.tendency(observation.pressureTendency),
                             graphic: observation.pressureKPA.map { AnyView(PressureDial(kPa: $0)) })
-        let sunTile = SunTile(lines: NowText.sun(sun), arc: SunArc.progress(sun, now: now))
+        let sunTile = SunTile(lines: NowText.sun(sun, timeZone: placeTimeZone), arc: SunArc.progress(sun, now: now))
         let moonTile = MoonTile(moon: MoonPhase(date: now))
         // Rain, wind and sun in one row; humidity, pressure and the moon open from "More" (owner, 28 Nov 2026).
         // Grid, not LazyVGrid, so the tiles in a row share one height. One column at accessibility sizes.
@@ -513,7 +535,7 @@ nonisolated enum NowText {
     /// The info popup: where and when the values were measured, the nearby-station blend when there is one,
     /// and what the high and low are made of.
     static func infoLines(_ observation: StationObservation, now: Date, age: ObservationAge, hasTodayForecast: Bool,
-                          timeZone: TimeZone = .current, locale: Locale = .autoupdatingCurrent) -> [String] {
+                          timeZone: TimeZone, locale: Locale = .autoupdatingCurrent) -> [String] {
         var lines = label(observation, age: age) + blendLine(observation, now: now, age: age)
         // The station's day starts at 06 UTC (`soFarSince`), so say the time, not "midnight".
         let since = observation.soFarSince.map { sinceTime($0, now: now, timeZone: timeZone, locale: locale) }
@@ -627,7 +649,7 @@ nonisolated enum NowText {
 
     /// "High 4°", "Low 2°", "So far since 11 PM last night". Nil before the first hour of the climate day is in.
     static func soFar(_ observation: StationObservation, unit: TemperatureUnit, now: Date = .now,
-                      timeZone: TimeZone = .current, locale: Locale = .autoupdatingCurrent) -> SoFar? {
+                      timeZone: TimeZone, locale: Locale = .autoupdatingCurrent) -> SoFar? {
         guard observation.highSoFar != nil || observation.lowSoFar != nil, let since = observation.soFarSince else { return nil }
         let high = String(localized: "High \(ValueText.shortTemperature(observation.highSoFar, in: unit))", comment: "Now card: observed high so far")
         let low = String(localized: "Low \(ValueText.shortTemperature(observation.lowSoFar, in: unit))", comment: "Now card: observed low so far")
@@ -636,6 +658,20 @@ nonisolated enum NowText {
         return SoFar(high: high, low: low, since: sinceText,
                      spoken: String(localized: "Observed so far since \(time): high \(ValueText.shortTemperature(observation.highSoFar, in: unit)), low \(ValueText.shortTemperature(observation.lowSoFar, in: unit))",
                                     comment: "VoiceOver: observed high and low so far"))
+    }
+
+    /// Which unverified values on the card carry a Beta pill (to-do #58): a nearby-station blend, the feels-like value
+    /// worked out on the phone, and today's high and low mixed with the forecast (unless the file marks them verified).
+    struct BetaMarks: Equatable {
+        let blend: Bool
+        let feelsLike: Bool
+        let today: Bool
+    }
+
+    static func betaMarks(_ observation: StationObservation, today: TodayForecast?) -> BetaMarks {
+        BetaMarks(blend: observation.isBlended,
+                  feelsLike: FeelsLike.from(temp: observation.temp, windKMH: observation.windKMH, dewPoint: observation.dewPoint) != nil,
+                  today: Self.today(today, unit: .celsius) != nil && today?.verified != true)
     }
 
     /// Today's high and low (beta): the station so far and the forecast for the rest of the day.
@@ -652,7 +688,7 @@ nonisolated enum NowText {
     /// The start of the station's day as people say it (owner, 29 Nov 2026): "11 PM last night" when it was
     /// yesterday evening, "11 PM" once it is the same day (the hour before midnight), whole hours without ":00"
     /// on a 12-hour clock ("23:00" on a 24-hour one).
-    static func sinceTime(_ since: Date, now: Date, timeZone: TimeZone = .current,
+    static func sinceTime(_ since: Date, now: Date, timeZone: TimeZone,
                           locale: Locale = .autoupdatingCurrent) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -673,7 +709,7 @@ nonisolated enum NowText {
     }
 
     /// A clock time on the phone's clock ("11:00 PM" or "23:00", as the phone is set).
-    static func clock(_ date: Date, timeZone: TimeZone = .current, locale: Locale = .autoupdatingCurrent) -> String {
+    static func clock(_ date: Date, timeZone: TimeZone, locale: Locale = .autoupdatingCurrent) -> String {
         var style = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale)
         style.timeZone = timeZone
         return date.formatted(style)
@@ -775,16 +811,16 @@ nonisolated enum NowText {
 
     /// "8.2 mm since 11 PM last night".
     static func precipSoFarNote(_ observation: StationObservation, unit: RainUnit, now: Date = .now,
-                                timeZone: TimeZone = .current, locale: Locale = .autoupdatingCurrent) -> String? {
+                                timeZone: TimeZone, locale: Locale = .autoupdatingCurrent) -> String? {
         guard let total = observation.precipSoFarMM, let since = observation.soFarSince else { return nil }
         return String(localized: "\(ValueText.precipitation(total, in: unit)) since \(sinceTime(since, now: now, timeZone: timeZone, locale: locale))",
                       comment: "Now card: precipitation so far today. Values: amount, start of the climate day")
     }
 
-    static func spokenPrecip(_ observation: StationObservation, unit: RainUnit, now: Date = .now) -> String {
+    static func spokenPrecip(_ observation: StationObservation, unit: RainUnit, now: Date = .now, timeZone: TimeZone) -> String {
         var text = String(localized: "Precipitation in the last hour: \(ValueText.precipitation(observation.precip1hMM, in: unit))",
                           comment: "VoiceOver: precipitation in the last hour")
-        if let note = precipSoFarNote(observation, unit: unit, now: now) { text += ", " + note }
+        if let note = precipSoFarNote(observation, unit: unit, now: now, timeZone: timeZone) { text += ", " + note }
         return text
     }
 
@@ -796,7 +832,7 @@ nonisolated enum NowText {
         let spoken: String
     }
 
-    static func sun(_ solar: SolarTimes, timeZone: TimeZone = .current, locale: Locale = .autoupdatingCurrent) -> [SunLine] {
+    static func sun(_ solar: SolarTimes, timeZone: TimeZone, locale: Locale = .autoupdatingCurrent) -> [SunLine] {
         switch solar.kind {
         case let .normal(sunrise, sunset):
             let rise = clock(sunrise, timeZone: timeZone, locale: locale)

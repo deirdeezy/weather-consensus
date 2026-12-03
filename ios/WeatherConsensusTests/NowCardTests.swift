@@ -140,7 +140,7 @@ struct NowCardTests {
         #expect(NowText.soFar(obs, unit: .celsius, now: Self.afternoon, timeZone: tokyo,
                               locale: Locale(identifier: "en_GB"))?.since == "So far since 15:00")
         // No hour of the climate day yet: no so-far row.
-        #expect(NowText.soFar(try NowFixture.observation(["high_so_far": NSNull(), "low_so_far": NSNull()]), unit: .celsius) == nil)
+        #expect(NowText.soFar(try NowFixture.observation(["high_so_far": NSNull(), "low_so_far": NSNull()]), unit: .celsius, timeZone: .gmt) == nil)
     }
 
     @Test func precipitationLastHourAndSoFar() throws {
@@ -156,7 +156,7 @@ struct NowCardTests {
                                         locale: Locale(identifier: "en_US")) == "8.2\(nbsp)mm since 10\u{202F}PM last night")
         #expect(NowText.precipSoFarNote(obs, unit: .millimetres, now: Self.beforeMidnight, timeZone: pst,
                                         locale: Locale(identifier: "en_US")) == "8.2\(nbsp)mm since 10\u{202F}PM")
-        #expect(NowText.precipSoFarNote(try NowFixture.observation(["precip_so_far_mm": NSNull()]), unit: .millimetres) == nil)
+        #expect(NowText.precipSoFarNote(try NowFixture.observation(["precip_so_far_mm": NSNull()]), unit: .millimetres, timeZone: .gmt) == nil)
     }
 
     @Test func windInTheChosenUnitWithCompassAndGusts() throws {
@@ -220,7 +220,7 @@ struct NowCardTests {
         let lines = NowText.sun(SolarTimes(kind: .normal(sunrise: rise, sunset: set)), timeZone: pst, locale: Locale(identifier: "en_GB"))
         #expect(lines.map(\.text) == ["8:20", "16:24"])
         #expect(lines.map(\.spoken) == ["Sunrise 8:20", "Sunset 16:24"])
-        #expect(NowText.sun(SolarTimes(kind: .alwaysDown)).map(\.text) == ["Sun down all day"])
+        #expect(NowText.sun(SolarTimes(kind: .alwaysDown), timeZone: .gmt).map(\.text) == ["Sun down all day"])
     }
 
     @Test func everyNowStringKeepsUnitsJoined() throws {
@@ -229,9 +229,9 @@ struct NowCardTests {
         for units in [UnitChoice.metric, all] {
             var strings = NowText.label(obs, age: age(minutes: 40)) + NowText.label(obs, age: age(minutes: 300))
             strings += [NowText.windValue(obs, unit: units.wind), NowText.spokenWind(obs, unit: units.wind),
-                        ValueText.pressure(obs.pressureKPA, in: units.pressure), NowText.spokenPrecip(obs, unit: units.rain),
+                        ValueText.pressure(obs.pressureKPA, in: units.pressure), NowText.spokenPrecip(obs, unit: units.rain, timeZone: .gmt),
                         NowText.spokenTemperature(obs.temp, unit: units.temperature)]
-            strings += [NowText.windNote(obs, unit: units.wind), NowText.precipSoFarNote(obs, unit: units.rain),
+            strings += [NowText.windNote(obs, unit: units.wind), NowText.precipSoFarNote(obs, unit: units.rain, timeZone: .gmt),
                         NowText.dewNote(obs.dewPoint, unit: units.temperature)].compactMap { $0 }
             for text in strings {
                 #expect(UnitSpacingTests.offenders(in: text).isEmpty, "\(text)")

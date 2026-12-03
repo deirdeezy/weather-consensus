@@ -20,7 +20,7 @@ nonisolated enum SkyTime: String, CaseIterable, Sendable {
     }
 
     static func at(_ now: Date, place: PlaceForecast.Place) -> SkyTime {
-        let zone = place.timezone.flatMap(TimeZone.init(identifier:)) ?? .current
+        let zone = place.timeZone
         return at(now, solar: SolarTimes(date: now, latitude: place.lat, longitude: place.lon, timeZone: zone))
     }
 }

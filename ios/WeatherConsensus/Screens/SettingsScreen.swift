@@ -213,7 +213,7 @@ nonisolated enum SettingsText {
 
     /// "9 models and the normal", counted from the file's sources.
     static func sourcesValue(_ forecast: PlaceForecast) -> String {
-        let models = forecast.sources.filter { $0.id != "normal" }.count
+        let models = forecast.modelIDs.count
         let hasNormal = forecast.sources.contains { $0.id == "normal" }
         return switch (models == 1, hasNormal) {
         case (true, false): String(localized: "1 model")

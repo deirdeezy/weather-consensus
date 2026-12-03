@@ -7,6 +7,32 @@
     "Could not save the forecast on this Mac." : {
       "comment" : "Mac places and forecast status"
     },
+    "Fetched %lld hours ago · model run time unknown" : {
+      "comment" : "Age of a forecast the phone fetched for a searched place. Plural by hour count.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Fetched %lld hour ago · model run time unknown"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Fetched %lld hours ago · model run time unknown"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Fetched less than an hour ago · model run time unknown" : {
+      "comment" : "Age of a forecast the phone fetched for a searched place; Open-Meteo does not say which model run it is"
+    },
     "Find the nearest published place in your area." : {
       "comment" : "Mac window or Settings"
     },
@@ -51,6 +77,9 @@
     },
     "Search published places" : {
       "comment" : "Mac window or Settings"
+    },
+    "Sky conditions" : {
+      "comment" : "14-day card: the day rows' condition words and icons, a beta"
     },
     "Weather Consensus saves your units, selected place, catalogue and downloaded forecasts locally. The widget shares the saved forecasts and display settings. There are no accounts, ads, analytics or tracking." : {
       "comment" : "Mac privacy policy"

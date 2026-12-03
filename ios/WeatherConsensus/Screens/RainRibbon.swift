@@ -20,7 +20,7 @@ nonisolated enum RibbonText {
     /// 2+ entries (or on a group that is all dry), repeated every `every` entries or fewer on long stretches so one
     /// is always on screen. The `keepClear` tile (the current hour, which holds the now stem) breaks a stretch.
     static func dryMarks(_ bands: [Band], keepClear: Int? = nil, every: Int = 5) -> [Double] {
-        let allDry = bands.allSatisfy { $0 == .none }
+        let allDry = !bands.isEmpty && bands.allSatisfy { $0 == .none }
         let dry = bands.indices.map { bands[$0] == .none && $0 != keepClear }
         var out: [Double] = []
         var i = 0
@@ -39,11 +39,12 @@ nonisolated enum RibbonText {
         return out
     }
 
-    enum Band: Equatable { case none, light, moderate, heavy, snow, mixed }
+    /// `unknown`: the file has no amount for the hour. Drawn like nothing falling but never marked "Dry" (to-do #58).
+    enum Band: Equatable { case none, light, moderate, heavy, snow, mixed, unknown }
 
     /// The colour band for an hour: snow and mixed by type; rain by ECCC's rate bands (`SkyLook`).
     static func band(_ entry: ForecastHour) -> Band {
-        let rate = HourlyText.rate(entry) ?? 0
+        guard let rate = HourlyText.rate(entry) else { return .unknown }
         guard rate >= 0.05 else { return .none }
         switch entry.condition {
         case .snow: return .snow
@@ -57,9 +58,11 @@ nonisolated enum RibbonText {
 
     /// One line under the strip for the shown hours: "11 PM to 10 AM · about 1.4 mm, light rain", or "Dry"
     /// (the card shows this line only when something falls).
-    static func spell(_ entries: [ForecastHour], unit: RainUnit) -> String {
+    static func spell(_ entries: [ForecastHour], unit: RainUnit, timeZone: TimeZone) -> String {
         let wet = entries.filter { ($0.precipMM ?? 0) >= 0.05 }
         guard let first = wet.first, let last = wet.last else {
+            // "Dry" only when every hour has an amount (to-do #58).
+            guard entries.allSatisfy({ $0.precipMM != nil }) else { return ValueText.missing }
             return String(localized: "Dry", comment: "Rain ribbon: no precipitation in the shown hours")
         }
         let total = wet.compactMap(\.precipMM).reduce(0, +)
@@ -76,7 +79,7 @@ nonisolated enum RibbonText {
             kind = String(localized: "light", comment: "Rain ribbon summary: kind")
         }
         let amount = ValueText.precipitation(total, in: unit)
-        return String(localized: "\(HourlyText.time(first)) to \(HourlyText.time(last)) · about \(amount), \(kind)",
+        return String(localized: "\(HourlyText.time(first, timeZone: timeZone)) to \(HourlyText.time(last, timeZone: timeZone)) · about \(amount), \(kind)",
                       comment: "Rain ribbon summary: start, end, total amount, kind")
     }
 }
@@ -84,7 +87,7 @@ nonisolated enum RibbonText {
 extension RibbonText.Band {
     var colour: Color {
         switch self {
-        case .none: .clear
+        case .none, .unknown: .clear
         case .light: Color(RGB(0x8CD3FF))      // sky blue
         case .moderate: Color(RGB(0x4E9BFF))   // deep blue
         case .heavy: Color(RGB(0xB794FF))      // violet
@@ -111,7 +114,7 @@ struct HourRibbon: View {
         let rates = entries.map { HourlyText.rate($0) ?? 0 }
         let bands = entries.map(RibbonText.band)
         let width = CGFloat(entries.count) * step - (step - tile)
-        let wet = bands.contains { $0 != .none }
+        let wet = bands.contains { $0 != .none && $0 != .unknown }
         ZStack(alignment: .topLeading) {
             Canvas { ctx, size in
                 // Dotted baseline under everything: dry hours read as nothing falling.

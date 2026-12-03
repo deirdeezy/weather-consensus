@@ -29,6 +29,25 @@ struct PlaceSearchTests {
         #expect(forecast.days.first?.date.description == "2026-11-29")
     }
 
+    /// To-do #58: Open-Meteo's forecast reply carries no run time (https://open-meteo.com/en/docs, read 3 Dec 2026), so
+    /// the download time must never be shown as the data's time.
+    @Test func pointForecastNeverClaimsTheDownloadTimeAsItsDataTime() throws {
+        let data = Data("""
+        {"timezone":"America/Vancouver","daily_units":{"temperature_2m_max_ecmwf_ifs":"°C"},"daily":{"time":["2026-11-28","2026-11-29"],"temperature_2m_max_ecmwf_ifs":[0,4]}}
+        """.utf8)
+        let p = try #require(ForecastChoice.cell(name: "Coast", latitude: 54.32, longitude: -130.32))
+        let fetched = Date(timeIntervalSince1970: 1_796_306_400)
+        let forecast = try PointForecast.decode(data, point: p, now: fetched)
+        #expect(forecast.freshDataAt == nil && forecast.newestRunAt == nil)
+        let freshness = Freshness(forecast: forecast, now: fetched.addingTimeInterval(600))
+        #expect(!freshness.dataTimeKnown)
+        #expect(freshness.updatedText != Freshness(forecast: try Fixture.forecast(), now: try Fixture.forecast().issuedAt).updatedText)
+        #expect(!freshness.updatedText.hasPrefix("Updated"))
+        #expect(freshness.headerText == freshness.updatedText)
+        // Published files keep their own data time.
+        #expect(Freshness(forecast: try Fixture.forecast(), now: .now).dataTimeKnown)
+    }
+
     @MainActor @Test func manualChoicePersistsAndCanBeTurnedOff() throws {
         let suite = "place-tests-" + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))

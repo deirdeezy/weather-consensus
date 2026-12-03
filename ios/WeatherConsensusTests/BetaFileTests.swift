@@ -110,7 +110,7 @@ struct BetaDisplayTests {
     @Test func hourTileReadsTimeConditionTemperatureAndChance() throws {
         let entry = ForecastHour(time: Date(timeIntervalSince1970: 1_800_000_000), hours: 1, condition: .rain,
                                  temp: 4.6, feelsLike: 4.6, precipChance: 60, precipMM: 0.4, windKMH: 10)
-        let spoken = HourlyText.spoken(entry, night: false, unit: .celsius)
+        let spoken = HourlyText.spoken(entry, night: false, unit: .celsius, timeZone: .gmt)
         #expect(spoken.contains("rain") || spoken.contains("Rain"))
         #expect(spoken.contains("5°") && spoken.contains("60%"))
         #expect(HourlyText.chance(entry) == "60%")
@@ -220,9 +220,9 @@ struct BetaDisplayTests {
         #expect(DayRowText.certaintyNote(.celsius).firstMatch(of: claim) == nil)
         // Short labels over the strip; blocks say so.
         let groups = HourlyText.groups(f.hourlyStrip, place: f.place, now: f.hourlyStrip[0].time)
-        #expect(HourlyText.shortTitle(groups[0], now: f.hourlyStrip[0].time) == "Today")
+        #expect(HourlyText.shortTitle(groups[0], place: f.place, now: f.hourlyStrip[0].time) == "Today")
         let block = try #require(groups.first { $0.entries.first?.hours == 3 })
-        #expect(HourlyText.shortTitle(block, now: f.hourlyStrip[0].time).hasSuffix("· 3 h steps"))
+        #expect(HourlyText.shortTitle(block, place: f.place, now: f.hourlyStrip[0].time).hasSuffix("· 3 h steps"))
     }
 
     @Test func infoPopupNamesTheStationAndExplainsTheHighAndLow() throws {

@@ -29,8 +29,12 @@ nonisolated struct DayPart: Identifiable, Equatable {
         return t.isEmpty ? nil : t.reduce(0, +) / Double(t.count)
     }
 
-    /// Total precipitation, mm.
-    var total: Double { hours.compactMap(\.precipMM).reduce(0, +) }
+    /// Total precipitation, mm. Nil when any hour has no amount: unknown is never "Dry" (to-do #58).
+    var total: Double? {
+        let amounts = hours.compactMap(\.precipMM)
+        guard !hours.isEmpty, amounts.count == hours.count else { return nil }
+        return amounts.reduce(0, +)
+    }
     var chance: Int? { hours.compactMap(\.precipChance).max() }
     var wettest: ForecastHour? { hours.max { ($0.precipMM ?? 0) < ($1.precipMM ?? 0) } }
 
@@ -68,17 +72,23 @@ nonisolated enum DaySummary {
     /// One plain sentence for the next 12 hours: when it is wet, what kind, about how much, and the sky.
     /// Examples: "Light rain from 8 AM to 11 AM, under 1 mm. Then dry, cloudy."
     ///           "Dry for the next 12 hours, partly cloudy."
-    static func sentence(_ entries: [ForecastHour], unit: RainUnit) -> String? {
+    /// "Dry" needs every hour it covers known (amount and chance): fewer than 12 hours, or a gap, and there is no dry
+    /// claim (to-do #58). Times on the place's clock.
+    static func sentence(_ entries: [ForecastHour], unit: RainUnit, timeZone: TimeZone) -> String? {
         let next = Array(entries.filter { $0.hours == 1 }.prefix(window))
         guard !next.isEmpty else { return nil }
+        func known(_ hours: ArraySlice<ForecastHour>) -> Bool {
+            hours.allSatisfy { $0.precipMM != nil && $0.precipChance != nil }
+        }
         let wetIndex = next.indices.filter { (next[$0].precipChance ?? 0) >= wetChance && (next[$0].precipMM ?? 0) >= 0.05 }
         guard let firstI = wetIndex.first, let lastI = wetIndex.last else {
+            guard next.count == window, known(next[...]) else { return nil }
             return String(localized: "Dry for the next 12 hours, \(sky(next)).",
                           comment: "Summary line when no hour is wet. Value: one of the app's sky words, 'clear', 'partly cloudy' or 'cloudy'")
         }
         let wet = wetIndex.map { next[$0] }
-        let start = HourlyText.time(next[firstI])
-        let end = next[lastI].time.addingTimeInterval(3600).formatted(.dateTime.hour())
+        let start = HourlyText.time(next[firstI], timeZone: timeZone)
+        let end = next[lastI].time.addingTimeInterval(3600).formatted(Date.FormatStyle(timeZone: timeZone).hour())
         let continuous = wetIndex.count == lastI - firstI + 1
         let total = wet.compactMap(\.precipMM).reduce(0, +)
         let kind = kindWords(wet)
@@ -88,7 +98,7 @@ nonisolated enum DaySummary {
                      comment: "Summary line. Values: kind ('Light rain'), start time, end time, amount words")
             : String(localized: "\(kind) on and off from \(start) to \(end), \(amount).",
                      comment: "Summary line, broken spells. Values: kind, start time, end time, amount")
-        if lastI < next.count - 1 {
+        if lastI < next.count - 1, known(next[(lastI + 1)...]) {
             let after = Array(next[(lastI + 1)...])
             text += " " + String(localized: "Then dry, \(sky(after)).", comment: "Summary line, after the wet spell. Value: sky words")
         }
@@ -148,7 +158,8 @@ struct DaySummaryCard: View {
     @Environment(\.unitChoice) private var units
 
     var body: some View {
-        if let sentence = DaySummary.sentence(HourlyText.upcoming(forecast.hourlyStrip, now: now), unit: units.rain) {
+        if let sentence = DaySummary.sentence(HourlyText.upcoming(forecast.hourlyStrip, now: now), unit: units.rain,
+                                               timeZone: forecast.place.timeZone) {
             Card(padding: EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14)) {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "text.bubble.fill").foregroundStyle(Color(Palette.link))
@@ -174,7 +185,7 @@ struct NextDayCard: View {
     static let height: CGFloat = 210
     static let gap: CGFloat = 6
 
-    private var timeZone: TimeZone { forecast.place.timezone.flatMap(TimeZone.init(identifier:)) ?? .current }
+    private var timeZone: TimeZone { forecast.place.timeZone }
 
     private var parts: [DayPart] {
         DayPart.split(HourlyText.upcoming(forecast.hourlyStrip, now: now), timeZone: timeZone)
@@ -266,25 +277,27 @@ struct NextDayCard: View {
     }
 
     private func amountText(_ p: DayPart) -> String {
-        guard p.total >= 0.05 else { return String(localized: "Dry", comment: "Next 24 hours: no precipitation in this part") }
+        guard let total = p.total else { return ValueText.missing }
+        guard total >= 0.05 else { return String(localized: "Dry", comment: "Next 24 hours: no precipitation in this part") }
         if p.isSnow {
             switch units.rain {
-            case .millimetres: return "≈" + max(Int(p.total.rounded()), 1).formatted() + "\u{00A0}cm"
-            case .inches: return "≈" + (p.total / 2.54).formatted(.number.precision(.fractionLength(1))) + "\u{00A0}in"
+            case .millimetres: return "≈" + max(Int(total.rounded()), 1).formatted() + "\u{00A0}cm"
+            case .inches: return "≈" + (total / 2.54).formatted(.number.precision(.fractionLength(1))) + "\u{00A0}in"
             }
         }
-        return ValueText.precipitation(p.total, in: units.rain)
+        return ValueText.precipitation(total, in: units.rain)
     }
 
     private func window(_ p: DayPart) -> some View {
-        let wet = p.total >= 0.05
-        let water = wet ? max(CGFloat(min(p.total / 6, 1).squareRoot()) * 70, 8) : 0   // full at 6 mm
+        let total = p.total ?? 0
+        let wet = total >= 0.05
+        let water = wet ? max(CGFloat(min(total / 6, 1).squareRoot()) * 70, 8) : 0   // full at 6 mm
         let mid = p.hours[p.hours.count / 2].time
         return ZStack(alignment: .top) {
             LinearGradient(colors: sky(p.slot), startPoint: .top, endPoint: .bottom)
             if wet {
                 Canvas { ctx, size in
-                    let n = 4 + Int(min(p.total * 3, 10))
+                    let n = 4 + Int(min(total * 3, 10))
                     for k in 0..<n {
                         let x = CGFloat((k * 37) % max(Int(size.width - 8), 1)) + 4
                         let y0 = 62 + CGFloat((k * 23) % 60)

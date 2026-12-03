@@ -34,7 +34,7 @@ struct NextDayTests {
         mm[7] = 1.2; mm[8] = 0.6
         let morning = DayPart.split(hours(mm), timeZone: utc)[1]
         #expect(morning.condition == .rain)
-        #expect(abs(morning.total - 1.8) < 0.001)
+        #expect(abs((morning.total ?? -1) - 1.8) < 0.001)
         #expect(morning.chance == 80)
         let night = DayPart.split(hours(mm), timeZone: utc)[0]
         #expect(night.condition == .cloudy && night.total == 0)
@@ -43,20 +43,20 @@ struct NextDayTests {
     // MARK: Summary line
 
     @Test func dryDaySaysDryAndTheSky() {
-        let s = DaySummary.sentence(hours(Array(repeating: 0, count: 12)), unit: .millimetres)
+        let s = DaySummary.sentence(hours(Array(repeating: 0, count: 12)), unit: .millimetres, timeZone: utc)
         #expect(s == "Dry for the next 12 hours, cloudy.")
-        #expect(DaySummary.sentence(hours(Array(repeating: 0, count: 12), cloud: 50), unit: .millimetres)
+        #expect(DaySummary.sentence(hours(Array(repeating: 0, count: 12), cloud: 50), unit: .millimetres, timeZone: utc)
                 == "Dry for the next 12 hours, partly cloudy.")
     }
 
     @Test func wetSpellNamesKindTimeAmountAndAfter() throws {
-        let s = try #require(DaySummary.sentence(hours([0, 0, 0.4, 0.6, 0.3, 0, 0, 0, 0, 0, 0, 0]), unit: .millimetres))
+        let s = try #require(DaySummary.sentence(hours([0, 0, 0.4, 0.6, 0.3, 0, 0, 0, 0, 0, 0, 0]), unit: .millimetres, timeZone: utc))
         #expect(s.hasPrefix("Light rain from "))
         #expect(s.contains("about 1\u{00A0}mm"))            // 0.4 + 0.6 + 0.3 = 1.3 mm
-        let small = try #require(DaySummary.sentence(hours([0, 0.2, 0.3, 0, 0, 0, 0, 0, 0, 0, 0, 0]), unit: .millimetres))
+        let small = try #require(DaySummary.sentence(hours([0, 0.2, 0.3, 0, 0, 0, 0, 0, 0, 0, 0, 0]), unit: .millimetres, timeZone: utc))
         #expect(small.contains("under 1\u{00A0}mm"))
         #expect(s.hasSuffix("Then dry, cloudy."))
-        let broken = try #require(DaySummary.sentence(hours([0.4, 0, 0.6, 0, 0, 0, 0, 0, 0, 0, 0, 0]), unit: .millimetres))
+        let broken = try #require(DaySummary.sentence(hours([0.4, 0, 0.6, 0, 0, 0, 0, 0, 0, 0, 0, 0]), unit: .millimetres, timeZone: utc))
         #expect(broken.contains("on and off from"))
     }
 
@@ -70,8 +70,8 @@ struct NextDayTests {
     }
 
     @Test func summaryMakesNoClaimAndNoPromise() throws {
-        for s in [DaySummary.sentence(hours([0, 2, 3, 9, 0, 0, 0, 0, 0, 0, 0, 0]), unit: .millimetres),
-                  DaySummary.sentence(hours(Array(repeating: 0, count: 12)), unit: .inches)].compactMap({ $0 }) {
+        for s in [DaySummary.sentence(hours([0, 2, 3, 9, 0, 0, 0, 0, 0, 0, 0, 0]), unit: .millimetres, timeZone: utc),
+                  DaySummary.sentence(hours(Array(repeating: 0, count: 12)), unit: .inches, timeZone: utc)].compactMap({ $0 }) {
             #expect(s.firstMatch(of: claim) == nil, "\(s)")
             #expect(s.firstMatch(of: promise) == nil, "\(s)")
         }
@@ -94,8 +94,8 @@ struct NextDayTests {
     }
 
     @Test func ribbonSummaryLine() {
-        #expect(RibbonText.spell(hours([0, 0, 0]), unit: .millimetres) == "Dry")
-        let s = RibbonText.spell(hours([0, 1.0, 3.0, 0]), unit: .millimetres)
+        #expect(RibbonText.spell(hours([0, 0, 0]), unit: .millimetres, timeZone: utc) == "Dry")
+        let s = RibbonText.spell(hours([0, 1.0, 3.0, 0]), unit: .millimetres, timeZone: utc)
         #expect(s.contains("about 4.0\u{00A0}mm, moderate at times"))
     }
 

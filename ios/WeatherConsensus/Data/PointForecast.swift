@@ -109,9 +109,10 @@ nonisolated enum PointForecast {
         }
         guard !used.isEmpty else { throw LoadProblem.unreadable("No model values available") }
         return PlaceForecast(schemaVersion: 1,
-                             place: .init(id: "point", name: point.name, lat: point.latitude, lon: point.longitude,
+                             place: .init(id: PlaceForecast.pointID, name: point.name, lat: point.latitude, lon: point.longitude,
                                           elevationM: nil, timezone: reply.timezone, truthStation: nil, consensusOnly: true),
-                             issuedAt: now, issueDate: first, newestRunAt: nil, freshDataAt: now, stale: false,
+                             // No run time in the reply: the data time is unknown, so it is never set to the download time (to-do #58).
+                             issuedAt: now, issueDate: first, newestRunAt: nil, freshDataAt: nil, stale: false,
                              staleAfterHours: 6, weightsAsOf: nil, units: .init(temperature: "degC", precipitation: "mm", chance: "percent"),
                              sources: models.filter(used.contains).map { .init(id: $0, label: $0) }, days: days,
                              credits: [.init(text: "Weather data by Open-Meteo.com", licence: "CC BY 4.0",

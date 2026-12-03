@@ -143,9 +143,8 @@ nonisolated struct WidgetForecast: TimelineEntry {
     let modelCount: Int?
     var hourlyBeta: Bool { !hours.isEmpty }
     var skyAndPhaseBeta: Bool { days.contains { $0.day.condition != nil } }
-    #if os(macOS)
+    /// No truth station: every forecast value is a plain model average, marked Beta (to-do #58; Mac since #62).
     let modelAverageBeta: Bool
-    #endif
     let isPoint: Bool
 
     init(layout: ForecastLayout, forecast f: PlaceForecast?, place: WidgetPlace, preferences: WidgetPreferences,
@@ -161,7 +160,7 @@ nonisolated struct WidgetForecast: TimelineEntry {
         let time = f.map { SkyTime.at(date, place: $0.place) } ?? .day
         night = time == .night
         sky = SkyStyle.current(for: f, now: date, living: preferences.livingSky)
-        modelCount = f?.sources.filter { $0.id != "normal" }.count
+        modelCount = f?.modelIDs.count
         let warning = f?.alerts.flatMap { Self.warning($0, at: date) }
         alert = warning
         checkNote = f?.alerts.flatMap { Self.checkNote($0, layout: layout, warning: warning, at: date, zone: placeZone) }
@@ -181,11 +180,8 @@ nonisolated struct WidgetForecast: TimelineEntry {
         }
         let verifiedToday = today?.verified == true
         // The existing daily blend is verified at station places. No-station files explicitly hide Certainty.
-        let station = f.map { !$0.place.consensusOnly && $0.place.truthStation != nil
-            && !["terrace", "lakelse-lake", "mk-bay-marina"].contains($0.place.id) } ?? false
-        #if os(macOS)
+        let station = f?.place.hasStation ?? false
         modelAverageBeta = f != nil && !station
-        #endif
         if layout.accessory && !verifiedToday {
             if station, let dated {
                 high = dated.high
@@ -204,11 +200,8 @@ nonisolated struct WidgetForecast: TimelineEntry {
         let unverified = !layout.accessory && ((usableBlend != nil && obs?.isBlended == true)
             || (current != nil && usableBlend == nil && measured == nil)
             || (today != nil && !verifiedToday && (today?.high != nil || today?.low != nil)))
-        #if os(macOS)
-        currentBeta = unverified || (modelAverageBeta && (current != nil || high != nil || low != nil))
-        #else
-        currentBeta = unverified
-        #endif
+        // Lock Screen sizes show only measured values, so they need no mark.
+        currentBeta = unverified || (!layout.accessory && modelAverageBeta && (current != nil || high != nil || low != nil))
         condition = layout.accessory || alert != nil || checkNote != nil ? nil : obs?.condition?.condition ?? hour?.condition ?? today?.condition
         // A wet call is about total precipitation (rain or snow), never a claim about phase.
         #if os(macOS)

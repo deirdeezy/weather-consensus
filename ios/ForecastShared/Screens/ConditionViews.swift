@@ -30,7 +30,7 @@ nonisolated enum ConditionText {
 /// Day or night at the place, from the sun (SolarTimes): night before sunrise and after sunset.
 nonisolated enum Daylight {
     static func isNight(_ date: Date, place: PlaceForecast.Place) -> Bool {
-        let zone = place.timezone.flatMap(TimeZone.init(identifier:)) ?? .current
+        let zone = place.timeZone
         let sun = SolarTimes(date: date, latitude: place.lat, longitude: place.lon, timeZone: zone)
         switch sun.kind {
         case .alwaysUp: return false

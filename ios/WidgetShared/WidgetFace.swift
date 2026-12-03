@@ -220,12 +220,8 @@ struct WidgetFace: View {
         return VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 4) {
                 label("Daily", 12, .bold)
-                #if os(macOS)
                 if entry.modelAverageBeta { label("Model average", 10); beta }
                 else if entry.skyAndPhaseBeta { label("Sky & phase", 10); beta }
-                #else
-                if entry.skyAndPhaseBeta { label("Sky & phase", 10); beta }
-                #endif
             }
             ForEach(Array(stride(from: 0, to: entry.days.count, by: columns)), id: \.self) { start in
                 HStack(alignment: .top, spacing: 1) {

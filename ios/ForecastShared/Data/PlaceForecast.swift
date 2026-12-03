@@ -21,7 +21,7 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
     let weightsAsOf: LocalDate?
     let units: Units
     let sources: [Source]
-    let days: [Day]
+    private(set) var days: [Day]
     let credits: [Credit]
     /// Latest station observation. Only places with an approved station have it (docs/JSON_SCHEMA.md).
     let now: StationObservation?
@@ -115,11 +115,26 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         normals = c.lenient(NormalsInfo.self, .normals)
         fog = c.lenient(FogForecast.self, .fog)
         alerts = c.lenient(EcccAlerts.self, .alerts)
+        // Certainty only where a truth station checks the numbers (to-do #58): a file that gives one anyway is refused.
+        if !place.hasStation { days = days.map(\.withoutCertainty) }
         // A block that is there but cannot be read at all says "not checked", never nothing (to-do #56).
         if alerts == nil, c.contains(.alerts), (try? c.decodeNil(forKey: .alerts)) != true {
             alerts = .unreadable
         }
     }
+
+    /// The forecast models in the file, each once: `sources` and any model with weight on a day, the climate normal
+    /// left out (to-do #58). The footer's N, the no-station note and the widgets all count these.
+    var modelIDs: [String] {
+        var seen = Set<String>()
+        let ids = sources.map(\.id) + days.flatMap { $0.weights.filter { $0.weight > 0 }.map(\.id) }
+        return ids.filter { $0 != "normal" && seen.insert($0).inserted }
+    }
+
+    /// A forecast the phone fetched from Open-Meteo for a searched place or the current location (`PointForecast`).
+    /// Its reply carries no model run time, so its data time is unknown.
+    var isPointForecast: Bool { place.id == PlaceForecast.pointID }
+    static let pointID = "point"
 
     /// The hourly entries, then the 3-hour blocks, as the strip shows them (beta, unverified).
     var hourlyStrip: [ForecastHour] { (hourly?.entries ?? []) + (blocks?.entries ?? []) }
@@ -132,6 +147,7 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         let elevationM: Double?
         let timezone: String?
         let truthStation: TruthStation?
+        /// True for every place without its own truth station, whatever the file says (see `init(from:)`).
         let consensusOnly: Bool
 
         enum CodingKeys: String, CodingKey {
@@ -300,7 +316,40 @@ nonisolated struct LocalDate: Codable, Hashable, Comparable, Sendable, CustomStr
     }
 }
 
+extension PlaceForecast.Place {
+    /// Places that have no open truth station (owner, 30 Nov 2026), even if a file says otherwise.
+    nonisolated static let noStationIDs: Set<String> = ["terrace", "lakelse-lake", "mk-bay-marina"]
+
+    /// A station checks this place's numbers, so Certainty and the blend bar may show (to-do #58).
+    nonisolated var hasStation: Bool { !consensusOnly }
+
+    /// The place's own clock (`timezone` in the file). Every time on screen uses it, never the device's; the device's
+    /// only when the file names none or a zone the system does not know.
+    nonisolated var timeZone: TimeZone { timezone.flatMap(TimeZone.init(identifier:)) ?? .current }
+
+    /// As synthesized, except `consensus_only` is also true for a place with no truth station or a known no-station
+    /// place, so nothing downstream can treat it as checked.
+    nonisolated init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let id = try c.decode(String.self, forKey: .id)
+        let station = try c.decodeIfPresent(PlaceForecast.TruthStation.self, forKey: .truthStation)
+        self.init(id: id, name: try c.decode(String.self, forKey: .name),
+                  lat: try c.decode(Double.self, forKey: .lat), lon: try c.decode(Double.self, forKey: .lon),
+                  elevationM: try c.decodeIfPresent(Double.self, forKey: .elevationM),
+                  timezone: try c.decodeIfPresent(String.self, forKey: .timezone),
+                  truthStation: station,
+                  consensusOnly: try c.decode(Bool.self, forKey: .consensusOnly) || station == nil
+                    || Self.noStationIDs.contains(id))
+    }
+}
+
 extension PlaceForecast.Day {
+    /// The same day with no Certainty and no tier.
+    nonisolated var withoutCertainty: Self {
+        Self(day: day, date: date, high: high, low: low, precipMM: precipMM, precipChance: precipChance,
+             certainty: nil, tier: nil, weights: weights, conditionRaw: conditionRaw, normal: normal, snowShare: snowShare)
+    }
+
     /// As the synthesized decoder, plus one rule: Certainty is about the high, so a day with no high
     /// shows no Certainty and no tier, whatever the file says (docs/JSON_SCHEMA.md; files from before
     /// 27 Nov 2026 could have both). The beta condition (28 Nov 2026) and snow share (29 Nov 2026) are read leniently.

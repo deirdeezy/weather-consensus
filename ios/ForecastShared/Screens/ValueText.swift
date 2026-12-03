@@ -269,7 +269,8 @@ nonisolated enum CertaintyText {
 /// Daily precipitation and the Beta phase split, shared with widgets.
 nonisolated enum DayRowText {
     struct Amount: Equatable {
-        enum Kind: Equatable { case rain, snow, mixed, dry }
+        /// `unknown`: the file has no amount. A dash with no drop and no "Dry" (to-do #58).
+        enum Kind: Equatable { case rain, snow, mixed, dry, unknown }
         let kind: Kind
         /// The whole amount; on a split rain and snow day, the rain part.
         let text: String
@@ -282,7 +283,7 @@ nonisolated enum DayRowText {
     /// with the file's snow share (beta), the rain part in mm and the snow part as a depth; without, the
     /// water total.
     static func amount(_ day: PlaceForecast.Day, unit: RainUnit) -> Amount {
-        guard let mm = day.precipMM else { return Amount(kind: .rain, text: ValueText.missing) }
+        guard let mm = day.precipMM else { return Amount(kind: .unknown, text: ValueText.missing) }
         if mm == 0 { return Amount(kind: .dry, text: String(localized: "Dry", comment: "Day row: the forecast precipitation is exactly zero")) }
         switch day.condition {
         case .snow:
@@ -296,6 +297,11 @@ nonisolated enum DayRowText {
         default:
             return Amount(kind: .rain, text: ValueText.rowPrecipitation(mm, in: unit))
         }
+    }
+
+    /// Sky conditions and the snow share are not scored yet: when any day has one, the list carries a Beta pill.
+    static func conditionsAreBeta(_ days: [PlaceForecast.Day]) -> Bool {
+        days.contains { $0.condition != nil }
     }
 
     /// Snow depth from water at 10 to 1 (1 mm of water ≈ 1 cm of snow): "≈3 cm", "<1 cm", "≈1.2 in".
