@@ -17,6 +17,14 @@
    (issue_ledger.jsonl, the morning and evening issues): live_issues.csv and
    live.issues.morning / live.issues.evening.
 
+With fast_nightly (backend/wxc/previous_history.py) step 2 asks only for the
+last seven UTC days and stitches them to a signed saved copy. Every Sunday
+(issue date) it downloads the full window instead, replaces the saved copies,
+and appends one line to <place>/history/rebuild_drift.jsonl: how many saved
+values the provider had revised and the largest change that made to any
+learned weight. A refused rebuild falls back to the seven-day path and is
+retried every night until it succeeds (<place>/history/rebuild.json).
+
 If a download fails, the last saved copy is used and the failure is logged in
 data/store/refusals.jsonl. Every download that could not be refreshed is also
 listed in scores.json as downloads_stale (why "limit" for an Open-Meteo
@@ -128,10 +136,31 @@ def _fetch_or_stale(name: str, path: Path, fetch, log, stale: list | None = None
     return payload
 
 
+REBUILD_STATE = "rebuild.json"          # in <place>/history/, on the data branch
+REBUILD_DRIFT = "rebuild_drift.jsonl"   # one line per rebuild night, on the data branch
+REBUILD_WEEKDAY = 6                     # Sunday (issue date)
+
+
+def rebuild_due(entry: dict, issue: dt.date) -> bool:
+    """The weekly full rebuild of a model's history: on the Sunday nightly, on
+    any night after a refused rebuild until one succeeds, and on the first
+    night after a missed Sunday (7 or more days since the last rebuild)."""
+    last, pending = entry.get("last"), entry.get("pending_since")
+    if pending:
+        return True
+    if issue.weekday() == REBUILD_WEEKDAY:
+        return last != issue.isoformat()
+    return last is not None and (issue - dt.date.fromisoformat(last)).days >= 7
+
+
 def fetch_history(place: dict, cfg: dict, store: Path, issue: dt.date,
                   get=om.get_json, fetch_obs=eccc.fetch_daily, log=None,
-                  stale: list | None = None) -> tuple:
-    """Station observations and Previous Runs for every deterministic source."""
+                  stale: list | None = None, rebuild: dict | None = None) -> tuple:
+    """Station observations and Previous Runs for every deterministic source.
+    With fast_nightly, rebuild (when given) is filled with the weekly full
+    rebuild's outcome: due, rebuilt, refused, not_compared (no saved copy to
+    stitch), models (value drift per model) and stitched (the warm path's
+    history for each rebuilt model, for the weight comparison in score())."""
     hist = store / place["id"] / "history"
     start = (issue - dt.timedelta(days=HISTORY_DAYS)).isoformat()
     # freshest_day (off by default): the final six UTC hours of yesterday's
@@ -141,6 +170,13 @@ def fetch_history(place: dict, cfg: dict, store: Path, issue: dt.date,
     cid = place["truth"]["climate_id"]
     obs = _fetch_or_stale(f"eccc_{cid}", hist / f"eccc_daily_{cid}.json",
                           lambda: fetch_obs(cid, start, issue.isoformat()), log, stale, "station")
+    fast = bool(cfg.get("fast_nightly"))
+    weekly = fast and cfg.get("weekly_rebuild", True)
+    state = (_read(hist / REBUILD_STATE) or {}) if weekly else {}
+    if not isinstance(state, dict):
+        state = {}
+    out = rebuild if rebuild is not None else {}
+    out.update(due=[], rebuilt=[], refused=[], not_compared=[], models={}, stitched={})
     prev = {}
     for m in cfg["deterministic_pool"]:
         model = api_id(cfg, m)
@@ -151,22 +187,102 @@ def fetch_history(place: dict, cfg: dict, store: Path, issue: dt.date,
                                        begin, finish, leads=LEADS)
             return get(url, log=lambda k, d: log(m, k, d))
 
-        if cfg.get("fast_nightly"):
+        if fast:
             # The signature also binds a stored copy to the query's model, grid and variables.
             key = om.previous_runs_url(place["lat"], place["lon"], place["elevation_m"], model,
                                        "START", "END", leads=LEADS)
             cached = previous_history.read_saved(path, key)
+            rejected = cached is None and previous_history.signed(path)
+            if rejected:
+                # Failed its integrity or request check: never used, not even after a
+                # refusal (review, 30 Nov 2026). The full download below replaces it.
+                log(m, "history_rejected", "saved copy failed its signature check; not used")
+            entry = state.get(m) if isinstance(state.get(m), dict) else {}
+            due = weekly and rebuild_due(entry, issue)
+            if due:
+                out["due"].append(m)
+
+            def fetch(m=m, key=key, cached=cached, entry=entry, due=due):
+                if not due:
+                    return previous_history.update(cached, key, start, end, request)
+                try:
+                    full = previous_history.update(None, key, start, end, request)
+                except Exception as e:
+                    # Retried every night until it succeeds; tonight falls back to the
+                    # warm path (no second full request if there is no saved copy).
+                    log(m, "rebuild_refused", e)
+                    out["refused"].append({"model": m, "why": _why(e)})
+                    state[m] = {"last": entry.get("last"),
+                                "pending_since": entry.get("pending_since") or issue.isoformat()}
+                    if cached is None:
+                        raise
+                    return previous_history.update(cached, key, start, end, request)
+                state[m] = {"last": issue.isoformat(), "pending_since": None}
+                out["rebuilt"].append(m)
+                warm = previous_history.stitched(cached, full, start, end)
+                if warm is None:
+                    out["not_compared"].append(m)
+                else:
+                    out["stitched"][m] = warm
+                    out["models"][m] = previous_history.drift(warm, full)
+                return full
+
             # On a refusal, use the verified copy; before one exists (first enabled
-            # night), use the unsigned copy exactly as the default path would.
-            p = _fetch_or_stale(m, path, lambda: previous_history.update(cached, key, start, end, request),
-                                log, stale, "previous_runs",
-                                read_saved=lambda: cached if cached is not None
-                                else previous_history.read_legacy(path))
+            # night), an unsigned copy from the default path that validates and
+            # answers this place's request. A rejected signed copy: nothing.
+            p = _fetch_or_stale(m, path, fetch, log, stale, "previous_runs",
+                                read_saved=lambda cached=cached, rejected=rejected:
+                                cached if cached is not None else None if rejected
+                                else previous_history.read_legacy(path, place["lat"], place["lon"],
+                                                                  place["elevation_m"]))
         else:
             p = _fetch_or_stale(m, path, lambda: request(start, end), log, stale, "previous_runs")
         if p is not None:
             prev[m] = p
+    if out["due"]:
+        _write_json(hist / REBUILD_STATE, state)
     return obs, prev
+
+
+def largest_weight_change(stitched: dict, full: dict) -> dict | None:
+    """The largest change in any learned weight between scores built from the
+    stitched (warm path) histories and from the full download."""
+    best = None
+    for lead, by_var in (full.get("leads") or {}).items():
+        for var, stats in by_var.items():
+            other = (((stitched.get("leads") or {}).get(lead) or {}).get(var) or {}).get("sources") or {}
+            for source, x in (stats.get("sources") or {}).items():
+                a, b = (other.get(source) or {}).get("weight"), x.get("weight")
+                if a is None or b is None:
+                    continue
+                change = round(abs(b - a), 4)
+                if best is None or change > best["change"]:
+                    best = {"lead": int(lead), "variable": var, "source": source,
+                            "stitched": a, "full": b, "change": change}
+    return best
+
+
+def _append_drift(store: Path, place_id: str, record: dict) -> None:
+    path = store / place_id / "history" / REBUILD_DRIFT
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as f:
+        f.write(json.dumps(record, separators=(",", ":")) + "\n")
+
+
+def drift_record(rebuild: dict, issue: dt.date, now: int, weight_change: dict | None) -> dict:
+    """One short line for <place>/history/rebuild_drift.jsonl: did provider
+    revisions older than the seven-day overlap change the history or the weights?"""
+    models = rebuild["models"]
+    total = {k: sum(d[k] for d in models.values())
+             for k in ("values_compared", "values_changed", "values_filled", "values_cleared")}
+    return {"issue_date": issue.isoformat(), "computed_at": iso(now),
+            "rebuilt": rebuild["rebuilt"], "refused": rebuild["refused"],
+            "not_compared": rebuild["not_compared"], **total,
+            "unchanged": sorted(m for m, d in models.items()
+                                if not (d["values_changed"] or d["values_filled"] or d["values_cleared"])),
+            "models": {m: d for m, d in sorted(models.items())
+                       if d["values_changed"] or d["values_filled"] or d["values_cleared"]},
+            "largest_weight_change": weight_change}
 
 
 def fetch_long(place: dict, cfg: dict, store: Path, issue: dt.date, get=om.get_json,
@@ -550,14 +666,27 @@ def score(place: dict, cfg: dict, store: Path, issue: dt.date | None = None,
     pid = place["id"]
     log = refusal_logger(store, pid, echo)
     stale: list[dict] = []
-    obs_payload, prev = fetch_history(place, cfg, store, issue, get, fetch_obs, log, stale)
+    rebuild: dict = {}
+    obs_payload, prev = fetch_history(place, cfg, store, issue, get, fetch_obs, log, stale, rebuild)
     if obs_payload is None:
+        if rebuild["due"]:  # the histories were rebuilt; keep the value drift without weights
+            _append_drift(store, pid, drift_record(rebuild, issue, now, None))
         raise RuntimeError("no station observations, scores not updated")
     obs = eccc.parse_daily(obs_payload)
     long, normal = fetch_long(place, cfg, store, issue, get, fetch_normal, log, echo, stale)
     flags = {k: bool(cfg.get(k, False)) for k in CLIMATE_DAY_FLAGS}
     scores = build_scores(obs, prev, cfg["deterministic_pool"], issue, long, normal,
                           rain_chance_mode=place.get("experimental_long_rain_chance"), **flags)
+    if rebuild["due"]:
+        # Weekly rebuild: the same scores built from the stitched histories show
+        # how much the revisions the warm path cannot see moved the weights.
+        change = None
+        if rebuild["stitched"]:
+            warm = build_scores(obs, {**prev, **rebuild["stitched"]}, cfg["deterministic_pool"], issue,
+                                long, normal, rain_chance_mode=place.get("experimental_long_rain_chance"),
+                                **flags)
+            change = largest_weight_change(warm, scores)
+        _append_drift(store, pid, drift_record(rebuild, issue, now, change))
     live = live_scores(store, pid, obs, hour_ending_rain=flags["hour_ending_rain"])
     ours = consensus_scores(store, pid, obs)
     issues = ledger_scores(store, pid, obs)

@@ -113,7 +113,9 @@ def main():
     place = next(p for p in json.loads((ROOT / "config/places.json").read_bytes())["places"]
                  if p["id"] == "kitimat")
     cfg = {**json.loads((ROOT / "config/sources.json").read_bytes()),
-           "freshest_day": True, "fast_nightly": True}
+           "freshest_day": True, "fast_nightly": True,
+           # 29 Nov 2026 was a Sunday: keep the measured warm night (no weekly rebuild).
+           "weekly_rebuild": False}
     plan, previous = requests_for(place, cfg, args.cache, args.snapshot)
     print("preflight", {phase: sum(v[0] == phase for v in plan.values())
                         for phase in ("prepare", "warm", "single")},
