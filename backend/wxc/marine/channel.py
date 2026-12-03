@@ -5,7 +5,7 @@ from statistics import mean
 
 AREA = {
     "id": "douglas-channel", "name": "Douglas Channel", "site": "m0000152",
-    "buoy": "46181", "lat": 53.83, "lon": -128.83,
+    "buoy": "46181", "tide_station": "09140", "lat": 53.83, "lon": -128.83,
 }
 ECCC = "https://weather.gc.ca/marine/forecast_e.html?mapID=01&siteID=03700"
 MSC = "https://eccc-msc.github.io/open-data/licence/readme_en/"
@@ -20,8 +20,14 @@ CREDITS = [
     ("Weather data by Open-Meteo.com · ECCC models, averaged by Weather Consensus", "https://open-meteo.com/en/docs/gem-api", "https://creativecommons.org/licenses/by/4.0/"),
     ("Movement Ecology · Pacific salmon depth data, converted to feet", STUDY, "https://creativecommons.org/publicdomain/zero/1.0/"),
     ("NOAA Fisheries · Pacific salmon trolling", NOAA, "https://www.fisheries.noaa.gov/national/about-us/website-policies-and-disclaimers"),
+    ("NOAA Fisheries · Chinook species guide", "https://www.fisheries.noaa.gov/species/chinook-salmon/science", "https://www.fisheries.noaa.gov/national/about-us/website-policies-and-disclaimers"),
+    ("NOAA Fisheries · coho species guide", "https://www.fisheries.noaa.gov/species/coho-salmon/science", "https://www.fisheries.noaa.gov/national/about-us/website-policies-and-disclaimers"),
     ("CHS · official station predictions (link only)", CHS, "https://www.tides.gc.ca/en/licence-agreement"),
+    ("DFO · North and Central Coast recreational catch · Contains information licensed under the Open Government Licence – Canada", "https://open.canada.ca/data/en/dataset/477bf268-1984-49d4-9747-594116f7de0b", "https://open.canada.ca/en/open-government-licence-canada"),
     ("DFO · Area 6 rules and subareas (link only)", DFO, None),
+    ("Kitimat Lodge · local season guide (link only)", "https://kitimatlodge.com/index.php/tours", None),
+    ("NOAA · daylight calculation", "https://gml.noaa.gov/grad/solcalc/solareqns.PDF", None),
+    ("NASA · lunar phase names", "https://science.nasa.gov/moon/moon-phases/", None),
     ("DFO · Fishery Notices (link only)", NOTICES, None),
 ]
 MODELS = {"gem_hrdps_continental": "cmc_gem_hrdps", "gem_regional": "cmc_gem_rdps_10km"}
@@ -57,7 +63,7 @@ def parse_official(feature, area, now):
         for place in block.get("locations", []):
             conditions = place.get("weatherCondition", {})
             lines = [english(conditions.get(field)) for field in
-                     ("periodOfCoverage", "wind", "weatherVisibility", "airTemperature", "freezingSpray", "waves")]
+                     ("periodOfCoverage", "wind", "weatherVisibility", "airTemperature", "freezingSpray", "textSummary")]
             lines += [english(place.get("statusStatement"))]
             for day in conditions.get("forecastPeriods", []):
                 lines.append(" ".join(filter(None, (english(day.get("name")), english(day.get("value"))))))

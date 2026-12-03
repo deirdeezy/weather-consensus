@@ -7,11 +7,12 @@ import sys
 import tempfile
 import time
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 from wxc import openmeteo as om
+from wxc.obs import USER_AGENT
 from wxc.marine.channel import AREA, CREDITS, FIELDS, MODELS, blend, model_grid, parse_buoy, parse_official
 
 
@@ -27,7 +28,10 @@ def write(path, data):
 
 
 def read(url):
-    with urlopen(url, timeout=20) as response:
+    if url.startswith("https://api.weather.gc.ca/"):
+        time.sleep(2)  # also separates the first request from the preceding land job
+    request = Request(url, headers={"User-Agent": USER_AGENT})
+    with urlopen(request, timeout=20) as response:
         if response.url != url:
             raise ValueError("Unexpected source redirect")
         return response.read().decode()
@@ -46,7 +50,7 @@ def publish(state_dir, output, *, area=AREA, now=None, read_url=read, get=om.get
             pass
         try:
             value = obtain(old)
-        except (OSError, ValueError, RuntimeError, TypeError, IndexError, KeyError) as exc:
+        except (OSError, ValueError, RuntimeError, TypeError, IndexError, KeyError, AttributeError) as exc:
             print(f"Marine {name} unavailable ({type(exc).__name__})", file=sys.stderr)
             return old, False
         if value != old:
@@ -79,16 +83,30 @@ def publish(state_dir, output, *, area=AREA, now=None, read_url=read, get=om.get
     grids = [update(model, lambda old: grid(model, old))[0] for model in MODELS]
     doc = {"version": 1, "area": area["id"], "published": now, "official": bulletin, "buoy": buoy,
            "model": blend([g for g in grids if g], now),
-           "tides": {"station": "09140", "mode": "linkOnly", "datum": "Chart Datum"},
+           "tides": {"station": area["tide_station"], "mode": "linkOnly", "datum": "Chart Datum"},
            "credits": [{"text": t, "url": u, "licence": lic} for t, u, lic in CREDITS]}
+    write(state / "published.json", doc)
     write(output / (area["id"] + ".json"), doc)
     return doc
+
+
+def restore(state_dir, output, area=AREA):
+    """Other Pages jobs replace the whole site. Carry forward the exact source clocks."""
+    snapshot = state_dir / area["id"] / "published.json"
+    doc = json.loads(snapshot.read_bytes())
+    if doc.get("area") != area["id"] or doc.get("version") != 1:
+        raise ValueError("Wrong marine snapshot")
+    write(output / (area["id"] + ".json"), doc)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state-dir", type=Path, default=ROOT / "data/cache/marine")
     parser.add_argument("--output", type=Path, default=ROOT / "public/marine")
+    parser.add_argument("--restore", action="store_true", help="republish the saved file without network access")
     args = parser.parse_args()
-    publish(args.state_dir, args.output)
+    if args.restore:
+        restore(args.state_dir, args.output)
+    else:
+        publish(args.state_dir, args.output)
     print(om.usage_summary())

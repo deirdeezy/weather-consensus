@@ -105,3 +105,16 @@ def test_publish_reuses_runs_and_keeps_last_success_with_original_clock(tmp_path
     assert second["buoy"] == first["buoy"]
     assert list(output.iterdir()) == [output / "douglas-channel.json"]
     assert second["tides"]["mode"] == "linkOnly"
+
+    restored = tmp_path / "later-deployment"
+    pub.restore(state, restored)
+    assert (restored / "douglas-channel.json").read_bytes() == (output / "douglas-channel.json").read_bytes()
+
+
+def test_official_wave_forecast_keeps_issued_text_and_source_clock():
+    f = feature()
+    f["properties"]["waveForecast"] = {"issuedDatetimeUTC": "2027-01-15T07:00:00Z",
+        "locations": [{"weatherCondition": {"textSummary": {"en": "SAMPLE wave forecast."}}}]}
+    wave = c.parse_official(f, c.AREA, NOW)["products"][-1]
+    assert (wave["kind"], wave["lines"], wave["issued"]) == (
+        "waveForecast", ["SAMPLE wave forecast."], c.epoch("2027-01-15T07:00:00Z"))
