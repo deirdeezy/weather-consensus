@@ -32,6 +32,14 @@ nonisolated enum ForecastLayout: String, CaseIterable {
         self == .inline || self == .circular || self == .rectangular
         #endif
     }
+    /// Inline and Circular: no room for a check note unless a warning is shown. Mac has neither family.
+    var noRoomForCheckNote: Bool {
+        #if os(macOS)
+        false
+        #else
+        self == .inline || self == .circular
+        #endif
+    }
     var days: Int {
         switch self {
         case .medium: 4
@@ -236,7 +244,7 @@ nonisolated struct WidgetForecast: TimelineEntry {
     static func checkNote(_ alerts: EcccAlerts, layout: ForecastLayout, warning: EcccAlerts.Event?, at date: Date,
                           zone: TimeZone) -> WidgetCheckNote? {
         guard !isCheckGood(alerts, at: date),
-              warning != nil || !(layout == .inline || layout == .circular) else { return nil }
+              warning != nil || !layout.noRoomForCheckNote else { return nil }
         // A recent check that is not good for any reason is incomplete; an old or missing one is not checked.
         let recent = alerts.checkedAt != nil && !alerts.isStale(now: date)
         return WidgetCheckNote(full: recent ? AlertText.checkIncomplete : AlertText.notChecked(alerts, now: date, timeZone: zone),
