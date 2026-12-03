@@ -4,3 +4,9 @@
 // Your team ID: Xcode > Settings > Apple Accounts > select the team,
 // or developer.apple.com > Account > Membership details.
 DEVELOPMENT_TEAM = YOUR_TEAM_ID
+
+// Mac app and Mac widgets (to-do #62). The widget ID is the app ID plus ".Widget".
+// Use a registered group enabled on both Mac identifiers, or the Mac-only
+// <team ID>.<group name> form. Leave these out to keep the example defaults.
+// MAC_APP_BUNDLE_ID = com.example.WeatherConsensus
+// WEATHER_APP_GROUP[sdk=macosx*] = group.com.example.WeatherConsensus
