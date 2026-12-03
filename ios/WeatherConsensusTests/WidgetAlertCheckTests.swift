@@ -9,7 +9,14 @@ import Testing
 /// recent, verified check behaves as before. SAMPLE events on a real fixture.
 @MainActor
 struct WidgetAlertCheckTests {
-    private let home: [ForecastLayout] = [.small, .medium, .large, .portrait]
+    /// Home Screen sizes (desktop sizes on Mac, which has no Lock Screen families).
+    private var home: [ForecastLayout] {
+        #if os(macOS)
+        [.small, .medium, .large, .portrait, .extraLarge]
+        #else
+        [.small, .medium, .large, .portrait]
+        #endif
+    }
 
     private func entry(_ layout: ForecastLayout, _ file: PlaceForecast, at date: Date? = nil) -> WidgetForecast {
         WidgetForecast(layout: layout, forecast: file, place: WidgetPlace(id: file.place.id, name: file.place.name),
@@ -61,10 +68,12 @@ struct WidgetAlertCheckTests {
                 #expect(e.checkNote?.compact == "Alerts check incomplete")
                 expectNoAllClear(e)
             }
+            #if os(iOS)
             let line = entry(.inline, f).inlineText
             let warningAt = try #require(line.range(of: "SAMPLE - ORANGE WARNING - SNOWFALL"))
             let markerAt = try #require(line.range(of: "Check incomplete"))
             #expect(warningAt.upperBound <= markerAt.lowerBound)   // the warning first
+            #endif
         }
     }
 
@@ -84,11 +93,15 @@ struct WidgetAlertCheckTests {
             #expect(e.checkNote?.compact == "Alerts not checked")
             expectNoAllClear(e)
         }
+        #if os(iOS)
         #expect(entry(.inline, f, at: later).inlineText.hasSuffix("SAMPLE - ORANGE WARNING - SNOWFALL · Not checked"))
+        #endif
         f.alerts = alerts([warning], checked: nil, verified: false)   // never checked
         #expect(entry(.small, f).alert == warning)
         #expect(entry(.small, f).checkNote?.full == "Alerts not checked yet")
+        #if os(iOS)
         #expect(entry(.circular, f).checkNote?.short == "Not checked")
+        #endif
     }
 
     // MARK: nothing in effect with an unverified or stale check
@@ -109,12 +122,12 @@ struct WidgetAlertCheckTests {
                 #expect(e.alert == nil)
                 #expect(e.route?.eventID == nil)
                 expectNoAllClear(e)
-                if layout == .inline || layout == .circular {
+                if layout.noRoomForCheckNote {
                     #expect(e.checkNote == nil, "\(layout)")   // no room: nothing about alerts
                     #expect(e.inlineText == entry(layout, g, at: at).inlineText)
                 } else {
                     let note = try #require(shown(e), "\(layout)")
-                    #expect(note.hasPrefix(layout == .rectangular ? "Not checked" : "Alerts not checked")
+                    #expect(note.hasPrefix(home.contains(layout) ? "Alerts not checked" : "Not checked")
                             || note.hasSuffix("incomplete"), "\(layout): \(note)")
                 }
                 if home.contains(layout) { #expect(e.condition == nil) }   // the note takes the alert's place
@@ -157,8 +170,10 @@ struct WidgetAlertCheckTests {
             #expect(e.checkNote == nil)
             #expect(e.route?.eventID == warning.id)
         }
+        #if os(iOS)
         let inline = entry(.inline, f)
         #expect(inline.inlineText == inline.age + " · SAMPLE - ORANGE WARNING - SNOWFALL")
+        #endif
         // Nothing in effect after a good check: no alert words at all (widgets never show an all-clear).
         f.alerts = alerts([], checked: t)
         var g = f
