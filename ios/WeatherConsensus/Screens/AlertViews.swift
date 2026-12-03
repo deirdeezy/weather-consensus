@@ -5,7 +5,7 @@ import SwiftUI
 ///   as sent. Tap opens the details: the description, type, issue and expiry times, ECCC's link and the credit.
 /// - The last check is old or missing: a plain warning that alerts were not checked since then, with ECCC's page, so
 ///   the screen never implies "no alerts" (safety rule).
-/// - Checked recently and nothing in effect: one quiet line saying so, with the check time.
+/// - Checked recently, completely and verified, with nothing in effect: nothing at all, to save space (owner, to-do #68).
 /// Not ours and not official: credited to ECCC, no ECCC names, logos or crests, no "official" wording.
 struct AlertsSection: View {
     let alerts: EcccAlerts
@@ -21,10 +21,10 @@ struct AlertsSection: View {
         let id: String
     }
 
-    /// Whether the screen shows the all-clear line ("No Environment Canada alerts as of ..."): only after a complete,
-    /// recent, verified check with nothing in effect (owner rule; to-do #56).
-    static func showsAllClear(_ alerts: EcccAlerts, now: Date) -> Bool {
-        alerts.allClear(now: now)
+    /// Whether Weather shows anything about alerts: an event in effect, or a check that is not complete, recent and
+    /// verified. A good check with nothing in effect shows nothing (owner, to-do #68); there is no all-clear line.
+    static func isShown(_ alerts: EcccAlerts, now: Date) -> Bool {
+        !alerts.active(now: now).isEmpty || showsNotChecked(alerts, now: now)
     }
 
     /// Whether the screen shows "Alerts not checked ... may be in effect": any check that is not complete, recent
@@ -53,9 +53,6 @@ struct AlertsSection: View {
             }
             if Self.showsNotChecked(alerts, now: now) {
                 NotCheckedBanner(alerts: alerts, now: now, timeZone: timeZone)
-            } else if Self.showsAllClear(alerts, now: now) {
-                NoAlertsLine(text: [AlertText.none(alerts, now: now, timeZone: timeZone),
-                                    AlertText.area(alerts, now: now)].compactMap { $0 }.joined(separator: " · "))
             }
         }
         .onChange(of: widgetAlert.wrappedValue, initial: true) { _, route in
@@ -161,25 +158,6 @@ struct NotCheckedBanner: View {
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(level.fill.color))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.35)))
         .accessibilityElement(children: .contain)
-    }
-}
-
-/// Nothing in effect at the last (recent) check.
-struct NoAlertsLine: View {
-    let text: String
-
-    var body: some View {
-        Label {
-            Text(verbatim: text).fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: "checkmark.shield")
-        }
-        .font(.inter(13, .semibold, relativeTo: .footnote))
-        .foregroundStyle(.white)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(Capsule().fill(Color(Palette.cardInner).opacity(0.82)))
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -307,7 +285,7 @@ enum AlertsPreview {
         .environment(\.nowOverride, AlertsPreview.clock)
 }
 
-#Preview("Lakelse Lake: checked Terrace") {
+#Preview("Lakelse Lake: good check, no alerts line") {
     WeatherScreen(model: AlertsPreview.lakelseLake())
         .environment(\.nowOverride, AlertsPreview.lakelseClock)
 }

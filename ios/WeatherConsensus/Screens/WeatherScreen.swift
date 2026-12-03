@@ -75,7 +75,10 @@ struct WeatherScreen: View {
                     let timeZone = forecast.place.timeZone
                     if let alerts = forecast.alerts {
                         // Every ECCC alert, fog advisories included, so the fog card is not shown as well.
-                        AlertsSection(alerts: alerts, now: now, timeZone: timeZone, widgetAlert: widgetAlert, placeID: model.placeID)
+                        // A good check with nothing in effect shows nothing, not even its spacing (to-do #68).
+                        if AlertsSection.isShown(alerts, now: now) {
+                            AlertsSection(alerts: alerts, now: now, timeZone: timeZone, widgetAlert: widgetAlert, placeID: model.placeID)
+                        }
                     } else if let fog = forecast.fog {
                         FogAlertCard(fog: fog, now: now, timeZone: timeZone)
                     }

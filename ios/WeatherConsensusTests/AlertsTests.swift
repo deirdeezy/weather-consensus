@@ -103,7 +103,6 @@ struct AlertsTests {
     @Test func wordsForTheCheck() throws {
         let alerts = try decode(sampleBlock(events: []))
         let now = utc("2026-11-30T18:20:00Z")
-        #expect(AlertText.none(alerts, now: now, timeZone: vancouver) == "No Environment Canada alerts as of 10:56\u{202F}AM")
         #expect(AlertText.notChecked(alerts, now: utc("2026-12-01T18:20:00Z"), timeZone: vancouver)
                     == "Alerts not checked since Mon 10:56\u{202F}AM")
         let never = try decode(sampleBlock(checkedAt: nil, events: []))
@@ -125,8 +124,7 @@ struct AlertsTests {
     @Test func alertWordsMakeNoPromisesOrClaims() throws {
         let alerts = try decode(sampleBlock(events: [advisory]))
         let now = utc("2026-11-30T18:20:00Z")
-        let texts = [AlertText.none(alerts, now: now, timeZone: vancouver),
-                     AlertText.notChecked(alerts, now: now, timeZone: vancouver),
+        let texts = [AlertText.notChecked(alerts, now: now, timeZone: vancouver),
                      AlertText.checked(alerts, now: now, timeZone: vancouver),
                      AlertText.mayBeInEffect, AlertText.independence, AlertText.fullText, AboutText.alerts,
                      AlertText.area(alerts, now: now) ?? ""]

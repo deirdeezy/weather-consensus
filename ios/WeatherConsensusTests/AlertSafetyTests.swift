@@ -2,9 +2,9 @@ import Foundation
 import Testing
 @testable import WeatherConsensus
 
-/// To-do #56 (owner rule, 30 Nov 2026): the all-clear ("No Environment Canada alerts as of ...") appears only after a
-/// complete, recent, verified check. Anything less shows "Alerts not checked ... may be in effect", and a valid
-/// warning is never thrown away because something next to it could not be read. SAMPLE events only.
+/// To-do #56 (owner rule, 30 Nov 2026): "no alerts" may be implied only after a complete, recent, verified check
+/// (since to-do #68 by showing nothing; there is no all-clear line). Anything less shows "Alerts not checked ... may
+/// be in effect", and a valid warning is never thrown away because something next to it could not be read. SAMPLE events only.
 @MainActor
 struct AlertSafetyTests {
     private func utc(_ s: String) -> Date { ISO8601DateFormatter().date(from: s)! }
@@ -52,14 +52,14 @@ struct AlertSafetyTests {
         let alerts = try decode(block(events: [warning, broken]))
         let active = alerts.active(now: now).compactMap(\.description)
         #expect(active.contains("SAMPLE - ORANGE WARNING - SNOWFALL"))
-        #expect(!AlertsSection.showsAllClear(alerts, now: now))
+        #expect(AlertsSection.showsNotChecked(alerts, now: now))
     }
 
     @Test func malformedOnlyEventIsNeverAnAllClear() throws {
         var broken = warning
         broken["issued_at"] = 12345                         // wrong type
         let alerts = try decode(block(events: [broken]))
-        #expect(!AlertsSection.showsAllClear(alerts, now: now))
+        #expect(AlertsSection.showsNotChecked(alerts, now: now))
     }
 
     // MARK: (a), (b) the backend could not vouch for the check
@@ -67,33 +67,34 @@ struct AlertSafetyTests {
     @Test func checkTheBackendMarkedStaleIsNeverAnAllClear() throws {
         // An older city file refused, or the saved city data missing: recent checked_at, but stale and unverified.
         let alerts = try decode(block(events: [], stale: true, verified: false))
-        #expect(!AlertsSection.showsAllClear(alerts, now: now))
+        #expect(AlertsSection.showsNotChecked(alerts, now: now))
     }
 
     @Test func unverifiedCheckIsNeverAnAllClear() throws {
         let alerts = try decode(block(events: [], stale: false, verified: false))
-        #expect(!AlertsSection.showsAllClear(alerts, now: now))
+        #expect(AlertsSection.showsNotChecked(alerts, now: now))
     }
 
     @Test func fileWithoutTheVerifiedFieldIsNeverAnAllClear() throws {
         let alerts = try decode(block(events: [], verified: nil))
-        #expect(!AlertsSection.showsAllClear(alerts, now: now))
+        #expect(AlertsSection.showsNotChecked(alerts, now: now))
     }
 
     @Test func unreadableAlertsBlockSaysNotCheckedRatherThanNothing() throws {
         let forecast = try forecast(alerts: ["events": "nonsense", "checked_at": "yesterday"])
         #expect(forecast.days.count == 14)
         let alerts = try #require(forecast.alerts)
-        #expect(!AlertsSection.showsAllClear(alerts, now: now))
+        #expect(AlertsSection.showsNotChecked(alerts, now: now))
         #expect(alerts.isStale(now: now))
     }
 
     // MARK: the positive case stays positive
 
-    @Test func completeRecentVerifiedCheckWithNothingInEffectIsAnAllClear() throws {
+    @Test func completeRecentVerifiedCheckWithNothingInEffectIsGood() throws {
         let alerts = try decode(block(events: []))
-        #expect(AlertsSection.showsAllClear(alerts, now: now))
-        #expect(!AlertsSection.showsAllClear(alerts, now: utc("2026-11-30T19:26:01Z")))   // 90 min on our clock
+        #expect(!AlertsSection.showsNotChecked(alerts, now: now))
+        #expect(!AlertsSection.isShown(alerts, now: now))                                    // to-do #68: nothing shown
+        #expect(AlertsSection.showsNotChecked(alerts, now: utc("2026-11-30T19:26:01Z")))   // 90 min on our clock
     }
 
     // MARK: the words

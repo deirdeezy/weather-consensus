@@ -114,9 +114,6 @@
     "Alerts checked %@" : {
       "comment" : "When Environment Canada's alerts were last checked. Value: local time ('10:56 AM' or 'Mon 10:56 AM')"
     },
-    "No Environment Canada alerts as of %@" : {
-      "comment" : "Weather tab: the last check of Environment Canada's alerts found none. Value: local time"
-    },
     "Alerts not checked yet" : {
       "comment" : "Weather tab: Environment Canada's alerts have never been read for this place"
     },

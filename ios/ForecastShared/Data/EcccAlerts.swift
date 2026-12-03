@@ -81,9 +81,6 @@ nonisolated struct EcccAlerts: Codable, Equatable, Sendable {
     /// Complete and recent on the device's clock: the only state in which "nothing in effect" may be said.
     func isCheckGood(now: Date) -> Bool { isComplete && !isStale(now: now) }
 
-    /// The all-clear (owner rule, 30 Nov 2026; to-do #56): a complete, recent, verified check with nothing in effect.
-    func allClear(now: Date) -> Bool { isCheckGood(now: now) && active(now: now).isEmpty }
-
     /// Fallback when a file has no threshold: the backend's own (citypage.ALERTS_STALE_AFTER_MIN).
     static let defaultStaleAfterMinutes = 90
     static let eccc = "Environment and Climate Change Canada"
@@ -224,13 +221,6 @@ nonisolated enum AlertText {
         }
         return String(localized: "Alerts checked \(time(at, now: now, timeZone: timeZone))",
                       comment: "When Environment Canada's alerts were last checked. Value: local time ('10:56 AM' or 'Mon 10:56 AM')")
-    }
-
-    /// Shown when there are no events and the last check is recent.
-    static func none(_ alerts: EcccAlerts, now: Date, timeZone: TimeZone) -> String {
-        let at = alerts.checkedAt.map { time($0, now: now, timeZone: timeZone) } ?? ""
-        return String(localized: "No Environment Canada alerts as of \(at)",
-                      comment: "Weather tab: the last check of Environment Canada's alerts found none. Value: local time")
     }
 
     /// Title of the warning shown when the last check is old, missing, incomplete or not verified.
