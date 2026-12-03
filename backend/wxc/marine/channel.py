@@ -121,6 +121,9 @@ def model_grid(payload, model, run, area):
     for key, expected in zip(FIELDS, UNITS):
         if units.get(key) != expected and any(v is not None for v in hourly[key]):
             raise ValueError("Unexpected grid units")
+    times = hourly["time"]
+    if any(type(t) is not int for t in times) or any(b <= a for a, b in zip(times, times[1:])):
+        raise ValueError("Unexpected grid clock")
     rows = []
     for stamp, *values in zip(hourly["time"], *(hourly[k] for k in FIELDS), strict=True):
         row = {key: number(v, 0, 360 if key == "direction" else 1e5) for key, v in zip(FIELDS.values(), values)}

@@ -118,3 +118,21 @@ def test_official_wave_forecast_keeps_issued_text_and_source_clock():
     wave = c.parse_official(f, c.AREA, NOW)["products"][-1]
     assert (wave["kind"], wave["lines"], wave["issued"]) == (
         "waveForecast", ["SAMPLE wave forecast."], c.epoch("2027-01-15T07:00:00Z"))
+
+
+def test_older_eccc_response_cannot_resurrect_a_warning(tmp_path):
+    old = feature()
+    old["properties"]["lastUpdated"] = "2027-01-15T06:00:00Z"
+    old["properties"]["warnings"] = {"locations": [{"events": [
+        {"name": {"en": "SAMPLE ended warning"}, "status": {"en": "IN EFFECT"}}]}]}
+    def refuse(*args, **kwargs):
+        raise OSError()
+    def run(data, when):
+        return pub.publish(tmp_path / "state", tmp_path / "public", now=when, get=refuse,
+                           read_url=lambda url: BUOY if "ndbc" in url else json.dumps(data))
+    now = c.epoch("2027-01-15T10:00:00Z")
+    run(feature(), now)
+    doc = run(old, now + 3600)
+    assert not doc["official"]["complete"]
+    assert doc["official"]["checked"] == now
+    assert doc["official"]["events"] == []

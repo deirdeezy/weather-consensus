@@ -41,7 +41,7 @@ def publish(state_dir, output, *, area=AREA, now=None, read_url=read, get=om.get
     now = int(time.time()) if now is None else now
     state = state_dir / area["id"]
 
-    def update(name, obtain):
+    def update(name, obtain, clock=None):
         path = state / (name + ".json")
         old = None
         try:
@@ -50,6 +50,8 @@ def publish(state_dir, output, *, area=AREA, now=None, read_url=read, get=om.get
             pass
         try:
             value = obtain(old)
+            if clock and (value[clock] > now or old and value[clock] < old[clock]):
+                raise ValueError("Source clock regressed or is in the future")
         except (OSError, ValueError, RuntimeError, TypeError, IndexError, KeyError, AttributeError) as exc:
             print(f"Marine {name} unavailable ({type(exc).__name__})", file=sys.stderr)
             return old, False
@@ -61,12 +63,12 @@ def publish(state_dir, output, *, area=AREA, now=None, read_url=read, get=om.get
         url = "https://api.weather.gc.ca/collections/marineweather-realtime/items/" + area["site"] + "?f=json"
         return parse_official(json.loads(read_url(url)), area, now)
 
-    bulletin, checked = update("official", official)
+    bulletin, checked = update("official", official, clock="updated")
     if bulletin and not checked:
         bulletin = dict(bulletin, complete=False)
     station = area["buoy"]
     buoy, _ = update("buoy-" + station, lambda _: parse_buoy(
-        read_url(f"https://www.ndbc.noaa.gov/data/realtime2/{station}.txt"), station))
+        read_url(f"https://www.ndbc.noaa.gov/data/realtime2/{station}.txt"), station), clock="observed")
 
     def grid(model, old):
         meta = get(om.meta_url(MODELS[model]), tries=1)
