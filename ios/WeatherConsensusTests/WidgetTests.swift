@@ -18,6 +18,7 @@ struct WidgetTests {
             #expect(e.days.count == days)
             #expect(e.hours.count == hours)
             #expect(e.hourlyBeta == (hours > 0))
+            #expect(e.weights.isEmpty == (hours == 0))
             #expect(e.skyAndPhaseBeta == (days > 0))
             #expect(e.hours.allSatisfy { $0.time > f.issuedAt })
             #expect(e.days.allSatisfy { $0.id > f.issueDate })
@@ -78,10 +79,12 @@ struct WidgetTests {
             object["place"] = place
             let f = try ForecastDecoder.decode(Fixture.encode(object))
             #expect(f.days.contains { $0.certainty != nil })
+            #expect(f.days.contains { !$0.weights.isEmpty })
             for layout in ForecastLayout.allCases {
                 let e = entry(layout, f)
                 #expect(e.todayCertainty == nil)
                 #expect(e.days.allSatisfy { $0.certainty == nil })
+                #expect(e.weights.isEmpty) // No "High blend" bar either (audit of #61).
             }
         }
     }

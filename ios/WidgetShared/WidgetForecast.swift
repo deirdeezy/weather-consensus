@@ -161,7 +161,8 @@ nonisolated struct WidgetForecast: TimelineEntry {
         let future = (f?.days ?? []).filter { $0.date > todayDate }
         days = future.prefix(layout.days).map { WidgetDay(day: $0, certainty: station ? $0.certainty : nil) }
         todayCertainty = layout == .medium && station ? dated?.certainty : nil
-        weights = layout.hours > 0 ? (dated ?? future.first)?.weights ?? [] : []
+        // The blend bar, like Certainty, only where a truth station sets the weights (the app hides it there too).
+        weights = layout.hours > 0 && station ? (dated ?? future.first)?.weights ?? [] : []
         let end = date.addingTimeInterval(Double(layout.hours) * 3600)
         hours = layout.hours == 0 ? [] : (f?.hourly?.entries ?? []).filter {
             $0.hours == 1 && $0.time >= date && $0.time < end
