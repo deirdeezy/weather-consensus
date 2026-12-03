@@ -1,0 +1,88 @@
+import AppKit
+import SwiftUI
+import XCTest
+@testable import WeatherConsensus
+
+@MainActor
+final class MacRenderTests: XCTestCase {
+    func testWindowContent() throws {
+        let kitimat = ForecastScreenModel.previewFile("preview-blend-kitimat-2026-11-28T2010Z")
+        let terrace = ForecastScreenModel.previewPlain()
+        for model in [kitimat, terrace] {
+            let f = try XCTUnwrap(model.forecast)
+            let p = f.place
+            let choice = ForecastChoice(name: p.name, placeID: p.id, latitude: p.lat, longitude: p.lon)
+            let defaults = UserDefaults.preview
+            let session = MacForecastSession(places: .preview(choice: choice), settings: .init(defaults: defaults),
+                                             model: model, defaults: defaults)
+            for scheme in [ColorScheme.light, .dark] {
+                let content = MacWindowContent(session: session, page: .constant(.weather))
+                    .frame(width: 1120, height: 740)
+                    .environment(\.nowOverride, f.issuedAt)
+                    .environment(\.colorScheme, scheme)
+                try attachWindow(content, scheme: scheme, name: "window-\(p.id)-\(scheme == .dark ? "dark" : "light")")
+            }
+            if model === kitimat {
+                let content = MacWindowContent(session: session, page: .constant(.consensus))
+                    .frame(width: 1120, height: 740)
+                    .environment(\.nowOverride, f.issuedAt).environment(\.colorScheme, .dark)
+                try attachWindow(content, scheme: .dark, name: "window-kitimat-consensus")
+            }
+        }
+    }
+
+    // Native text fields, segmented controls and scroll views require an AppKit host. Capture the
+    // actual window into a bitmap, then use ImageRenderer for the PNG at its original pixel size.
+    private func attachWindow(_ content: some View, scheme: ColorScheme, name: String) throws {
+        let host = NSHostingView(rootView: content)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 740),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                              backing: .buffered, defer: false)
+        window.title = "Weather Consensus"
+        window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+        window.contentView = host
+        let frame = try XCTUnwrap(host.superview)
+        frame.layoutSubtreeIfNeeded()
+        frame.displayIfNeeded()
+        let bitmap = try XCTUnwrap(frame.bitmapImageRepForCachingDisplay(in: frame.bounds))
+        frame.cacheDisplay(in: frame.bounds, to: bitmap)
+        let cg = try XCTUnwrap(bitmap.cgImage)
+        try attach(Image(decorative: cg, scale: 1), name: name, scale: 1)
+    }
+
+    func testDesktopWidgets() throws {
+        let f = try BlendFixture.forecast()
+        // Representative point proposals. WidgetKit supplies the actual size in its host.
+        let sizes: [(ForecastLayout, CGFloat, CGFloat)] = [
+            (.small, 164, 164), (.medium, 344, 164), (.large, 344, 344),
+            (.extraLarge, 704, 344), (.portrait, 344, 704)
+        ]
+        for (layout, width, height) in sizes {
+            try widget(layout, width, height, f, at: f.issuedAt, name: "widget-" + layout.rawValue)
+        }
+        let warning = try XCTUnwrap(AlertsPreview.model().forecast)
+        try widget(.small, 164, 164, warning, at: AlertsPreview.clock, name: "widget-small-sample-warning")
+    }
+
+    private func widget(_ layout: ForecastLayout, _ width: CGFloat, _ height: CGFloat,
+                        _ f: PlaceForecast, at date: Date, name: String) throws {
+        let entry = WidgetForecast(layout: layout, forecast: f, place: .kitimat, preferences: .init(), date: date)
+        let content = WidgetFace(entry: entry)
+            .frame(width: width, height: height)
+            .background { WidgetSky(entry: entry) }
+            .environment(\.colorScheme, .dark)
+            .environment(\.locale, Locale(identifier: "en_CA"))
+        try attach(content, name: name, scale: 2)
+    }
+
+    private func attach(_ view: some View, name: String, scale: CGFloat) throws {
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = scale
+        let bitmap = NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage))
+        let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+        let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        attachment.name = name + ".png"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

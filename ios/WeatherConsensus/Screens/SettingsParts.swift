@@ -205,14 +205,13 @@ struct SkyPage<Left: View, Right: View>: View {
     @ViewBuilder let left: Left
     @ViewBuilder let right: Right
 
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @ForecastColumns private var wideLayout
     @Environment(\.nowOverride) private var nowOverride
     @Environment(\.livingSky) private var livingSky
 
     var body: some View {
         // A page with nothing in the right column stays one column.
-        let twoColumns = (horizontalSizeClass == .regular || verticalSizeClass == .compact) && Right.self != EmptyView.self
+        let twoColumns = (wideLayout) && Right.self != EmptyView.self
         TimelineView(.everyMinute) { context in
             let style = SkyStyle.current(for: model.forecast, now: nowOverride ?? context.date, living: livingSky)
             ScrollView {
@@ -240,10 +239,12 @@ struct SkyPage<Left: View, Right: View>: View {
 struct NavyBar: ViewModifier {
     func body(content: Content) -> some View {
         content
+            #if os(iOS)
             .toolbarBackground(Color(Palette.card), for: .navigationBar)
             .toolbarBackgroundVisibility(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .navigationBarTitleDisplayMode(.inline)
+            #endif
     }
 }
 

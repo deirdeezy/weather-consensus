@@ -41,8 +41,30 @@ nonisolated enum PrivacyText {
     static let githubPrivacyURL = URL(string: "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement")!
     static let githubPagesDataURL = URL(string: "https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages#data-collection")!
 
+    static let publishedDownloads = String(localized: "For named places, GitHub Pages receives a request for the catalogue or selected place file, and from the same site a public file of test results when those change. The host sees your internet address and the requested file name.")
+
+    #if os(iOS)
     static let updated = String(localized: "Last updated 30 November 2026", comment: "Privacy policy date")
 
+    #else
+    static let updated = String(localized: "Last updated 1 December 2026")
+    #endif
+
+    #if os(macOS)
+    static let sections: [Section] = [
+        Section(title: String(localized: "On this Mac"), paragraphs: [
+            String(localized: "Weather Consensus saves your units, selected place, catalogue and downloaded forecasts locally. The widget shares the saved forecasts and display settings. There are no accounts, ads, analytics or tracking.")
+        ]),
+        Section(title: String(localized: "Search and current location"), paragraphs: [
+            String(localized: "Search filters the saved catalogue on this Mac. Use current location requests one approximate fix and matches it locally to a nearby published place. Follow me repeats this when the forecast window becomes active. Only the published place is saved. You can turn Follow me off or revoke access in System Settings.")
+        ]),
+        Section(title: String(localized: "What the app downloads"), paragraphs: [
+            publishedDownloads,
+            String(localized: "GitHub logs IP addresses for security. Opening a credit or alert link sends your browser to that site.")
+        ], links: [Link(title: String(localized: "GitHub Privacy Statement"), url: githubPrivacyURL),
+                   Link(title: String(localized: "GitHub Pages: data collection"), url: githubPagesDataURL)])
+    ]
+    #else
     static let sections: [Section] = [
         Section(title: String(localized: "In short"), paragraphs: [
             String(localized: "There are no accounts, ads, analytics or tracking. You can use a published place without giving the app access to your location."),
@@ -52,7 +74,7 @@ nonisolated enum PrivacyText {
             String(localized: "Named forecasts and test results are saved per place and replaced when updated. These files are excluded from backup. The last catalogue is saved in settings. Forecasts for other points are held in memory."),
         ]),
         Section(title: String(localized: "What the app downloads"), paragraphs: [
-            String(localized: "For named places, GitHub Pages receives a request for the catalogue or selected place file, and from the same site a public file of test results when those change. The host sees your internet address and the requested file name."),
+            publishedDownloads,
         ]),
         Section(title: String(localized: "Place search and location"), paragraphs: [
             String(localized: "Typing filters the named-place list on your phone. Pressing Search on the keyboard or choosing Search Apple Maps sends the entered text to Apple. The app adds no location to the search. Apple processes Maps requests under its own policy."),
@@ -77,6 +99,7 @@ nonisolated enum PrivacyText {
             String(localized: "If this policy changes, the new version comes with an app update."),
         ]),
     ]
+    #endif
 }
 
 /// Acknowledgements (pushed from About): the font, the forecast data and the station data, with their licences.

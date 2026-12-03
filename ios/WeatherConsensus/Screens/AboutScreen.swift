@@ -358,7 +358,7 @@ nonisolated enum AboutText {
     }
 }
 
-#if DEBUG
+#if DEBUG && os(iOS)
 #Preview("About") {
     NavigationStack { AboutScreen(model: .previewFixture()) }
         .environment(\.nowOverride, PreviewClock.afternoon)

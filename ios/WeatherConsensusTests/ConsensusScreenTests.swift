@@ -82,8 +82,8 @@ struct ConsensusScreenTests {
                 .environment(\.dynamicTypeSize, size)
             let renderer = ImageRenderer(content: bar)
             renderer.scale = 1
-            let image = try #require(renderer.uiImage)
-            #expect(image.size.height == thickness, "\(size): \(image.size.height)")
+            let image = try #require(renderer.cgImage)
+            #expect(CGFloat(image.height) == thickness, "\(size): \(CGFloat(image.height))")
         }
     }
 

@@ -377,7 +377,9 @@ struct DayPanel: View {
         .sheet(isPresented: $showsConsensus) {
             DayConsensusSheet(day: day, names: names)
                 .presentationDetents([.medium, .large])
+                #if os(iOS)
                 .presentationDragIndicator(.visible)
+                #endif
                 .presentationBackground(Color(Palette.card))
         }
     }
@@ -512,8 +514,13 @@ struct DayPanel: View {
             if !big { Spacer(minLength: 0) }
             Button { showsConsensus = true } label: {
                 HStack(spacing: 6) {
+                    #if os(iOS)
                     Image(uiImage: ConsensusGlyph.image).resizable().scaledToFit().frame(width: 18)
                         .accessibilityHidden(true)
+                    #else
+                    ThreeCircles().frame(width: 18, height: 18)
+                        .accessibilityHidden(true)
+                    #endif
                     Text("Consensus")
                 }
                 .font(.inter(13.5, .bold, relativeTo: .subheadline))

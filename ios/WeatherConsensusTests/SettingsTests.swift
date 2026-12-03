@@ -318,18 +318,24 @@ struct NewScreenTests {
         let all = PrivacyText.sections.flatMap(\.paragraphs).joined(separator: " ")
         #expect(all.contains("no accounts, ads, analytics or tracking"))
         #expect(all.contains("GitHub Pages"))
+        let links = PrivacyText.sections.flatMap(\.links).map(\.url)
+        #expect(links.contains(PrivacyText.githubPrivacyURL))
+        #if os(macOS)
+        #expect(all.contains("matches it locally"))
+        #expect(all.contains("Only the published place is saved"))
+        #expect(Set(links.compactMap { $0.host() }) == ["docs.github.com"])
+        #else
         #expect(all.contains("server logs"))
         #expect(all.contains("held in memory"))
         #expect(all.contains("Select a named place to stop forecasts for the saved area"))
         #expect(all.contains("Pressing Search on the keyboard"))
         #expect(all.contains("does not specify a fixed retention period"))
-        let links = PrivacyText.sections.flatMap(\.links).map(\.url)
-        #expect(links.contains(PrivacyText.githubPrivacyURL))
         #expect(all.contains("rounded to about 1 km"))
         #expect(all.contains("90 days"))
         #expect(all.contains("Approximate access works"))
         #expect(!all.contains("never asks for your location"))
         #expect(Set(links.compactMap { $0.host() }) == ["docs.github.com", "open-meteo.com", "www.apple.com"])
+        #endif
         #expect(links.allSatisfy { $0.scheme == "https" })
     }
 

@@ -2,7 +2,12 @@ import Foundation
 import WidgetKit
 
 nonisolated enum ForecastLayout: String, CaseIterable {
-    case small, medium, large, portrait, inline, circular, rectangular
+    case small, medium, large, portrait
+    #if os(macOS)
+    case extraLarge
+    #else
+    case inline, circular, rectangular
+    #endif
 
     var family: WidgetFamily {
         switch self {
@@ -10,17 +15,35 @@ nonisolated enum ForecastLayout: String, CaseIterable {
         case .medium: .systemMedium
         case .large: .systemLarge
         case .portrait: .systemExtraLargePortrait
+        #if os(macOS)
+        case .extraLarge: .systemExtraLarge
+        #else
         case .inline: .accessoryInline
         case .circular: .accessoryCircular
         case .rectangular: .accessoryRectangular
+        #endif
         }
     }
 
-    var accessory: Bool { self == .inline || self == .circular || self == .rectangular }
-    var days: Int {
-        switch self { case .medium: 4; case .large: 7; case .portrait: 14; default: 0 }
+    var accessory: Bool {
+        #if os(macOS)
+        false
+        #else
+        self == .inline || self == .circular || self == .rectangular
+        #endif
     }
-    var hours: Int { self == .portrait ? 24 : self == .large ? 12 : 0 }
+    var days: Int {
+        switch self {
+        case .medium: 4
+        case .large: 7
+        case .portrait: 14
+        #if os(macOS)
+        case .extraLarge: 14
+        #endif
+        default: 0
+        }
+    }
+    var hours: Int { days == 14 ? 24 : self == .large ? 12 : 0 }
     var linkedCredit: Bool { days > 0 }
 }
 
@@ -112,6 +135,9 @@ nonisolated struct WidgetForecast: TimelineEntry {
     let modelCount: Int?
     var hourlyBeta: Bool { !hours.isEmpty }
     var skyAndPhaseBeta: Bool { days.contains { $0.day.condition != nil } }
+    #if os(macOS)
+    let modelAverageBeta: Bool
+    #endif
     let isPoint: Bool
 
     init(layout: ForecastLayout, forecast f: PlaceForecast?, place: WidgetPlace, preferences: WidgetPreferences,
@@ -149,6 +175,9 @@ nonisolated struct WidgetForecast: TimelineEntry {
         // The existing daily blend is verified at station places. No-station files explicitly hide Certainty.
         let station = f.map { !$0.place.consensusOnly && $0.place.truthStation != nil
             && !["terrace", "lakelse-lake", "mk-bay-marina"].contains($0.place.id) } ?? false
+        #if os(macOS)
+        modelAverageBeta = f != nil && !station
+        #endif
         if layout.accessory && !verifiedToday {
             if station, let dated {
                 high = dated.high
@@ -164,16 +193,25 @@ nonisolated struct WidgetForecast: TimelineEntry {
             low = today?.low ?? dated?.low
             extremaSoFar = false
         }
-        currentBeta = !layout.accessory && ((usableBlend != nil && obs?.isBlended == true)
+        let unverified = !layout.accessory && ((usableBlend != nil && obs?.isBlended == true)
             || (current != nil && usableBlend == nil && measured == nil)
             || (today != nil && !verifiedToday && (today?.high != nil || today?.low != nil)))
+        #if os(macOS)
+        currentBeta = unverified || (modelAverageBeta && (current != nil || high != nil || low != nil))
+        #else
+        currentBeta = unverified
+        #endif
         condition = layout.accessory || alert != nil || checkNote != nil ? nil : obs?.condition?.condition ?? hour?.condition ?? today?.condition
         // A wet call is about total precipitation (rain or snow), never a claim about phase.
+        #if os(macOS)
+        wetCall = nil
+        #else
         if layout == .rectangular, verifiedToday, let mm = today?.precipMM {
             wetCall = mm >= 1 ? "Wet" : "Dry"
         } else {
             wetCall = nil
         }
+        #endif
         let future = (f?.days ?? []).filter { $0.date > todayDate }
         days = future.prefix(layout.days).map { WidgetDay(day: $0, certainty: station ? $0.certainty : nil) }
         todayCertainty = layout == .medium && station ? dated?.certainty : nil

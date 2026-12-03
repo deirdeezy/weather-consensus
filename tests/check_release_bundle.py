@@ -5,8 +5,12 @@ from pathlib import Path
 
 
 def check(app: Path) -> None:
-    info = plistlib.loads((app / "Info.plist").read_bytes())
-    executable = (app / info["CFBundleExecutable"]).read_bytes()
+    mac = (app / "Contents/Info.plist").is_file()
+    contents = app / "Contents" if mac else app
+    resources = contents / "Resources" if mac else contents
+    binaries = contents / "MacOS" if mac else contents
+    info = plistlib.loads((contents / "Info.plist").read_bytes())
+    executable = (binaries / info["CFBundleExecutable"]).read_bytes()
     forbidden = [p.relative_to(app) for p in app.rglob("*") if
                  p.name.lower().startswith(("preview-", "fixture-", "sample-"))
                  or p.name in {"PreviewContent", "Fixtures"} or p.suffix == ".xctest"]
@@ -15,7 +19,7 @@ def check(app: Path) -> None:
     for argument in (b"-fixture", b"-sampleFog", b"preview-fixture-kitimat"):
         if argument in executable:
             raise ValueError(f"Release contains a fixture launch hook: {argument!r}")
-    manifest = plistlib.loads((app / "PrivacyInfo.xcprivacy").read_bytes())
+    manifest = plistlib.loads((resources / "PrivacyInfo.xcprivacy").read_bytes())
     expected = {"NSPrivacyCollectedDataTypeCoarseLocation", "NSPrivacyCollectedDataTypeOtherDiagnosticData"}
     entries = manifest["NSPrivacyCollectedDataTypes"]
     if {entry["NSPrivacyCollectedDataType"] for entry in entries} != expected:

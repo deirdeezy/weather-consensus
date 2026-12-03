@@ -307,8 +307,11 @@ struct UnitSpacingTests {
         .deletingLastPathComponent().deletingLastPathComponent().appending(path: "WeatherConsensus")
 
     @Test func swiftStringLiteralsKeepUnitsJoined() throws {
-        let files = try #require(FileManager.default.enumerator(at: Self.appFolder, includingPropertiesForKeys: nil))
-            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        let root = Self.appFolder.deletingLastPathComponent()
+        let files = try ["WeatherConsensus", "ForecastShared", "WidgetShared", "MacApp"].flatMap { folder in
+            try #require(FileManager.default.enumerator(at: root.appending(path: folder), includingPropertiesForKeys: nil))
+                .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        }
         #expect(files.count >= 10)
         let literal = try Regex(#""(?:[^"\\]|\\.)*""#)
         for file in files {

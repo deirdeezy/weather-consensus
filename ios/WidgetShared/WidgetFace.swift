@@ -25,9 +25,11 @@ struct WidgetFace: View {
 
     var body: some View {
         switch entry.layout {
+        #if os(iOS)
         case .inline: inline
         case .circular: circular
         case .rectangular: rectangular
+        #endif
         default:
             home
                 .foregroundStyle(primaryInk)
@@ -128,6 +130,9 @@ struct WidgetFace: View {
                 Link(destination: URL(string: "https://open-meteo.com/")!) {
                     label(credit, 10, .medium).foregroundStyle(secondaryInk)
                 }
+                #if os(macOS)
+                .buttonStyle(.plain)
+                #endif
             }
         }
     }
@@ -181,12 +186,19 @@ struct WidgetFace: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var hoursPerRow: Int {
+        #if os(macOS)
+        if entry.layout == .extraLarge { return 12 }
+        #endif
+        return 6
+    }
+
     private var hourPanel: some View {
         VStack(alignment: .leading, spacing: tall ? 7 : 5) {
             HStack(spacing: 5) { label("Hourly", tall ? 14 : 12, .bold); if entry.hourlyBeta { beta } }
-            ForEach(Array(stride(from: 0, to: entry.hours.count, by: 6)), id: \.self) { start in
+            ForEach(Array(stride(from: 0, to: entry.hours.count, by: hoursPerRow)), id: \.self) { start in
                 HStack(spacing: 1) {
-                    ForEach(entry.hours[start..<min(start + 6, entry.hours.count)]) { h in
+                    ForEach(entry.hours[start..<min(start + hoursPerRow, entry.hours.count)]) { h in
                         VStack(spacing: 1) {
                             label(h.time.formatted(Date.FormatStyle(timeZone: entry.zone).hour()), tall ? 12 : 10)
                             label(entry.temp(h.temp), tall ? 16 : 14, .bold)
@@ -200,11 +212,20 @@ struct WidgetFace: View {
     private var panel: Color { fullColor ? Color(Palette.cardInner).opacity(0.8) : .clear }
 
     private var dayPanel: some View {
+        #if os(macOS)
+        let columns = entry.layout == .extraLarge ? 14 : entry.layout == .medium ? 4 : 7
+        #else
         let columns = entry.layout == .medium ? 4 : 7
+        #endif
         return VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 4) {
                 label("Daily", 12, .bold)
+                #if os(macOS)
+                if entry.modelAverageBeta { label("Model average", 10); beta }
+                else if entry.skyAndPhaseBeta { label("Sky & phase", 10); beta }
+                #else
                 if entry.skyAndPhaseBeta { label("Sky & phase", 10); beta }
+                #endif
             }
             ForEach(Array(stride(from: 0, to: entry.days.count, by: columns)), id: \.self) { start in
                 HStack(alignment: .top, spacing: 1) {

@@ -19,15 +19,18 @@ struct WeatherScreen: View {
     var widgetAlert: Binding<WidgetRoute?> = .constant(nil)
 
     @State private var expandedDay: Int?
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @ForecastColumns private var wideLayout
     @Environment(\.nowOverride) private var nowOverride
     @Environment(\.livingSky) private var livingSky
 
     /// Two columns when there is width to spare (iPhone Duo inner display, large phones in landscape)
     /// or little height (any phone in landscape). Size classes only, never device or orientation.
     private var twoColumns: Bool {
-        horizontalSizeClass == .regular || verticalSizeClass == .compact
+        #if os(macOS)
+        wideLayout && model.forecast?.place.consensusOnly != true
+        #else
+        wideLayout
+        #endif
     }
 
     var body: some View {
@@ -50,7 +53,9 @@ struct WeatherScreen: View {
             .refreshable { await model.load() }
         }
         // On appear, then about every 10 minutes while Weather stays on screen (to-do #56); restarts for a new place.
+        #if os(iOS)
         .task(id: ObjectIdentifier(model)) { await model.recheckWhileVisible() }
+        #endif
     }
 
     // MARK: Layout
@@ -107,6 +112,7 @@ struct WeatherScreen: View {
                 NoStationInfoButton(forecast: forecast, style: style)
             }
             Spacer(minLength: 0)
+            #if os(iOS)
             Button(action: openSettings) {
                 Image(systemName: "line.3.horizontal")
                     .font(.system(size: 20, weight: .semibold))
@@ -116,6 +122,7 @@ struct WeatherScreen: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Menu", comment: "Weather tab, top right: opens Settings, and licences and credits"))
+            #endif
         }
     }
 
@@ -215,7 +222,11 @@ extension ForecastScreenModel {
                 ? String(localized: "Offline. Showing the last saved forecast.")
                 : String(localized: "Offline.")
         case .storage:
+            #if os(macOS)
+            return String(localized: "Could not save the forecast on this Mac.")
+            #else
             return String(localized: "Could not save the forecast on this phone.")
+            #endif
         case .httpStatus, .network, .unreadable:
             return hasForecast
                 ? String(localized: "Could not refresh. Showing the last saved forecast.")
@@ -584,10 +595,13 @@ enum PreviewClock {
         .environment(\.nowOverride, PreviewClock.afternoon)
 }
 
+#if os(iOS)
 #Preview("Landscape", traits: .landscapeLeft) {
     WeatherScreen(model: .previewFixture())
         .environment(\.nowOverride, PreviewClock.stale)
 }
+
+#endif
 
 #Preview("Largest text") {
     WeatherScreen(model: .previewFixture())

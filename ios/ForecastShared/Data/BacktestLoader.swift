@@ -93,6 +93,6 @@ nonisolated struct BacktestLoader: Sendable {
 extension ForecastStore {
     /// `Application Support/Backtests`: one `<place id>.json` per place, older copies deleted, excluded from backup.
     nonisolated static func appBacktests() -> ForecastStore {
-        ForecastStore(directory: URL.applicationSupportDirectory.appending(path: "Backtests", directoryHint: .isDirectory))
+        ForecastStore(directory: supportDirectory.appending(path: "Backtests", directoryHint: .isDirectory))
     }
 }

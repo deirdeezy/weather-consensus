@@ -85,11 +85,20 @@ final class ForecastScreenModel {
     /// While a screen stays visible: check now (as `refreshIfDue`), then every `RefreshPolicy.visibleRecheck` until the task is
     /// cancelled (the screen goes away). Loads only when `RefreshPolicy.isDueWhileVisible` says so. `sleep` is
     /// injectable for tests; when it throws (cancellation) the loop ends.
-    func recheckWhileVisible(sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) async {
+    func recheckWhileVisible(atPublishTime: Bool = false, sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) async {
         await refreshIfDue()   // on appear: the usual rule
         let shown = clock()
         while !Task.isCancelled {
-            do { try await sleep(.seconds(RefreshPolicy.visibleRecheck)) } catch { return }
+            var delay = RefreshPolicy.visibleRecheck
+            if atPublishTime, let issue = forecast?.issuedAt {
+                let untilFile = RefreshPolicy.nextExpectedIssue(after: issue).timeIntervalSince(clock())
+                if untilFile > 0 {
+                    let throttle = (lastAttempt ?? .distantPast).addingTimeInterval(RefreshPolicy.minInterval)
+                    delay = min(delay, max(untilFile, throttle.timeIntervalSince(clock())))
+                }
+            }
+            do { try await sleep(.seconds(delay)) } catch { return }
+            guard !Task.isCancelled else { return }
             showSavedCopy()
             if RefreshPolicy.isDueWhileVisible(issuedAt: forecast?.issuedAt, lastAttempt: lastAttempt ?? shown,
                                                now: clock()) {
@@ -102,6 +111,7 @@ final class ForecastScreenModel {
         showSavedCopy()
         lastAttempt = clock()
         isLoading = true
+        #if os(iOS)
         if let point {
             defer { isLoading = false }
             do {
@@ -113,6 +123,7 @@ final class ForecastScreenModel {
             }
             return
         }
+        #endif
         let result = await loader.load(placeID: placeID)
         isLoading = false
         problem = result.problem

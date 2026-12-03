@@ -10,6 +10,7 @@ enum SettingsPage: String, Hashable {
 /// Left out (nothing behind them yet): alerts (warnings, big changes,
 /// morning summary, quiet hours), snow units, knots and hPa, clock, hourly rows, gentle motion,
 /// send feedback. Settings are stored on this phone only (`AppSettings`).
+#if os(iOS)
 struct SettingsScreen: View {
     let model: ForecastScreenModel
     @Bindable var settings: AppSettings
@@ -191,6 +192,8 @@ struct SettingsScreen: View {
     }
 }
 
+#endif
+
 /// Every Settings string that is built, not fixed.
 nonisolated enum SettingsText {
     static let noAds = String(localized: "No ads, no tracking, no account")
@@ -226,7 +229,7 @@ nonisolated enum SettingsText {
     }
 }
 
-#if DEBUG
+#if DEBUG && os(iOS)
 #Preview("Settings") {
     @Previewable @State var path: [SettingsPage] = []
     SettingsScreen(model: .previewFixture(), settings: AppSettings(defaults: .preview), path: $path)
@@ -252,6 +255,9 @@ nonisolated enum SettingsText {
         .environment(\.horizontalSizeClass, .regular)
 }
 
+#endif
+
+#if DEBUG
 extension UserDefaults {
     /// A throwaway store for previews, so they never touch the app's real settings.
     static var preview: UserDefaults {

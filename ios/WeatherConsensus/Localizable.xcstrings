@@ -1,6 +1,84 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Appearance" : {
+      "comment" : "Mac window or Settings"
+    },
+    "Could not save the forecast on this Mac." : {
+      "comment" : "Mac places and forecast status"
+    },
+    "Find the nearest published place in your area." : {
+      "comment" : "Mac window or Settings"
+    },
+    "Forecast view" : {
+      "comment" : "Mac window or Settings"
+    },
+    "GitHub logs IP addresses for security. Opening a credit or alert link sends your browser to that site." : {
+      "comment" : "Mac privacy policy"
+    },
+    "Last updated 1 December 2026" : {
+      "comment" : "Mac privacy policy date"
+    },
+    "Nearest published forecast: %@." : {
+      "comment" : "Mac places and forecast status"
+    },
+    "No matching published place." : {
+      "comment" : "Mac window or Settings"
+    },
+    "No published place near your location. Choose a place in the sidebar." : {
+      "comment" : "Mac places and forecast status"
+    },
+    "On this Mac" : {
+      "comment" : "Mac privacy policy"
+    },
+    "Published places" : {
+      "comment" : "Mac window or Settings"
+    },
+    "Remove from saved places" : {
+      "comment" : "Mac places and forecast status"
+    },
+    "Save place" : {
+      "comment" : "Mac places and forecast status"
+    },
+    "Saved places" : {
+      "comment" : "Mac window or Settings"
+    },
+    "Search and current location" : {
+      "comment" : "Mac privacy policy"
+    },
+    "Search filters the saved catalogue on this Mac. Use current location requests one approximate fix and matches it locally to a nearby published place. Follow me repeats this when the forecast window becomes active. Only the published place is saved. You can turn Follow me off or revoke access in System Settings." : {
+      "comment" : "Mac privacy policy"
+    },
+    "Search published places" : {
+      "comment" : "Mac window or Settings"
+    },
+    "Weather Consensus saves your units, selected place, catalogue and downloaded forecasts locally. The widget shares the saved forecasts and display settings. There are no accounts, ads, analytics or tracking." : {
+      "comment" : "Mac privacy policy"
+    },
+    "in" : {
+      "comment" : "Mac window or Settings"
+    },
+    "inHg" : {
+      "comment" : "Mac window or Settings"
+    },
+    "kPa" : {
+      "comment" : "Mac window or Settings"
+    },
+    "km/h" : {
+      "comment" : "Mac window or Settings"
+    },
+    "mm" : {
+      "comment" : "Mac window or Settings"
+    },
+    "mph" : {
+      "comment" : "Mac window or Settings"
+    },
+    "°C" : {
+      "comment" : "Mac window or Settings"
+    },
+    "°F" : {
+      "comment" : "Mac window or Settings"
+    },
     "Environment Canada alerts not checked yet" : {
       "comment" : "Weather tab: the backend has never read Environment Canada's alerts for the place"
     },

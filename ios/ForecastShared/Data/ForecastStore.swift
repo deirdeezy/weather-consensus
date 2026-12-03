@@ -19,11 +19,21 @@ nonisolated struct ForecastStore: Sendable {
         self.directory = directory
     }
 
+    static var supportDirectory: URL {
+        #if os(macOS)
+        URL.applicationSupportDirectory.appending(path: Bundle.main.bundleIdentifier ?? "WeatherConsensus",
+                                                  directoryHint: .isDirectory)
+        #else
+        URL.applicationSupportDirectory
+        #endif
+    }
+
     /// Import pre-widget downloads without removing the private copies. If the group is
     /// unavailable (e.g. local signing), the app still works from its original store.
     private static let appStore: ForecastStore = {
-        let legacy = ForecastStore(directory: URL.applicationSupportDirectory.appending(path: "Forecasts"))
+        let legacy = ForecastStore(directory: supportDirectory.appending(path: "Forecasts"))
         guard let shared = WidgetPreferences.store else { return legacy }
+        #if os(iOS)
         for file in legacy.storedFiles() where file.pathExtension == "json" {
             let id = file.deletingPathExtension().lastPathComponent
             if let data = legacy.savedData(placeID: id), let forecast = try? ForecastDecoder.decode(data),
@@ -31,6 +41,7 @@ nonisolated struct ForecastStore: Sendable {
                 _ = try? shared.accept(data, forecast: forecast)
             }
         }
+        #endif
         return shared
     }()
 

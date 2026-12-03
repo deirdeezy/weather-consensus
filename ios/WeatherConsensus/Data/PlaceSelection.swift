@@ -52,6 +52,10 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
         catalogue = index.places.map { ForecastChoice(name: $0.name, placeID: $0.id, latitude: $0.lat, longitude: $0.lon) }
     }
 
+    func matches(_ query: String) -> [ForecastChoice] {
+        catalogue.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
+    }
+
     func loadCatalogue() async {
         if let indexTask { await indexTask.value; return }
         let task = Task {
@@ -98,7 +102,7 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
                                                       longitude: item.location.coordinate.longitude) else { continue }
                 let match = catalogue.first {
                     $0.name.localizedCaseInsensitiveCompare(item.addressRepresentations?.cityName ?? item.name ?? "") == .orderedSame
-                    && abs($0.latitude - point.latitude) < 0.1 && abs($0.longitude - point.longitude) < 0.1
+                    && $0.isInLocality(of: point)
                 } ?? point
                 if !unique.contains(match) { unique.append(match) }
             }
@@ -155,25 +159,38 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
         source.delegate = self
         source.desiredAccuracy = kCLLocationAccuracyKilometer
         locationNote = String(localized: "Finding your location…")
+        #if os(macOS)
+        // Starting a one-shot service prompts on macOS.
+        if source.authorizationStatus == .notDetermined {
+            requestedFix = true
+            source.requestLocation()
+        } else {
+            locationManagerDidChangeAuthorization(source)
+        }
+        #else
         if source.authorizationStatus == .notDetermined {
             source.requestWhenInUseAuthorization()
         } else {
             locationManagerDidChangeAuthorization(source)
         }
+        #endif
     }
 
     func locationManagerDidChangeAuthorization(_ source: CLLocationManager) {
         guard manager === source else { return }
-        switch source.authorizationStatus {
-        case .authorizedAlways, .authorizedWhenInUse:
+        #if os(macOS)
+        let authorized = source.authorizationStatus == .authorizedAlways
+        #else
+        let authorized = source.authorizationStatus == .authorizedAlways || source.authorizationStatus == .authorizedWhenInUse
+        #endif
+        if authorized {
             if !requestedFix {
                 requestedFix = true
                 source.requestLocation()
             }
-        case .denied, .restricted:
+        } else if source.authorizationStatus == .denied || source.authorizationStatus == .restricted {
             setFollowing(false)
             locationNote = String(localized: "Location access is off. Choose a town or allow access in Settings.")
-        default: break
         }
     }
 
@@ -187,10 +204,32 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
             locationNote = String(localized: "A recent location was unavailable. Try again.")
             return
         }
+        #if os(macOS)
+        guard let match = nearbyPublishedPlace(for: point) else {
+            locationNote = String(localized: "No published place near your location. Choose a place in the sidebar.")
+            return
+        }
+        save(match)
+        locationNote = String(localized: "Nearest published forecast: \(match.name).")
+        #else
         save(point)
         locationNote = String(localized: "Using your approximate area.")
+        #endif
         onSelection?()
     }
+
+    #if os(macOS)
+    /// Use the catalogue locality tolerance from town search, then rank candidates by ground distance.
+    func nearbyPublishedPlace(for point: ForecastChoice) -> ForecastChoice? {
+        let cell = CLLocation(latitude: point.latitude, longitude: point.longitude)
+        return catalogue.filter {
+            $0.isInLocality(of: point)
+        }.min {
+            CLLocation(latitude: $0.latitude, longitude: $0.longitude).distance(from: cell) <
+                CLLocation(latitude: $1.latitude, longitude: $1.longitude).distance(from: cell)
+        }
+    }
+    #endif
 
     func locationManager(_ source: CLLocationManager, didFailWithError error: Error) {
         guard manager === source else { return }

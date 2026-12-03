@@ -1,5 +1,6 @@
 import SwiftUI
 
+#if os(iOS)
 struct PlaceBrowser: View {
     let model: ForecastScreenModel
     let places: PlaceSelection
@@ -29,7 +30,7 @@ struct PlaceBrowser: View {
                 .padding(12)
                 .background(Color(Palette.detail), in: RoundedRectangle(cornerRadius: 12))
                 .foregroundStyle(.white)
-                let local = places.catalogue.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
+                let local = places.matches(query)
                 ForEach(local, id: \.placeID) { item in row(item) }
                 if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Button { editing = false; Task { await places.searchTowns(query) } } label: {
@@ -82,6 +83,8 @@ struct PlaceBrowser: View {
         }
     }
 }
+
+#endif
 
 struct PlainForecastCard: View {
     let forecast: PlaceForecast
@@ -136,6 +139,7 @@ extension ForecastScreenModel {
                                    loader: ForecastLoader(store: store) { _ in data }, backtest: nil)
     }
 
+    #if os(iOS)
     /// A current-location forecast for previews: a real phone-shaped Open-Meteo reply saved on 29 Nov 2026
     /// for the rounded cell at Prince Rupert (54.31 N, 130.32 W), shown under the name "Current location".
     static func previewPoint() -> ForecastScreenModel {
@@ -147,6 +151,7 @@ extension ForecastScreenModel {
                                    loader: ForecastLoader(store: store) { _ in throw URLError(.notConnectedToInternet) },
                                    backtest: nil)
     }
+    #endif
 }
 
 extension PreviewClock {
@@ -154,6 +159,7 @@ extension PreviewClock {
     static let places = ISO8601DateFormatter().date(from: "2026-11-29T20:00:00Z")!
 }
 
+#if os(iOS)
 #Preview("Places: search") {
     // Sample search result: the name and rounded cell Apple Maps returned for this query in testing.
     let town = ForecastChoice.cell(name: "Prince Rupert, BC", latitude: 54.3150, longitude: -130.3208)!
@@ -173,6 +179,8 @@ extension PreviewClock {
     WeatherScreen(model: .previewPoint())
         .environment(\.nowOverride, PreviewClock.places)
 }
+
+#endif
 
 #Preview("Weather: Terrace, no station check") {
     WeatherScreen(model: .previewPlain())

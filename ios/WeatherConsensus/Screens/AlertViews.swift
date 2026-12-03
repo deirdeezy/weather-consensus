@@ -247,7 +247,9 @@ struct AlertDetailSheet: View {
                 .padding(20)
             }
             .navigationTitle(Text("Alert", comment: "Alert details: sheet title"))
+            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button { dismiss() } label: { Text("Done", comment: "Closes a sheet") }

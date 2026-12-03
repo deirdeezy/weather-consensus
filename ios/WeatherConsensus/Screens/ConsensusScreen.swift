@@ -8,14 +8,13 @@ struct ConsensusScreen: View {
     let model: ForecastScreenModel
     var openCredits: () -> Void = {}
 
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @ForecastColumns private var wideLayout
     @Environment(\.nowOverride) private var nowOverride
     @Environment(\.livingSky) private var livingSky
 
     /// Same rule as the Weather tab: size classes only, never device or orientation.
     private var twoColumns: Bool {
-        horizontalSizeClass == .regular || verticalSizeClass == .compact
+        wideLayout
     }
 
     var body: some View {
@@ -37,7 +36,9 @@ struct ConsensusScreen: View {
             .refreshable { await model.load() }
         }
         // Every tab checks on appear, so opening the app straight onto this one also gets a due file.
+        #if os(iOS)
         .task { await model.refreshIfDue() }
+        #endif
     }
 
     @ViewBuilder
@@ -743,7 +744,7 @@ struct CertaintyByDayChart: View {
     }
 }
 
-#if DEBUG
+#if DEBUG && os(iOS)
 #Preview("Consensus, portrait") {
     ConsensusScreen(model: .previewFixture())
         .environment(\.nowOverride, PreviewClock.afternoon)

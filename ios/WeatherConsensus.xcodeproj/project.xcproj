@@ -13,39 +13,22 @@
   "files": [
     { "path": "Config/Signing.xcconfig" },
     {
-      "kind": "folder", "path": "WeatherConsensus", "target-membership": [ "WeatherConsensus" ],
-      "membership-exceptions": [ { "target": "WeatherWidget", "inclusions": [
-        "Data/AppSettings.swift",
-        "Data/BacktestLoader.swift",
-        "Data/BetaForecast.swift",
-        "Data/EcccAlerts.swift",
-        "Data/FogForecast.swift",
-        "Data/ForecastDecoder.swift",
-        "Data/ForecastLoader.swift",
-        "Data/ForecastStore.swift",
-        "Data/Freshness.swift",
-        "Data/PlaceForecast.swift",
-        "Data/RefreshPolicy.swift",
-        "Data/StationObservation.swift",
-        "Data/TrackRecord.swift",
-        "Fonts/Inter-Bold.ttf",
-        "Fonts/Inter-ExtraBold.ttf",
-        "Fonts/Inter-Medium.ttf",
-        "Fonts/Inter-OFL.txt",
-        "Fonts/Inter-Regular.ttf",
-        "Fonts/Inter-SemiBold.ttf",
-        "Screens/ConditionViews.swift",
-        "Screens/ValueText.swift",
-        "Theme/AppFont.swift",
-        "Theme/LivingSky.swift",
-        "Theme/Palette.swift",
-        "Theme/SkyView.swift",
-        "Theme/SolarTimes.swift"
-      ] } ],
+      "kind": "folder", "path": "WeatherConsensus", "target-membership": [ "WeatherConsensus", "WeatherConsensusMac" ],
+      "membership-exceptions": [
+        { "target": "WeatherWidget", "inclusions": ["Fonts/Inter-Bold.ttf", "Fonts/Inter-ExtraBold.ttf", "Fonts/Inter-Medium.ttf", "Fonts/Inter-OFL.txt", "Fonts/Inter-Regular.ttf", "Fonts/Inter-SemiBold.ttf"] },
+        { "target": "MacWeatherWidget", "inclusions": ["Fonts/Inter-Bold.ttf", "Fonts/Inter-ExtraBold.ttf", "Fonts/Inter-Medium.ttf", "Fonts/Inter-OFL.txt", "Fonts/Inter-Regular.ttf", "Fonts/Inter-SemiBold.ttf"] },
+        { "target": "WeatherConsensusMac", "exclusions": ["ContentView.swift", "WeatherConsensusApp.swift", "LaunchScreen.storyboard"] },
+      ],
     },
-    { "kind": "folder", "path": "WidgetShared", "target-membership": [ "WeatherConsensus", "WeatherWidget" ] },
-    { "kind": "folder", "path": "WeatherWidget", "target-membership": [ "WeatherWidget" ] },
-    { "kind": "folder", "path": "WeatherConsensusTests", "target-membership": [ "WeatherConsensusTests" ] },
+    { "kind": "folder", "path": "ForecastShared", "target-membership": [ "WeatherConsensus", "WeatherWidget", "WeatherConsensusMac", "MacWeatherWidget" ] },
+    { "kind": "folder", "path": "MacApp", "target-membership": [ "WeatherConsensusMac" ] },
+    { "kind": "folder", "path": "MacTests", "target-membership": [ "WeatherConsensusMacTests" ] },
+    { "kind": "folder", "path": "WidgetShared", "target-membership": [ "WeatherConsensus", "WeatherWidget", "WeatherConsensusMac", "MacWeatherWidget" ] },
+    { "kind": "folder", "path": "WeatherWidget", "target-membership": [ "WeatherWidget", "MacWeatherWidget" ] },
+    { "kind": "folder", "path": "WeatherConsensusTests", "target-membership": [ "WeatherConsensusTests", "WeatherConsensusMacTests" ],
+      "membership-exceptions": [ { "target": "WeatherConsensusMacTests", "exclusions": [
+        "WidgetRenderTests.swift", "PlaceSearchTests.swift"
+      ] } ] },
     {
       "kind": "group",
       "name": "Products",
@@ -53,6 +36,10 @@
         { "path": "<PRODUCTS>/WeatherConsensus.app", "id": "A10000000000000000000030", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/WeatherWidget.appex", "type": "wrapper.app-extension", "index": false,
           "target-membership": [ { "build-phase": "WeatherConsensus/copy/Embed App Extensions", "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/WeatherConsensusMac.app", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/MacWeatherWidget.appex", "type": "wrapper.app-extension", "index": false,
+          "target-membership": [ { "build-phase": "WeatherConsensusMac/copy/Embed App Extensions", "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/WeatherConsensusMacTests.xctest", "type": "wrapper.cfbundle", "index": false },
         { "path": "<PRODUCTS>/WeatherConsensusTests.xctest", "id": "A10000000000000000000031", "type": "wrapper.cfbundle", "index": false },
       ],
     },
@@ -153,6 +140,105 @@
         "TARGETED_DEVICE_FAMILY": "1",
         "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/WeatherConsensus.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/WeatherConsensus",
       },
+    },
+    {
+      "name": "WeatherConsensusMac",
+      "id": "B10000000000000000000020",
+      "product": "Products/WeatherConsensusMac.app",
+      "product-type": "application",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+        {
+          "kind": "copy",
+          "name": "Embed App Extensions",
+          "bundle-base-path": "plugins-directory"
+        }
+      ],
+      "build-settings": {
+        "SDKROOT": "macosx",
+        "SUPPORTED_PLATFORMS": "macosx",
+        "MACOSX_DEPLOYMENT_TARGET": "27.0",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "CURRENT_PROJECT_VERSION": "1",
+        "MARKETING_VERSION": "0.1",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "SWIFT_VERSION": "5.0",
+        "CODE_SIGN_ENTITLEMENTS": "Config/MacApp.entitlements",
+        "ENABLE_APP_SANDBOX": "YES",
+        "INFOPLIST_KEY_CFBundleDisplayName": "Weather Consensus",
+        "PRODUCT_BUNDLE_IDENTIFIER": "$(MAC_APP_BUNDLE_ID:default=com.example.WeatherConsensus)",
+        "INFOPLIST_FILE": "Config/LocationInfo.plist",
+        "PRODUCT_MODULE_NAME": "WeatherConsensus",
+        "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.weather",
+        "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "INFOPLIST_KEY_NSLocationUsageDescription": "Use your approximate location to find a nearby published forecast.",
+        "INFOPLIST_KEY_NSLocationWhenInUseUsageDescription": "Find a nearby published place while the app is open.",
+        "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+        "DEVELOPMENT_ASSET_PATHS": "WeatherConsensus/PreviewContent",
+        "EXCLUDED_SOURCE_FILE_NAMES[config=Release]": "$(inherited) preview-*.json"
+      },
+      "dependencies": [
+        "MacWeatherWidget"
+      ]
+    },
+    {
+      "name": "WeatherConsensusMacTests",
+      "id": "B10000000000000000000021",
+      "product": "Products/WeatherConsensusMacTests.xctest",
+      "product-type": "bundle.unit-test",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources"
+      ],
+      "build-settings": {
+        "SDKROOT": "macosx",
+        "SUPPORTED_PLATFORMS": "macosx",
+        "MACOSX_DEPLOYMENT_TARGET": "27.0",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "CURRENT_PROJECT_VERSION": "1",
+        "MARKETING_VERSION": "0.1",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "SWIFT_VERSION": "5.0",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.example.WeatherConsensus.MacTests",
+        "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/WeatherConsensusMac.app/Contents/MacOS/WeatherConsensusMac",
+        "BUNDLE_LOADER": "$(TEST_HOST)"
+      },
+      "test-host-target": "WeatherConsensusMac",
+      "dependencies": [
+        "WeatherConsensusMac"
+      ]
+    },
+    {
+      "name": "MacWeatherWidget",
+      "id": "B10000000000000000000022",
+      "product": "Products/MacWeatherWidget.appex",
+      "product-type": "app-extension",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources"
+      ],
+      "build-settings": {
+        "SDKROOT": "macosx",
+        "SUPPORTED_PLATFORMS": "macosx",
+        "MACOSX_DEPLOYMENT_TARGET": "27.0",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "CURRENT_PROJECT_VERSION": "1",
+        "MARKETING_VERSION": "0.1",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "SWIFT_VERSION": "5.0",
+        "CODE_SIGN_ENTITLEMENTS": "Config/MacWidget.entitlements",
+        "ENABLE_APP_SANDBOX": "YES",
+        "INFOPLIST_KEY_CFBundleDisplayName": "Weather Consensus",
+        "PRODUCT_BUNDLE_IDENTIFIER": "$(MAC_APP_BUNDLE_ID:default=com.example.WeatherConsensus).Widget",
+        "INFOPLIST_FILE": "Config/WidgetInfo.plist",
+        "APPLICATION_EXTENSION_API_ONLY": "YES",
+        "SKIP_INSTALL": "YES"
+      }
     },
   ],
   "build-settings": {

@@ -9,6 +9,10 @@ nonisolated struct ForecastChoice: Codable, Equatable, Sendable {
 
     static let kitimat = Self(name: "Kitimat", placeID: "kitimat", latitude: 54.0536, longitude: -128.6336)
 
+    func isInLocality(of point: Self) -> Bool {
+        abs(latitude - point.latitude) < 0.1 && abs(longitude - point.longitude) < 0.1
+    }
+
     static func cell(name: String, latitude: Double, longitude: Double) -> Self? {
         guard (-90...90).contains(latitude), (-180...180).contains(longitude) else { return nil }
         let lat = (latitude * 100).rounded() / 100
@@ -20,6 +24,7 @@ nonisolated struct ForecastChoice: Codable, Equatable, Sendable {
     }
 }
 
+#if os(iOS)
 nonisolated enum PointForecast {
     static let models = ["ecmwf_ifs", "ecmwf_aifs025_single", "ncep_gfs_seamless", "cmc_gem_seamless",
                          "dwd_icon_seamless", "ukmo_seamless", "jma_seamless", "cma_grapes_global", "meteofrance_seamless"]
@@ -127,3 +132,4 @@ nonisolated enum PointForecast {
         return try decode(data, point: point)
     }
 }
+#endif

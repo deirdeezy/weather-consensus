@@ -12,8 +12,14 @@ struct WidgetTests {
 
     @Test func eachFamilyUsesItsOwnHorizonAndHonestyRules() throws {
         let f = try BlendFixture.forecast()
-        for (layout, days, hours) in [(ForecastLayout.small, 0, 0), (.medium, 4, 0), (.large, 7, 12),
-                                      (.portrait, 14, 24), (.inline, 0, 0), (.circular, 0, 0), (.rectangular, 0, 0)] {
+        var cases: [(ForecastLayout, Int, Int)] = [(.small, 0, 0), (.medium, 4, 0), (.large, 7, 12), (.portrait, 14, 24)]
+        #if os(macOS)
+        cases.append((.extraLarge, 14, 24))
+        #else
+        cases += [(.inline, 0, 0), (.circular, 0, 0), (.rectangular, 0, 0)]
+        #endif
+        #expect(Set(cases.map { $0.0 }) == Set(ForecastLayout.allCases))
+        for (layout, days, hours) in cases {
             let e = entry(layout, f)
             #expect(e.days.count == days)
             #expect(e.hours.count == hours)
@@ -101,7 +107,9 @@ struct WidgetTests {
         var obj = try #require(JSONSerialization.jsonObject(with: BlendFixture.data()) as? [String: Any])
         obj["stale"] = true
         let flagged = try ForecastDecoder.decode(Fixture.encode(obj))
-        #expect(entry(.circular, flagged).age.contains("Stale"))
+        for layout in ForecastLayout.allCases {
+            #expect(entry(layout, flagged).age.contains("Stale"))
+        }
         let dates = WidgetSchedule.dates(f, from: f.issuedAt)
         let staleAt = min(f.freshDataAt ?? f.issuedAt, f.issuedAt).addingTimeInterval(6 * 3600 + 1)
         #expect(dates.contains(staleAt))
@@ -111,6 +119,7 @@ struct WidgetTests {
     }
 
 
+    #if os(iOS)
     @Test func lockScreenWetCallAndExtremaNeedEvidenceForThisDate() throws {
         var obj = try #require(JSONSerialization.jsonObject(with: BlendFixture.data()) as? [String: Any])
         var today = try #require(obj["today"] as? [String: Any])
@@ -136,6 +145,8 @@ struct WidgetTests {
         }
     }
 
+    #endif
+
     @Test func betaSnowSplitAndMissingCertainty() throws {
         var obj = try #require(JSONSerialization.jsonObject(with: BlendFixture.data()) as? [String: Any])
         var days = try #require(obj["days"] as? [[String: Any]])
@@ -146,7 +157,7 @@ struct WidgetTests {
         days[0]["certainty"] = NSNull()
         obj["days"] = days
         let f = try ForecastDecoder.decode(Fixture.encode(obj))
-        for layout in [ForecastLayout.medium, .large, .portrait] {
+        for layout in ForecastLayout.allCases where layout.days > 0 {
             let e = entry(layout, f)
             let d = try #require(e.days.first)
             let amount = DayRowText.amount(d.day, unit: .millimetres)
