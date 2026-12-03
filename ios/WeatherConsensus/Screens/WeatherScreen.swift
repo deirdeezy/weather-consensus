@@ -85,6 +85,11 @@ struct WeatherScreen: View {
                     if StatusCard.isNeeded(forecast: forecast, now: now, problemNote: model.problemNote) {
                         StatusCard(forecast: forecast, now: now, problemNote: model.problemNote)
                     }
+                    #if os(iOS)
+                    if let area = CoastalArea.forPlace(forecast.place.id) {
+                        MarineEntry(area: area, placeID: forecast.place.id, style: style)
+                    }
+                    #endif
                 }
             }
             .frame(maxWidth: regular ? 380 : .infinity)
@@ -202,6 +207,11 @@ struct NoForecastView: View {
                 }
                 .frame(maxWidth: 420)
                 .padding(24)
+                #if os(iOS)
+                if let area = CoastalArea.forPlace(model.placeID) {
+                    MarineEntry(area: area, placeID: model.placeID, style: style).padding(.horizontal)
+                }
+                #endif
             }
         }
     }
