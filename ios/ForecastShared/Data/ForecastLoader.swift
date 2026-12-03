@@ -123,7 +123,7 @@ nonisolated struct ForecastLoader: Sendable {
         }
 
         do throws(LoadProblem) {
-            let saved = try store.accept(data, forecast: forecast)
+            let saved = try await store.acceptInBackground(data, forecast: forecast)
             if saved.changed { didSave() }
             return saved.result
         } catch {

@@ -53,6 +53,7 @@ struct ContentView: View {
             Tab(value: TabID.places) {
                 if expandedPlaces {
                     PlaceBrowser(model: model, places: places, openWeather: {
+                        applyChoice(places.choice) // back from a linked place, even if the saved one is unchanged
                         if selection == .places { selection = .weather }
                     })
                 } else {
@@ -88,15 +89,10 @@ struct ContentView: View {
                 openURL(url)
                 return
             }
-            guard let route = WidgetRoute(url),
-                  let saved = ForecastStore.appDefault().savedForecast(placeID: route.placeID) else { return }
-            let place = saved.place
-            if model.placeID != place.id {
-                let choice = ForecastChoice(name: place.name, placeID: place.id, latitude: place.lat, longitude: place.lon)
-                places.select(choice)
-                applyChoice(choice)
-            }
-            model.adoptWidgetCopy(saved)
+            // View only: Follow me and the saved place are left as they were (to-do #66).
+            guard let route = WidgetRoute(url), let link = ForecastChoice.linked(route) else { return }
+            applyChoice(link.choice)
+            model.adoptWidgetCopy(link.saved)
             showSettings = false
             selection = .weather
             widgetAlert = route.eventID == nil ? nil : route

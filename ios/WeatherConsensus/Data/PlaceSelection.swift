@@ -262,3 +262,14 @@ extension PlaceSelection {
     }
 }
 #endif
+
+extension ForecastChoice {
+    /// What a `weatherconsensus://forecast/<id>` link shows (to-do #66). Any app can open the link and a widget
+    /// can be pinned to another place, so the link only *views* that place: it never calls `PlaceSelection.select`,
+    /// so Follow me and the saved place stay exactly as they were. Choosing a place in the app goes back to the saved one.
+    static func linked(_ route: WidgetRoute, store: ForecastStore = .appDefault()) -> (choice: ForecastChoice, saved: PlaceForecast)? {
+        guard let saved = store.savedForecast(placeID: route.placeID) else { return nil }
+        let place = saved.place
+        return (ForecastChoice(name: place.name, placeID: place.id, latitude: place.lat, longitude: place.lon), saved)
+    }
+}

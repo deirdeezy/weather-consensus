@@ -61,13 +61,11 @@ final class MacForecastSession {
         defaults.set(savedIDs.sorted(), forKey: "savedPublishedPlaces")
     }
 
-    func open(_ route: WidgetRoute) -> Bool {
-        guard let saved = ForecastStore.appDefault().savedForecast(placeID: route.placeID) else { return false }
-        let p = saved.place
-        let choice = ForecastChoice(name: p.name, placeID: p.id, latitude: p.lat, longitude: p.lon)
-        places.select(choice)
-        show(choice)
-        model.adoptWidgetCopy(saved)
+    /// View only: Follow me and the saved place are left as they were (to-do #66).
+    func open(_ route: WidgetRoute, store: ForecastStore = .appDefault()) -> Bool {
+        guard let link = ForecastChoice.linked(route, store: store) else { return false }
+        show(link.choice)
+        model.adoptWidgetCopy(link.saved)
         widgetAlert = route.eventID == nil ? nil : route
         return true
     }

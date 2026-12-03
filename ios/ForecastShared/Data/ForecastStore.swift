@@ -68,6 +68,13 @@ nonisolated struct ForecastStore: Sendable {
         return (LoadResult(forecast: forecast, origin: .network, problem: nil), true)
     }
 
+    /// `accept` on the shared pool, never the caller's actor (to-do #66). The other process may hold the
+    /// directory lock while it writes; this way the wait never stalls the main thread. Same rules as `accept`.
+    @concurrent func acceptInBackground(_ data: Data, forecast: PlaceForecast) async throws(LoadProblem)
+        -> (result: LoadResult, changed: Bool) {
+        try accept(data, forecast: forecast)
+    }
+
     /// Place ids are `^[a-z0-9-]+$` (docs/place-v1.schema.json).
     static func isValidPlaceID(_ id: String) -> Bool {
         !id.isEmpty && id.unicodeScalars.allSatisfy { scalar in
