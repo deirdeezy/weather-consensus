@@ -11,6 +11,24 @@ nonisolated enum ForecastEndpoint {
         guard ForecastStore.isValidPlaceID(placeID) else { return nil }
         return base.appending(path: "\(placeID).json", directoryHint: .notDirectory)
     }
+
+    /// True only for https on the app's GitHub Pages host, default port, no user or password, inside
+    /// `/weather-consensus/`. Checked on the request and again on the URL the answer came from (to-do #63).
+    static func isAllowed(_ url: URL?) -> Bool {
+        guard let url, url.scheme == "https", url.host() == host, url.port == nil || url.port == 443,
+              url.user() == nil, url.password() == nil else { return false }
+        let path = url.path(percentEncoded: false)
+        return path.hasPrefix(base.path(percentEncoded: false)) && !path.split(separator: "/").contains("..")
+    }
+}
+
+/// Refuses every HTTP redirect: GitHub Pages serves the files directly, so a redirect means the answer would come
+/// from somewhere else. The 3xx answer then fails the status check (to-do #63).
+private nonisolated final class RefuseRedirects: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
 }
 
 /// What one load gave us.
@@ -52,19 +70,25 @@ nonisolated struct ForecastLoader: Sendable {
         ForecastLoader(store: store, didSave: { WidgetPreferences.reload() }, fetch: liveFetch())
     }
 
-    /// Published-file transport: a GET to GitHub Pages, refused for any other host.
-    /// Shared by the place files and the backtest files.
-    static func liveFetch() -> Fetch {
+    /// Published-file transport: a GET to GitHub Pages, refused for any other host or folder. Redirects are refused
+    /// and the URL the answer came from is checked again, so nothing from elsewhere is used (to-do #63).
+    /// Shared by the place files, `places.json` and the backtest files, in the app and the widget extension.
+    /// `protocolClasses` is for tests only.
+    static func liveFetch(protocolClasses: [AnyClass]? = nil) -> Fetch {
         let configuration = URLSessionConfiguration.ephemeral
+        if let protocolClasses { configuration.protocolClasses = protocolClasses }
         configuration.httpCookieAcceptPolicy = .never
         configuration.httpShouldSetCookies = false
         configuration.timeoutIntervalForRequest = 20
-        let session = URLSession(configuration: configuration)
+        let session = URLSession(configuration: configuration, delegate: RefuseRedirects(), delegateQueue: nil)
         return { url in
-            guard url.scheme == "https", url.host() == ForecastEndpoint.host else {
+            guard ForecastEndpoint.isAllowed(url) else {
                 throw LoadProblem.network("Blocked request to a host other than GitHub Pages")
             }
             let (data, response) = try await session.data(from: url)
+            guard ForecastEndpoint.isAllowed(response.url) else {
+                throw LoadProblem.network("Answer came from a host other than GitHub Pages")
+            }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             guard status == 200 else { throw LoadProblem.httpStatus(status) }
             return data

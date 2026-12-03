@@ -144,7 +144,7 @@ struct NotCheckedBanner: View {
                 Text(verbatim: area)
                     .font(.inter(13, .semibold, relativeTo: .footnote))
             }
-            if let link = alerts.pageURL.flatMap(URL.init(string:)) {
+            if let link = EcccLink.page(alerts.pageURL) {
                 Link(destination: link) {
                     Text("Open weather.gc.ca", comment: "Alerts not checked: opens Environment Canada's page for the place")
                         .font(.inter(13.5, .bold, relativeTo: .footnote))
@@ -156,7 +156,7 @@ struct NotCheckedBanner: View {
         .foregroundStyle(level.text.color)
         .padding(.horizontal, 16)
         .padding(.top, 13)
-        .padding(.bottom, alerts.pageURL == nil ? 13 : 2)
+        .padding(.bottom, EcccLink.page(alerts.pageURL) == nil ? 13 : 2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(level.fill.color))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.35)))
@@ -220,7 +220,7 @@ struct AlertDetailSheet: View {
                     Text(verbatim: AlertText.fullText)
                         .font(.inter(14, .regular, relativeTo: .callout))
                         .fixedSize(horizontal: false, vertical: true)
-                    if let link = event.url.flatMap(URL.init(string:)) ?? alerts.pageURL.flatMap(URL.init(string:)) {
+                    if let link = EcccLink.page(event.url) ?? EcccLink.page(alerts.pageURL) {
                         Link(destination: link) {
                             Label {
                                 Text("Read the full alert on weather.gc.ca", comment: "Alert details: opens ECCC's page for the alert")

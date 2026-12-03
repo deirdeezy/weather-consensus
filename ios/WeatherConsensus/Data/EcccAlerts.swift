@@ -285,3 +285,30 @@ nonisolated enum AlertText {
         return area.map { text + " " + $0 + "." } ?? text
     }
 }
+
+/// Links taken from a place file (`alerts.page_url`, an event's or a fog advisory's `url`) open only on Environment
+/// Canada's site: https, host weather.gc.ca or one of its subdomains, no user, password or other port. Anything else
+/// shows no link (to-do #63). Shared by the app, the widgets and later the Mac app.
+nonisolated enum EcccLink {
+    static let domain = "weather.gc.ca"
+
+    static func page(_ text: String?) -> URL? {
+        guard let text, !text.isEmpty, text.utf8.count <= 2048,
+              let parts = URLComponents(string: text), let url = parts.url,
+              parts.scheme?.lowercased() == "https", parts.user == nil, parts.password == nil,
+              parts.port == nil || parts.port == 443,
+              let host = parts.percentEncodedHost?.lowercased(), host == parts.host?.lowercased(),
+              url.host()?.lowercased() == host, isOnDomain(host) else { return nil }
+        return url
+    }
+
+    /// `weather.gc.ca` or `<label>.….weather.gc.ca`, every label letters, digits or hyphens.
+    static func isOnDomain(_ host: String) -> Bool {
+        guard host == domain || host.hasSuffix("." + domain) else { return false }
+        return host.split(separator: ".", omittingEmptySubsequences: false).allSatisfy { label in
+            !label.isEmpty && label.unicodeScalars.allSatisfy {
+                ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "-"
+            }
+        }
+    }
+}

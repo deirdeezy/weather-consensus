@@ -41,7 +41,7 @@ struct ForecastProvider: AppIntentTimelineProvider {
     }
 
     private func selection(_ intent: ForecastIntent, _ preferences: WidgetPreferences) -> WidgetPlace {
-        intent.place.map { WidgetPlace(id: $0.id, name: $0.name) } ?? preferences.selected
+        preferences.place(configured: intent.place.map { WidgetPlace(id: $0.id, name: $0.name) })
     }
 
     func snapshot(for configuration: ForecastIntent, in context: Context) async -> WidgetForecast {

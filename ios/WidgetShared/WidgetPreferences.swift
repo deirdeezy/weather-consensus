@@ -7,6 +7,11 @@ nonisolated struct WidgetPlace: Codable, Equatable, Identifiable, Sendable {
     let name: String
 
     static let kitimat = Self(id: "kitimat", name: "Kitimat")
+
+    /// The same rule as the place files (`^[a-z0-9-]+$`) with the widget URL's length limit.
+    static func isValidID(_ id: String) -> Bool {
+        id.utf8.count <= WidgetRoute.maxPlaceID && ForecastStore.isValidPlaceID(id)
+    }
 }
 
 nonisolated struct WidgetPreferences: Codable, Equatable, Sendable {
@@ -30,9 +35,23 @@ nonisolated struct WidgetPreferences: Codable, Equatable, Sendable {
     private static var file: URL? { container?.appending(path: "widget-settings.json") }
 
     static func load() -> Self {
-        guard let file, let data = try? Data(contentsOf: file),
-              let saved = try? JSONDecoder().decode(Self.self, from: data) else { return Self() }
+        guard let file, let data = try? Data(contentsOf: file) else { return Self() }
+        return decode(data)
+    }
+
+    /// The saved settings, with any place whose id is not a valid published id dropped (to-do #63). A bad selected
+    /// place falls back to Kitimat; a map point (no id) stays a map point.
+    static func decode(_ data: Data) -> Self {
+        guard var saved = try? JSONDecoder().decode(Self.self, from: data) else { return Self() }
+        saved.places = saved.places.filter { $0.id.map(WidgetPlace.isValidID) == true }
+        if let id = saved.selected.id, !WidgetPlace.isValidID(id) { saved.selected = .kitimat }
         return saved
+    }
+
+    /// The place a widget shows: its configured (pinned) place if that is a valid published id, else the app's.
+    func place(configured: WidgetPlace?) -> WidgetPlace {
+        guard let configured, let id = configured.id, WidgetPlace.isValidID(id) else { return selected }
+        return configured
     }
 
     /// One app writer, atomic snapshot for the extension (including existing installations' units).

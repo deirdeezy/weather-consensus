@@ -34,19 +34,36 @@ nonisolated struct WidgetRoute: Equatable {
         parts.scheme = "weatherconsensus"
         parts.host = "forecast"
         parts.path = "/" + placeID
-        parts.queryItems = eventID.map { [URLQueryItem(name: "alert", value: $0)] }
+        parts.queryItems = eventID.flatMap { $0.utf8.count <= Self.maxEventID ? [URLQueryItem(name: "alert", value: $0)] : nil }
         return parts.url
     }
 
     init(placeID: String, eventID: String?) { self.placeID = placeID; self.eventID = eventID }
 
+    /// Any app can open `weatherconsensus://`, so everything is checked (to-do #63): exactly
+    /// `weatherconsensus://forecast/<place id>` with at most one `alert` value, no user, password, port or fragment.
+    /// The alert value only selects an event that is already in the saved place file; it never supplies text.
     init?(_ url: URL) {
-        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              parts.scheme == "weatherconsensus", parts.host == "forecast", parts.path.hasPrefix("/") else { return nil }
+        guard url.absoluteString.utf8.count <= 4096,
+              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              parts.scheme?.lowercased() == "weatherconsensus", parts.host?.lowercased() == "forecast",
+              parts.user == nil, parts.password == nil, parts.port == nil, parts.fragment == nil,
+              parts.path.hasPrefix("/") else { return nil }
         let id = String(parts.path.dropFirst())
-        guard ForecastStore.isValidPlaceID(id) else { return nil }
-        self.init(placeID: id, eventID: parts.queryItems?.first { $0.name == "alert" }?.value)
+        guard id.utf8.count <= Self.maxPlaceID, ForecastStore.isValidPlaceID(id) else { return nil }
+        let items = parts.queryItems ?? []
+        guard items.count <= 1, items.allSatisfy({ $0.name == "alert" }) else { return nil }
+        let event = items.first?.value
+        if let event {
+            guard !event.isEmpty, event.utf8.count <= Self.maxEventID,
+                  !event.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { return nil }
+        }
+        guard items.isEmpty || event != nil else { return nil }
+        self.init(placeID: id, eventID: event)
     }
+
+    static let maxPlaceID = 64
+    static let maxEventID = 1024
 }
 
 nonisolated struct WidgetDay: Identifiable {

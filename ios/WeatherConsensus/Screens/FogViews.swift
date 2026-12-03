@@ -40,7 +40,7 @@ struct FogAlertCard: View {
                         .font(.inter(12.5, .semibold, relativeTo: .caption))
                         .foregroundStyle(Color(Palette.textBody))
                 }
-                if let link = alert.url.flatMap(URL.init(string:)) {
+                if let link = EcccLink.page(alert.url) {
                     Link(destination: link) {
                         Text("Read the alert on weather.gc.ca", comment: "Fog advisory: opens Environment Canada's page for the alert")
                             .font(.inter(13, .bold, relativeTo: .footnote))
