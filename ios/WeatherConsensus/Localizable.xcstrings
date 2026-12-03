@@ -16,6 +16,18 @@
     "Alerts not checked since %@" : {
       "comment" : "Weather tab: the last check of Environment Canada's alerts is old. Value: local time"
     },
+    "Alerts check incomplete" : {
+      "comment" : "Weather tab: the last check of Environment Canada's alerts could not be fully read or confirmed"
+    },
+    "Alerts not checked" : {
+      "comment" : "Widget: Environment Canada's alerts were not checked recently (no room for the time)"
+    },
+    "Check incomplete" : {
+      "comment" : "Lock Screen widget: the last check of Environment Canada's alerts could not be fully read or confirmed"
+    },
+    "Not checked" : {
+      "comment" : "Lock Screen widget: Environment Canada's alerts were not checked recently"
+    },
     "Environment Canada alerts may be in effect. Check weather.gc.ca." : {
       "comment" : "Weather tab: under 'Alerts not checked since...'; plain safety advice"
     },

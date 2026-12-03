@@ -72,7 +72,20 @@ nonisolated struct WidgetDay: Identifiable {
     var id: LocalDate { day.date }
 }
 
-/// No alert-status string exists in this presentation model. Only a vetted, still-active event can appear.
+/// Words for an ECCC alerts check that is not complete, recent and verified, as in the app (owner, 3 Dec 2026).
+/// Longest first: a Home Screen size shows the first that fits; the Lock Screen sizes show `short`.
+nonisolated struct WidgetCheckNote: Equatable {
+    /// The app's title: "Alerts check incomplete", "Alerts not checked since 10:56 AM", "Alerts not checked yet".
+    let full: String
+    /// "Alerts check incomplete" or "Alerts not checked".
+    let compact: String
+    /// "Check incomplete" or "Not checked".
+    let short: String
+    var all: [String] { [full, compact, short] }
+}
+
+/// Alerts: only an event still in effect can appear, and `checkNote` marks a check that is not complete, recent and
+/// verified. No all-clear string exists in this presentation model.
 nonisolated struct WidgetForecast: TimelineEntry {
     let date: Date
     let layout: ForecastLayout
@@ -83,6 +96,7 @@ nonisolated struct WidgetForecast: TimelineEntry {
     let night: Bool
     let freshness: Freshness?
     let alert: EcccAlerts.Event?
+    let checkNote: WidgetCheckNote?
     let route: WidgetRoute?
     let current: Double?
     let high: Double?
@@ -107,7 +121,8 @@ nonisolated struct WidgetForecast: TimelineEntry {
         units = preferences.units
         name = f?.place.name ?? place.name
         isPoint = place.id == nil
-        zone = f?.place.timezone.flatMap(TimeZone.init(identifier:)) ?? .gmt
+        let placeZone = f?.place.timezone.flatMap(TimeZone.init(identifier:)) ?? .gmt
+        zone = placeZone
         freshness = f.map { Freshness(forecast: $0, now: date) }
         let time = f.map { SkyTime.at(date, place: $0.place) } ?? .day
         night = time == .night
@@ -115,6 +130,7 @@ nonisolated struct WidgetForecast: TimelineEntry {
         modelCount = f?.sources.filter { $0.id != "normal" }.count
         let warning = f?.alerts.flatMap { Self.warning($0, at: date) }
         alert = warning
+        checkNote = f?.alerts.flatMap { Self.checkNote($0, layout: layout, warning: warning, at: date, zone: placeZone) }
         route = place.id.map { WidgetRoute(placeID: $0, eventID: warning?.id) }
 
         // Published climate days run from 06 UTC to 06 UTC. Day 1 normally starts tomorrow.
@@ -151,7 +167,7 @@ nonisolated struct WidgetForecast: TimelineEntry {
         currentBeta = !layout.accessory && ((usableBlend != nil && obs?.isBlended == true)
             || (current != nil && usableBlend == nil && measured == nil)
             || (today != nil && !verifiedToday && (today?.high != nil || today?.low != nil)))
-        condition = layout.accessory || alert != nil ? nil : obs?.condition?.condition ?? hour?.condition ?? today?.condition
+        condition = layout.accessory || alert != nil || checkNote != nil ? nil : obs?.condition?.condition ?? hour?.condition ?? today?.condition
         // A wet call is about total precipitation (rain or snow), never a claim about phase.
         if layout == .rectangular, verifiedToday, let mm = today?.precipMM {
             wetCall = mm >= 1 ? "Wet" : "Dry"
@@ -169,11 +185,30 @@ nonisolated struct WidgetForecast: TimelineEntry {
         }.prefix(layout.hours).map { $0 }
     }
 
-    static func warning(_ alerts: EcccAlerts, at date: Date) -> EcccAlerts.Event? {
+    /// A complete, recent, verified check on the phone's clock with every event readable (to-do #56). Only then do
+    /// the widgets show an event without a note.
+    static func isCheckGood(_ alerts: EcccAlerts, at date: Date) -> Bool {
         guard alerts.isCheckGood(now: date), let checked = alerts.checkedAt, checked <= date,
-              alerts.checkProblem == nil, alerts.staleAfterMinutes > 0,
-              alerts.events.allSatisfy({ $0.description?.isEmpty == false && $0.type?.isEmpty == false })
-        else { return nil }
+              alerts.checkProblem == nil, alerts.staleAfterMinutes > 0 else { return false }
+        return alerts.events.allSatisfy { $0.description?.isEmpty == false && $0.type?.isEmpty == false }
+    }
+
+    /// Words about a check that is not good, as in the app (owner, 3 Dec 2026). Nil after a good check, and on
+    /// Inline and Circular with nothing in effect (no room). Never an all-clear.
+    static func checkNote(_ alerts: EcccAlerts, layout: ForecastLayout, warning: EcccAlerts.Event?, at date: Date,
+                          zone: TimeZone) -> WidgetCheckNote? {
+        guard !isCheckGood(alerts, at: date),
+              warning != nil || !(layout == .inline || layout == .circular) else { return nil }
+        // A recent check that is not good for any reason is incomplete; an old or missing one is not checked.
+        let recent = alerts.checkedAt != nil && !alerts.isStale(now: date)
+        return WidgetCheckNote(full: recent ? AlertText.checkIncomplete : AlertText.notChecked(alerts, now: date, timeZone: zone),
+                               compact: AlertText.notCheckedCompact(alerts, now: date),
+                               short: AlertText.notCheckedShort(alerts, now: date))
+    }
+
+    /// The most serious event in effect in the saved file on the phone's clock, whatever the check: expired, ended
+    /// and not yet issued events never. With a check that is not good, `checkNote` says so beside it.
+    static func warning(_ alerts: EcccAlerts, at date: Date) -> EcccAlerts.Event? {
         let active = alerts.active(now: date).filter { ($0.issuedAt ?? .distantPast) <= date }
         let warnings = active.filter { $0.type?.lowercased() == "warning" }
         for level in [AlertLevel.red, .orange, .yellow] {
@@ -183,6 +218,15 @@ nonisolated struct WidgetForecast: TimelineEntry {
     }
 
     func temp(_ c: Double?) -> String { ValueText.shortTemperature(c, in: units.temperature) }
+
+    /// The Inline family's one line. WidgetKit accepts one text line, so age goes ahead of text it may truncate.
+    var inlineText: String {
+        let range = "\(temp(low))–\(temp(high))"
+        let measured = extremaSoFar ? " obs." : ""
+        let warning = alert?.description.map { text in checkNote.map { text + " · " + $0.short } ?? text }
+        let details = warning ?? "\(name) \(temp(current)) · \(range)\(measured)"
+        return "\(age) · \(details)"
+    }
 
     var age: String {
         guard let freshness else { return "Age unavailable" }

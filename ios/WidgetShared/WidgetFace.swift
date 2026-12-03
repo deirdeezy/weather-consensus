@@ -72,9 +72,11 @@ struct WidgetFace: View {
                     label(entry.temp(entry.current), 31, .extraBold).widgetAccentable()
                     if entry.currentBeta { beta }
                 }
-                label(extrema, 14)
+                // No room for H/L, a two-line warning and its note: the warning and note win.
+                if entry.alert == nil || entry.checkNote == nil { label(extrema, 14) }
                 if let event = entry.alert { banner(event) }
-                else if let c = entry.condition { condition(c) }
+                if let note = entry.checkNote { notChecked(note) }
+                else if entry.alert == nil, let c = entry.condition { condition(c) }
                 Spacer(minLength: 0)
                 label(entry.age, 11, .semibold)
                 label("Open-Meteo.com", 10).foregroundStyle(secondaryInk)
@@ -82,9 +84,11 @@ struct WidgetFace: View {
         } else {
             VStack(alignment: .leading, spacing: entry.layout == .medium ? 3 : 6) {
                 HStack {
-                    label(entry.name, tall ? 24 : 19, .bold)
+                    label(entry.name, tall ? 24 : 19, .bold).layoutPriority(1)
                     Spacer(minLength: 4)
-                    label(entry.age, 11, .semibold)
+                    // No height for a warning and its note together: with a warning, the note sits beside the age.
+                    if entry.alert != nil, let note = entry.checkNote { notChecked(note) }
+                    label(entry.age, 11, .semibold).layoutPriority(1)
                 }
                 HStack(spacing: 6) {
                     label(entry.temp(entry.current), tall ? 34 : 22, .extraBold).widgetAccentable()
@@ -92,6 +96,7 @@ struct WidgetFace: View {
                     if entry.currentBeta { beta }
                     Spacer(minLength: 2)
                     if let event = entry.alert { banner(event) }
+                    else if let note = entry.checkNote { notChecked(note) }
                     else if let c = entry.condition { condition(c) }
                 }
                 if let certainty = entry.todayCertainty {
@@ -145,6 +150,35 @@ struct WidgetFace: View {
         .foregroundStyle(mode == .fullColor ? Color(e.level.text) : .primary)
         .background(mode == .fullColor ? Color(e.level.fill) : .primary.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
         .accessibilityLabel(Text(verbatim: "Environment Canada · " + (e.description ?? "")))
+    }
+
+    /// The app's grey "not checked" state (`NotCheckedBanner`), one line, the longest wording that fits: after any
+    /// warning, never an all-clear.
+    private func notChecked(_ note: WidgetCheckNote) -> some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach(Array(note.all.enumerated()), id: \.offset) { notCheckedPill($0.element) }
+        }
+    }
+
+    private func notCheckedPill(_ text: String) -> some View {
+        let level = AlertLevel.other
+        return HStack(spacing: 3) {
+            Image(systemName: "exclamationmark.circle.fill").font(.caption2)
+            label(text, 10, .bold)
+        }
+        .padding(.horizontal, 5).padding(.vertical, 2)
+        .foregroundStyle(mode == .fullColor ? Color(level.text) : .primary)
+        .background(mode == .fullColor ? Color(level.fill) : .primary.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Lock Screen: the short note ahead of the age, with the same symbol.
+    private func noteAndAge(_ note: String, _ size: CGFloat) -> some View {
+        HStack(spacing: 2) {
+            Image(systemName: "exclamationmark.circle.fill").font(.system(size: size - 1, weight: .semibold))
+            label(note + " · " + entry.age, size, .semibold)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var hourPanel: some View {
@@ -203,11 +237,7 @@ struct WidgetFace: View {
     }
 
     private var inline: some View {
-        // WidgetKit accepts one text line. Put age ahead of text the system may truncate.
-        let range = "\(entry.temp(entry.low))–\(entry.temp(entry.high))"
-        let measured = entry.extremaSoFar ? " obs." : ""
-        let details = entry.alert?.description ?? "\(entry.name) \(entry.temp(entry.current)) · \(range)\(measured)"
-        return Text(verbatim: "\(entry.age) · \(details)")
+        Text(verbatim: entry.inlineText)
             .font(.caption).lineLimit(1).minimumScaleFactor(0.8)
     }
 
@@ -216,7 +246,8 @@ struct WidgetFace: View {
             if let e = entry.alert { banner(e) }
             else { label(entry.name + " " + entry.temp(entry.current), 15, .bold) }
             label(extrema + (entry.wetCall.map { " · " + $0 } ?? ""), 12)
-            label(entry.age, 11, .semibold)
+            if let note = entry.checkNote { noteAndAge(note.short, 11) }
+            else { label(entry.age, 11, .semibold) }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -237,6 +268,7 @@ struct WidgetFace: View {
                         let hazard = headline.components(separatedBy: " - ").last ?? headline
                         label((headline.hasPrefix("SAMPLE") ? "SAMPLE " : "") + hazard, 8, .semibold)
                     }
+                    if let note = entry.checkNote { label(note.short, 8, .bold) }
                 } else {
                     label(entry.temp(entry.current), 18, .bold)
                     if entry.high != nil || entry.low != nil {
@@ -247,6 +279,7 @@ struct WidgetFace: View {
             }.padding(3)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(verbatim: [entry.name, entry.alert?.description ?? entry.temp(entry.current), extrema, entry.age].joined(separator: ", ")))
+        .accessibilityLabel(Text(verbatim: [entry.name, entry.alert?.description ?? entry.temp(entry.current), entry.checkNote?.short,
+                                            extrema, entry.age].compactMap { $0 }.joined(separator: ", ")))
     }
 }

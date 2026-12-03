@@ -53,11 +53,11 @@ struct WidgetTests {
             #expect(e.alert?.level == .orange)
             #expect(e.condition == nil)
             #expect(WidgetRoute(try #require(e.route?.url)) == WidgetRoute(placeID: "kitimat", eventID: event.id))
-            #expect(entry(layout, f, at: t.addingTimeInterval(601)).alert == nil)
             #expect(entry(layout, f, at: end).alert == nil)
             #expect(entry(layout, f, at: t.addingTimeInterval(-1)).alert == nil)
-            for block in [nil, alerts([]), alerts([event], verified: false), alerts([event], stale: true),
-                          alerts([event], bad: 1), EcccAlerts.unreadable] {
+            // An unverified or stale check keeps an active warning with a marker since 3 Dec 2026
+            // (WidgetAlertCheckTests); with nothing readable in effect there is still no event to route.
+            for block in [nil, alerts([]), alerts([], verified: false), EcccAlerts.unreadable] {
                 f.alerts = block
                 let hidden = entry(layout, f)
                 #expect(hidden.alert == nil)

@@ -235,16 +235,35 @@ nonisolated enum AlertText {
 
     /// Title of the warning shown when the last check is old, missing, incomplete or not verified.
     static func notChecked(_ alerts: EcccAlerts, now: Date, timeZone: TimeZone) -> String {
-        if alerts.checkedAt != nil, !alerts.isStale(now: now), !alerts.isComplete {
-            return String(localized: "Alerts check incomplete",
-                          comment: "Weather tab: the last check of Environment Canada's alerts could not be fully read or confirmed")
-        }
+        if alerts.checkedAt != nil, !alerts.isStale(now: now), !alerts.isComplete { return checkIncomplete }
         guard let at = alerts.checkedAt else {
             return String(localized: "Alerts not checked yet",
                           comment: "Weather tab: Environment Canada's alerts have never been read for this place")
         }
         return String(localized: "Alerts not checked since \(time(at, now: now, timeZone: timeZone))",
                       comment: "Weather tab: the last check of Environment Canada's alerts is old. Value: local time")
+    }
+
+    static let checkIncomplete = String(localized: "Alerts check incomplete",
+                                        comment: "Weather tab: the last check of Environment Canada's alerts could not be fully read or confirmed")
+
+    /// Widgets with less room (owner, 3 Dec 2026): `notChecked` without the time. "Alerts check incomplete" when
+    /// the last check is recent, "Alerts not checked" when it is old or missing.
+    static func notCheckedCompact(_ alerts: EcccAlerts, now: Date) -> String {
+        alerts.checkedAt != nil && !alerts.isStale(now: now)
+            ? checkIncomplete
+            : String(localized: "Alerts not checked",
+                     comment: "Widget: Environment Canada's alerts were not checked recently (no room for the time)")
+    }
+
+    /// Lock Screen widgets, after the warning: "Check incomplete" when the last check is recent, "Not checked" when
+    /// it is old or missing.
+    static func notCheckedShort(_ alerts: EcccAlerts, now: Date) -> String {
+        alerts.checkedAt != nil && !alerts.isStale(now: now)
+            ? String(localized: "Check incomplete",
+                     comment: "Lock Screen widget: the last check of Environment Canada's alerts could not be fully read or confirmed")
+            : String(localized: "Not checked",
+                     comment: "Lock Screen widget: Environment Canada's alerts were not checked recently")
     }
 
     /// ECCC's reporting area for the place: "Checked: Terrace" after a good check, "Area: Terrace" otherwise.
