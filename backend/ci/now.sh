@@ -10,7 +10,8 @@
 #    an hour.
 # 2. publish.py --now-only: rewrite public/<place>.json and the now log from
 #    the saved pulls; the consensus log and the issue ledger are left alone.
-# 3. Save data/store to the data branch.
+# 3. publish_marine.py --restore: put back the last hourly marine file (no fetch).
+# 4. Save data/store to the data branch.
 # A station or file that could not be read is a warning, not a failure. The
 # job fails only if publishing or saving fails.
 set -uo pipefail
@@ -25,6 +26,12 @@ fi
 
 py backend/scripts/publish.py --now-only
 published=$?
+
+# This job's Pages upload replaces the whole site: put back the last hourly marine
+# file from data/store/marine without fetching anything (no clock moves forward).
+if ! py backend/scripts/publish_marine.py --state-dir data/store/marine --restore; then
+  echo "::warning::No saved marine file to restore (expected until the first hourly run)"
+fi
 
 bash backend/ci/save_data.sh "Now $start" || exit 1
 

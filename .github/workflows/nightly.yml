@@ -1,5 +1,6 @@
-# Nightly: score against the station (ECCC), update weights, publish, save
-# data, deploy Pages. Runs twice; the second run only rescores if ECCC had not
+# Nightly: score against the station (ECCC), update weights, publish, restore
+# the saved marine file (no fetch; backend/ci/nightly.sh, also in the retry
+# job), save data, deploy Pages. Runs twice; the second run only rescores if ECCC had not
 # posted yesterday's values by the first, or a download failed. If Open-Meteo
 # refused calls for a rate limit (its free limits count per internet address,
 # and runner addresses are shared), a retry job reruns on a fresh runner; if

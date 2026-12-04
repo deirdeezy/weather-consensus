@@ -7,7 +7,10 @@
 #    and the Province's air station file (nearby stations, data/store/<place>/bc_air/).
 # 3. publish.py: write public/<place>.json (stale flag after 6 h without a pull;
 #    "now" blended from the stations, backend/wxc/nowblend.py).
-# 4. Save data/store to the data branch.
+# 4. publish_marine.py: Douglas Channel marine file (public/marine/, docs/marine/README.md),
+#    its source state saved in data/store/marine. Fetches ECCC and buoy each hour and
+#    a model only when Open-Meteo posts a new run. A failure is a warning only.
+# 5. Save data/store to the data branch.
 # A source (or station) that could not be read is a warning, not a failure: the run still
 # publishes and saves. The job fails only if publishing or saving fails.
 set -uo pipefail
@@ -26,6 +29,12 @@ fi
 
 py backend/scripts/publish.py
 published=$?
+
+if ! py backend/scripts/publish_marine.py --state-dir data/store/marine; then
+  echo "::warning::Marine file not published this hour (the land forecast is unaffected)"
+  # Keep the last good file on the site; this upload replaces the whole site.
+  py backend/scripts/publish_marine.py --state-dir data/store/marine --restore || true
+fi
 
 bash backend/ci/save_data.sh "Refresh $start" || exit 1
 

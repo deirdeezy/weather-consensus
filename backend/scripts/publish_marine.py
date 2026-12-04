@@ -108,7 +108,10 @@ if __name__ == "__main__":
     parser.add_argument("--restore", action="store_true", help="republish the saved file without network access")
     args = parser.parse_args()
     if args.restore:
-        restore(args.state_dir, args.output)
+        try:
+            restore(args.state_dir, args.output)
+        except FileNotFoundError:
+            sys.exit("No saved marine snapshot to restore")
     else:
         publish(args.state_dir, args.output)
     print(om.usage_summary())

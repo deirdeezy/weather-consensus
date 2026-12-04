@@ -1,4 +1,5 @@
-# Hourly: pull sources that posted a new run, publish, save data, deploy Pages.
+# Hourly: pull sources that posted a new run, publish (land places and the
+# Douglas Channel marine file, state in data/store/marine), save data, deploy Pages.
 # Design, limits and sources: docs/HOSTING.md.
 name: Hourly refresh
 

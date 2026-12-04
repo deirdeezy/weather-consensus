@@ -6,8 +6,10 @@
 #    yesterday's station data is skipped, so the later run only redoes the work
 #    if ECCC had not posted by the first.
 # 2. publish.py with the new weights.
-# 3. Save data/store to the data branch.
-# 4. missing.py: report downloads Open-Meteo refused for a rate limit; on
+# 3. publish_marine.py --restore: put back the last hourly marine file (no fetch).
+#    The retry job runs this script too, so its upload keeps the file as well.
+# 4. Save data/store to the data branch.
+# 5. missing.py: report downloads Open-Meteo refused for a rate limit; on
 #    GitHub Actions it sets the job output om_refused, which starts the retry
 #    job on a fresh runner (.github/workflows/nightly.yml). The retry job then
 #    runs missing.py --fail-on-limit to fail the run if data is still missing.
@@ -34,6 +36,12 @@ scored=$?
 
 py backend/scripts/publish.py
 published=$?
+
+# This job's Pages upload replaces the whole site: put back the last hourly marine
+# file from data/store/marine without fetching anything (no clock moves forward).
+if ! py backend/scripts/publish_marine.py --state-dir data/store/marine --restore; then
+  echo "::warning::No saved marine file to restore (expected until the first hourly run)"
+fi
 
 bash backend/ci/save_data.sh "Nightly scoring $start" || exit 1
 
