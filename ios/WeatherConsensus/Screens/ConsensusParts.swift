@@ -23,22 +23,28 @@ struct CertaintyRing: View {
 /// Part of the row button, so VoiceOver reads it in the row's label.
 /// The % inside the ring, one uniform circle per day (owner, 28 Nov 2026; was a small ring beside the %
 /// in a capsule). Hidden from VoiceOver: the row's label reads Certainty.
+/// `noStation`: the same circle with the bare ring outline and "No station" inside (to-do #70): never a number.
 struct CertaintyBadge: View {
     let day: PlaceForecast.Day
+    var noStation = false
     @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 44
 
     var body: some View {
         ZStack {
             Circle().fill(Color(Palette.cardInner))
-            CertaintyRing(certainty: day.certainty, tier: day.certaintyTier, lineWidth: 3.5 * size / 44)
+            CertaintyRing(certainty: noStation ? nil : day.certainty, tier: day.certaintyTier, lineWidth: 3.5 * size / 44)
                 .padding(1.5 * size / 44)
-            Text(verbatim: ValueText.percent(day.certainty))
-                .font(.inter(12, .extraBold, relativeTo: .footnote))
-                .monospacedDigit()
-                .tracking(-0.3)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .padding(.horizontal, 7 * size / 44)
+            if noStation {
+                NoStationRingText(size: size, fontSize: 8.5)
+            } else {
+                Text(verbatim: ValueText.percent(day.certainty))
+                    .font(.inter(12, .extraBold, relativeTo: .footnote))
+                    .monospacedDigit()
+                    .tracking(-0.3)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 7 * size / 44)
+            }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
@@ -49,28 +55,52 @@ struct CertaintyBadge: View {
 /// (hero) and 50 pt (examples); the stroke and text keep the same proportions.
 struct BigCertaintyRing: View {
     let day: PlaceForecast.Day
+    let noStation: Bool
     @ScaledMetric private var size: CGFloat
     private let fontSize: CGFloat
 
-    init(day: PlaceForecast.Day, size: CGFloat = 72, fontSize: CGFloat = 18) {
+    init(day: PlaceForecast.Day, size: CGFloat = 72, fontSize: CGFloat = 18, noStation: Bool = false) {
         self.day = day
+        self.noStation = noStation
         _size = ScaledMetric(wrappedValue: size, relativeTo: .title2)
         self.fontSize = fontSize
     }
 
     var body: some View {
         ZStack {
-            CertaintyRing(certainty: day.certainty, tier: day.certaintyTier, lineWidth: 8 * size / 72)
-            Text(verbatim: ValueText.percent(day.certainty))
-                .font(.inter(fontSize, .extraBold, relativeTo: .title2))
-                .monospacedDigit()
-                .minimumScaleFactor(0.6)
-                .lineLimit(1)
-                .padding(10 * size / 72)
+            CertaintyRing(certainty: noStation ? nil : day.certainty, tier: day.certaintyTier, lineWidth: 8 * size / 72)
+            if noStation {
+                NoStationRingText(size: size, fontSize: fontSize * 0.62)
+            } else {
+                Text(verbatim: ValueText.percent(day.certainty))
+                    .font(.inter(fontSize, .extraBold, relativeTo: .title2))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                    .padding(10 * size / 72)
+            }
         }
         .frame(width: size, height: size)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(CertaintyText.ringLabel(day))
+        .accessibilityLabel(CertaintyText.ringLabel(day, noStation: noStation))
+    }
+}
+
+/// "No station" on two lines inside an empty Certainty ring (to-do #70). Grey, not a tier colour.
+struct NoStationRingText: View {
+    let size: CGFloat
+    let fontSize: CGFloat
+
+    var body: some View {
+        Text(verbatim: CertaintyText.noStationRing)
+            .font(.inter(fontSize, .bold, relativeTo: .caption2))
+            .foregroundStyle(Color(Palette.textSecondary))
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            .lineSpacing(-1)
+            .minimumScaleFactor(0.6)
+            .padding(.horizontal, size * 0.16)
+            .accessibilityHidden(true)
     }
 }
 

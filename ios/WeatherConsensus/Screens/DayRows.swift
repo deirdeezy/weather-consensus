@@ -39,10 +39,17 @@ struct ForecastCard: View {
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(Text("What the Certainty rings mean"))
                                 .popover(isPresented: $showsCertaintyInfo) {
-                                    CertaintyExplainer(forecast: forecast, openConsensus: {
-                                        showsCertaintyInfo = false
-                                        openConsensus()
-                                    }, asCard: false)
+                                    Group {
+                                        if forecast.place.consensusOnly {
+                                            // No station: say why the rings are empty, never a Certainty example.
+                                            NoStationInfo(forecast: forecast)
+                                        } else {
+                                            CertaintyExplainer(forecast: forecast, openConsensus: {
+                                                showsCertaintyInfo = false
+                                                openConsensus()
+                                            }, asCard: false)
+                                        }
+                                    }
                                     .foregroundStyle(.white)
                                     .padding(16)
                                     .frame(idealWidth: 340, maxWidth: 360)
@@ -123,6 +130,8 @@ struct DayRow: View {
     @ScaledMetric(relativeTo: .body) private var minRowHeight: CGFloat = 62
 
     private var detail: (cloud: Int?, rate: Double?) { DayRowText.iconDetail(hours) }
+    /// No truth station: the badge is an empty ring that says so (to-do #70).
+    private var noStation: Bool { place?.consensusOnly ?? false }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -133,8 +142,8 @@ struct DayRow: View {
             }
             .buttonStyle(.plain)
             // One VoiceOver element: the button's own label replaces its children (badge included).
-            .accessibilityLabel(fog.isEmpty ? DayRowText.label(day, units: units)
-                                            : DayRowText.label(day, units: units) + " " + FogText.spoken(fog))
+            .accessibilityLabel(fog.isEmpty ? DayRowText.label(day, units: units, noStation: noStation)
+                                            : DayRowText.label(day, units: units, noStation: noStation) + " " + FogText.spoken(fog))
             .accessibilityValue(isExpanded ? Text("Expanded") : Text("Collapsed"))
             .accessibilityHint(Text("Shows more about this day"))
 
@@ -163,7 +172,7 @@ struct DayRow: View {
                 }
                 HStack(spacing: 10) { precipitation; chance; if !fog.isEmpty { fogMark } }
                 HStack(spacing: 10) { highLow(stacked: true); chevron }
-                CertaintyBadge(day: day)
+                CertaintyBadge(day: day, noStation: noStation)
             }
             .padding(.vertical, 8)
             .padding(.horizontal, 4)
@@ -187,7 +196,7 @@ struct DayRow: View {
                 }
                 .padding(.vertical, 6)
                 .padding(.leading, 4)
-                CertaintyBadge(day: day)
+                CertaintyBadge(day: day, noStation: noStation)
                     .padding(.trailing, 2)
             }
             .monospacedDigit()
@@ -287,7 +296,7 @@ struct DayRow: View {
 
 nonisolated extension DayRowText {
     /// "Wednesday 25 November. Precipitation 21 mm, chance 100%. High 6°, low 2°. Certainty 91 percent, High tier."
-    static func label(_ day: PlaceForecast.Day, units: UnitChoice = .metric) -> String {
+    static func label(_ day: PlaceForecast.Day, units: UnitChoice = .metric, noStation: Bool = false) -> String {
         let amount = ValueText.rowPrecipitation(day.precipMM, in: units.rain)
         let split = Self.amount(day, unit: units.rain)
         let precipitation = day.precipMM == 0
@@ -299,7 +308,7 @@ nonisolated extension DayRowText {
                         comment: "VoiceOver, day row: precipitation amount")
         let date = day.condition.map { "\(ValueText.spokenDate(day.date)). \(ConditionText.day($0))" }
             ?? ValueText.spokenDate(day.date)
-        return String(localized: "\(date). \(precipitation), chance \(ValueText.percent(day.precipChance)). High \(ValueText.shortTemperature(day.high, in: units.temperature)), low \(ValueText.shortTemperature(day.low, in: units.temperature)). \(CertaintyText.ringLabel(day)).",
+        return String(localized: "\(date). \(precipitation), chance \(ValueText.percent(day.precipChance)). High \(ValueText.shortTemperature(day.high, in: units.temperature)), low \(ValueText.shortTemperature(day.low, in: units.temperature)). \(CertaintyText.ringLabel(day, noStation: noStation)).",
                       comment: "VoiceOver label for a closed day row: date, precipitation, chance, high, low, Certainty and tier")
     }
 
@@ -373,6 +382,8 @@ struct DayPanel: View {
     @Environment(\.unitChoice) private var units
     @State private var showsConsensus = false
 
+    private var noStation: Bool { place?.consensusOnly ?? false }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let condition = day.condition { conditionLine(condition) }
@@ -386,7 +397,7 @@ struct DayPanel: View {
         .padding(.vertical, 14)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.detail)))
         .sheet(isPresented: $showsConsensus) {
-            DayConsensusSheet(day: day, names: names)
+            DayConsensusSheet(day: day, names: names, noStation: noStation)
                 .presentationDetents([.medium, .large])
                 #if os(iOS)
                 .presentationDragIndicator(.visible)
@@ -510,18 +521,18 @@ struct DayPanel: View {
                          : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
         return layout {
             HStack(spacing: 10) {
-                CertaintyBadge(day: day)
+                CertaintyBadge(day: day, noStation: noStation)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: DayRowText.certaintyHead(day))
+                    Text(verbatim: noStation ? CertaintyText.noStationHead : DayRowText.certaintyHead(day))
                         .font(.inter(14, .extraBold, relativeTo: .subheadline))
-                    Text(verbatim: DayRowText.certaintyNote(units.temperature))
+                    Text(verbatim: noStation ? CertaintyText.noStationNote : DayRowText.certaintyNote(units.temperature))
                         .font(.inter(12, .regular, relativeTo: .caption))
                         .foregroundStyle(Color(Palette.textSecondary))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(CertaintyText.ringLabel(day))
+            .accessibilityLabel(CertaintyText.ringLabel(day, noStation: noStation))
             if !big { Spacer(minLength: 0) }
             Button { showsConsensus = true } label: {
                 HStack(spacing: 6) {
@@ -569,6 +580,9 @@ struct DayPanel: View {
 struct DayConsensusSheet: View {
     let day: PlaceForecast.Day
     let names: SourceNames
+    /// No truth station (to-do #70): the empty ring and why, and the models as a plain average, with no weight bars
+    /// (weights are hidden where no station sets them, as on the widgets).
+    var noStation = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.unitChoice) private var units
 
@@ -580,8 +594,13 @@ struct DayConsensusSheet: View {
                     .font(.inter(19, .extraBold, relativeTo: .title3))
                     .accessibilityAddTraits(.isHeader)
                     .fixedSize(horizontal: false, vertical: true)
-                certaintyBox
-                sourcesSection
+                if noStation {
+                    noStationBox
+                    modelsSection
+                } else {
+                    certaintyBox
+                    sourcesSection
+                }
             }
             .padding(20)
             .padding(.top, 8)
@@ -617,6 +636,52 @@ struct DayConsensusSheet: View {
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.ink).opacity(0.35)))
+    }
+
+    private var noStationBox: some View {
+        let big = dynamicTypeSize.isAccessibilitySize
+        let top = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                      : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+        return top {
+            BigCertaintyRing(day: day, noStation: true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: CertaintyText.noStationHead)
+                    .font(.inter(15, .extraBold, relativeTo: .subheadline))
+                Text(verbatim: NoStationText.certaintyWhy)
+                    .font(.inter(14, .regular, relativeTo: .subheadline))
+                    .foregroundStyle(Color(Palette.textBody))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.ink).opacity(0.35)))
+    }
+
+    /// The models that went into the day, each once, with no weights.
+    private var modelsSection: some View {
+        let models = day.weights.filter { $0.weight > 0 && $0.id != "normal" }
+        return VStack(alignment: .leading, spacing: 8) {
+            capsLabel(NoStationText.modelsHead(models.count))
+            Text(verbatim: NoStationText.plainAverage)
+                .font(.inter(13, .regular, relativeTo: .footnote))
+                .foregroundStyle(Color(Palette.textBody))
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 0) {
+                ForEach(models, id: \.id) { item in
+                    HStack(spacing: 8) {
+                        RoundedRectangle(cornerRadius: 4).fill(Color(Palette.source(item.id)))
+                            .frame(width: 12, height: 12)
+                            .accessibilityHidden(true)
+                        Text(verbatim: names.name(for: item.id))
+                            .font(.inter(13.5, .bold, relativeTo: .subheadline))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(minHeight: 34)
+                    .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1) }
+                }
+            }
+        }
     }
 
     private var sourcesSection: some View {

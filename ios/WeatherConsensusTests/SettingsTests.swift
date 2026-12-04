@@ -279,8 +279,9 @@ struct NewScreenTests {
     }
 
     @Test func noStationInfoUsesTheFooterCount() {
-        #expect(FooterText.noStationTitle == "No local weather station")
-        #expect(FooterText.noStationBody(9) == "There's no official station here, so we can't check forecasts against local readings. Your forecast still combines 9 models with Adaptive Consensus, with less local tuning than places with a station. Certainty is hidden here until we can measure it.")
+        #expect(NoStationText.title == "No local weather station")
+        #expect(NoStationText.body(9) == "There's no weather station here, so the forecast blends 9 models as a plain average, without local scoring. Certainty can't be measured without a station, so each day shows an empty ring instead of a number.")
+        #expect(NoStationText.body(1).contains("blends 1 model as"))
     }
 
     @Test func creditsSayTheDataWereChangedAndShareAlike() {

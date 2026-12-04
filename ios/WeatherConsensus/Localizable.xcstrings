@@ -574,9 +574,6 @@
         }
       }
     },
-    "%@ has no weather station of its own, so its weights are borrowed and its numbers are not checked here." : {
-      "comment" : "Step 2 text for a place with no station. The value is the place name."
-    },
     "%@ high / low" : {
       "comment" : "Places card tile label. The value is a short weekday."
     },
@@ -1080,9 +1077,6 @@
     "ECMWF AI" : {
       "comment" : "Source name: ECMWF's AI model (AIFS)"
     },
-    "Each forecast uses the plain average of the models available for that value." : {
-
-    },
     "Each row covers %@ unless it says otherwise." : {
       "comment" : "Track record: the usual number of days behind each average"
     },
@@ -1118,9 +1112,6 @@
     },
     "Explains what Beta means" : {
 
-    },
-    "Explains why Certainty is hidden here" : {
-      "comment" : "Weather tab: VoiceOver hint on the no-station info button"
     },
     "Fahrenheit" : {
 
@@ -1236,16 +1227,6 @@
     },
     "High %@" : {
       "comment" : "Now card: observed high so far\nNow card: today's high"
-    },
-    "High %@ · Low %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "High %1$@ · Low %2$@"
-          }
-        }
-      }
     },
     "High %@ · low %@" : {
       "comment" : "Opened day: the high and low compared with the normal. Values: '3° above normal', 'near normal'",
@@ -1366,9 +1347,6 @@
     "Living sky" : {
 
     },
-    "Local track record unavailable." : {
-
-    },
     "Location" : {
 
     },
@@ -1458,9 +1436,6 @@
     "Most weather apps show you one computer model, wrapped in ads. Weather Consensus checks many forecasts against what really happened here, gives the most accurate ones the biggest say, and tells you how sure it is." : {
       "comment" : "About, Why it exists"
     },
-    "Most weather apps show you one computer model. We pull every major one and weigh them by track record into one consensus. %@ has no weather station of its own, so its weights are borrowed and not checked here. Then we tell you how sure we are." : {
-      "comment" : "Consensus tab hero text for a place with no station. The value is the place name."
-    },
     "Most weather apps show you one computer model. We pull every major one, check each against what really happened in %@, and weigh them by track record into one consensus. Then we tell you how sure we are." : {
       "comment" : "Consensus tab hero text. The value is the place name."
     },
@@ -1523,7 +1498,7 @@
 
     },
     "No local weather station" : {
-      "comment" : "Weather tab, info beside the place name at places without a station: title"
+      "comment" : "Title of the info at places without a station (button beside the place name)"
     },
     "No source weights for this day" : {
 
@@ -1560,9 +1535,6 @@
     },
     "Numbers from" : {
       "comment" : "VoiceOver: track record picker, archived forecasts or our own record"
-    },
-    "OK" : {
-
     },
     "Observed at %@" : {
       "comment" : "Now card label for an old observation. Value: station name"
@@ -1944,9 +1916,6 @@
     "There are no accounts, ads, analytics or tracking. You can use a published place without giving the app access to your location." : {
 
     },
-    "There's no official station here, so we can't check forecasts against local readings. Your forecast still combines %@ with Adaptive Consensus, with less local tuning than places with a station. Certainty is hidden here until we can measure it." : {
-      "comment" : "Weather tab, info beside the place name at places without a station. Value: '9 models'"
-    },
     "This forecast needs an app update." : {
 
     },
@@ -2316,6 +2285,63 @@
     },
     "wind" : {
       "comment" : "Now card, in the list of newer values"
+    },
+    "No\nstation" : {
+      "comment" : "Inside the empty Certainty ring at a place with no weather station. Two short lines; keep it very short."
+    },
+    "No weather station here, so no Certainty" : {
+      "comment" : "VoiceOver: the empty Certainty ring at a place with no weather station"
+    },
+    "Certainty not measured" : {
+      "comment" : "Opened day at a place with no weather station, beside the empty ring"
+    },
+    "No weather station here to check against" : {
+      "comment" : "Opened day at a place with no weather station, under 'Certainty not measured'"
+    },
+    "Explains what is different at a place with no weather station" : {
+      "comment" : "VoiceOver hint on the red info button beside the place name"
+    },
+    "There's no weather station here, so the forecast blends %@ as a plain average, without local scoring. Certainty can't be measured without a station, so each day shows an empty ring instead of a number." : {
+      "comment" : "Info at places without a station. Value: '9 models'"
+    },
+    "The nearest place with a station is %@." : {
+      "comment" : "Info at places without a station. Value: a catalogue place that has a station"
+    },
+    "Certainty needs readings from a local weather station, and there isn't one here." : {
+      "comment" : "Day consensus sheet at a place with no station, beside the empty ring"
+    },
+    "With no local scores, every model counts the same." : {
+      "comment" : "At a place with no station: how the models are blended"
+    },
+    "How 1 model was blended" : {
+
+    },
+    "How %lld models were blended" : {
+      "comment" : "Heading over the model list at a place with no station"
+    },
+    "Most weather apps show you one computer model. We pull every major one and blend them into one consensus. %@ has no weather station of its own, so here every model counts the same and nothing is checked locally." : {
+      "comment" : "Consensus tab hero text for a place with no station. The value is the place name."
+    },
+    "%@ has no weather station of its own, so the models' forecasts can't be checked against local readings here." : {
+      "comment" : "Step 2 text for a place with no station. The value is the place name."
+    },
+    "No station here" : {
+      "comment" : "Step 2 tile value at a place with no weather station"
+    },
+    "Nearest place with a station" : {
+      "comment" : "Step 2 tile label at a place with no station: a catalogue place that has one"
+    },
+    "Habit fixes need a local station's readings, so none are made in %@. Each model's forecast is used as it comes." : {
+      "comment" : "Step 3 text at a place with no station. The value is the place name."
+    },
+    "Weights come from each model's local track record. With no station here, every model counts the same, so there are no weights to show." : {
+      "comment" : "Step 4 text at a place with no station"
+    },
+    "Certainty is the odds a day's high lands within %@ of our number. It's measured against a local weather station, so here each day shows an empty ring instead." : {
+      "comment" : "Step 5 text at a place with no station. Value: the Certainty band in the chosen unit."
+    },
+    "plain average" : {
+      "comment" : "Small label under the hero diagram's bar at a place with no station"
     }
   },
   "version" : "1.0"

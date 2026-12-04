@@ -68,6 +68,10 @@ nonisolated enum Palette {
     /// Tested card, the one-model tile (canvas rgba(9,26,54,0.25) over the card).
     static let testedBaseline = RGB(0x091A36).over(card, alpha: 0.25)
 
+    /// The no-station info button (to-do #70, owner, 3 Dec 2026): a soft rose red with a navy "i", so it never reads
+    /// as an Environment Canada warning (those are a deep red, #B3261E, with white text).
+    static let noStationInfo = RGB(0xF2737B)
+
     // Certainty tiers (canvas dot colours)
     static let tierHigh = RGB(0x3DD68C)
     static let tierMedium = RGB(0xFFC531)
