@@ -227,14 +227,16 @@ def test_normal_joins_from_day_8_and_mixes_into_chance_of_precip():
     assert doc["days"][8]["precip_mm"] < 1 < doc["days"][9]["precip_mm"]
 
 
-def test_missing_scores_is_logged_and_nothing_written(tmp_path):
+def test_missing_scores_is_logged_and_a_plain_file_written(tmp_path):
+    """Since 4 Dec 2026 (tests/test_scores_pending.py): a plain average, no
+    Certainty, instead of failing the whole run."""
     store = make_store(tmp_path)
     (store / PLACE["id"] / "scores.json").unlink()
-    with pytest.raises(RuntimeError):
-        pb.publish(PLACE, CFG, store, tmp_path / "public", now=NOW, echo=lambda *a: None)
-    assert not (tmp_path / "public").exists()
+    doc = pb.publish(PLACE, CFG, store, tmp_path / "public", now=NOW, echo=lambda *a: None)
+    assert (tmp_path / "public" / f"{PLACE['id']}.json").exists()
+    assert doc["weights_as_of"] is None and all(d["certainty"] is None for d in doc["days"])
     log = (store / "refusals.jsonl").read_text()
-    assert "no scores.json" in log
+    assert "no scores.json yet" in log
 
 
 # --- no Certainty without a high (review finding 3, 27 Nov 2026) ---------------

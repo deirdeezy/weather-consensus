@@ -12,7 +12,13 @@ left alone.
 
 File format: docs/JSON_SCHEMA.md. How: backend/wxc/publish.py.
 Problems are logged to data/store/refusals.jsonl. Exit code 1 if a place
-could not be published.
+could not be published (for example no saved pulls).
+
+A scored place whose first nightly scoring has not run yet (no scores.json)
+is published as a plain place (model average, no Certainty, weights_as_of
+null), with a refusal line and a GitHub Actions warning; the run goes on.
+It gets no issue ledger or consensus log line: that plain average is not the
+scored method's live record (4 Dec 2026).
 
 The issue ledger (to-do #57) gets this run's lines only when every place
 published: a failed place fails the job, so no place file of the run is
@@ -32,7 +38,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from wxc import places as catalogue_places
 from wxc.refresh import _write_json
-from wxc.publish import log_issue, publish  # noqa: E402
+from wxc.publish import PENDING_NOTE, log_issue, publish, scores_pending  # noqa: E402
 from wxc.refresh import refusal_logger  # noqa: E402
 
 STORE = ROOT / "data" / "store"
@@ -55,6 +61,7 @@ def main() -> int:
     ledger: list = []
     for place in places:
         print(f"{place['name']}:")
+        pending = scores_pending(place, STORE)
         try:
             doc = publish(place, cfg, STORE, OUT, backtest_dir=ROOT / "data" / "backtest",
                           now_only=args.now_only, hourly_wind_fit=wind_fit, ledger_out=ledger)
@@ -66,7 +73,9 @@ def main() -> int:
         size = (OUT / f"{place['id']}.json").stat().st_size
         print(f"  issued {doc['issued_at']}, newest run {doc['newest_run_at']}, "
               f"stale {doc['stale']}, weights as of {doc['weights_as_of']}")
-        verification = (catalogue_places.UNVERIFIED if catalogue_places.plain(place) else
+        if pending:  # published, and the run goes on; the warning shows in the Actions run summary
+            print(f"::warning::{place['name']}: {PENDING_NOTE}")
+        verification = (catalogue_places.UNVERIFIED if catalogue_places.plain(place) or pending else
                         f"Certainty {d1['certainty']}% {d1['tier']}")
         print(f"  day 1 ({d1['date']}): high {d1['high']}, low {d1['low']}, "
               f"precip {d1['precip_mm']} mm ({d1['precip_chance']}%), "

@@ -15,7 +15,8 @@ refused runs. Every failed try is one line in the log; kinds:
   single_run an archived run not fetched: Open-Meteo does not have it (an
              expected gap) or it was refused; refusals are also listed
              in scores.json downloads_stale and fetched again next night
-  publish    publish.py could not use something
+  publish    publish.py could not use something (also: a scored place with
+             no scores.json yet, published as a plain average; not an error)
   obs        a station observation was not usable or not allowed (obs.py)
   scores_rejected  new nightly scores lacked usable highs or lows for days 1
              to 7, highs or lows for days 8 to 14, or precipitation for any

@@ -624,6 +624,23 @@ def _with_normal(F: pd.Series, N, T, var: str, lead: int,
 
 # --- the job ----------------------------------------------------------------
 
+PENDING_NOTE = "no scores.json yet: published as a plain average until scoring runs"
+STATION_KEYS = ("truth", "town_blend", "normal", "obs_station", "nearby_stations")
+
+
+def scores_pending(place: dict, store: Path) -> bool:
+    """A scored place whose first nightly scoring has not written scores.json
+    yet (4 Dec 2026: Terrace became scored and the hourly ran first)."""
+    return not plain(place) and not (store / place["id"] / "scores.json").exists()
+
+
+def as_plain(place: dict) -> dict:
+    """The place as a plain catalogue place (wxc.places.plain): no truth
+    station, town blend, normal or station "now", so build() publishes the
+    uncorrected model average with no Certainty, as for Lakelse Lake."""
+    return {**{k: v for k, v in place.items() if k not in STATION_KEYS},
+            "status": "catalogue", "truth": None}
+
 def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None = None,
             echo=print, backtest_dir: Path | None = None, now_only: bool = False,
             hourly_wind_fit: dict | None = None, ledger_out: list | None = None) -> dict:
@@ -632,15 +649,18 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
     issue ledger are left alone (they belong to the hourly refresh).
     ledger_out (to-do #57): when given, the issue ledger line is appended to
     it as (store, place id, line) instead of being written, so the caller
-    records it only once every place of the run has published."""
+    records it only once every place of the run has published.
+    A scored place with no scores.json yet (scores_pending) is published as
+    a plain place (as_plain) with a refusal line, and writes no consensus log
+    or issue ledger line. No saved pulls is an error (RuntimeError)."""
     now = int(time.time() if now is None else now)
     pid = place["id"]
     log = refusal_logger(store, pid, echo)
-    path = store / pid / "scores.json"
-    if not path.exists() and not plain(place):
-        log("publish", "publish", "no scores.json: run score.py first")
-        raise RuntimeError("no scores.json, nothing published")
-    scores = {} if plain(place) else json.loads(path.read_text())
+    pending = scores_pending(place, store)
+    if pending:
+        log("publish", "publish", PENDING_NOTE)
+        place = as_plain(place)
+    scores = {} if plain(place) else json.loads((store / pid / "scores.json").read_text())
     pulls = load_pulls(store, pid, cfg["deterministic_pool"], log,
                        hour_ending_rain=scores.get("method", {}).get("hour_ending_rain", False))
     if not pulls:
@@ -667,7 +687,7 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
         tmp.write_bytes(backtest_bytes(backtest))
         tmp.replace(path)
     _write_json(out_dir / f"{pid}.json", doc)
-    if not now_only:
+    if not now_only and not pending:  # a plain average is not the scored method's live record
         log_consensus(store, pid, doc)
         line = ledger_line(doc, used, pulls, now)
         if ledger_out is None:

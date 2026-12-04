@@ -183,7 +183,7 @@ Example (real data, Kitimat, scored on issue date 26 Nov 2026 from the `data` br
 ```
 
 ### Our own consensus record (not in the place file)
-`publish.py` keeps one line per issue date in `data/store/<place>/consensus_log.jsonl` on the `data` branch: the last publish of that issue date (as the sources' live record keeps the last pull), replaced on each hourly run, earlier days kept. About 407 bytes per place per day.
+`publish.py` keeps one line per issue date in `data/store/<place>/consensus_log.jsonl` on the `data` branch: the last publish of that issue date (as the sources' live record keeps the last pull), replaced on each hourly run, earlier days kept. About 407 bytes per place per day. A scored place published as a plain average because its first `scores.json` is not there yet (see "A scored place before its first scoring" below) writes no line.
 
 ```json
 {"issue_date":"2026-11-26","issued_at":"2026-11-27T01:39:10Z","days":[[1,6.7,4.0,10.3,100,91],[2,5.0,1.7,1.3,56,92],...]}
@@ -198,6 +198,7 @@ The consensus log above keeps only the last publish of each issue date, so its l
 - `evening`: the first publish from 01:00 UTC (17:00 the day before in Kitimat) until 13:00 UTC.
 - Both belong to the same issue date (the climate day, UTC minus 6 h). A slot whose runs all failed has no line; a late run fills its slot, and `issued_at` shows how late.
 - Append-only: a line is never changed or removed; a slot that already has a line gets no second one.
+- A scored place published as a plain average before its first scoring (below) gets no line for that run; the other places' lines are recorded as usual, and a later run in the same slot, once scored, records the place's line.
 
 One line per slot, compact (no spaces). Real values, but this line was made on the development Mac from a copy of the `data` branch on 27 Nov 2026 with the publish time set to 13:10 UTC to show a morning slot; it is not from the live ledger. Shortened (`...`):
 
@@ -377,6 +378,8 @@ Day 1 and day 14 from the first live run, Kitimat (real data, issued 25 Nov 2026
 ```
 
 When the optional named-place catalogue is enabled, `places.json` contains version 1 and a `places` array with id, name, coordinates, timezone and `station_checked`. Model-only place files carry `place.verification_note` with “local track record unavailable”. Their high, low and precipitation amount are the separate arithmetic means of available deterministic models. Certainty and tier are null.
+
+A scored place before its first scoring (added 4 Dec 2026): a place with a truth station whose nightly `scores.json` does not exist yet (Terrace on 4 Dec 2026, the hours between becoming a town blend and its first nightly scoring) is published exactly as a model-only place: `truth_station` null, `consensus_only` true, `verification_note`, `weights_as_of` and `scores_computed_at` null, equal weights, no Certainty, no normal, no `track_record`, no beta blocks and no `now`, and only the Open-Meteo credits. `publish.py` logs a refusal (kind `publish`, "no scores.json yet: published as a plain average until scoring runs"), prints a GitHub Actions warning and does not fail the run. The next hourly publish after the nightly scoring writes the scored file. No saved pulls is still an error that fails the run.
 
 
 ## ECCC forecast log (data branch only, not published; added 30 Nov 2026)
