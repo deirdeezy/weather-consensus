@@ -253,7 +253,7 @@ struct MarineCompass: View {
             .font(.system(size: 9, weight: .bold))
             .foregroundStyle(Color(Palette.textSecondary))
             if let degrees {
-                Image(systemName: "location.north.fill").font(.system(size: 18))
+                Image(systemName: "arrow.up").font(.system(size: 22, weight: .bold))
                     .foregroundStyle(Color(Palette.windTint))
                     .rotationEffect(.degrees(degrees))
             }
@@ -278,12 +278,26 @@ struct MarineOfficialCard: View {
                 ForEach(Array(bulletin.products.enumerated()), id: \.offset) { _, p in
                     let fresh = p.issued.isRecent(at: now, hours: p.kind == "extendedForecast" ? 36 : 12)
                     if p.kind == "extendedForecast" {
-                        DisclosureGroup(isExpanded: $showsExtended) {
-                            product(p, fresh: fresh, extended: true).padding(.top, 8)
+                        // A plain button with our own chevron: the system disclosure chevron drew black on navy.
+                        Button {
+                            withAnimation(.snappy) { showsExtended.toggle() }
                         } label: {
-                            productHeader(p, fresh: fresh, title: String(localized: "Next 3 days"))
+                            HStack(alignment: .center, spacing: 8) {
+                                productHeader(p, fresh: fresh, title: String(localized: "Next 3 days"))
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(Color(Palette.link))
+                                    .rotationEffect(.degrees(showsExtended ? 180 : 0))
+                                    .frame(width: 44, height: 44)
+                            }
+                            .contentShape(Rectangle())
                         }
-                        .tint(Color(Palette.link))
+                        .buttonStyle(.plain)
+                        .accessibilityValue(showsExtended ? Text("Shown") : Text("Hidden"))
+                        if showsExtended {
+                            product(p, fresh: fresh, extended: true)
+                        }
                     } else {
                         productHeader(p, fresh: fresh, title: p.kind == "waveForecast" ? String(localized: "Waves") : nil)
                         product(p, fresh: fresh, extended: false)
@@ -479,6 +493,8 @@ struct MarineDayRow: View {
     let scale: Double
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.unitChoice) private var units
+    /// The direction arrow grows with the text size.
+    @ScaledMetric(relativeTo: .body) private var arrowSize: CGFloat = 14
 
     var body: some View {
         let layout = typeSize.isAccessibilitySize
@@ -501,9 +517,9 @@ struct MarineDayRow: View {
                     Image(systemName: "circle").font(.system(size: 9))
                 }
             }
-            .font(.system(size: 14, weight: .semibold))
+            .font(.system(size: arrowSize, weight: .semibold))
             .foregroundStyle(Color(Palette.windTint))
-            .frame(width: 18)
+            .frame(width: arrowSize + 4)
             VStack(alignment: .leading, spacing: 6) {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -582,8 +598,8 @@ struct MarineRangeBar: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.white.opacity(0.12))
                 // ECCC's strong wind line on the same scale.
-                Rectangle().fill(Color(MarineStrength.strong.fill).opacity(0.7))
-                    .frame(width: 1.5, height: 10).offset(x: CGFloat(20 / scale) * w)
+                Rectangle().fill(Color(MarineStrength.strong.fill))
+                    .frame(width: 2, height: 14).offset(x: CGFloat(20 / scale) * w)
                 Capsule().fill(Color(colour))
                     .frame(width: max(x(high) - x(low), 6))
                     .offset(x: min(x(low), w - 6))

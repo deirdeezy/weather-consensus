@@ -228,6 +228,17 @@ struct MarineTests {
         #expect(MarineWindChart.runs([1, nil, 2, 3, nil]) == [[0], [2, 3]])
     }
 
+    @Test func chartMarkersSitOnTheirHours() {
+        let start = Date(timeIntervalSince1970: 0)
+        // Column 20 wide after a 30 gutter: hour 0 is centred at 40, hour 4 at 120, 2:30 in at 90.
+        #expect(MarineWindChart.markerX(start, start: start, column: 20, gutter: 30, right: 200) == 40)
+        #expect(MarineWindChart.markerX(start.addingTimeInterval(4 * 3600), start: start, column: 20, gutter: 30, right: 200) == 120)
+        #expect(MarineWindChart.markerX(start.addingTimeInterval(2.5 * 3600), start: start, column: 20, gutter: 30, right: 200) == 90)
+        // Kept inside the plot.
+        #expect(MarineWindChart.markerX(start.addingTimeInterval(-3 * 3600), start: start, column: 20, gutter: 30, right: 200) == 30)
+        #expect(MarineWindChart.markerX(start.addingTimeInterval(20 * 3600), start: start, column: 20, gutter: 30, right: 200) == 200)
+    }
+
     /// One area today; the title turns into a picker once a second verified area is added.
     @Test func areaPickerIsReadyForMoreAreas() {
         #expect(CoastalArea.all == [.douglasChannel])

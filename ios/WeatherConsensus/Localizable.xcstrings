@@ -2454,6 +2454,12 @@
     },
     "Average depth of tagged coho in Pacific studies." : {
       "comment" : "Marine tab"
+    },
+    "Shown" : {
+      "comment" : "Marine tab"
+    },
+    "Hidden" : {
+      "comment" : "Marine tab"
     }
   },
   "version" : "1.0"

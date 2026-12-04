@@ -21,7 +21,7 @@ struct MarineWindChart: View {
     @ScaledMetric(relativeTo: .caption) private var gutter: CGFloat = 30
 
     @ScaledMetric(relativeTo: .caption) private var scaledPlot: CGFloat = 116
-    private let arrowRow: CGFloat = 18
+    @ScaledMetric(relativeTo: .caption) private var arrowRow: CGFloat = 18
     private let rainRow: CGFloat = 16
     /// Grows with the text so the axis numbers keep their spacing, within reason.
     private var plotHeight: CGFloat { min(max(scaledPlot, 116), 220) }
@@ -36,7 +36,7 @@ struct MarineWindChart: View {
                 row(height: arrowRow, column: column, label: nil) { i, h in
                     if i % step == 0, let degrees = MarineWind.arrow(from: h.direction, kmh: h.wind) {
                         Image(systemName: "arrow.up")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(.system(size: (arrowRow * 0.72).rounded(), weight: .bold))
                             .foregroundStyle(Color(Palette.windTint))
                             .rotationEffect(.degrees(degrees))
                     }
@@ -141,7 +141,7 @@ struct MarineWindChart: View {
 
             // Marker label boxes first, so the level names can keep clear of them.
             let markerBoxes: [(CGFloat, CGRect, GraphicsContext.ResolvedText, RGB)] = markers.enumerated().map { m, marker in
-                let mx = min(max(gutter + column * CGFloat(marker.date.timeIntervalSince(start) / 3600), gutter), right)
+                let mx = Self.markerX(marker.date, start: start, column: column, gutter: gutter, right: right)
                 let toLeft = markers.count > 1 && m == markers.count - 1
                 let resolved = ctx.resolve(Text(verbatim: marker.label).font(.inter(10.5, .extraBold, relativeTo: .caption2))
                     .foregroundColor(Color(Palette.cardInner)))
@@ -152,8 +152,16 @@ struct MarineWindChart: View {
                 return (mx, box, resolved, marker.colour)
             }
 
-            // ECCC's levels that the scale reaches: a light band above each line and its name on a navy chip, at the
-            // right unless a marker label is there, then at the left, else left out (the line's colour and the key remain).
+            // ECCC's levels that the scale reaches: a light band above each line and its name on a navy chip. The
+            // name goes at the right if it can, else the first spot right to left that keeps clear of the marker
+            // labels and lines (and, if possible, of the data points). Chips are drawn over the data lines below.
+            var chips: [(CGRect, GraphicsContext.ResolvedText)] = []
+            let points: [CGRect] = hours.indices.flatMap { i in
+                [hours[i].wind, hours[i].gust].compactMap { $0 }.map {
+                    CGRect(x: x(i) - 4, y: y($0 / MarineWind.kmhPerKnot) - 4, width: 8, height: 8)
+                }
+            }
+            let markerBlocks = markerBoxes.flatMap { [$0.1.insetBy(dx: -3, dy: -2), CGRect(x: $0.0 - 3, y: 0, width: 6, height: 10_000)] }
             for level in MarineStrength.allCases where level > .lightToModerate && level.lowerKnots < top {
                 let ly = y(Double(level.lowerKnots))
                 let next = MarineStrength(rawValue: level.rawValue + 1).map { min($0.lowerKnots, top) } ?? top
@@ -167,11 +175,12 @@ struct MarineWindChart: View {
                     .foregroundColor(Color(level.fill)))
                 let nameSize = name.measure(in: CGSize(width: 200, height: 60))
                 let size = CGSize(width: nameSize.width + 8, height: nameSize.height + 2)
-                let candidates = [CGRect(origin: CGPoint(x: right - size.width - 2, y: ly + 2), size: size),
-                                  CGRect(origin: CGPoint(x: gutter + 4, y: ly + 2), size: size)]
-                if let chip = candidates.first(where: { c in !markerBoxes.contains { $0.1.insetBy(dx: -3, dy: -2).intersects(c) } }) {
-                    ctx.fill(Path(roundedRect: chip, cornerRadius: 4), with: .color(Color(Palette.card).opacity(0.9)))
-                    ctx.draw(name, at: CGPoint(x: chip.midX, y: chip.midY))
+                let candidates = stride(from: right - size.width - 2, through: gutter + 4, by: -6)
+                    .map { CGRect(origin: CGPoint(x: $0, y: ly + 2), size: size) }
+                let taken = markerBlocks + chips.map { $0.0.insetBy(dx: -2, dy: -2) }
+                let clear = candidates.filter { c in !taken.contains { $0.intersects(c) } }
+                if let chip = clear.first(where: { c in !points.contains { $0.intersects(c) } }) ?? clear.first {
+                    chips.append((chip, name))
                 }
             }
 
@@ -209,6 +218,12 @@ struct MarineWindChart: View {
                 ctx.stroke(line, with: .color(Color(Palette.warm)), style: StrokeStyle(lineWidth: 1.8, lineCap: .round, dash: [5, 3]))
             }
 
+            // Level names, over the data lines.
+            for (chip, name) in chips {
+                ctx.fill(Path(roundedRect: chip, cornerRadius: 4), with: .color(Color(Palette.card).opacity(0.9)))
+                ctx.draw(name, at: CGPoint(x: chip.midX, y: chip.midY))
+            }
+
             // Markers: now, launch and return. The last of two reads to the left of its line, the others to the right.
             for (mx, box, resolved, colour) in markerBoxes {
                 var line = Path()
@@ -225,6 +240,12 @@ struct MarineWindChart: View {
     // MARK: Helpers (tested)
 
     /// The plot's top in knots: at least 25, so the strong wind line shows; rounded up to a clean number.
+    /// Where a time sits on the plot. Hours are drawn at their column's centre, so a time is half a column in from
+    /// its hour's left edge; kept inside the plot.
+    static func markerX(_ date: Date, start: Date, column: CGFloat, gutter: CGFloat, right: CGFloat) -> CGFloat {
+        min(max(gutter + column * (CGFloat(date.timeIntervalSince(start) / 3600) + 0.5), gutter), right)
+    }
+
     static func scaleTop(_ hours: [MarineForecast.Hour]) -> Int {
         let peak = hours.flatMap { [$0.wind, $0.gust] }.compactMap { MarineWind.knots($0) }.max() ?? 0
         let wanted = peak + 3
