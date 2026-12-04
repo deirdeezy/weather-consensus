@@ -1,11 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// App shell: tabs Weather, Radar, Consensus, Places (locked). Weather, Consensus and Places are built;
+/// App shell: tabs Weather, Radar, Consensus, Marine, Places (locked; Marine added by the owner, 3 Dec 2026). Weather, Consensus and Places are built;
 /// the gear on Weather opens Settings. The settings (units, living sky) flow to every screen from here.
 struct ContentView: View {
-    enum TabID: String, Hashable {
-        case weather, radar, consensus, places
+    enum TabID: String, Hashable, CaseIterable {
+        case weather, radar, consensus, marine, places
     }
 
     @State private var model: ForecastScreenModel
@@ -49,6 +49,11 @@ struct ContentView: View {
                 ConsensusScreen(model: model, openCredits: openCredits)
             } label: {
                 Label { Text("Consensus") } icon: { Image(uiImage: ConsensusGlyph.image) }
+            }
+            Tab(value: TabID.marine) {
+                MarineScreen(store: ContentView.marineStore, skyForecast: model.forecast)
+            } label: {
+                Label("Marine", systemImage: "water.waves")
             }
             Tab(value: TabID.places) {
                 if expandedPlaces {
@@ -141,6 +146,13 @@ struct ContentView: View {
         model.showSavedCopy()
         let selected = model
         Task { await selected.refreshIfDue() }
+    }
+
+    static var marineStore: MarineStore {
+        #if DEBUG
+        if let debug = DebugLaunch.marineStore { return debug }
+        #endif
+        return .shared
     }
 
     static func makeModel() -> ForecastScreenModel {
@@ -242,6 +254,21 @@ enum DebugLaunch {
         if arguments.contains("-normals") { return FogPreview.model(sampleFog: false) }
         return .previewFixture(offline: arguments.contains("-offline"), withNow: arguments.contains("-withNow"),
                                trackRecord: arguments.contains("-trackRecord"))
+    }
+
+    /// `-marineFixture`: the Marine tab reads the recorded 3 Dec 2026 Douglas Channel file (real data) instead of the
+    /// network. Use with `-now 2026-12-03T21:22:47Z` (its publish time) so nothing reads as stale.
+    static var marineStore: MarineStore? {
+        guard arguments.contains("-marineFixture"),
+              let url = Bundle.main.url(forResource: "preview-marine-douglas-channel-2026-12-03T2122Z", withExtension: "json"),
+              let bytes = try? Data(contentsOf: url) else { return nil }
+        return MarineStore(directory: URL.temporaryDirectory.appending(path: "MarineFixture-\(UUID().uuidString)")) { _ in bytes }
+    }
+
+    /// `-marineSection trip`: the Marine tab scrolls to that card (now, forecast, hours, days, trip, tides, fishing, footer).
+    static var marineSection: String? {
+        guard let index = arguments.firstIndex(of: "-marineSection"), arguments.indices.contains(index + 1) else { return nil }
+        return arguments[index + 1]
     }
 
     /// `-tab consensus`: open on this tab (screenshots).

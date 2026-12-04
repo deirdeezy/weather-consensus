@@ -5,6 +5,12 @@ import WidgetKit
 
 @MainActor
 struct MacForecastTests {
+    /// Marine is its own page beside Weather and Consensus, not part of a place (owner, to-do #74).
+    @Test func marineIsItsOwnPage() {
+        #expect(MacForecastPage.allCases == [.weather, .consensus, .marine])
+        #expect(MacForecastPage.marine.rawValue == "Marine")
+    }
+
     @Test func desktopFamiliesAndNoStationBeta() throws {
         #expect(Set(ForecastLayout.allCases.map(\.family)) ==
             Set([WidgetFamily.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge, .systemExtraLargePortrait]))

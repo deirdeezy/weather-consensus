@@ -1,4 +1,3 @@
-#if os(iOS)
 import SwiftUI
 import Charts
 
@@ -7,103 +6,191 @@ nonisolated struct TripWindow {
     let back: Date
     var valid: Bool { back > launch }
     var elapsed: TimeInterval { back.timeIntervalSince(launch) }
+
+    /// Model hours that overlap the trip, from the launch hour to the return hour.
+    func hours(_ all: [MarineForecast.Hour]) -> [MarineForecast.Hour] {
+        all.filter { $0.time <= back && $0.time.addingTimeInterval(3600) > launch }
+    }
 }
 
-struct MarineTrip: View {
+/// Launch and return pickers, the wind at each end, the strongest hour between them and the wind chart.
+struct MarineTripCard: View {
     let area: CoastalArea
-    let placeID: String
-    @Environment(\.marineWindUnit) private var windUnit
     let doc: MarineForecast?
     let now: Date
     let cached: Bool
     @Binding var launch: Date
     @Binding var back: Date
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let trip = TripWindow(launch: launch, back: back)
+        let hours = trip.hours(doc?.hours(at: now) ?? [])
+        let peak = hours.filter { $0.wind != nil }.max { $0.wind! < $1.wind! }
+        MarineCard(title: "Trip planner", icon: "sailboat", beta: true) {
+            pickers
+            if !trip.valid {
+                MarineEmpty(icon: "arrow.uturn.backward", text: String(localized: "Choose a return time after the launch."))
+            } else {
+                ends(trip)
+                if let peak {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Strongest model wind").font(.inter(12.5, .bold, relativeTo: .caption))
+                            .foregroundStyle(Color(Palette.textSecondary))
+                        let value = Text(verbatim: MarineFormat.wind(peak.wind, direction: peak.direction))
+                            .font(.inter(22, .extraBold, relativeTo: .title3))
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                value
+                                LevelPills(windKmh: peak.wind, gustKmh: hours.compactMap(\.gust).max())
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                value
+                                LevelPills(windKmh: peak.wind, gustKmh: hours.compactMap(\.gust).max())
+                            }
+                        }
+                        Text("\(MarineFormat.clock(peak.time, now: now, area.zone))\(gustText(hours))")
+                            .font(.inter(13.5, .semibold, relativeTo: .subheadline))
+                            .foregroundStyle(Color(Palette.textBody))
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                if hours.isEmpty {
+                    MarineEmpty(icon: "clock.badge.exclamationmark", text: String(localized: "No model wind for these times."))
+                } else {
+                    MarineWindChart(hours: hours, zone: area.zone,
+                                    markers: [.init(date: launch, label: String(localized: "Launch")),
+                                              .init(date: back, label: String(localized: "Return"))])
+                    MarineChartKey()
+                }
+                warningNote
+            }
+            MarineModelCredit()
+        }
+    }
+
+    private var pickers: some View {
+        VStack(spacing: 0) {
+            picker("Launch", $launch)
+            Divider().overlay(Color.white.opacity(0.12))
+            picker("Return", $back)
+        }
+        .padding(.horizontal, 12)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(Palette.heroPanel)))
+    }
+
+    /// One row per end: the name on the left, date and time on the right; stacked at large text.
+    private func picker(_ title: LocalizedStringKey, _ value: Binding<Date>) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            Text(title)
+                .font(.inter(15, .bold, relativeTo: .body))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .layoutPriority(1)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            DatePicker(selection: value, displayedComponents: [.date, .hourAndMinute]) { Text(title) }
+                .labelsHidden()
+                .datePickerStyle(.compact)
+                .environment(\.colorScheme, .dark)
+                .tint(Color(Palette.link))
+        }
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func ends(_ trip: TripWindow) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        return layout {
+            end(String(localized: "At launch"), trip.launch)
+            end(String(localized: "At return"), trip.back)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func end(_ title: String, _ date: Date) -> some View {
+        let hour = doc?.hour(for: date, now: now)
+        return MarineTile(title: title, icon: "clock",
+                          value: MarineFormat.wind(hour?.wind, direction: hour?.direction),
+                          notes: [MarineFormat.clock(date, now: now, area.zone),
+                                  hour?.gust == nil ? String(localized: "No model hour") : String(localized: "Gusts \(MarineWind.knotsText(hour?.gust))")],
+                          strength: MarineStrength(kmh: hour?.wind),
+                          gust: MarineStrength.gustCaution(gustKmh: hour?.gust, windKmh: hour?.wind))
+    }
+
+    private func gustText(_ hours: [MarineForecast.Hour]) -> String {
+        guard let g = hours.compactMap(\.gust).max() else { return "" }
+        return String(localized: " · gusts to \(MarineWind.knotsText(g)) in this trip")
+    }
+
+    @ViewBuilder private var warningNote: some View {
+        if let b = doc?.official, b.warningsVerified(at: now, cached: cached), !b.events.isEmpty {
+            Label {
+                Text("ECCC lists a marine warning. See the top of this tab.")
+            } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color(AlertLevel.orange.fill)) }
+            .font(.inter(13.5, .bold, relativeTo: .subheadline))
+        } else {
+            Text("Recheck ECCC's forecast and warnings before each leg.")
+                .font(.inter(12.5, .regular, relativeTo: .caption))
+                .foregroundStyle(Color(Palette.textSecondary))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Tides: the official CHS prediction by link only. The app copies no CHS values.
+struct MarineTideCard: View {
+    let area: CoastalArea
+    let launch: Date
+    let back: Date
     #if DEBUG
-    @State var showExample = false
+    @State private var showExample = false
     #endif
 
     var body: some View {
-        MarineCard(title: "Launch and return") {
-            Text("Kitimat local time").font(.footnote)
-            timePicker("Launch", $launch)
-            timePicker("Return", $back)
-        }
-        let trip = TripWindow(launch: launch, back: back)
-        if trip.valid {
-            MarineCard(title: "Trip timeline", beta: true) {
-                Text("Nanakwa Shoal atmospheric grid · wind and gusts by forecast hour")
-                let hours = (doc?.hours(at: now) ?? []).filter {
-                    $0.time <= back && $0.time.addingTimeInterval(3600) > launch
-                }
-                if !hours.isEmpty {
-                    Chart {
-                        ForEach(hours) { hour in
-                            if let v = hour.wind {
-                                PointMark(x: .value("Time", max(launch, hour.time)), y: .value("Knots", v / 1.852))
-                                    .foregroundStyle(.cyan).symbol(.circle)
-                            }
-                            if let v = hour.gust {
-                                PointMark(x: .value("Time", max(launch, hour.time)), y: .value("Knots", v / 1.852))
-                                    .foregroundStyle(.orange).symbol(.diamond)
-                            }
-                        }
-                        RuleMark(x: .value("Launch", launch)).foregroundStyle(.secondary)
-                        RuleMark(x: .value("Return", back)).foregroundStyle(.secondary)
-                    }
-                    .chartXScale(domain: launch...back)
-                    .chartYAxisLabel(String(localized: "Wind (kt)"))
-                    .frame(height: 130).environment(\.colorScheme, .dark)
-                    HStack(spacing: 10) {
-                        Label("Wind", systemImage: "circle.fill").foregroundStyle(.cyan)
-                        Label("Gusts", systemImage: "diamond.fill").foregroundStyle(.orange)
-                        Text("kt")
-                    }.font(.footnote)
-                }
-                tripRow("Launch", launch)
-                Divider()
-                tripRow("Return", back)
-                if let b = doc?.official, b.warningsVerified(at: now, cached: cached), !b.events.isEmpty {
-                    Text("ECCC at \(MarineFormat.time(b.checked, area.zone))").bold()
-                    ForEach(Array(b.events.enumerated()), id: \.offset) { _, e in
-                        Text(verbatim: "\(e.location) · \(e.name) · \(e.status)")
-                    }
-                }
-                if MarineWarning.isShown(doc?.official, now: now, cached: cached) {
-                    Text("The warning check below describes its check time. Recheck before each leg.").font(.footnote)
-                }
-                MarineModelCredit()
+        MarineCard(title: "Tides", icon: "water.waves.and.arrow.trianglehead.up") {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(area.tideStationName) · CHS station \(area.station)").font(.inter(16, .extraBold, relativeTo: .headline))
+                Text("Heights above Chart Datum").font(.inter(12.5, .semibold, relativeTo: .caption))
+                    .foregroundStyle(Color(Palette.textSecondary))
             }
-            MarineWarning(area: area, bulletin: doc?.official, now: now, cached: cached)
-        } else { Text("Choose a return date and time after launch.").marineBanner() }
-
-        MarineCard(title: "Station tides") {
-            Text("Kitimat · CHS 09140 · Chart Datum").font(.headline)
-            if placeID == "mk-bay-marina" {
-                Text("Kitimat station is across the upper arm from MK Bay Marina. Ramp heights and time offsets are unverified.")
-            } else {
-                Text("Reference for the head of Kitimat Arm. Choose the station for your launch farther down-channel.")
+            Link(destination: area.tideURL) {
+                HStack(spacing: 10) {
+                    Image(systemName: "chart.xyaxis.line").font(.system(size: 16, weight: .semibold))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Open the official tide prediction").font(.inter(15, .extraBold, relativeTo: .body))
+                        Text("Highs, lows and the curve on tides.gc.ca").font(.inter(12.5, .medium, relativeTo: .caption))
+                    }
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Image(systemName: "arrow.up.right").font(.system(size: 13, weight: .bold))
+                }
+                .foregroundStyle(Color(Palette.cardInner))
+                .padding(.horizontal, 14).padding(.vertical, 11)
+                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(Palette.link)))
             }
-            Link("Open CHS tide curve, highs and lows", destination: area.tideURL).foregroundStyle(.cyan).multilineTextAlignment(.leading)
-            Text("In-app heights and tide movement unavailable. Current and slack predictions unavailable at this launch.")
+            .accessibilityHint(Text("Opens in your browser"))
+            Text("Tide times and heights come from the Canadian Hydrographic Service. This app links to them and does not copy them.")
+                .font(.inter(12.5, .regular, relativeTo: .caption))
+                .foregroundStyle(Color(Palette.textSecondary))
+                .fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: area.tideNote)
+                .font(.inter(12.5, .regular, relativeTo: .caption))
+                .foregroundStyle(Color(Palette.textSecondary))
+                .fixedSize(horizontal: false, vertical: true)
             #if DEBUG
-            Toggle("Show SAMPLE tide timeline", isOn: $showExample)
-            if showExample && trip.valid { SampleTideChart(trip: trip) }
+            Toggle("Show SAMPLE tide timeline (Debug only)", isOn: $showExample)
+                .font(.inter(13, .semibold, relativeTo: .footnote))
+                .tint(Color(Palette.link))
+            let trip = TripWindow(launch: launch, back: back)
+            if showExample && trip.valid { SampleTideChart(trip: trip, zone: area.zone) }
             #endif
-        }
-    }
-
-    private func timePicker(_ title: LocalizedStringKey, _ value: Binding<Date>) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).bold()
-            DatePicker(selection: value) { Text(title) }.labelsHidden()
-        }.frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func tripRow(_ title: LocalizedStringKey, _ date: Date) -> some View {
-        let hour = doc?.hour(for: date, now: now)
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack { Text(title).bold(); Spacer(); Text(verbatim: MarineFormat.time(date, area.zone) + " " + (area.zone.abbreviation(for: date) ?? "")) }
-            Text("Wind \(MarineFormat.wind(hour?.wind, direction: hour?.direction, unit: windUnit)) · Gust \(MarineFormat.wind(hour?.gust, unit: windUnit))")
         }
     }
 }
@@ -125,8 +212,8 @@ enum SampleTide {
 
 struct SampleTideChart: View {
     let trip: TripWindow
+    var zone = TimeZone(identifier: "America/Vancouver")!
     @State private var feet = false
-    private let zone = TimeZone(identifier: "America/Vancouver")!
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -161,7 +248,5 @@ struct SampleTideChart: View {
             }
         }.font(.footnote)
     }
-
 }
-#endif
 #endif

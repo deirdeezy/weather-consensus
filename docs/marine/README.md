@@ -1,10 +1,44 @@
 # Douglas Channel marine-v1
 
-Open Weather at Kitimat or MK Bay Marina and choose **Marine & Fishing**. Conditions, Trip and Fishing are sections of one sheet. Its cache, data product and model calculations are independent of the land forecast. The phone only downloads a named-area file from the existing Pages host.
+Marine is its own tab on iPhone (Weather, Radar, Consensus, **Marine**, Places) and its own page in the Mac window (owner decision, 3 Dec 2026, to-do #74). It shows one coastal area at a time, Douglas Channel for now; an area picker appears once a second area exists. Its cache, data product and model calculations are independent of the land forecast. The phone only downloads a named-area file from the existing Pages host.
+
+## What the tab shows, top to bottom
+
+1. **Warnings**, only when ECCC lists one, or when the warning check is not current (stale, cached, incomplete or missing). Never an all-clear or "safe".
+2. **Right now**: the Nanakwa Shoal buoy as tiles (wind with compass arrow and level, waves, water temperature) and its age. Over 3 hours old, the values are hidden.
+3. **ECCC forecast**: ECCC's text word for word, with its top wind as a level. The 3-day outlook folds open.
+4. **Next hours**: wind chart (12 hours on iPhone, 24 when wide) with direction arrows, knots per hour, gusts, rain bars, the Now line and the ECCC level lines.
+5. **Next days**: one row per local day with the wind range, level, a range bar, strongest gust and rain.
+6. **Trip planner**: launch and return pickers, the wind at each end, the strongest model wind in the trip, and the same chart between the two times.
+7. **Tides**: a link to the official CHS prediction (no CHS values in the app).
+8. **Fishing**: sunrise and sunset, moon, water temperature, DFO subarea, what to try, and DFO links.
+
+The info button opens **Marine details**: the wind levels and their source, model grid points and runs (ECCC HRDPS and RDPS via Open-Meteo), the file's clocks and every source and licence. Each card keeps one linked credit line.
+
+### Wind levels
+
+From ECCC's [Guide to marine weather forecasts](https://www.canada.ca/en/environment-climate-change/services/general-marine-weather-information/publications/guide-forecasts.html) (Marine Alerting Program; page modified 2026-10-27), applied to the mean wind, not gusts:
+
+| Level | Mean wind |
+| --- | --- |
+| Light to moderate | under 20 kt |
+| Strong wind | 20 to 33 kt |
+| Gale force | 34 to 47 kt |
+| Storm force | 48 to 63 kt |
+| Hurricane force | 64 kt or more |
+
+ECCC sets no knot boundary between light and moderate, so those are one band. Every level is shown as a word and a colour; the app never says "safe" or "go".
+
+Gusts get their own pill when they reach 20 kt or more and a higher level than the mean wind: Strong gusts (20 to 33 kt), Gale-force gusts (34 to 47), Storm-force gusts (48 to 63), Hurricane-force gusts (64+). It sits beside the wind level in Right now, Next hours, Next days and the Trip planner, so a calm wind level never stands alone beside strong gusts. Model gusts are Open-Meteo's `wind_gusts_10m`, the highest gust in the preceding hour, while wind is the hourly mean, so gusts often run well above the wind. Speeds are in knots with km/h or mph per the app's units.
+
+### Debug launch arguments
+
+- `-fixture -marineFixture -now 2026-12-03T21:22:47Z -tab marine` opens the tab on the recorded 3 Dec 2026 file (`PreviewContent/preview-marine-douglas-channel-2026-12-03T2122Z.json`).
+- `-marineSection now|forecast|hours|days|trip|tides|fishing|footer` scrolls to a section (add `-end` to show its bottom).
 
 ## Published file
 
-The publisher writes `public/marine/douglas-channel.json`. All timestamps are whole Unix seconds in UTC. The app displays the selected area's IANA time zone. A date picker includes the calendar day for each trip leg. A reversed or zero-length trip requires a later return. Clocks and data ages continue to update while the sheet is open. [Formal schema](marine-v1.schema.json)
+The publisher writes `public/marine/douglas-channel.json`. All timestamps are whole Unix seconds in UTC. The app displays the selected area's IANA time zone. A date picker includes the calendar day for each trip leg. A reversed or zero-length trip requires a later return. Clocks and data ages keep updating while the tab is open. [Formal schema](marine-v1.schema.json)
 
 | Field | Meaning |
 | --- | --- |
@@ -32,6 +66,6 @@ For another BC area, add an explicit place-to-area mapping and verified ECCC fea
 
 ## Simulator views
 
-The three app screens use a recorded live marine file and its fixed publication clock. The fourth view is the separately labelled synthetic tide example. PNGs are exported from the iOS simulator test host, resized to 500 px wide and stripped of ancillary metadata.
+iPhone 17e simulator, Debug build, recorded 3 Dec 2026 file and its publication clock (2:22 PM local), light appearance. Resized to 500 px wide (Mac window 800 px), 256 colours, no metadata. The SAMPLE tide curve is the separately labelled synthetic example (Debug only).
 
-[Conditions](conditions.png) · [Trip](trip.png) · [Fishing](fishing.png) · [SAMPLE tide curve](tide-sample.png)
+[Top of the tab](tab.png) · [Next hours](hours.png) · [Next days](days.png) · [Trip planner](trip.png) · [Fishing](fishing.png) · [Mac window](mac.png) · [SAMPLE tide curve](tide-sample.png)
