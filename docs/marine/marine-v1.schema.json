@@ -1,0 +1,302 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Weather Consensus marine-v1",
+  "type": "object",
+  "required": [
+    "version",
+    "area",
+    "published",
+    "official",
+    "buoy",
+    "model",
+    "tides",
+    "credits"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "area": {
+      "type": "string"
+    },
+    "published": {
+      "type": "integer"
+    },
+    "official": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "site",
+            "checked",
+            "updated",
+            "complete",
+            "products",
+            "events"
+          ],
+          "properties": {
+            "site": {
+              "type": "string"
+            },
+            "checked": {
+              "type": "integer"
+            },
+            "updated": {
+              "type": "integer"
+            },
+            "complete": {
+              "type": "boolean"
+            },
+            "products": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "issued",
+                  "location",
+                  "lines"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "issued": {
+                    "type": "integer"
+                  },
+                  "location": {
+                    "type": "string"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "events": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "status",
+                  "location"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "location": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "buoy": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "station",
+            "observed",
+            "water",
+            "waves",
+            "windMS",
+            "gustMS",
+            "direction"
+          ],
+          "properties": {
+            "station": {
+              "type": "string"
+            },
+            "observed": {
+              "type": "integer"
+            },
+            "water": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "waves": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "windMS": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "gustMS": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "direction": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "model": {
+      "type": "object",
+      "required": [
+        "grids",
+        "hours"
+      ],
+      "properties": {
+        "grids": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "run",
+              "lat",
+              "lon"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "run": {
+                "type": "integer"
+              },
+              "lat": {
+                "type": "number"
+              },
+              "lon": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "hours": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "time",
+              "models",
+              "direction",
+              "wind",
+              "gust",
+              "rain",
+              "visibility"
+            ],
+            "properties": {
+              "time": {
+                "type": "integer"
+              },
+              "models": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "direction": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "wind": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "gust": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "rain": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "visibility": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "tides": {
+      "type": "object",
+      "required": [
+        "station",
+        "mode",
+        "datum"
+      ],
+      "properties": {
+        "station": {
+          "type": "string"
+        },
+        "mode": {
+          "const": "linkOnly"
+        },
+        "datum": {
+          "const": "Chart Datum"
+        }
+      }
+    },
+    "credits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "text",
+          "url",
+          "licence"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "licence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,6 +1,339 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ %@" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "%@ · %@ · %@" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "%@ · %@ · Run %@" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "%@ ft" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "%@ m" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "%lld kt" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Atmospheric grid near Nanakwa Shoal. Shore terrain can affect the grid wind." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Before you fish" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Buoy observation stale." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Buoy observation unavailable." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Cached marine data" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Check official marine warnings" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Check the tide at CHS" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Checked %@" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Chinook" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Choose a return date and time after launch." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Close" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Coho" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Conditions" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Conditions at launch" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Current warning status unverified." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "DFO · Area 6 rules and subarea map" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "DFO · Fishery Notices" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Model outlook unavailable." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Data Source: Environment and Climate Change Canada" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Data and licences" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Daylight %@ to %@ · MK Bay" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Daylight unavailable." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Douglas Channel" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "ECCC at %@" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "ECCC buoy 46181 via NOAA NDBC" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "ECCC marine warnings" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "ECCC · Douglas Channel forecast" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Fishing" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Forecast stale. Check the official update." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Grid wind %@ · Gust %@" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Gust %@" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Gusts" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Height" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Model hours unavailable or stale." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Illustration only · synthetic Chart Datum" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "In-app heights and tide movement unavailable. Current and slack predictions unavailable at this launch." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Kitimat Arm and MK Bay are in subarea 6-1. Check the map for each fishing spot and any in-season notices." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Kitimat local time" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Kitimat local time · Trip planning only. Use official charts for navigation." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Kitimat station is across the upper arm from MK Bay Marina. Ramp heights and time offsets are unverified." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Kitimat · CHS 09140 · Chart Datum" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Knots" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Last observation %@" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Launch" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Launch and return" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Loading marine data" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Local saltwater season guide · Kitimat Lodge" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Look for bait schools in deeper open water. Vary the depth as you troll." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Look for bait schools in the upper water column. Try trolling a lure through feeding fish." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Marine & Fishing" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Marine file unavailable. Official links still work." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Marine view" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Measured water temperature" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Model visibility unavailable. See ECCC’s forecast below." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Moon phase is trip context. Tide movement at launch is available on the CHS station page." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Nanakwa Shoal atmospheric grid · wind and gusts by forecast hour" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Nanakwa Shoal buoy" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Nanakwa Shoal · ECCC buoy 46181 via NOAA NDBC" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Next days" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Next hours" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "No recent water temperature." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "No warnings listed at the last check." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Observed %@ · %@" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Official channel forecast" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Official forecast unavailable." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Open CHS tide curve, highs and lows" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Open-Meteo · CC BY 4.0" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Pacific salmon depth study · Movement Ecology" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Pacific salmon trolling · NOAA Fisheries" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Precip %@" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Precip %@ · Visibility %@" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Range across available hours. Expand a day for direction, rain and visibility." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Reference for the head of Kitimat Arm. Choose the station for your launch farther down-channel." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Return" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Return outside SAMPLE tide coverage." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "SAMPLE · fictional gauge" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Show SAMPLE tide timeline" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Show heights in feet" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Source terms" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Species" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Station tides" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Summer and autumn research on adult fish across Pacific waters. These depths describe fish habitat. Local depth and timing vary." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Tagged Chinook averaged 142 ft (43.4 m) in Pacific studies." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Tagged coho averaged 31 ft (9.4 m) in Pacific studies." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "The warning check below describes its check time. Recheck before each leg." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Time" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Trip" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Trip timeline" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Turning" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Unavailable" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Updated %@" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Use app wind units" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Visibility %@" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Water temperature %@" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Wave forecast unavailable for this channel." : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Waves" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Waves %@" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Weather data by Open-Meteo.com · ECCC models" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "What to try" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Wind %@ to %@ · Gust %@" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Wind %@ · Gust %@" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "Wind (kt)" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "ft · CD" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "kt" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "m · CD" : {
+      "comment" : "Marine and fishing planning"
+    },
     "Appearance" : {
       "comment" : "Mac window or Settings"
     },
