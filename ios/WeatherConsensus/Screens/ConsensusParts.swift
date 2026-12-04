@@ -23,22 +23,30 @@ struct CertaintyRing: View {
 /// Part of the row button, so VoiceOver reads it in the row's label.
 /// The % inside the ring, one uniform circle per day (owner, 28 Nov 2026; was a small ring beside the %
 /// in a capsule). Hidden from VoiceOver: the row's label reads Certainty.
+/// `noStation`: the same circle with a dim, empty ring and a dash (to-do #70, lead audit): never a number. The reason
+/// is said once, under the 14-day header and in the info sheet.
 struct CertaintyBadge: View {
     let day: PlaceForecast.Day
+    var noStation = false
     @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 44
 
     var body: some View {
         ZStack {
             Circle().fill(Color(Palette.cardInner))
-            CertaintyRing(certainty: day.certainty, tier: day.certaintyTier, lineWidth: 3.5 * size / 44)
-                .padding(1.5 * size / 44)
-            Text(verbatim: ValueText.percent(day.certainty))
-                .font(.inter(12, .extraBold, relativeTo: .footnote))
-                .monospacedDigit()
-                .tracking(-0.3)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .padding(.horizontal, 7 * size / 44)
+            if noStation {
+                EmptyRing(lineWidth: 3.5 * size / 44).padding(1.5 * size / 44)
+                NoStationDash(fontSize: 13)
+            } else {
+                CertaintyRing(certainty: day.certainty, tier: day.certaintyTier, lineWidth: 3.5 * size / 44)
+                    .padding(1.5 * size / 44)
+                Text(verbatim: ValueText.percent(day.certainty))
+                    .font(.inter(12, .extraBold, relativeTo: .footnote))
+                    .monospacedDigit()
+                    .tracking(-0.3)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 7 * size / 44)
+            }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
@@ -49,28 +57,58 @@ struct CertaintyBadge: View {
 /// (hero) and 50 pt (examples); the stroke and text keep the same proportions.
 struct BigCertaintyRing: View {
     let day: PlaceForecast.Day
+    let noStation: Bool
     @ScaledMetric private var size: CGFloat
     private let fontSize: CGFloat
 
-    init(day: PlaceForecast.Day, size: CGFloat = 72, fontSize: CGFloat = 18) {
+    init(day: PlaceForecast.Day, size: CGFloat = 72, fontSize: CGFloat = 18, noStation: Bool = false) {
         self.day = day
+        self.noStation = noStation
         _size = ScaledMetric(wrappedValue: size, relativeTo: .title2)
         self.fontSize = fontSize
     }
 
     var body: some View {
         ZStack {
-            CertaintyRing(certainty: day.certainty, tier: day.certaintyTier, lineWidth: 8 * size / 72)
-            Text(verbatim: ValueText.percent(day.certainty))
-                .font(.inter(fontSize, .extraBold, relativeTo: .title2))
-                .monospacedDigit()
-                .minimumScaleFactor(0.6)
-                .lineLimit(1)
-                .padding(10 * size / 72)
+            if noStation {
+                EmptyRing(lineWidth: 8 * size / 72)
+                NoStationDash(fontSize: fontSize)
+            } else {
+                CertaintyRing(certainty: day.certainty, tier: day.certaintyTier, lineWidth: 8 * size / 72)
+                Text(verbatim: ValueText.percent(day.certainty))
+                    .font(.inter(fontSize, .extraBold, relativeTo: .title2))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                    .padding(10 * size / 72)
+            }
         }
         .frame(width: size, height: size)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(CertaintyText.ringLabel(day))
+        .accessibilityLabel(CertaintyText.ringLabel(day, noStation: noStation))
+    }
+}
+
+/// A dim, empty Certainty ring for a place with no station (to-do #70): the track only, fainter than a real ring's.
+struct EmptyRing: View {
+    let lineWidth: CGFloat
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        Circle().stroke(Color.white.opacity(contrast == .increased ? 0.4 : 0.12), lineWidth: lineWidth)
+            .padding(lineWidth / 2)
+    }
+}
+
+/// The dash inside an empty ring. Grey, not a tier colour; VoiceOver reads the ring's own label.
+struct NoStationDash: View {
+    let fontSize: CGFloat
+
+    var body: some View {
+        Text(verbatim: ValueText.missing)
+            .font(.inter(fontSize, .bold, relativeTo: .footnote))
+            .foregroundStyle(Color(Palette.textSecondary))
+            .accessibilityHidden(true)
     }
 }
 

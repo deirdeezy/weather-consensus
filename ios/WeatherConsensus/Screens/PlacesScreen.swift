@@ -130,7 +130,7 @@ struct PlaceCard: View {
             HStack(spacing: 6) {
                 CertaintyRing(certainty: day.certainty, tier: day.certaintyTier)
                     .frame(width: 16, height: 16)
-                Text(verbatim: PlacesText.certaintyLine(day))
+                Text(verbatim: forecast.place.consensusOnly ? CertaintyText.noStationHead : PlacesText.certaintyLine(day))
                     .font(.inter(12.5, .medium, relativeTo: .caption))
                     .foregroundStyle(Color(Palette.textBody))
                     .fixedSize(horizontal: false, vertical: true)
@@ -196,6 +196,6 @@ nonisolated enum PlacesText {
     static func cardLabel(_ forecast: PlaceForecast, units: UnitChoice) -> String {
         let place = "\(forecast.place.name). \(checkPill(forecast.place)). \(checkLine(forecast.place))."
         guard let day = forecast.days.first else { return place }
-        return "\(place) \(DayRowText.label(day, units: units))"
+        return "\(place) \(DayRowText.label(day, units: units, noStation: forecast.place.consensusOnly))"
     }
 }

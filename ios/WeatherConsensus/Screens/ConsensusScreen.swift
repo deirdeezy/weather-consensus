@@ -48,13 +48,16 @@ struct ConsensusScreen: View {
             : AnyLayout(VStackLayout(spacing: 14))
         layout {
             VStack(spacing: 14) {
-                HStack {
+                HStack(spacing: 12) {
                     PlaceTitlePill(name: model.forecast?.place.name, style: style)
+                    if let forecast = model.forecast, forecast.place.consensusOnly {
+                        NoStationInfoButton(forecast: forecast, style: style)
+                    }
                     Spacer(minLength: 0)
                 }
-                if let forecast = model.forecast, forecast.place.consensusOnly {
-                    PlainForecastCard(forecast: forecast)
-                } else if let forecast = model.forecast {
+                // The same five steps at every place (to-do #70). With no station, each step says what is
+                // different and shows an empty ring or no weights, never a number a station would have to back.
+                if let forecast = model.forecast {
                     let facts = ConsensusFacts(forecast)
                     HeroCard(facts: facts)
                     GatherStep(facts: facts)
@@ -64,7 +67,7 @@ struct ConsensusScreen: View {
             }
             .frame(maxWidth: .infinity)
 
-            if let forecast = model.forecast, !forecast.place.consensusOnly {
+            if let forecast = model.forecast {
                 let facts = ConsensusFacts(forecast)
                 VStack(spacing: 14) {
                     WeightStep(facts: facts)
@@ -75,8 +78,6 @@ struct ConsensusScreen: View {
                     SourceLine(forecast: forecast, openCredits: openCredits)
                 }
                 .frame(maxWidth: .infinity)
-            } else if let forecast = model.forecast {
-                SourceLine(forecast: forecast, openCredits: openCredits)
             }
         }
     }
@@ -95,6 +96,9 @@ nonisolated struct ConsensusFacts: Sendable {
     }
 
     var placeName: String { forecast.place.name }
+
+    /// No truth station: no Certainty, no weights, no habit fixes (to-do #58, #70).
+    var noStation: Bool { forecast.place.consensusOnly }
 
     /// Day 1, the first day in the file (v1 starts at tomorrow).
     var firstDay: PlaceForecast.Day? { forecast.days.first }
@@ -151,16 +155,16 @@ nonisolated enum ConsensusText {
 
     static func heroBody(placeName: String, consensusOnly: Bool) -> String {
         consensusOnly
-            ? String(localized: "Most weather apps show you one computer model. We pull every major one and weigh them by track record into one consensus. \(placeName) has no weather station of its own, so its weights are borrowed and not checked here. Then we tell you how sure we are.",
+            ? String(localized: "Most weather apps show you one computer model. We pull every major one and blend them into one consensus. \(placeName) has no weather station of its own, so here every model counts the same and nothing is checked locally.",
                      comment: "Consensus tab hero text for a place with no station. The value is the place name.")
             : String(localized: "Most weather apps show you one computer model. We pull every major one, check each against what really happened in \(placeName), and weigh them by track record into one consensus. Then we tell you how sure we are.",
                      comment: "Consensus tab hero text. The value is the place name.")
     }
 
     /// VoiceOver for the hero diagram: "Wednesday: 9 sources blend into one consensus. Certainty 91 percent, High tier."
-    static func diagramLabel(_ day: PlaceForecast.Day) -> String {
+    static func diagramLabel(_ day: PlaceForecast.Day, noStation: Bool = false) -> String {
         let count = ConsensusFacts.shares(day).count
-        return String(localized: "\(ValueText.fullWeekday(day.date)): \(count) sources blend into one consensus. \(CertaintyText.ringLabel(day)).",
+        return String(localized: "\(ValueText.fullWeekday(day.date)): \(count) sources blend into one consensus. \(CertaintyText.ringLabel(day, noStation: noStation)).",
                       comment: "VoiceOver label for the Consensus tab hero diagram: weekday, number of sources, Certainty")
     }
 
@@ -197,7 +201,7 @@ nonisolated enum ConsensusText {
 
     static func homeworkText(_ place: PlaceForecast.Place) -> String {
         guard !place.consensusOnly, let station = place.truthStation else {
-            return String(localized: "\(place.name) has no weather station of its own, so its weights are borrowed and its numbers are not checked here.",
+            return String(localized: "\(place.name) has no weather station of its own, so the models' forecasts can't be checked against local readings here.",
                           comment: "Step 2 text for a place with no station. The value is the place name.")
         }
         return String(localized: "We score each source's recent forecasts against what really happened at the \(station.name) weather station.",
@@ -205,6 +209,25 @@ nonisolated enum ConsensusText {
     }
 
     static let checkedAgainst = String(localized: "Checked against", comment: "Step 2 tile label: the truth station")
+    static let noStationValue = String(localized: "No station here", comment: "Step 2 tile value at a place with no weather station")
+    static let nearestStation = String(localized: "Nearest place with a station", comment: "Step 2 tile label at a place with no station: a catalogue place that has one")
+
+    static func habitsText(placeName: String, noStation: Bool) -> String {
+        noStation
+            ? String(localized: "Habit fixes need a local station's readings, so none are made in \(placeName). Each model's forecast is used as it comes.",
+                     comment: "Step 3 text at a place with no station. The value is the place name.")
+            : habitsText(placeName: placeName)
+    }
+
+    static let noStationWeightText = String(localized: "Weights come from each model's local track record. With no station here, every model counts the same, so there are no weights to show.",
+                                            comment: "Step 4 text at a place with no station")
+
+    static func noStationSureText(_ unit: TemperatureUnit = .celsius) -> String {
+        String(localized: "Certainty is the odds a day's high lands within \(CertaintyText.band(unit)) of our number. It's measured against a local weather station, so here each day's ring stays empty, with a dash.",
+               comment: "Step 5 text at a place with no station. Value: the Certainty band in the chosen unit.")
+    }
+
+    static let averageWord = String(localized: "plain average", comment: "Small label under the hero diagram's bar at a place with no station")
     static let latestScores = String(localized: "Latest scores", comment: "Step 2 tile label: the date of the latest scores")
 
     /// "Kitimat Forest Ave (ECCC)".
@@ -459,7 +482,7 @@ private struct HeroCard: View {
                                                       consensusOnly: facts.forecast.place.consensusOnly),
                          size: 14.5)
                 if let day = facts.firstDay {
-                    HeroDiagram(day: day, names: facts.names)
+                    HeroDiagram(day: day, names: facts.names, noStation: facts.noStation)
                 }
             }
         }
@@ -469,6 +492,7 @@ private struct HeroCard: View {
 private struct HeroDiagram: View {
     let day: PlaceForecast.Day
     let names: SourceNames
+    var noStation = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -486,8 +510,13 @@ private struct HeroDiagram: View {
             .fixedSize()
             arrow(down: big)
             VStack(spacing: 6) {
-                SourceBar(weights: day.weights, names: names, thickness: SourceBar.small)
-                Text(verbatim: ConsensusText.consensusWord)
+                if noStation {
+                    // No weights where no station sets them: one plain grey bar.
+                    Capsule().fill(Color(Palette.textSecondary).opacity(0.55)).frame(height: SourceBar.small)
+                } else {
+                    SourceBar(weights: day.weights, names: names, thickness: SourceBar.small)
+                }
+                Text(verbatim: noStation ? ConsensusText.averageWord : ConsensusText.consensusWord)
                     .font(.inter(11.5, .bold, relativeTo: .caption2))
                     .foregroundStyle(Color(Palette.textSecondary))
                     .lineLimit(1)
@@ -495,13 +524,13 @@ private struct HeroDiagram: View {
             }
             .frame(width: big ? 200 : 96)
             arrow(down: big)
-            BigCertaintyRing(day: day, size: 62, fontSize: 16)
+            BigCertaintyRing(day: day, size: 62, fontSize: 16, noStation: noStation)
         }
         .frame(maxWidth: .infinity)
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.heroPanel)))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: ConsensusText.diagramLabel(day)))
+        .accessibilityLabel(Text(verbatim: ConsensusText.diagramLabel(day, noStation: noStation)))
     }
 
     private func arrow(down: Bool) -> some View {
@@ -557,6 +586,16 @@ private struct HomeworkStep: View {
                 }
                 TrackRecordChart(facts: TrackRecordFacts(facts.forecast), stationName: station.name)
                     .padding(.top, 4)
+            } else {
+                let layout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: 6))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: 6))
+                layout {
+                    FactTile(label: ConsensusText.checkedAgainst, value: ConsensusText.noStationValue)
+                    if let nearest = place.nearestStationPlace() {
+                        FactTile(label: ConsensusText.nearestStation, value: nearest.name)
+                    }
+                }
             }
         }
     }
@@ -568,7 +607,7 @@ private struct HabitsStep: View {
 
     var body: some View {
         StepCard(number: 3, title: ConsensusText.habitsTitle,
-                 text: ConsensusText.habitsText(placeName: facts.placeName)) {
+                 text: ConsensusText.habitsText(placeName: facts.placeName, noStation: facts.noStation)) {
             if !facts.forecast.place.consensusOnly {
                 HabitList(facts: TrackRecordFacts(facts.forecast))
             }
@@ -583,13 +622,22 @@ private struct WeightStep: View {
     @ScaledMetric(relativeTo: .caption) private var labelWidth: CGFloat = 64
 
     var body: some View {
-        StepCard(number: 4, title: ConsensusText.weightTitle, text: ConsensusText.weightText) {
-            if let day = facts.firstDay {
+        StepCard(number: 4, title: ConsensusText.weightTitle,
+                 text: facts.noStation ? ConsensusText.noStationWeightText : ConsensusText.weightText) {
+            if facts.noStation {
+                // The models, each counting the same: chips, no bars (weights hide where no station sets them).
+                CapsHead(text: NoStationText.modelsHead(facts.models.count))
+                FlowLayout {
+                    ForEach(facts.models, id: \.id) { source in
+                        SourceChip(id: source.id, name: facts.names.name(for: source.id))
+                    }
+                }
+            } else if let day = facts.firstDay {
                 CapsHead(text: ConsensusText.dayConsensusHead(day))
                 SourceBar(weights: day.weights, names: facts.names, thickness: SourceBar.large)
                 legend(day)
             }
-            if !facts.shiftDays.isEmpty {
+            if !facts.shiftDays.isEmpty && !facts.noStation {
                 CapsHead(text: ConsensusText.shiftHead).padding(.top, 6)
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(facts.shiftDays) { day in
@@ -652,15 +700,40 @@ private struct SureStep: View {
     @Environment(\.unitChoice) private var units
 
     var body: some View {
-        StepCard(number: 5, title: ConsensusText.sureTitle, text: ConsensusText.sureText(units.temperature)) {
+        StepCard(number: 5, title: ConsensusText.sureTitle,
+                 text: facts.noStation ? ConsensusText.noStationSureText(units.temperature) : ConsensusText.sureText(units.temperature)) {
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(facts.examples) { day in
-                    example(day)
+                if facts.noStation, let day = facts.firstDay {
+                    noStationExample(day)
+                } else {
+                    ForEach(facts.examples) { day in
+                        example(day)
+                    }
                 }
             }
             CapsHead(text: ConsensusText.chartHead).padding(.top, 6)
-            CertaintyByDayChart(days: facts.forecast.days)
+            CertaintyByDayChart(days: facts.forecast.days, noStation: facts.noStation)
         }
+    }
+
+    /// The empty ring with what it means, in the worked example's place.
+    private func noStationExample(_ day: PlaceForecast.Day) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        return layout {
+            BigCertaintyRing(day: day, size: 50, fontSize: 13, noStation: true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: CertaintyText.noStationHead)
+                    .font(.inter(13, .extraBold, relativeTo: .footnote))
+                Text(verbatim: CertaintyText.noStationNote)
+                    .font(.inter(12, .regular, relativeTo: .caption))
+                    .foregroundStyle(Color(Palette.textSecondary))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: CertaintyText.noStationSpoken))
     }
 
     private func example(_ day: PlaceForecast.Day) -> some View {
@@ -688,6 +761,8 @@ private struct SureStep: View {
 /// one-letter weekdays under it. At accessibility text sizes it turns into rows (date, bar, %) so nothing clips.
 struct CertaintyByDayChart: View {
     let days: [PlaceForecast.Day]
+    /// No station: empty tracks of the same size, no bars (to-do #70).
+    var noStation = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .caption2) private var height: CGFloat = 92
 
@@ -704,8 +779,11 @@ struct CertaintyByDayChart: View {
                             }
                             .font(.inter(12, .bold, relativeTo: .caption))
                             GeometryReader { proxy in
-                                Capsule().fill(Color(Palette.tier(day.certaintyTier)))
-                                    .frame(width: proxy.size.width * fraction(day))
+                                ZStack(alignment: .leading) {
+                                    if noStation { Capsule().fill(Color.white.opacity(0.12)) }
+                                    Capsule().fill(Color(Palette.tier(day.certaintyTier)))
+                                        .frame(width: proxy.size.width * fraction(day))
+                                }
                             }
                             .frame(height: 8)
                         }
@@ -715,10 +793,15 @@ struct CertaintyByDayChart: View {
                 VStack(spacing: 4) {
                     HStack(alignment: .bottom, spacing: 4) {
                         ForEach(days) { day in
-                            RoundedRectangle(cornerRadius: 4)
-                                .fill(Color(Palette.tier(day.certaintyTier)))
-                                .frame(height: height * fraction(day))
-                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                            ZStack(alignment: .bottom) {
+                                if noStation {
+                                    RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.12))
+                                }
+                                RoundedRectangle(cornerRadius: 4)
+                                    .fill(Color(Palette.tier(day.certaintyTier)))
+                                    .frame(height: height * fraction(day))
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                         }
                     }
                     .frame(height: height)
@@ -736,11 +819,11 @@ struct CertaintyByDayChart: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: ConsensusText.chartLabel(days)))
+        .accessibilityLabel(Text(verbatim: noStation ? CertaintyText.noStationSpoken : ConsensusText.chartLabel(days)))
     }
 
     private func fraction(_ day: PlaceForecast.Day) -> CGFloat {
-        CGFloat(min(max(day.certainty ?? 0, 0), 100)) / 100
+        noStation ? 0 : CGFloat(min(max(day.certainty ?? 0, 0), 100)) / 100
     }
 }
 

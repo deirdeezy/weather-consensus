@@ -86,48 +86,6 @@ struct PlaceBrowser: View {
 
 #endif
 
-struct PlainForecastCard: View {
-    let forecast: PlaceForecast
-    @Environment(\.unitChoice) private var units
-
-    var body: some View {
-        SectionCard(title: String(localized: "Model average")) {
-            HStack(alignment: .center, spacing: 8) {
-                Paragraph(text: String(localized: "Local track record unavailable."))
-                BetaPill()
-            }
-            Paragraph(text: String(localized: "Each forecast uses the plain average of the models available for that value."))
-            ForEach(forecast.days) { day in
-                Divider()
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: ValueText.date(day.date))
-                        .font(.inter(16, .bold, relativeTo: .body))
-                        .accessibilityLabel(Text(verbatim: ValueText.spokenDate(day.date)))
-                    ViewThatFits(in: .horizontal) {
-                        HStack { temperatures(day); Spacer(); rain(day) }
-                        VStack(alignment: .leading) { temperatures(day); rain(day) }
-                    }
-                    .font(.inter(14, .regular, relativeTo: .body))
-                }
-                .padding(.vertical, 4)
-            }
-        }
-    }
-
-    private func temperatures(_ day: PlaceForecast.Day) -> some View {
-        Text("High \(ValueText.shortTemperature(day.high, in: units.temperature)) · Low \(ValueText.shortTemperature(day.low, in: units.temperature))")
-    }
-
-    @ViewBuilder private func rain(_ day: PlaceForecast.Day) -> some View {
-        // "Dry" stands alone; "Precipitation Dry" reads wrong.
-        if day.precipMM == 0 {
-            Text(verbatim: ValueText.rowPrecipitation(0))
-        } else {
-            Text("Precipitation \(ValueText.rowPrecipitation(day.precipMM, in: units.rain))")
-        }
-    }
-}
-
 #if DEBUG
 extension ForecastScreenModel {
     /// A model-only file for previews: `preview-terrace-2026-11-29T1948Z.json` is Terrace as the backend

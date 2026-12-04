@@ -233,6 +233,27 @@ nonisolated enum CertaintyText {
         return min(10, max(0, Int((Double(certainty) / 10).rounded())))
     }
 
+    /// Under the 14-day header at a place with no station (to-do #70): the one place the empty rings are explained
+    /// on the card (the info sheet says more).
+    static let noStationLine = String(localized: "No weather station here, so the Certainty rings stay empty.",
+                                      comment: "14-day card at a place with no weather station, under the header")
+
+    /// VoiceOver for the empty ring at a place with no station.
+    static let noStationSpoken = String(localized: "No weather station here, so no Certainty",
+                                        comment: "VoiceOver: the empty Certainty ring at a place with no weather station")
+
+    /// Opened day, beside the empty ring: "Certainty not measured".
+    static let noStationHead = String(localized: "Certainty not measured", comment: "Opened day at a place with no weather station, beside the empty ring")
+
+    /// Under it.
+    static let noStationNote = String(localized: "No weather station here to check against",
+                                      comment: "Opened day at a place with no weather station, under 'Certainty not measured'")
+
+    /// "Certainty 91 percent, High tier", or the no-station words for an empty ring.
+    static func ringLabel(_ day: PlaceForecast.Day, noStation: Bool) -> String {
+        noStation ? noStationSpoken : ringLabel(day)
+    }
+
     /// "Certainty 91 percent, High tier".
     static func ringLabel(_ day: PlaceForecast.Day) -> String {
         guard let certainty = day.certainty else {

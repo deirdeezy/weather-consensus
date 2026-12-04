@@ -353,6 +353,238 @@ struct NowCard: View {
     }
 }
 
+/// The top card at a place with no station observation (to-do #70, lead audit): the same card, ridges and tiles as
+/// the Now card, built only from model data and astronomy, never from a station.
+/// - With the file's hour-by-hour data (a beta): "MODEL ESTIMATE", the blended models' temperature, feels like and
+///   condition for the current hour, today's high and low, then This hour, Wind and Sun tiles.
+/// - Without it (catalogue places with no station publish daily values only): "TOMORROW, MODEL AVERAGE" (or "MODEL AVERAGE" when day 1 is not tomorrow) with day 1's
+///   high, low, precipitation and chance, then Precipitation, Sun and Moon tiles.
+/// Sun and moon are worked out on the phone (`SolarTimes`, `MoonPhase`). Nothing here is observed.
+struct ModelNowCard: View {
+    let forecast: PlaceForecast
+    let now: Date
+
+    @Environment(\.unitChoice) private var units
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var place: PlaceForecast.Place { forecast.place }
+
+    var body: some View {
+        let current = ModelNowText.current(forecast.hourlyStrip, now: now)
+        VStack(alignment: .leading, spacing: 14) {
+            header(estimate: current != nil)
+            if let current {
+                estimate(current)
+                tiles(current: current)
+            } else if let day = forecast.days.first {
+                outlook(day)
+                tiles(day: day)
+            }
+        }
+        .padding(EdgeInsets(top: 18, leading: 16, bottom: 16, trailing: 16))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(.white)
+        .background {
+            RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color(Palette.card))
+                .overlay(alignment: .topLeading) {
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Ridges().allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        }
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
+        .shadow(color: Color(Palette.ink).opacity(0.22), radius: 12, y: 10)
+    }
+
+    private func header(estimate: Bool) -> some View {
+        HStack(spacing: 8) {
+            Text(verbatim: estimate ? ModelNowText.estimateTitle
+                 : ModelNowText.outlookTitle(forecast.days.first, now: now, timeZone: place.timeZone))
+                .font(.inter(12.5, .extraBold, relativeTo: .caption))
+                .tracking(0.9)
+                .foregroundStyle(Color(Palette.textSecondary))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            // The hour-by-hour blend is a beta (28 Nov 2026); the daily model average is the forecast itself.
+            if estimate { BetaPill() }
+        }
+        .frame(minHeight: 20)
+        .padding(.horizontal, 4)
+    }
+
+    private func bigNumber(_ celsius: Double?, spoken: String) -> some View {
+        HStack(alignment: .top, spacing: 2) {
+            Text(verbatim: NowText.bigTemperature(celsius, unit: units.temperature))
+                .font(.inter(84, .bold, relativeTo: .largeTitle))
+                .tracking(-3.4)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+            Text(verbatim: units.temperature == .celsius ? "°C" : "°F")
+                .font(.inter(28, .semibold, relativeTo: .title))
+                .padding(.top, 8)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: spoken))
+    }
+
+    private func line(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.inter(15, .semibold, relativeTo: .subheadline))
+            .foregroundStyle(Color(Palette.textBody))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func arrows(high: Double?, low: Double?, spoken: String) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 14))
+        return layout {
+            arrowValue("arrow.up", Palette.warm, ValueText.shortTemperature(high, in: units.temperature))
+            arrowValue("arrow.down", Palette.link, ValueText.shortTemperature(low, in: units.temperature))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: spoken))
+    }
+
+    private func arrowValue(_ symbol: String, _ tint: RGB, _ text: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol).font(.system(size: 12, weight: .heavy)).foregroundStyle(Color(tint))
+            Text(verbatim: text)
+        }
+        .font(.inter(14, .bold, relativeTo: .subheadline))
+    }
+
+    /// The current hour from the blended models.
+    private func estimate(_ hour: ForecastHour) -> some View {
+        let night = Daylight.isNight(now, place: place)
+        return HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
+                bigNumber(hour.temp, spoken: ModelNowText.spokenEstimate(hour.temp, unit: units.temperature))
+                if let feels = hour.feelsLike {
+                    line(String(localized: "Feels like \(ValueText.shortTemperature(feels, in: units.temperature))"))
+                }
+                if let condition = hour.condition {
+                    HStack(spacing: 8) {
+                        if dynamicTypeSize.isAccessibilitySize {
+                            ConditionIcon(condition: condition, night: night, cloudPct: hour.cloudPct, rate: HourlyText.rate(hour))
+                        }
+                        Text(verbatim: ConditionText.now(condition, night: night))
+                            .font(.inter(19, .extraBold, relativeTo: .title3))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                if let today = forecast.today, today.high != nil || today.low != nil {
+                    arrows(high: today.high, low: today.low,
+                           spoken: ModelNowText.spokenToday(high: today.high, low: today.low, unit: units.temperature))
+                }
+            }
+            .padding(.horizontal, 4)
+            Spacer(minLength: 0)
+            if let condition = hour.condition, !dynamicTypeSize.isAccessibilitySize {
+                ConditionIcon(condition: condition, night: night, size: 72, cloudPct: hour.cloudPct, rate: HourlyText.rate(hour))
+                    .padding(.top, 6)
+            }
+        }
+    }
+
+    /// Day 1 (tomorrow) from the model average, when there is no hour-by-hour data.
+    private func outlook(_ day: PlaceForecast.Day) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: ModelNowText.highOf(day))
+                .font(.inter(19, .extraBold, relativeTo: .title3))
+            bigNumber(day.high, spoken: ModelNowText.spokenOutlook(day, unit: units.temperature))
+            arrows(high: day.high, low: day.low,
+                   spoken: ModelNowText.spokenToday(high: day.high, low: day.low, unit: units.temperature))
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private var sunTile: SunTile {
+        let sun = SolarTimes(date: now, latitude: place.lat, longitude: place.lon, timeZone: place.timeZone)
+        return SunTile(lines: NowText.sun(sun, timeZone: place.timeZone), arc: SunArc.progress(sun, now: now))
+    }
+
+    private func tiles(current hour: ForecastHour) -> some View {
+        row(Tile(title: ModelNowText.thisHour, icon: "cloud.rain", tint: Palette.rain,
+                 value: ValueText.precipitation(hour.precipMM, in: units.rain),
+                 note: hour.precipChance.map { ModelNowText.chance($0) }),
+            Tile(title: String(localized: "Wind"), icon: "wind", tint: Palette.windTint,
+                 value: ValueText.wind(hour.windKMH, in: units.wind), note: nil),
+            sunTile)
+    }
+
+    private func tiles(day: PlaceForecast.Day) -> some View {
+        row(Tile(title: String(localized: "Precipitation"), icon: "cloud.rain", tint: Palette.rain,
+                 value: ValueText.precipitation(day.precipMM, in: units.rain),
+                 note: day.precipChance.map { ModelNowText.chance($0) }),
+            sunTile,
+            MoonTile(moon: MoonPhase(date: now)))
+    }
+
+    @ViewBuilder
+    private func row(_ a: some View, _ b: some View, _ c: some View) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(spacing: 8) { a; b; c }
+        } else {
+            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                GridRow { a; b; c }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .environment(\.tileCompact, true)
+        }
+    }
+}
+
+/// Words for the model top card.
+nonisolated enum ModelNowText {
+    static let estimateTitle = String(localized: "MODEL ESTIMATE", comment: "Top card heading at a place with no station, in capitals: the models' value for this hour")
+    static let tomorrowTitle = String(localized: "TOMORROW, MODEL AVERAGE", comment: "Top card heading at a place with no station and no hourly data, in capitals")
+    static let averageTitle = String(localized: "MODEL AVERAGE", comment: "Top card heading at a place with no station and no hourly data, when day 1 is not tomorrow, in capitals")
+
+    /// "TOMORROW" only when day 1 really is tomorrow at the place. Files written late in the evening can start a
+    /// day later, and the day's name ("Saturday's high") already says which day it is.
+    static func outlookTitle(_ day: PlaceForecast.Day?, now: Date, timeZone: TimeZone) -> String {
+        guard let day else { return averageTitle }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        guard let next = calendar.date(byAdding: .day, value: 1, to: now) else { return averageTitle }
+        let tomorrow = LocalDate.of(next, in: timeZone)
+        return day.date == tomorrow ? tomorrowTitle : averageTitle
+    }
+    static let thisHour = String(localized: "This hour", comment: "Model top card tile: precipitation forecast for the current hour")
+
+    /// The hour that covers `now`, or nil.
+    static func current(_ strip: [ForecastHour], now: Date) -> ForecastHour? {
+        strip.first { $0.time <= now && now < $0.time.addingTimeInterval(Double($0.hours) * 3600) && $0.temp != nil }
+    }
+
+    /// "Friday's high", over the big number, so it never reads as the temperature now.
+    static func highOf(_ day: PlaceForecast.Day) -> String {
+        String(localized: "\(ValueText.fullWeekday(day.date))'s high", comment: "Model top card with no hourly data, over the big number. Value: a weekday name")
+    }
+
+    static func chance(_ percent: Int) -> String {
+        String(localized: "\(percent)% chance", comment: "Model top card tile note: chance of precipitation")
+    }
+
+    static func spokenEstimate(_ celsius: Double?, unit: TemperatureUnit) -> String {
+        String(localized: "Model estimate: \(NowText.spokenTemperature(celsius, unit: unit))",
+               comment: "VoiceOver, model top card: the models' temperature for this hour (not measured)")
+    }
+
+    static func spokenOutlook(_ day: PlaceForecast.Day, unit: TemperatureUnit) -> String {
+        String(localized: "\(ValueText.spokenDate(day.date)), model average: high \(ValueText.shortTemperature(day.high, in: unit))",
+               comment: "VoiceOver, model top card with no hourly data: tomorrow's date and high")
+    }
+
+    static func spokenToday(high: Double?, low: Double?, unit: TemperatureUnit) -> String {
+        String(localized: "High \(ValueText.shortTemperature(high, in: unit)), low \(ValueText.shortTemperature(low, in: unit))",
+               comment: "VoiceOver, model top card: high and low")
+    }
+}
+
 extension EnvironmentValues {
     /// Three tiles in a row: smaller value, chip and padding.
     @Entry var tileCompact = false

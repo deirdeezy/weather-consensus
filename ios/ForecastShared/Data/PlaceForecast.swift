@@ -323,6 +323,31 @@ extension PlaceForecast.Place {
     /// A station checks this place's numbers, so Certainty and the blend bar may show (to-do #58).
     nonisolated var hasStation: Bool { !consensusOnly }
 
+    /// Catalogue places that have an approved truth station, from `config/places.json` (a place with a `truth`
+    /// block). A test keeps this list in step with the config.
+    nonisolated static let stationPlaces: [(id: String, name: String, lat: Double, lon: Double)] = [
+        ("kitimat", "Kitimat", 54.0536, -128.6336),
+    ]
+
+    /// The nearest place with a station, for the no-station info (to-do #70). Nil for a place with a station, or
+    /// when none is within `withinKM` (a far-off current location gets no name).
+    nonisolated func nearestStationPlace(withinKM: Double = 150) -> (name: String, km: Double)? {
+        guard consensusOnly else { return nil }
+        return Self.stationPlaces
+            .filter { $0.id != id }
+            .map { (name: $0.name, km: Self.distanceKM(lat, lon, $0.lat, $0.lon)) }
+            .filter { $0.km <= withinKM }
+            .min { $0.km < $1.km }
+    }
+
+    /// Great-circle distance in km (haversine, mean Earth radius 6371 km).
+    nonisolated static func distanceKM(_ lat1: Double, _ lon1: Double, _ lat2: Double, _ lon2: Double) -> Double {
+        let r = Double.pi / 180
+        let dLat = (lat2 - lat1) * r, dLon = (lon2 - lon1) * r
+        let a = sin(dLat / 2) * sin(dLat / 2) + cos(lat1 * r) * cos(lat2 * r) * sin(dLon / 2) * sin(dLon / 2)
+        return 6371 * 2 * atan2(sqrt(a), sqrt(1 - a))
+    }
+
     /// The place's own clock (`timezone` in the file). Every time on screen uses it, never the device's; the device's
     /// only when the file names none or a zone the system does not know.
     nonisolated var timeZone: TimeZone { timezone.flatMap(TimeZone.init(identifier:)) ?? .current }
