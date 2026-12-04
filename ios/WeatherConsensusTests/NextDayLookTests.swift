@@ -11,8 +11,10 @@ struct NextDayLookTests {
     @Test(arguments: 0..<4) func waterEdgeStandsApartFromTheSky(slot: Int) {
         for snow in [false, true] {
             for mm in amounts {
-                let c = DayPartLook.edgeContrast(slot, total: mm, snow: snow)
-                #expect(c >= 3, "slot \(slot) \(snow ? "snow" : "rain") \(mm) mm: \(c)")
+                for increased in [false, true] {
+                    let c = DayPartLook.edgeContrast(slot, total: mm, snow: snow, increased: increased)
+                    #expect(c >= 3, "slot \(slot) \(snow ? "snow" : "rain") \(mm) mm, increased \(increased): \(c)")
+                }
             }
         }
     }
@@ -22,6 +24,15 @@ struct NextDayLookTests {
             let c = DayPartLook.pillTextContrast(slot, snow: snow)
             #expect(c >= 4.5, "slot \(slot) \(snow ? "snow" : "rain"): \(c)")
         }
+    }
+
+    /// The texture stays off the edge: plain water borders the surface line, and the texture is faint and static.
+    @Test func textureKeepsClearOfTheEdge() {
+        #expect(DayPartLook.plainBand >= 2)
+        #expect(DayPartLook.causticTop > (DayPartLook.highlights.map(\.offset).max() ?? 0))
+        #expect(DayPartLook.causticAlpha <= 0.1)
+        #expect(DayPartLook.highlights.allSatisfy { $0.alpha <= 0.25 })
+        #expect(DayPartLook.waveAmplitude <= 2)
     }
 
     /// The pill shares the temperature pill's navy.

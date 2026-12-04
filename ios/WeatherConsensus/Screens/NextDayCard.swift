@@ -165,6 +165,19 @@ nonisolated enum DayPartLook {
     static let meniscusWidth: Double = 1.5
     static let meniscusAlpha = 0.85
     static let snowTop = (RGB(0xFFFFFF), 0.85), snowBottom = (RGB(0xFFFFFF), 0.55)
+    /// Water texture (owner follow-up, 3 Dec 2026): a gentle wave on the surface, two thin highlight lines that follow
+    /// it, and faint wave bands in the body. Static: nothing moves, so Reduce Motion needs nothing more. With Increase
+    /// Contrast only the plain fill and a solid line are drawn. Snow keeps a flat top and no texture.
+    static let waveAmplitude: Double = 1.5
+    static let waveLength: Double = 26
+    /// Highlights: offset below the surface line's centre, opacity, width. The first starts well below the line, so a
+    /// band of plain water always borders the edge (tested), and the texture never touches the contrast at the edge.
+    static let highlights: [(offset: Double, alpha: Double, width: Double)] = [(4.5, 0.22, 1), (8.5, 0.12, 0.8)]
+    static let causticAlpha = 0.06
+    static let causticTop: Double = 13
+    /// Space above the mean water level that the surface needs: the wave's crest plus half the line.
+    static func surfaceInset(snow: Bool) -> Double { (snow ? 0 : waveAmplitude) + meniscusWidth / 2 }
+
     /// Deeper water at the bottom of light-sky windows: the top colour mixed this far toward the deep navy.
     private static let deep = RGB(0x081C48)
 
@@ -197,19 +210,28 @@ nonisolated enum DayPartLook {
     }
 
     /// The sky colour right above the water line, as the window's gradient draws it.
-    static func skyAtEdge(_ slot: Int, total: Double) -> RGB {
+    static func skyAtEdge(_ slot: Int, total: Double, lift: Double = 0) -> RGB {
         let s = sky(slot)
-        return s.top.mixed(with: s.bottom, (windowHeight - waterHeight(total)) / windowHeight)
+        return s.top.mixed(with: s.bottom, (windowHeight - waterHeight(total) - lift) / windowHeight)
     }
 
-    /// Contrast of the water edge against the sky above it: the better of the meniscus line and the water itself.
-    static func edgeContrast(_ slot: Int, total: Double, snow: Bool) -> Double {
-        let sky = skyAtEdge(slot, total: total)
-        let m = meniscus(slot, snow: snow)
-        let line = m.color.over(sky, alpha: m.alpha)
-        let w = water(slot)
-        let top = snow ? snowTop.0.over(sky, alpha: snowTop.1) : w.top.over(sky, alpha: w.topAlpha)
-        return max(line.contrast(with: sky), top.contrast(with: sky))
+    /// Contrast of the water edge against the sky above it: the better of the meniscus line and the water itself,
+    /// at the wave's crest and trough. `increased`: Increase Contrast (solid line).
+    static func edgeContrast(_ slot: Int, total: Double, snow: Bool, increased: Bool = false) -> Double {
+        let a = snow ? 0 : waveAmplitude
+        return [-a, a].map { lift in
+            let sky = skyAtEdge(slot, total: total, lift: lift)
+            let m = meniscus(slot, snow: snow)
+            let line = m.color.over(sky, alpha: increased ? 1 : m.alpha)
+            let w = water(slot)
+            let top = snow ? snowTop.0.over(sky, alpha: snowTop.1) : w.top.over(sky, alpha: w.topAlpha)
+            return max(line.contrast(with: sky), top.contrast(with: sky))
+        }.min() ?? 1
+    }
+
+    /// Plain water between the surface line and the first highlight, pt.
+    static var plainBand: Double {
+        (highlights.map(\.offset).min() ?? 0) - meniscusWidth / 2 - (highlights.map(\.width).max() ?? 0) / 2
     }
 
     /// The worst contrast of the pill's two lines of white text, over any colour the pill can sit on in this window.
@@ -217,7 +239,8 @@ nonisolated enum DayPartLook {
         let s = sky(slot), w = water(slot)
         var below = [s.top, s.bottom, s.top.mixed(with: s.bottom, 0.5)]
         below += snow ? [snowTop.0.over(s.bottom, alpha: snowTop.1), snowBottom.0.over(s.bottom, alpha: snowBottom.1)]
-                      : [w.top.over(s.bottom, alpha: w.topAlpha), w.bottom.over(s.bottom, alpha: w.bottomAlpha)]
+                      : [w.top.over(s.bottom, alpha: w.topAlpha), w.bottom.over(s.bottom, alpha: w.bottomAlpha),
+                         Palette.white.over(w.top.over(s.bottom, alpha: w.topAlpha), alpha: highlights.map(\.alpha).max() ?? 0)]
         return below.map { bg in
             let back = pill.over(bg, alpha: pillAlpha)
             return min(Palette.white.contrast(with: back), Palette.white.over(back, alpha: chanceAlpha).contrast(with: back))
@@ -249,6 +272,61 @@ struct DaySummaryCard: View {
     }
 }
 
+/// The rain or snow in a window, drawn in a Canvas (no image assets): a gently waved surface with its bright line,
+/// a light to deeper gradient, two highlight lines under the surface and faint wave bands below. Static (to-do #69).
+struct WaterFill: View {
+    let slot: Int
+    let snow: Bool
+    /// Increase Contrast: plain fill and a solid line, no texture.
+    let plain: Bool
+
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height
+            let amp = snow ? 0 : DayPartLook.waveAmplitude
+            let mid = DayPartLook.surfaceInset(snow: snow) // the surface line's centre
+            func wave(_ y: Double, amp: Double, length: Double = DayPartLook.waveLength, phase: Double = 0) -> Path {
+                var path = Path()
+                path.move(to: CGPoint(x: 0, y: y + amp * sin(phase)))
+                for x in stride(from: 2.0, through: w + 2, by: 2) {
+                    path.addLine(to: CGPoint(x: x, y: y + amp * sin(2 * .pi * x / length + phase)))
+                }
+                return path
+            }
+            let surface = wave(mid, amp: amp)
+            var body = surface
+            body.addLine(to: CGPoint(x: w + 2, y: h))
+            body.addLine(to: CGPoint(x: 0, y: h))
+            body.closeSubpath()
+            let look = DayPartLook.water(slot)
+            let colors = snow
+                ? [DayPartLook.snowTop.0.color.opacity(DayPartLook.snowTop.1), DayPartLook.snowBottom.0.color.opacity(DayPartLook.snowBottom.1)]
+                : [look.top.color.opacity(look.topAlpha), look.bottom.color.opacity(look.bottomAlpha)]
+            ctx.fill(body, with: .linearGradient(Gradient(colors: colors), startPoint: CGPoint(x: 0, y: 0), endPoint: CGPoint(x: 0, y: h)))
+            if !snow && !plain {
+                ctx.drawLayer { inner in
+                    inner.clip(to: body)
+                    // Highlights follow the surface; only where they fit above the bottom.
+                    for hl in DayPartLook.highlights where mid + hl.offset + amp < h - 2 {
+                        inner.stroke(wave(mid + hl.offset, amp: amp), with: .color(.white.opacity(hl.alpha)),
+                                     style: StrokeStyle(lineWidth: hl.width, lineCap: .round))
+                    }
+                    // Faint wave bands: offset phases so they read as light moving through water, not stripes.
+                    var y = mid + DayPartLook.causticTop, row = 0.0
+                    while y < h - 2 {
+                        inner.stroke(wave(y, amp: 1.2, length: 18, phase: row * 1.9), with: .color(.white.opacity(DayPartLook.causticAlpha)),
+                                     style: StrokeStyle(lineWidth: 1.4, lineCap: .round, dash: [9, 13], dashPhase: row * 11))
+                        y += 11; row += 1
+                    }
+                }
+            }
+            let m = DayPartLook.meniscus(slot, snow: snow)
+            ctx.stroke(surface, with: .color(m.color.color.opacity(plain ? 1 : m.alpha)),
+                       style: StrokeStyle(lineWidth: DayPartLook.meniscusWidth, lineCap: .round, lineJoin: .round))
+        }
+    }
+}
+
 /// The next four parts of the day as windows of sky.
 struct NextDayCard: View {
     let forecast: PlaceForecast
@@ -256,6 +334,7 @@ struct NextDayCard: View {
 
     @Environment(\.unitChoice) private var units
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.colorSchemeContrast) private var contrast
     static let height = CGFloat(DayPartLook.windowHeight)
     static let gap: CGFloat = 6
 
@@ -362,7 +441,6 @@ struct NextDayCard: View {
         let total = p.total ?? 0
         let wet = total >= 0.05
         let water = CGFloat(DayPartLook.waterHeight(total))   // full at 6 mm
-        let look = DayPartLook.water(p.slot)
         let snow = p.isSnow
         let mid = p.hours[p.hours.count / 2].time
         return ZStack(alignment: .top) {
@@ -384,22 +462,11 @@ struct NextDayCard: View {
                     }
                 }
             }
-            VStack(spacing: 0) {
-                Spacer(minLength: 0)
-                Rectangle()
-                    .fill(LinearGradient(colors: snow ? [DayPartLook.snowTop.0.color.opacity(DayPartLook.snowTop.1),
-                                                         DayPartLook.snowBottom.0.color.opacity(DayPartLook.snowBottom.1)]
-                                                      : [look.top.color.opacity(look.topAlpha), look.bottom.color.opacity(look.bottomAlpha)],
-                                         startPoint: .top, endPoint: .bottom))
-                    .frame(height: water)
-                    .overlay(alignment: .top) {
-                        if wet {
-                            let m = DayPartLook.meniscus(p.slot, snow: snow)
-                            Rectangle()
-                                .fill(m.color.color.opacity(m.alpha))
-                                .frame(height: DayPartLook.meniscusWidth)
-                        }
-                    }
+            if wet {
+                WaterFill(slot: p.slot, snow: snow, plain: contrast == .increased)
+                    .frame(height: water + DayPartLook.surfaceInset(snow: snow))
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .accessibilityHidden(true)
             }
             VStack(spacing: 4) {
                 Text(verbatim: p.name).font(.inter(12, .bold, relativeTo: .caption))
