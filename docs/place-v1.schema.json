@@ -22,7 +22,12 @@
             {"type": "null"},
             {"type": "object", "required": ["network", "id", "name"],
              "properties": {"network": {"type": "string"}, "id": {"type": "string"},
-                            "name": {"type": "string"}}}
+                            "name": {"type": "string"},
+                            "town_correction": {
+                              "description": "Optional (added 4 Dec 2026, to-do #71). A town blend: weights come from the truth station, the habit fix and Certainty from this town station's corrected daily highs and lows. Only the values each day's scored object marks true are scored.",
+                              "type": "object", "required": ["network", "id", "name"],
+                              "properties": {"network": {"type": "string"}, "id": {"type": "string"},
+                                             "name": {"type": "string"}}}}}
           ]
         },
         "verification_note": {"const": "local track record unavailable"},
@@ -95,6 +100,12 @@
           "snow_share": {
             "description": "Optional (added 29 Nov 2026, beta, unverified: see verification). On a wet day (condition rain, snow or mixed from snowfall data): the share of precip_mm falling as snow, 0 to 1, the median over the wet sources of each source's snowfall (cm / 0.7 = water mm) over its precipitation, the same number that picks the condition. Absent on dry days and when no source has snowfall data.",
             "type": "number", "minimum": 0, "maximum": 1
+          },
+          "scored": {
+            "description": "Optional (added 4 Dec 2026, to-do #71). Present only at a town blend place (truth_station.town_correction). Which of this day's values come from the place's track record (habit fix and weights); false means a plain average of the sources. certainty is null on any day whose high is not scored. Absent: every value is scored when truth_station is set, none when it is null.",
+            "type": "object", "required": ["high", "low", "precip"],
+            "properties": {"high": {"type": "boolean"}, "low": {"type": "boolean"},
+                           "precip": {"type": "boolean"}}
           },
           "normal": {
             "description": "Optional (added 29 Nov 2026). The 1991 to 2020 normal high and low for the date (see normals), deg C. For comparison only; the same values the forecast uses as a source from day 8.",

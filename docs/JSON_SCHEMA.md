@@ -43,6 +43,7 @@ The final forecast credit identifies the changes to Open-Meteo model data. Stati
 | `elevation_m` | number or null | Metres (1 m = 3.28 ft). |
 | `timezone` | string or null | IANA name, for local display. |
 | `truth_station` | object or null | `{"network", "id", "name"}`: the station each source is scored against (ECCC climate id in Canada). |
+| `truth_station.town_correction` | object, optional | `{"network", "id", "name"}`. Added 4 Dec 2026 (to-do #71) without a version change. Present only at a town blend place (Terrace: Terrace A (airport), ECCC 1068134, with the town correction from Terrace Skeena Middle School, BC-ENV-AQ E300350). Each source's weight comes from its record at the airport; its habit fix and Certainty from the town station's daily highs and lows, corrected to true extremes. The forecast point stays in town. Only the values `days[].scored` marks true are scored. |
 | `consensus_only` | boolean | True when the place has no station of its own: weights are borrowed, so its numbers are not checked locally. Show the "Consensus only" label. |
 
 ## `days[]`
@@ -57,6 +58,7 @@ The final forecast credit identifies the changes to Open-Meteo model data. Stati
 | `tier` | string or null | `High` (75+), `Medium` (50 to 74), `Low` (under 50), from the rounded `certainty`. Null when `certainty` is null. |
 | `weights` | array | `{"id", "weight"}` for the high, largest first; weights are shares (0 to 1, 3 decimals) and add to about 1. Scale bar lengths by their sum. |
 | `source_counts` | object, optional | `{"high", "low", "precip"}`: how many sources (the normal included) went into each value that day. Added 27 Nov 2026 without a version change, for calibrating Certainty by source count later. 0 means no value (`high` null, and so no Certainty). |
+| `scored` | object, optional | `{"high", "low", "precip"}`, each true or false. Added 4 Dec 2026 (to-do #71) without a version change. Present only at a town blend place. True: the value comes from the place's track record (habit fix and weights). False: a plain average of the sources, with equal `weights`. `certainty` and `tier` are null on any day whose `high` is not scored; show an empty ring there. Terrace: high and low scored on days 1 to 7, nothing on days 8 to 14, precipitation never. Absent: every value is scored when `truth_station` is set, none when it is null (as before). |
 | `normal` | object, optional | `{"high", "low"}`: the 1991 to 2020 normal for the date, deg C, 1 decimal (see `normals`). Added 29 Nov 2026 without a version change. For comparison only: the same values the forecast uses as a source from day 8; days 1 to 7 are not changed by it. |
 
 Notes:

@@ -11,6 +11,13 @@ def plain(place):
     return place.get("status") == "catalogue" and not place.get("truth")
 
 
+def refresh_plain(place):
+    """Refreshed like a plain place (deterministic sources only, no ensembles
+    and no shadow hourly variables): a plain place, or a town blend, whose
+    only scored values are the daily highs and lows of days 1 to 7 (to-do #71)."""
+    return plain(place) or bool(place.get("town_blend"))
+
+
 def selected(requested=None, *, config=CONFIG):
     places = json.loads((config / "places.json").read_text())["places"]
     enabled = os.environ.get("PLACE_CATALOGUE") == "1"

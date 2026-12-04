@@ -28,8 +28,12 @@
       "lon": -128.6075,
       "elevation_m": 81,
       "timezone": "America/Vancouver",
-      "truth": null,
-      "comparison_station": {"id": "E300350", "name": "Terrace Skeena Middle School"},
+      "truth": {"network": "ECCC", "climate_id": "1068134", "station": "Terrace A (airport)"},
+      "town_blend": {
+        "note": "to-do #71: weights from the airport point, habit fix and Certainty against the town station (backend/wxc/townblend.py)",
+        "airport": {"lat": 54.4686, "lon": -128.5783, "elevation_m": 217},
+        "town_station": {"network": "BC-ENV-AQ", "id": "E300350", "name": "Terrace Skeena Middle School"}
+      },
       "eccc_city_forecast": {"site": "s0000757", "province": "BC", "name": "Terrace"},
       "status": "catalogue"
     },
