@@ -358,3 +358,102 @@ All use past data only, lagged by lead + 1 like `consensus._trailing`, with the 
 - `uv run python docs/research/terrace_station/town_fetch.py`.
 - Open-Meteo: 9 Previous Runs calls at the town point, temperature only, 19.85 weighted each, **178.7 weighted** (headers).
 - ECCC and BC files are free. All go to the git-ignored `data/cache/terrace/`.
+
+## 9. Town-point blend: results (run after section 8 was committed)
+
+`uv run python docs/research/terrace_station/town_blend.py`. Full output in `town_blend_output.txt`. Scored 1 Jan to 1 Dec 2026, 335 days in each cell.
+
+**Result: candidate (c) passes and is chosen.**
+- **Weights:** learned from the airport (Terrace A, ECCC archive).
+- **Habit fix:** learned against the town series (E300350 corrected to true extremes).
+- **Accuracy:** (c) beats today's plain average at every lead, for highs and lows.
+- **Town Certainty:** passes the reliability rule against the town series.
+
+### 9.1 The town correction (section 8.2, measured)
+- **Spot gap at Forest Ave:** 1,530 complete days. The true daily high runs 0.24 to 0.60 °C (0.4 to 1.1 °F) above the highest on-the-hour reading: least in December, most in July. The true low runs 0.19 to 0.27 °C below the lowest reading.
+- **Extra smoothing of hourly means over spot hours:** 29 winter days. 0.003 °C on highs and −0.014 °C on lows. That is negligible, so the correction is almost all spot gap. It is winter-only and should be rechecked in summer.
+
+### 9.2 Average miss against the town series, °C (bias: forecast minus town)
+
+| Lead | High: P (today) | High: (a) | High: (b) | **High: (c)** | Low: P | Low: (a) | Low: (b) | **Low: (c)** |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 1.538 | 1.579 | 0.961 | **0.943** | 1.414 | 1.233 | 1.129 | **1.155** |
+| 2 | 1.544 | 1.592 | 1.078 | **1.066** | 1.457 | 1.264 | 1.151 | **1.178** |
+| 3 | 1.654 | 1.724 | 1.194 | **1.176** | 1.506 | 1.325 | 1.230 | **1.242** |
+| 4 | 1.817 | 1.875 | 1.352 | **1.343** | 1.812 | 1.606 | 1.346 | **1.370** |
+| 5 | 1.928 | 2.014 | 1.544 | **1.531** | 1.795 | 1.690 | 1.481 | **1.467** |
+| 6 | 2.066 | 2.105 | 1.716 | **1.715** | 2.017 | 1.915 | 1.675 | **1.663** |
+| 7 | 2.366 | 2.466 | 2.034 | **2.019** | 2.373 | 2.212 | 1.891 | **1.862** |
+
+- **Within 2 °C (3.6 °F), day 1:** highs P 70% → (c) 90%; lows P 75% → (c) 83%.
+- **Today's plain average reads cold at town:** day 1 bias −1.20 °C on highs and −0.88 °C on lows. That is the gap people feel.
+- **Bias after each candidate:**
+  - (c): within ±0.10 °C at every cell.
+  - (b): within ±0.15 °C.
+  - (a): still −0.6 to −1.9 °C. It has no habit fix, so it keeps the models' cold habit. That is why it fails on highs.
+- **Option A, for reference** (airport consensus against Terrace A): day 1 high 0.958 and low 1.021. (c) gives town about the same skill that Option A gives the airport.
+- **Selection:**
+  - (a) is not eligible: worse than P on highs at all 7 leads.
+  - (b) and (c) are both eligible: mean MAE 1.413 and 1.409.
+  - (c) wins on mean MAE, and is also the simpler of the two under the 0.02 °C tie rule.
+
+### 9.3 Certainty at town for (c): PASS
+Every bin with 100+ days came true within 0.063 of what it said against the town series:
+
+| Bin | Highs | Lows |
+|---|---|---|
+| 0.5 to 0.6 | +0.051 | +0.035 |
+| 0.6 to 0.7 | +0.037 | +0.030 |
+| 0.7 to 0.8 | −0.005 | −0.008 |
+| 0.8 to 0.9 | +0.002 | −0.043 |
+| 0.9 to 1.0 | −0.014 | −0.013 |
+
+- **Top bin for lows** (the one that failed at the airport): said 0.916, came true 0.903.
+- **Sanity check against Terrace A:** fails. This is expected and not a fault of (c). (c) forecasts town values about 1 °C warmer than the airport, so its trailing miss against the airport is inflated and its hits there are fewer.
+- **Honest limit (stated before the run):**
+  - The town series is E300350 hourly averages moved to true extremes by a correction measured at Forest Ave, 46 km (29 mi) away. If that correction is off by a constant, (c)'s habit fix copies the error, and both the forecast level and the hit rate move with it.
+  - The Forest Ave spot gap is stable month to month (0.24 to 0.60 °C on highs), so a constant error of more than a few tenths is unlikely, but not proven.
+  - Wording for the app: "Certainty checked against Terrace's air station, corrected for hourly averaging". It must not say "measured at a weather station in town".
+
+### 9.4 What shipping (c) needs (not done: needs the lead's go-ahead on scope)
+The pass covers **highs and lows, leads 1 to 7**. Nightly scoring and publishing also produce days 8 to 14 and precipitation for every scored place. `why_unusable()` rejects scores without them, and the pre-registration did not cover them. Shipping safely therefore needs one of these:
+1. **Hybrid (recommended, smallest).**
+   - Terrace publishes (c) for highs and lows on days 1 to 7, with town Certainty.
+   - Days 8 to 14 and all precipitation stay on today's plain average, with no Certainty, until each has its own pre-registered test.
+   - Needs a per-lead, per-variable "scored" switch in `wxc.score` and `wxc.publish`. Kitimat must be byte-identical. This is a builder task.
+2. **Full method.** Extend (c) to days 8 to 14 (Single Runs at town and at the airport, and the normal) and to precipitation (Terrace A daily precipitation, ECCC archive), each pre-registered.
+   - Measured cost: none yet. **Estimate** for the first night: about 2 × 1,800 Single Runs calls (both points), about 4,000 weighted. That fits the daily limit but is heavy.
+
+Either way the nightly needs these inputs:
+- Previous Runs at the airport point, 200 days (9 calls a night, as Kitimat does).
+- Previous Runs at the town point. This exists: the town point is Terrace's configured point.
+- Terrace A archive daily, under OGL – Canada.
+- E300350 hourly history for 30+ days. The repo saves Kitimat's BC air hours (`kitimat/bc_air/hourly-*.jsonl`). Terrace would add E300350, or read the Province's year-to-date CSV (13 MB) each night.
+- The Forest Ave correction: the 12 monthly constants plus `dx`, committed as measured numbers with this script as their source, and rechecked yearly.
+- **If E300350 goes quiet:** (c)'s habit fix needs 10 of 30 days. With fewer, fall back to (b) (airport consensus plus the last good offset). If neither is possible, fall back to the plain average and hide Certainty.
+- **Config, plan:** add to Terrace `"weights_station": {"network": "ECCC", "climate_id": "1068134", "station": "Terrace A (airport)", "lat": 54.4686, "lon": -128.5783, "elevation_m": 217}` and `"town_truth": {"network": "BC-ENV-AQ", "id": "E300350", "correction": "forest_ave_spot_gap_v1"}`. Keep `truth` null until publish can show what Certainty is checked against. Lat, lon and elevation are unchanged.
+- **App (#70 area, lead to coordinate):** when Terrace's file carries town Certainty, `PlaceForecast.swift:321` `noStationIDs` drops "terrace". `PlaceSelection.swift:253` keeps the town coordinates. Data and credits adds "Weights: Terrace A (airport), ECCC climate archive" and "Town check: Terrace Skeena Middle School, BC Ministry of Environment (OGL-BC)".
+
+### 9.5 Other uses of hourly-average stations (plan only; to-do #73 point 1 is covered by 9.1)
+- **Gap fill when the truth station is missing:**
+  - The rolling (T − A) offset is steady (day-to-day spread 0.8 °C on highs, section 3a).
+  - When Terrace A misses a day, the corrected E300350 value minus the 30-day offset can stand in for scoring. It must be labelled as filled and capped at, for example, 3 days in any 30.
+  - The same trick at Kitimat: Whitesail or Riverlodge corrected values for Forest Ave gaps. This needs its own test of how often filled days change a weight.
+- **Kitimat cross-check:** each night, compare Forest Ave's daily high and low with the corrected Whitesail series. Flag a day more than 3 spreads off as a possible station fault before it trains weights. This is detection only, never a replacement.
+- **Lakelse Lake:** no hourly-average station within 10 km (8.8 km to Terrace A, 15 km to E300350). Keep the plain average.
+
+### 9.6 Precipitation and "what people see and feel" (plan only, cheap wins)
+- **Airport precipitation as a weight source:** Terrace A's archive daily total precipitation (OGL – Canada, same channel as above) could score the models' precipitation the way Forest Ave does at Kitimat. Rain falls more evenly across 6 km than temperature changes, so weighting town rain from the airport is likelier to transfer than temperature. It needs a pre-registered test like section 8.
+- **Wet or dry verification from radar:** ECCC radar (OGL – Canada, MSC GeoMet) at the town pixel can check "did it rain in town this hour or day". ECCC's 6-hour gauge-and-radar precipitation analysis (CaPA/RDPA, already cited in `docs/handoff/41-overall-weather.md`) gives a gridded daily total. Both are free, and they cover Terrace, Lakelse Lake and MK Bay Marina, places with no gauge.
+- **Sky and condition:** the GOES study (`docs/research/GOES_CLOUD.md`) found satellite cloud too patchy to verify clear skies. Nothing cheap there yet.
+- **Rain or snow at town:** E300350 has temperature and humidity (no gauge), so a wet-bulb phase check of the forecast's rain and snow word is possible from open data. It needs a test like the Forest Ave phase work.
+
+### 9.7 Open-Meteo use, whole task (3 and 4 Dec 2026, this computer's address, header-confirmed)
+| Step | Calls | Weighted |
+|---|---|---|
+| Section 3 preview, town point, day 1 | 1 | 24.3 |
+| Section 7, airport point, temperature and precipitation, leads 1 to 7 | 9 | 357.3 |
+| Section 8, town point, temperature, leads 1 to 7 | 9 | 178.7 |
+| **Total** | **19** | **560.3** |
+
+All paced through `wxc.openmeteo.get_json`: 2 in flight, 0.5 s gap. Lowest remaining: 361.8 of 600 per minute.
