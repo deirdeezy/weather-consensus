@@ -167,10 +167,32 @@ enum MarineFormat {
         return String(localized: "\(ValueText.compass(direction)) \(speed)")
     }
 
+    /// Model visibility arrives in metres; shown in km or mi, never as a tide-style height.
+    static func visibility(_ metres: Double?, miles: Bool) -> String {
+        guard let metres, (0...1_000_000).contains(metres) else { return missing }
+        let n = (miles ? metres / 1609.344 : metres / 1000).formatted(.number.precision(.fractionLength(0...1)))
+        return miles ? String(localized: "\(n) mi") : String(localized: "\(n) km")
+    }
+
     static func height(_ metres: Double?, feet: Bool) -> String {
         guard let metres else { return missing }
         let n = (feet ? metres / 0.3048 : metres).formatted(.number.precision(.fractionLength(1)))
         return feet ? String(localized: "\(n) ft") : String(localized: "\(n) m")
+    }
+}
+
+/// "Weather data by Open-Meteo.com", linked, beside every Open-Meteo value (its licence asks for a link
+/// wherever its data is shown, and for a note of changes: we average two ECCC models).
+struct MarineModelCredit: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Link(destination: AboutText.openMeteoURL) {
+                Text(verbatim: "Weather data by Open-Meteo.com").font(.inter(12.5, .bold, relativeTo: .caption))
+                    .foregroundStyle(.cyan).frame(minHeight: 44)
+            }
+            .accessibilityHint(Text("Opens in your browser"))
+            Text("ECCC HRDPS and RDPS models, averaged by Weather Consensus").font(.footnote)
+        }
     }
 }
 
@@ -200,7 +222,7 @@ struct MarineConditions: View {
                                 Text("Gust \(MarineFormat.wind(h.gust, unit: windUnit))")
                                 Text("Precip \(h.rain.map { ValueText.precipitation($0, in: units.rain) } ?? MarineFormat.missing)")
                                 if hasVisibility {
-                                    Text("Visibility \(h.visibility.map { MarineFormat.height($0, feet: units.rain == .inches) } ?? MarineFormat.missing)")
+                                    Text("Visibility \(MarineFormat.visibility(h.visibility, miles: units.rain == .inches))")
                                 }
                             }.font(.inter(13, .medium, relativeTo: .footnote))
                         }
@@ -216,7 +238,7 @@ struct MarineConditions: View {
                 let point = String(format: "%.3f, %.3f", g.lat, g.lon)
                 Text("\(label) · \(point) · Run \(MarineFormat.time(g.run, area.zone))").font(.footnote)
             }
-            Text("Weather data by Open-Meteo.com · ECCC models").font(.footnote)
+            MarineModelCredit()
         }
 
         MarineOutlook(hours: doc?.hours(at: now) ?? [], zone: area.zone)
@@ -270,7 +292,7 @@ struct MarineWarning: View {
     var body: some View {
         MarineCard(title: "ECCC marine warnings") {
             if let b = bulletin, b.warningsVerified(at: now, cached: cached) {
-                if b.events.isEmpty { Text("No warnings listed at the last check.") }
+                if b.events.isEmpty { Text("ECCC listed no marine warnings at this check. Conditions can change; recheck before you leave.") }
                 ForEach(Array(b.events.enumerated()), id: \.offset) { _, e in
                     Text(verbatim: [e.location, e.name, e.status].joined(separator: " · ")).bold()
                 }

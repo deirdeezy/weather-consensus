@@ -69,6 +69,7 @@ struct MarineTrip: View {
                     }
                 }
                 Text("The warning check below describes its check time. Recheck before each leg.").font(.footnote)
+                MarineModelCredit()
             }
             MarineWarning(area: area, bulletin: doc?.official, now: now, cached: cached)
         } else { Text("Choose a return date and time after launch.").marineBanner() }
@@ -143,18 +144,18 @@ struct SampleTideChart: View {
                 if trip.back <= end {
                     RuleMark(x: .value("Return", trip.back)).annotation { Text("Return").font(.caption) }
                 }
-            }.chartYAxisLabel(feet ? String(localized: "ft · CD") : String(localized: "m · CD"))
+            }.chartYAxisLabel(feet ? String(localized: "SAMPLE ft") : String(localized: "SAMPLE m"))
                 .frame(height: 140).environment(\.colorScheme, .dark)
             ForEach([trip.launch, trip.back], id: \.self) { date in
                 if date <= end {
                     let trend = SampleTide.trend(at: date)
-                    Text("\(MarineFormat.time(date, zone)) · \(MarineFormat.height(SampleTide.height(at: date), feet: feet)) · \(trend)")
+                    Text("SAMPLE · \(MarineFormat.time(date, zone)) · \(MarineFormat.height(SampleTide.height(at: date), feet: feet)) · \(trend)")
                 } else { Text("Return outside SAMPLE tide coverage.") }
             }
             ForEach([0, 6, 12, 18, 24, 30, 36], id: \.self) { h in
                 let date = start.addingTimeInterval(Double(h) * 3600)
                 let type = h.isMultiple(of: 12) ? String(localized: "Low") : String(localized: "High")
-                Text("\(type) · \(MarineFormat.time(date, zone)) · \(MarineFormat.height(SampleTide.height(at: date), feet: feet))")
+                Text("SAMPLE \(type) · \(MarineFormat.time(date, zone)) · \(MarineFormat.height(SampleTide.height(at: date), feet: feet))")
             }
         }.font(.footnote)
     }

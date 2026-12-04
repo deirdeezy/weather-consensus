@@ -60,6 +60,7 @@ struct MarineFishing: View {
             Label { Text(verbatim: moon.name) } icon: { Image(systemName: moon.symbol) }
             Text("Moon phase is trip context. Tide movement at launch is available on the CHS station page.").font(.footnote)
             Link("Check the tide at CHS", destination: area.tideURL).foregroundStyle(.cyan).multilineTextAlignment(.leading)
+            MarineModelCredit()
         }
         MarineCard(title: "Measured water temperature") {
             if let o = doc?.buoy, let t = o.water, o.observed.isRecent(at: now, hours: 3) {

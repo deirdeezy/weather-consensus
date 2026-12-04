@@ -4,7 +4,10 @@
     "%@ %@" : {
       "comment" : "Marine and fishing planning"
     },
-    "%@ · %@ · %@" : {
+    "SAMPLE · %@ · %@ · %@" : {
+      "comment" : "Marine and fishing planning"
+    },
+    "SAMPLE %@ · %@ · %@" : {
       "comment" : "Marine and fishing planning"
     },
     "%@ · %@ · Run %@" : {
@@ -202,7 +205,7 @@
     "No recent water temperature." : {
       "comment" : "Marine and fishing planning"
     },
-    "No warnings listed at the last check." : {
+    "ECCC listed no marine warnings at this check. Conditions can change; recheck before you leave." : {
       "comment" : "Marine and fishing planning"
     },
     "Observed %@ · %@" : {
@@ -310,7 +313,7 @@
     "Waves %@" : {
       "comment" : "Marine and fishing planning"
     },
-    "Weather data by Open-Meteo.com · ECCC models" : {
+    "ECCC HRDPS and RDPS models, averaged by Weather Consensus" : {
       "comment" : "Marine and fishing planning"
     },
     "What to try" : {
@@ -325,13 +328,13 @@
     "Wind (kt)" : {
       "comment" : "Marine and fishing planning"
     },
-    "ft · CD" : {
+    "SAMPLE ft" : {
       "comment" : "Marine and fishing planning"
     },
     "kt" : {
       "comment" : "Marine and fishing planning"
     },
-    "m · CD" : {
+    "SAMPLE m" : {
       "comment" : "Marine and fishing planning"
     },
     "Appearance" : {

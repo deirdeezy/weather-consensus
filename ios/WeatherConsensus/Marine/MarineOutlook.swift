@@ -24,7 +24,7 @@ struct MarineOutlook: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: MarineFormat.time(hour.time, zone, day: false)).bold()
                             Text("Wind \(MarineFormat.wind(hour.wind, direction: hour.direction, unit: windUnit)) · Gust \(MarineFormat.wind(hour.gust, unit: windUnit))")
-                            Text("Precip \(hour.rain.map { ValueText.precipitation($0, in: units.rain) } ?? MarineFormat.missing) · Visibility \(hour.visibility.map { MarineFormat.height($0, feet: units.rain == .inches) } ?? MarineFormat.missing)")
+                            Text("Precip \(hour.rain.map { ValueText.precipitation($0, in: units.rain) } ?? MarineFormat.missing) · Visibility \(MarineFormat.visibility(hour.visibility, miles: units.rain == .inches))")
                         }.font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 } label: {
@@ -35,6 +35,7 @@ struct MarineOutlook: View {
                 }
             }
             Text("Range across available hours. Expand a day for direction, rain and visibility.").font(.footnote)
+            MarineModelCredit()
         }
     }
 }

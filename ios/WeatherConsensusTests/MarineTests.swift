@@ -136,5 +136,13 @@ struct MarineTests {
         let d = try MarineForecast.decode(MarineFixture.data(), for: area)
         #expect(d.credits.allSatisfy { MarineLinks.allowed($0.url) && ($0.licence.map(MarineLinks.allowed) ?? true) })
     }
+
+    /// Model visibility is metres from Open-Meteo: shown as km or mi, never as a height in m or ft.
+    @Test func visibilityReadsAsDistance() {
+        #expect(MarineFormat.visibility(24_140, miles: false) == String(localized: "\(24.1.formatted(.number.precision(.fractionLength(0...1)))) km"))
+        #expect(MarineFormat.visibility(1609.344, miles: true) == String(localized: "\(1.formatted(.number.precision(.fractionLength(0...1)))) mi"))
+        #expect(MarineFormat.visibility(nil, miles: false) == MarineFormat.missing)
+        #expect(MarineFormat.visibility(-5, miles: false) == MarineFormat.missing)
+    }
     #endif
 }
