@@ -27,7 +27,9 @@ From ECCC's [Guide to marine weather forecasts](https://www.canada.ca/en/environ
 | Storm force | 48 to 63 kt |
 | Hurricane force | 64 kt or more |
 
-ECCC sets no knot boundary between light and moderate, so those are one band. Every level is shown as a word and a colour; the app never says "safe" or "go". Speeds are in knots with km/h or mph per the app's units.
+ECCC sets no knot boundary between light and moderate, so those are one band. Every level is shown as a word and a colour; the app never says "safe" or "go".
+
+Gusts get their own pill when they reach 20 kt or more and a higher level than the mean wind: Strong gusts (20 to 33 kt), Gale-force gusts (34 to 47), Storm-force gusts (48 to 63), Hurricane-force gusts (64+). It sits beside the wind level in Right now, Next hours, Next days and the Trip planner, so a calm wind level never stands alone beside strong gusts. Model gusts are Open-Meteo's `wind_gusts_10m`, the highest gust in the preceding hour, while wind is the hourly mean, so gusts often run well above the wind. Speeds are in knots with km/h or mph per the app's units.
 
 ### Debug launch arguments
 
