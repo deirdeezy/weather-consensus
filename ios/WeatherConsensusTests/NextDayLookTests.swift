@@ -32,7 +32,7 @@ struct NextDayLookTests {
         #expect(DayPartLook.causticTop > (DayPartLook.highlights.map(\.offset).max() ?? 0))
         #expect(DayPartLook.causticAlpha <= 0.1)
         #expect(DayPartLook.highlights.allSatisfy { $0.alpha <= 0.25 })
-        #expect(DayPartLook.waveAmplitude <= 1)
+        #expect(DayPartLook.waveAmplitude == 0)   // flat surface (owner, 3 Dec 2026)
         #expect(DayPartLook.meniscusWidth <= 1 && DayPartLook.meniscusAlpha <= 0.75)
         #expect(DayPartLook.highlights.count == 1)
     }
@@ -47,6 +47,42 @@ struct NextDayLookTests {
                 #expect(c >= 3, "slot \(slot) \(mm) mm: \(c)")
             }
         }
+    }
+
+    // MARK: Amount scale (owner, 3 Dec 2026)
+
+    @Test func scaleHitsTheOwnersPoints() {
+        let points: [(Double, Double)] = [(0.2, 0.05), (1, 0.13), (2.5, 0.25), (5, 0.5), (10, 0.75), (20, 0.92), (40, 1), (80, 1)]
+        for (mm, f) in points { #expect(abs(DayPartLook.fillFraction(mm) - f) < 1e-9, "\(mm) mm") }
+        #expect(DayPartLook.fillFraction(0) == 0)
+    }
+
+    @Test func scaleRisesSteadily() {
+        var last = -1.0
+        for i in 0...4000 {
+            let h = DayPartLook.waterHeight(Double(i) / 100)
+            #expect(h >= last, "\(Double(i) / 100) mm")
+            last = h
+        }
+    }
+
+    /// The amounts that looked the same before (5.3, 6.5, 8.2 mm) now differ by at least 3 pt; light, moderate and
+    /// heavy sit well apart.
+    @Test func amountsLookDifferent() {
+        let h = [5.3, 6.5, 8.2].map(DayPartLook.waterHeight)
+        #expect(h[1] - h[0] >= 3 && h[2] - h[1] >= 3, "\(h)")
+        let steps = [1.0, 5, 20].map(DayPartLook.waterHeight)
+        #expect(steps[1] - steps[0] >= 20 && steps[2] - steps[1] >= 20, "\(steps)")
+        #expect(DayPartLook.waterHeight(0.2) > 0 && DayPartLook.waterHeight(0.2) < 4)
+    }
+
+    /// The tallest water stays clear of the lowest temperature pill (about 26 pt tall at the largest non-accessibility
+    /// text size, so 13 from its centre), with 4 pt to spare.
+    @Test func waterNeverReachesTheTemperaturePill() {
+        let pillBottom = DayPartLook.tempBottom + 13
+        let waterTop = DayPartLook.windowHeight - DayPartLook.waterHeight(1000) - DayPartLook.surfaceInset(snow: false)
+        #expect(waterTop - pillBottom >= 4, "gap \(waterTop - pillBottom)")
+        #expect(DayPartLook.tempTop - 13 > 62)   // below the condition icon
     }
 
     /// The pill shares the temperature pill's navy.

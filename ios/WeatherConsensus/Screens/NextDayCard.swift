@@ -170,7 +170,8 @@ nonisolated enum DayPartLook {
     /// Water texture (owner follow-up, 3 Dec 2026): a gentle wave on the surface, one faint highlight line that follows
     /// it, and faint wave bands in the body. Static: nothing moves, so Reduce Motion needs nothing more. With Increase
     /// Contrast only the plain fill and a solid line are drawn. Snow keeps a flat top and no texture.
-    static let waveAmplitude: Double = 0.9
+    /// Flat water surface (owner, 3 Dec 2026): no wave on top; the faint bands inside the water keep theirs.
+    static let waveAmplitude: Double = 0
     static let waveLength: Double = 26
     /// Highlights: offset below the surface line's centre, opacity, width. The first starts well below the line, so a
     /// band of plain water always borders the edge (tested), and the texture never touches the contrast at the edge.
@@ -192,9 +193,33 @@ nonisolated enum DayPartLook {
         }
     }
 
-    /// Water height, pt: full (70) at 6 mm, at least 8 when wet.
+    /// Amount scale for one window of about 6 hours (owner, 3 Dec 2026): mm of rain, or cm of snow (the app's 10 to 1
+    /// rule makes the cm figure equal the water mm). Straight lines between these points, so it rises steadily:
+    /// 0.2 barely visible, 1 low, 2.5 a quarter, 5 half, 10 three quarters, 20 nearly full, 40 or more full.
+    /// The points are the owner's design. ECCC publishes no amount scale for a 6-hour window (its numeric alert
+    /// criteria were replaced by Weather Impact Guides; canada.ca "Weather Impact Guides", modified 21 Oct 2026).
+    /// For scale: MANOBS 6.6.2.5.2 calls rain light up to 2.5 mm/h and heavy from 7.6 mm/h (`SkyLook`), so a quarter
+    /// fill is about one hour of moderate rain or six hours of drizzle, and full needs hours of heavy rain.
+    static let scale: [(amount: Double, fraction: Double)] = [
+        (0, 0), (0.2, 0.05), (1, 0.13), (2.5, 0.25), (5, 0.5), (10, 0.75), (20, 0.92), (40, 1)]
+    /// Tallest fill, pt. Leaves `headroom` under the lowest temperature pill (tested).
+    static let maxFill: Double = 64
+    static let minFill: Double = 2.5
+    /// Temperature pills: centre from `tempTop` (warmest) to `tempBottom` (coldest), pt from the window's top.
+    static let tempTop: Double = 84
+    static let tempBottom: Double = 126
+
+    static func fillFraction(_ amount: Double) -> Double {
+        guard amount > 0 else { return 0 }
+        for (a, b) in zip(scale, scale.dropFirst()) where amount <= b.amount {
+            return a.fraction + (b.fraction - a.fraction) * (amount - a.amount) / (b.amount - a.amount)
+        }
+        return 1
+    }
+
+    /// Water height, pt (`scale`); a thin sliver at least when wet.
     static func waterHeight(_ total: Double) -> Double {
-        total >= 0.05 ? max(min(total / 6, 1).squareRoot() * 70, 8) : 0
+        total >= 0.05 ? max(fillFraction(total) * maxFill, minFill) : 0
     }
 
     /// Rain water, top and bottom of the gradient, each with its opacity.
@@ -510,8 +535,9 @@ struct NextDayCard: View {
             let w = (g.size.width - Self.gap * (n - 1)) / n
             let temps = parts.compactMap(\.temp)
             let lo = (temps.min() ?? 0) - 1.5, hi = (temps.max() ?? 1) + 1.5
-            // Temperature height: 96 to 150 pt from the top, warmer higher.
-            let y: (Double?) -> CGFloat = { t in 150 - 54 * CGFloat(((t ?? lo) - lo) / max(hi - lo, 0.1)) }
+            // Temperature height: 84 to 126 pt from the top, warmer higher, clear of the tallest water (to-do #69).
+            let band = DayPartLook.tempBottom - DayPartLook.tempTop
+            let y: (Double?) -> CGFloat = { t in DayPartLook.tempBottom - band * CGFloat(((t ?? lo) - lo) / max(hi - lo, 0.1)) }
             let pts = parts.enumerated().map { i, p in CGPoint(x: (w + Self.gap) * CGFloat(i) + w / 2, y: y(p.temp)) }
             ZStack(alignment: .topLeading) {
                 HStack(spacing: Self.gap) {
@@ -562,7 +588,7 @@ struct NextDayCard: View {
     private func window(_ p: DayPart) -> some View {
         let total = p.total ?? 0
         let wet = total >= 0.05
-        let water = CGFloat(DayPartLook.waterHeight(total))   // full at 6 mm
+        let water = CGFloat(DayPartLook.waterHeight(total))
         let snow = p.isSnow
         let mid = p.hours[p.hours.count / 2].time
         return ZStack(alignment: .top) {

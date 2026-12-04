@@ -19,6 +19,36 @@ final class NextDayRenderTests: XCTestCase {
         }
     }
 
+    /// Amount scale strip (owner, 3 Dec 2026): SAMPLE totals per window, rain in mm and snow in cm.
+    @MainActor func testRenderAmountStrip() throws {
+        let rain: [[Double]] = [[0.2, 1, 2.5, 5], [6.5, 8.2, 10, 20], [30, 5.3, 0.5, 15]]
+        for (i, totals) in rain.enumerated() {
+            try render(sample(totals: totals, snow: false), .light, "next24-scale-rain-\(i + 1)")
+        }
+        for (i, totals) in [[0.2, 1, 2.5, 5], [10, 20, 30, 8.2]].enumerated() {
+            try render(sample(totals: totals, snow: true), .light, "next24-scale-snow-\(i + 1)")
+        }
+    }
+
+    /// The beta preview file with each of the four windows given its total, spread evenly over its hours.
+    private func sample(totals: [Double], snow: Bool) throws -> PlaceForecast {
+        let base = try sample(mmPerHour: 0, snow: snow)
+        let tz = base.place.timeZone
+        let parts = DayPart.split(HourlyText.upcoming(base.hourlyStrip, now: now), timeZone: tz)
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "preview-beta-kitimat-2026-11-28T0557Z", withExtension: "json"))
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var hourly = try XCTUnwrap(object["hourly"] as? [String: Any])
+        let times = try XCTUnwrap(hourly["time"] as? [String]).map { ISO8601DateFormatter().date(from: $0)! }
+        hourly["precip_mm"] = times.map { t -> Double in
+            guard let k = parts.firstIndex(where: { $0.hours.contains { $0.time == t } }), k < totals.count else { return 0 }
+            return totals[k] / Double(parts[k].hours.count)
+        }
+        hourly["precip_chance"] = Array(repeating: 89, count: times.count)
+        hourly["condition"] = Array(repeating: snow ? "snow" : "rain", count: times.count)
+        object["hourly"] = hourly
+        return try ForecastDecoder.decode(JSONSerialization.data(withJSONObject: object))
+    }
+
     /// The beta preview file with every hour from now on wet: SAMPLE amounts, 89% chance.
     private func sample(mmPerHour: Double, snow: Bool) throws -> PlaceForecast {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "preview-beta-kitimat-2026-11-28T0557Z", withExtension: "json"))
