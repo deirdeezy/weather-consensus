@@ -51,7 +51,7 @@ struct ContentView: View {
                 Label { Text("Consensus") } icon: { Image(uiImage: ConsensusGlyph.image) }
             }
             Tab(value: TabID.marine) {
-                MarineScreen(store: ContentView.marineStore)
+                MarineScreen(store: ContentView.marineStore, skyForecast: model.forecast)
             } label: {
                 Label("Marine", systemImage: "water.waves")
             }

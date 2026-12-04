@@ -63,7 +63,7 @@ struct MacWindowContent: View {
                         case .consensus:
                             ConsensusScreen(model: session.model, openCredits: credits)
                         case .marine:
-                            MarineScreen(store: session.marineStore)
+                            MarineScreen(store: session.marineStore, skyForecast: session.model.forecast)
                         }
                     }
                     .id(session.model.placeID)

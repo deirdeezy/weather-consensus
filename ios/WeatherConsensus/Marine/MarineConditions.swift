@@ -126,6 +126,7 @@ struct MarineNowCard: View {
                                   value: MarineWind.knotsText(wind),
                                   notes: [windNote(o, gust: gust), MarineWind.appUnitText(wind, units.wind)],
                                   strength: MarineStrength(kmh: wind),
+                                  gust: MarineStrength.gustCaution(gustKmh: gust, windKmh: wind),
                                   arrow: MarineWind.arrow(from: o.direction, kmh: wind), compass: true)
         let waves = MarineTile(title: String(localized: "Waves"), icon: "water.waves",
                                value: MarineFormat.height(o.waves, feet: feet),
@@ -185,6 +186,8 @@ struct MarineTile: View {
     let value: String
     var notes: [String] = []
     var strength: MarineStrength? = nil
+    /// The gust caution (`MarineStrength.gustCaution`), shown beside the level.
+    var gust: MarineStrength? = nil
     var arrow: Double? = nil
     var compass = false
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -212,9 +215,14 @@ struct MarineTile: View {
                         .lineLimit(large ? 3 : 1)
                         .minimumScaleFactor(large ? 1 : 0.7)
                         .fixedSize(horizontal: false, vertical: large)
-                    if compass, !large, let strength { StrengthPill(strength: strength, small: true) }
+                    if compass, !large, gust == nil, let strength { StrengthPill(strength: strength, small: true) }
                 }
-                if !compass || large, let strength { StrengthPill(strength: strength, small: true) }
+                if !compass || large || gust != nil, strength != nil || gust != nil {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 6) { pills }
+                        VStack(alignment: .leading, spacing: 4) { pills }
+                    }
+                }
                 ForEach(notes.filter { !$0.isEmpty }, id: \.self) { note in
                     Text(verbatim: note)
                         .font(.inter(12.5, .regular, relativeTo: .caption))
@@ -232,7 +240,12 @@ struct MarineTile: View {
         .frame(maxWidth: .infinity, maxHeight: compass ? nil : .infinity, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.heroPanel)))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: ([title, value] + notes + [strength?.name].compactMap { $0 }).joined(separator: ", ")))
+        .accessibilityLabel(Text(verbatim: ([title, value] + notes + [strength?.name, gust?.gustName].compactMap { $0 }).joined(separator: ", ")))
+    }
+
+    @ViewBuilder private var pills: some View {
+        if let strength { StrengthPill(strength: strength, small: true) }
+        if let gust { GustPill(strength: gust, small: true) }
     }
 }
 
@@ -374,12 +387,11 @@ struct MarineHoursCard: View {
 
     var body: some View {
         let shown = Array(hours.prefix(wide ? 24 : 12))
-        let peak = MarineStrength(kmh: shown.compactMap(\.wind).max())
         MarineCard(title: wide ? "Next 24 hours" : "Next 12 hours", icon: "wind", beta: true) {
             if shown.isEmpty {
                 MarineEmpty(icon: "clock.badge.exclamationmark", text: String(localized: "Model hours unavailable or out of date."))
             } else {
-                MarineRangeSummary(hours: shown, strength: peak)
+                MarineRangeSummary(hours: shown)
                 MarineWindChart(hours: shown, zone: area.zone,
                                 markers: [.init(date: now, label: String(localized: "Now"), colour: Palette.nowMarker)])
                 MarineChartKey()
@@ -401,10 +413,9 @@ struct MarineHoursCard: View {
     }
 }
 
-/// "Wind 0 to 4 kt", gusts and the app's unit underneath.
+/// "Wind 0 to 4 kt" with its level (and a gust caution when the gusts are higher), gusts and the app's unit underneath.
 struct MarineRangeSummary: View {
     let hours: [MarineForecast.Hour]
-    var strength: MarineStrength? = nil
     @Environment(\.unitChoice) private var units
 
     var body: some View {
@@ -430,8 +441,8 @@ struct MarineRangeSummary: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    @ViewBuilder private var pill: some View {
-        if let strength { StrengthPill(strength: strength) }
+    private var pill: some View {
+        LevelPills(windKmh: hours.compactMap(\.wind).max(), gustKmh: hours.compactMap(\.gust).max())
     }
 
     /// "Wind 0 to 4 kt", or "Wind 4 kt" when steady.
@@ -525,11 +536,11 @@ struct MarineDayRow: View {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(verbatim: Self.range(day)).font(.inter(15, .bold, relativeTo: .body))
                         Spacer(minLength: 4)
-                        if let s = day.strength { StrengthPill(strength: s, small: true) }
+                        LevelPills(windKmh: day.highWind, gustKmh: day.highGust, small: true, alignment: .trailing)
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: Self.range(day)).font(.inter(15, .bold, relativeTo: .body))
-                        if let s = day.strength { StrengthPill(strength: s, small: true) }
+                        LevelPills(windKmh: day.highWind, gustKmh: day.highGust, small: true)
                     }
                 }
                 MarineRangeBar(low: day.lowWind, high: day.highWind, gust: day.highGust, scale: scale,

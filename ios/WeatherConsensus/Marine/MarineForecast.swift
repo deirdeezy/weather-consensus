@@ -71,6 +71,26 @@ nonisolated enum MarineStrength: Int, CaseIterable, Comparable, Sendable {
 
     static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
 
+    /// A caution for the gusts, on the same knot steps, when they reach 20 kt or more and a higher level than the
+    /// mean wind. ECCC's levels follow the mean wind, so a calm wind level must never stand alone beside strong or
+    /// gale-force gusts. Nil when the gusts add nothing to the wind level.
+    static func gustCaution(gustKmh: Double?, windKmh: Double?) -> Self? {
+        guard let gust = Self(kmh: gustKmh), gust >= .strong else { return nil }
+        if let wind = Self(kmh: windKmh), wind >= gust { return nil }
+        return gust
+    }
+
+    /// The gust caution's words. Never says "safe".
+    var gustName: String {
+        switch self {
+        case .lightToModerate: String(localized: "Light gusts", comment: "Marine gusts under 20 knots (not shown as a caution)")
+        case .strong: String(localized: "Strong gusts", comment: "Marine gust caution: gusts 20 to 33 knots")
+        case .gale: String(localized: "Gale-force gusts", comment: "Marine gust caution: gusts 34 to 47 knots")
+        case .storm: String(localized: "Storm-force gusts", comment: "Marine gust caution: gusts 48 to 63 knots")
+        case .hurricane: String(localized: "Hurricane-force gusts", comment: "Marine gust caution: gusts 64 knots or more")
+        }
+    }
+
     var name: String {
         switch self {
         case .lightToModerate: String(localized: "Light to moderate", comment: "Marine wind level under 20 knots")

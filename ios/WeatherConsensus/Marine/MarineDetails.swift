@@ -51,7 +51,7 @@ struct MarineDetailsSheet: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-            Text("ECCC sets these levels by the mean wind, not gusts. It sets no knot boundary between light and moderate winds, so everything under 20 kt is one band here. A level is a word for the wind, not advice to go out.")
+            Text("ECCC sets these levels by the mean wind, not gusts. It sets no knot boundary between light and moderate winds, so everything under 20 kt is one band here. When gusts reach 20 kt or more and a higher level than the wind, a gust pill such as Gale-force gusts appears beside the wind level. A level is a word for the wind, not advice to go out.")
                 .font(.inter(13, .regular, relativeTo: .footnote))
                 .foregroundStyle(Color(Palette.textBody))
                 .fixedSize(horizontal: false, vertical: true)

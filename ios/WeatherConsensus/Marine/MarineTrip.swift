@@ -42,11 +42,11 @@ struct MarineTripCard: View {
                         ViewThatFits(in: .horizontal) {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 value
-                                if let s = MarineStrength(kmh: peak.wind) { StrengthPill(strength: s) }
+                                LevelPills(windKmh: peak.wind, gustKmh: hours.compactMap(\.gust).max())
                             }
                             VStack(alignment: .leading, spacing: 4) {
                                 value
-                                if let s = MarineStrength(kmh: peak.wind) { StrengthPill(strength: s) }
+                                LevelPills(windKmh: peak.wind, gustKmh: hours.compactMap(\.gust).max())
                             }
                         }
                         Text("\(MarineFormat.clock(peak.time, now: now, area.zone))\(gustText(hours))")
@@ -118,7 +118,8 @@ struct MarineTripCard: View {
                           value: MarineFormat.wind(hour?.wind, direction: hour?.direction),
                           notes: [MarineFormat.clock(date, now: now, area.zone),
                                   hour?.gust == nil ? String(localized: "No model hour") : String(localized: "Gusts \(MarineWind.knotsText(hour?.gust))")],
-                          strength: MarineStrength(kmh: hour?.wind))
+                          strength: MarineStrength(kmh: hour?.wind),
+                          gust: MarineStrength.gustCaution(gustKmh: hour?.gust, windKmh: hour?.wind))
     }
 
     private func gustText(_ hours: [MarineForecast.Hour]) -> String {

@@ -2230,9 +2230,6 @@
     "Sources and licences" : {
       "comment" : "Marine tab"
     },
-    "ECCC sets these levels by the mean wind, not gusts. It sets no knot boundary between light and moderate winds, so everything under 20 kt is one band here. A level is a word for the wind, not advice to go out." : {
-      "comment" : "Marine tab"
-    },
     "Marine Alerting Program" : {
       "comment" : "Marine tab"
     },
@@ -2459,6 +2456,27 @@
       "comment" : "Marine tab"
     },
     "Hidden" : {
+      "comment" : "Marine tab"
+    },
+    "Light gusts" : {
+      "comment" : "Marine gusts under 20 knots (not shown as a caution)"
+    },
+    "Strong gusts" : {
+      "comment" : "Marine gust caution: gusts 20 to 33 knots"
+    },
+    "Gale-force gusts" : {
+      "comment" : "Marine gust caution: gusts 34 to 47 knots"
+    },
+    "Storm-force gusts" : {
+      "comment" : "Marine gust caution: gusts 48 to 63 knots"
+    },
+    "Hurricane-force gusts" : {
+      "comment" : "Marine gust caution: gusts 64 knots or more"
+    },
+    "Gust caution: %@, %@" : {
+      "comment" : "Marine tab"
+    },
+    "ECCC sets these levels by the mean wind, not gusts. It sets no knot boundary between light and moderate winds, so everything under 20 kt is one band here. When gusts reach 20 kt or more and a higher level than the wind, a gust pill such as Gale-force gusts appears beside the wind level. A level is a word for the wind, not advice to go out." : {
       "comment" : "Marine tab"
     }
   },

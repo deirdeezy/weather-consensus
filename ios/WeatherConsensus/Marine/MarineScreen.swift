@@ -8,6 +8,9 @@ import SwiftUI
 /// Times are the area's local time. Never says "safe" or "go".
 struct MarineScreen: View {
     let store: MarineStore
+    /// The forecast the other tabs draw their sky from, so the sky and the header pill (white on navy or navy on
+    /// white, by the sky's contrast) match theirs. Without one, the sky follows the area's daylight and model rain.
+    var skyForecast: PlaceForecast? = nil
     @SceneStorage("marineArea") private var areaID = CoastalArea.douglasChannel.rawValue
     @State private var doc: MarineForecast?
     @State private var cached = false
@@ -19,7 +22,8 @@ struct MarineScreen: View {
     @Environment(\.nowOverride) private var fixedNow
     @Environment(\.livingSky) private var livingSky
 
-    init(store: MarineStore = .shared, launch: Date? = nil) {
+    init(store: MarineStore = .shared, skyForecast: PlaceForecast? = nil, launch: Date? = nil) {
+        self.skyForecast = skyForecast
         self.store = store
         _launch = State(initialValue: launch)
     }
@@ -127,8 +131,9 @@ struct MarineScreen: View {
             }
             Spacer(minLength: 0)
             Button { showDetails = true } label: {
+                // Same size, weight and backdrop as the Weather tab's menu button.
                 Image(systemName: "info")
-                    .font(.system(size: 19, weight: .bold))
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(Color(style.headerInk))
                     .frame(width: 44, height: 44)
                     .background(Circle().fill(Color(style.headerBackdrop.color).opacity(style.headerBackdrop.opacity)))
@@ -166,6 +171,7 @@ struct MarineScreen: View {
 
     private func sky(now: Date) -> SkyStyle {
         guard livingSky else { return .calm }
+        if let skyForecast { return SkyStyle.current(for: skyForecast, now: now) }
         let sun = SolarTimes(date: now, latitude: area.daylightLatitude, longitude: area.daylightLongitude, timeZone: area.zone)
         let rain = doc?.hour(for: now, now: now)?.rain ?? 0
         return SkyStyle(time: SkyTime.at(now, solar: sun), weather: rain >= 0.2 ? .rain : nil)
@@ -246,6 +252,57 @@ struct StrengthPill: View {
             .padding(.vertical, small ? 2.5 : 4)
             .background(Capsule().fill(Color(strength.fill)))
             .accessibilityLabel(Text("Wind level: \(strength.name), \(strength.range)"))
+    }
+}
+
+/// The gust caution, as prominent as the wind level: same size, the level's colour and a wind mark.
+struct GustPill: View {
+    let strength: MarineStrength
+    var small = false
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "wind").font(.system(size: small ? 10 : 11, weight: .heavy))
+            Text(verbatim: strength.gustName).lineLimit(1).fixedSize()
+        }
+        .font(.inter(small ? 11.5 : 12.5, .extraBold, relativeTo: .caption))
+        .foregroundStyle(Color(MarineStrength.ink))
+        .padding(.horizontal, small ? 7 : 9)
+        .padding(.vertical, small ? 2.5 : 4)
+        .background(Capsule().fill(Color(strength.fill)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Gust caution: \(strength.gustName), \(strength.range)"))
+    }
+}
+
+/// The wind level, followed by a gust caution whenever the gusts reach a higher level from 20 kt up, so a calm
+/// wind level never stands alone beside strong gusts. Side by side when they fit, else stacked.
+struct LevelPills: View {
+    let wind: MarineStrength?
+    let gust: MarineStrength?
+    var small = false
+    /// Where stacked pills line up.
+    var alignment: HorizontalAlignment = .leading
+
+    init(windKmh: Double?, gustKmh: Double?, small: Bool = false, alignment: HorizontalAlignment = .leading) {
+        wind = MarineStrength(kmh: windKmh)
+        gust = MarineStrength.gustCaution(gustKmh: gustKmh, windKmh: windKmh)
+        self.small = small
+        self.alignment = alignment
+    }
+
+    var body: some View {
+        if wind != nil || gust != nil {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { pills }
+                VStack(alignment: alignment, spacing: 4) { pills }
+            }
+        }
+    }
+
+    @ViewBuilder private var pills: some View {
+        if let wind { StrengthPill(strength: wind, small: small) }
+        if let gust { GustPill(strength: gust, small: small) }
     }
 }
 

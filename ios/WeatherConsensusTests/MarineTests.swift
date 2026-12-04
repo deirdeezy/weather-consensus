@@ -228,6 +228,40 @@ struct MarineTests {
         #expect(MarineWindChart.runs([1, nil, 2, 3, nil]) == [[0], [2, 3]])
     }
 
+    @Test func gustCautionFollowsTheGusts() {
+        let kmh = { (kt: Double) in kt * MarineWind.kmhPerKnot }
+        #expect(MarineStrength.gustCaution(gustKmh: kmh(19), windKmh: kmh(5)) == nil)
+        #expect(MarineStrength.gustCaution(gustKmh: kmh(20), windKmh: kmh(5)) == .strong)
+        #expect(MarineStrength.gustCaution(gustKmh: kmh(34), windKmh: kmh(9)) == .gale)
+        #expect(MarineStrength.gustCaution(gustKmh: kmh(50), windKmh: kmh(25)) == .storm)
+        // Gusts at the wind's own level add nothing; missing gusts give no caution.
+        #expect(MarineStrength.gustCaution(gustKmh: kmh(30), windKmh: kmh(22)) == nil)
+        #expect(MarineStrength.gustCaution(gustKmh: nil, windKmh: kmh(5)) == nil)
+        #expect(MarineStrength.gustCaution(gustKmh: kmh(40), windKmh: nil) == .gale)
+        for s in MarineStrength.allCases {
+            #expect(!s.gustName.localizedCaseInsensitiveContains("safe"))
+        }
+        #expect(MarineStrength.gale.gustName == "Gale-force gusts")
+    }
+
+    /// The lead's audit case: the windy Saturday trip, a calm mean wind with gusts to 34 kt.
+    @Test func calmLevelNeverStandsAloneBesideStrongGusts() throws {
+        let d = try MarineForecast.decode(MarineFixture.data(), for: area)
+        let launch = try #require(ISO8601DateFormatter().date(from: "2026-12-05T18:00:00Z"))
+        let trip = d.hours(at: d.published).filter { $0.time >= launch && $0.time <= launch.addingTimeInterval(8 * 3600) }
+        let wind = trip.compactMap(\.wind).max()
+        let gust = trip.compactMap(\.gust).max()
+        #expect(MarineStrength(kmh: wind) == .lightToModerate)
+        #expect(MarineStrength.gustCaution(gustKmh: gust, windKmh: wind) == .gale)
+        // Every hour and day in the file: strong or worse gusts above the wind level always carry a caution.
+        let days = MarineDay.group(d.hours(at: d.published), zone: area.zone)
+        let pairs = d.hours(at: d.published).map { ($0.wind, $0.gust) } + days.map { ($0.highWind, $0.highGust) }
+        for (w, g) in pairs {
+            guard let gl = MarineStrength(kmh: g), gl >= .strong, gl > (MarineStrength(kmh: w) ?? .lightToModerate) else { continue }
+            #expect(MarineStrength.gustCaution(gustKmh: g, windKmh: w) == gl)
+        }
+    }
+
     @Test func chartMarkersSitOnTheirHours() {
         let start = Date(timeIntervalSince1970: 0)
         // Column 20 wide after a 30 gutter: hour 0 is centred at 40, hour 4 at 120, 2:30 in at 90.

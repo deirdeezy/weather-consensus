@@ -29,7 +29,17 @@ final class MarineRenderTests: XCTestCase {
             o["events"] = [["location": "Douglas Channel", "name": "SAMPLE gale warning", "status": "in effect"]]
             root["official"] = o
         }, for: area)
+        // Gust cautions: a light buoy wind with gale-force gusts (changed copy), and Saturday's model hours.
+        let gusty = try MarineForecast.decode(MarineFixture.changed { root in
+            var b = root["buoy"] as! [String: Any]
+            b["gustMS"] = 18.0
+            root["buoy"] = b
+        }, for: area)
+        let saturday = hours.filter { $0.time >= launch.addingTimeInterval(3 * 3600) }
         let sections: [(String, AnyView)] = [
+            ("right-now-gusty", AnyView(MarineNowCard(area: area, buoy: gusty.buoy, now: now))),
+            ("next-hours-saturday", AnyView(MarineHoursCard(area: area, doc: d, hours: saturday,
+                                                            now: launch.addingTimeInterval(3 * 3600)))),
             ("right-now", AnyView(MarineNowCard(area: area, buoy: d.buoy, now: now))),
             ("eccc-forecast", AnyView(MarineOfficialCard(area: area, bulletin: d.official, now: now))),
             ("next-hours", AnyView(MarineHoursCard(area: area, doc: d, hours: hours, now: now))),
