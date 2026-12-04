@@ -25,7 +25,6 @@ CREDITS = [
     ("CHS · official station predictions (link only)", CHS, "https://www.tides.gc.ca/en/licence-agreement"),
     ("DFO · North and Central Coast recreational catch · Contains information licensed under the Open Government Licence – Canada", "https://open.canada.ca/data/en/dataset/477bf268-1984-49d4-9747-594116f7de0b", "https://open.canada.ca/en/open-government-licence-canada"),
     ("DFO · Area 6 rules and subareas (link only)", DFO, None),
-    ("Kitimat Lodge · local season guide (link only)", "https://kitimatlodge.com/index.php/tours", None),
     ("NOAA · daylight calculation", "https://gml.noaa.gov/grad/solcalc/solareqns.PDF", None),
     ("NASA · lunar phase names", "https://science.nasa.gov/moon/moon-phases/", None),
     ("DFO · Fishery Notices (link only)", NOTICES, None),

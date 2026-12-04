@@ -289,10 +289,20 @@ struct MarineWarning: View {
     let now: Date
     let cached: Bool
 
+    /// As on Weather (#68): a complete, recent, verified check with nothing listed shows nothing.
+    /// Warnings, and any check that is stale, incomplete, cached or missing, stay visible.
+    static func isShown(_ bulletin: MarineForecast.Bulletin?, now: Date, cached: Bool) -> Bool {
+        guard let bulletin, bulletin.warningsVerified(at: now, cached: cached) else { return true }
+        return !bulletin.events.isEmpty
+    }
+
     var body: some View {
+        if Self.isShown(bulletin, now: now, cached: cached) { card }
+    }
+
+    private var card: some View {
         MarineCard(title: "ECCC marine warnings") {
             if let b = bulletin, b.warningsVerified(at: now, cached: cached) {
-                if b.events.isEmpty { Text("ECCC listed no marine warnings at this check. Conditions can change; recheck before you leave.") }
                 ForEach(Array(b.events.enumerated()), id: \.offset) { _, e in
                     Text(verbatim: [e.location, e.name, e.status].joined(separator: " · ")).bold()
                 }

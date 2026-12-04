@@ -68,7 +68,9 @@ struct MarineTrip: View {
                         Text(verbatim: "\(e.location) · \(e.name) · \(e.status)")
                     }
                 }
-                Text("The warning check below describes its check time. Recheck before each leg.").font(.footnote)
+                if MarineWarning.isShown(doc?.official, now: now, cached: cached) {
+                    Text("The warning check below describes its check time. Recheck before each leg.").font(.footnote)
+                }
                 MarineModelCredit()
             }
             MarineWarning(area: area, bulletin: doc?.official, now: now, cached: cached)

@@ -136,3 +136,12 @@ def test_older_eccc_response_cannot_resurrect_a_warning(tmp_path):
     assert not doc["official"]["complete"]
     assert doc["official"]["checked"] == now
     assert doc["official"]["events"] == []
+
+
+def test_credits_are_public_sources_only():
+    from urllib.parse import urlparse
+    from wxc.marine.channel import CREDITS
+    hosts = {urlparse(url).hostname for _, url, _ in CREDITS}
+    assert not any("kitimatlodge" in h for h in hosts)
+    assert all(h.endswith((".gc.ca", ".gov", ".org", ".com", ".io", ".ca")) for h in hosts)
+    assert "open-meteo.com" in hosts

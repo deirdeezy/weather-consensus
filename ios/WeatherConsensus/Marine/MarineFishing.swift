@@ -9,11 +9,10 @@ nonisolated enum MarineLinks {
     static let notices = URL(string: "https://www-ops2.pac.dfo-mpo.gc.ca/fns-sap/index-eng.cfm")!
     static let study = URL(string: "https://doi.org/10.1186/s40462-017-0094-0")!
     static let troll = URL(string: "https://www.fisheries.noaa.gov/marine-mammal-protection/ca-or-wa-salmon-troll-fishery-mmpa-list-fisheries")!
-    static let local = URL(string: "https://kitimatlodge.com/index.php/tours")!
     static func allowed(_ url: URL) -> Bool {
         let sources = ["weather.gc.ca", "www.ndbc.noaa.gov", "open-meteo.com", "eccc-msc.github.io",
                        "tides.gc.ca", "www.tides.gc.ca", "creativecommons.org", "www.pac.dfo-mpo.gc.ca",
-                       "www-ops2.pac.dfo-mpo.gc.ca", "doi.org", "www.fisheries.noaa.gov", "kitimatlodge.com",
+                       "www-ops2.pac.dfo-mpo.gc.ca", "doi.org", "www.fisheries.noaa.gov",
                        "gml.noaa.gov", "science.nasa.gov", "open.canada.ca"]
         return url.scheme == "https" && (url.port == nil || url.port == 443) && url.user == nil &&
             url.password == nil && sources.contains(url.host ?? "")
@@ -45,7 +44,6 @@ struct MarineFishing: View {
             Text("Summer and autumn research on adult fish across Pacific waters. These depths describe fish habitat. Local depth and timing vary.").font(.footnote)
             Link("Pacific salmon depth study · Movement Ecology", destination: MarineLinks.study).foregroundStyle(.cyan).multilineTextAlignment(.leading)
             Link("Pacific salmon trolling · NOAA Fisheries", destination: MarineLinks.troll).foregroundStyle(.cyan).multilineTextAlignment(.leading)
-            Link("Local saltwater season guide · Kitimat Lodge", destination: MarineLinks.local).foregroundStyle(.cyan).multilineTextAlignment(.leading)
         }
         MarineCard(title: "Conditions at launch", beta: true) {
             Text(verbatim: MarineFormat.time(launch, area.zone)).bold()

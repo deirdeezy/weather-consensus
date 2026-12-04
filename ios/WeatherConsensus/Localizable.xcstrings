@@ -160,9 +160,6 @@
     "Loading marine data" : {
       "comment" : "Marine and fishing planning"
     },
-    "Local saltwater season guide · Kitimat Lodge" : {
-      "comment" : "Marine and fishing planning"
-    },
     "Look for bait schools in deeper open water. Vary the depth as you troll." : {
       "comment" : "Marine and fishing planning"
     },
@@ -203,9 +200,6 @@
       "comment" : "Marine and fishing planning"
     },
     "No recent water temperature." : {
-      "comment" : "Marine and fishing planning"
-    },
-    "ECCC listed no marine warnings at this check. Conditions can change; recheck before you leave." : {
       "comment" : "Marine and fishing planning"
     },
     "Observed %@ · %@" : {

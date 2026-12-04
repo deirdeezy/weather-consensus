@@ -137,6 +137,35 @@ struct MarineTests {
         #expect(d.credits.allSatisfy { MarineLinks.allowed($0.url) && ($0.licence.map(MarineLinks.allowed) ?? true) })
     }
 
+    /// As on Weather (#68): a verified check with nothing listed shows no warning card;
+    /// a listed warning or a stale, cached, incomplete or missing check always shows it.
+    @Test func emptyVerifiedWarningCheckIsHidden() throws {
+        let d = try MarineForecast.decode(MarineFixture.data(), for: area)
+        let b = try #require(d.official)
+        #expect(b.events.isEmpty && b.complete)
+        #expect(!MarineWarning.isShown(b, now: b.checked, cached: false))
+        #expect(MarineWarning.isShown(b, now: b.checked, cached: true))
+        #expect(MarineWarning.isShown(b, now: b.checked.addingTimeInterval(5401), cached: false))
+        #expect(MarineWarning.isShown(nil, now: b.checked, cached: false))
+        let incomplete = try MarineForecast.decode(MarineFixture.changed { root in
+            var o = root["official"] as! [String: Any]; o["complete"] = false; root["official"] = o
+        }, for: area)
+        #expect(MarineWarning.isShown(incomplete.official, now: b.checked, cached: false))
+        let warned = try MarineForecast.decode(MarineFixture.changed { root in
+            var o = root["official"] as! [String: Any]
+            o["events"] = [["location": "Douglas Channel", "name": "SAMPLE gale warning", "status": "IN EFFECT"]]
+            root["official"] = o
+        }, for: area)
+        #expect(MarineWarning.isShown(warned.official, now: b.checked, cached: false))
+    }
+
+    /// Only public sources: no business links in the app or the published credits.
+    @Test func linksArePublicSourcesOnly() throws {
+        #expect(!MarineLinks.allowed(URL(string: "https://kitimatlodge.com/index.php/tours")!))
+        let d = try MarineForecast.decode(MarineFixture.data(), for: area)
+        #expect(!d.credits.contains { $0.url.host?.contains("kitimatlodge") == true })
+    }
+
     /// Model visibility is metres from Open-Meteo: shown as km or mi, never as a height in m or ft.
     @Test func visibilityReadsAsDistance() {
         #expect(MarineFormat.visibility(24_140, miles: false) == String(localized: "\(24.1.formatted(.number.precision(.fractionLength(0...1)))) km"))
