@@ -25,12 +25,9 @@ struct WeatherScreen: View {
 
     /// Two columns when there is width to spare (iPhone Duo inner display, large phones in landscape)
     /// or little height (any phone in landscape). Size classes only, never device or orientation.
+    /// Places with no station use the same layout (to-do #70).
     private var twoColumns: Bool {
-        #if os(macOS)
-        wideLayout && model.forecast?.place.consensusOnly != true
-        #else
         wideLayout
-        #endif
     }
 
     var body: some View {
@@ -84,6 +81,9 @@ struct WeatherScreen: View {
                     }
                     if let observation = forecast.now {
                         NowCard(observation: observation, place: forecast.place, now: now, today: forecast.today, fog: forecast.fog)
+                    } else if forecast.place.consensusOnly {
+                        // No station: the same top card from model data and astronomy (to-do #70).
+                        ModelNowCard(forecast: forecast, now: now)
                     }
                     if StatusCard.isNeeded(forecast: forecast, now: now, problemNote: model.problemNote) {
                         StatusCard(forecast: forecast, now: now, problemNote: model.problemNote)
@@ -93,15 +93,13 @@ struct WeatherScreen: View {
             .frame(maxWidth: regular ? 380 : .infinity)
 
             if let forecast = model.forecast {
+                // The same cards in the same order at every place (to-do #70). A card with nothing in the file hides
+                // itself; at a place with no station the day rows show an empty ring that says so, never a number.
                 VStack(spacing: 14) {
-                    if forecast.place.consensusOnly {
-                        PlainForecastCard(forecast: forecast)
-                    } else {
-                        DaySummaryCard(forecast: forecast, now: now)
-                        NextDayCard(forecast: forecast, now: now)
-                        HourlyCard(forecast: forecast, now: now)
-                        ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus)
-                    }
+                    DaySummaryCard(forecast: forecast, now: now)
+                    NextDayCard(forecast: forecast, now: now)
+                    HourlyCard(forecast: forecast, now: now)
+                    ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus)
                     SourceLine(forecast: forecast, openCredits: openCredits)
                 }
             }
@@ -245,10 +243,10 @@ struct StatusCard: View {
     let problemNote: String?
 
     /// Shown only when there is something to warn about. "Updated X ago" lives in the 14-day header
-    /// (owner, 28 Nov 2026).
+    /// (owner, 28 Nov 2026), at every place since to-do #70.
     /// Stale data is no longer a warning card: the 14-day header says it calmly (owner, 28 Nov 2026).
     static func isNeeded(forecast: PlaceForecast, now: Date, problemNote: String?) -> Bool {
-        problemNote != nil || forecast.place.consensusOnly
+        problemNote != nil
     }
 
     var body: some View {
@@ -256,10 +254,6 @@ struct StatusCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 if let problemNote {
                     note(icon: "wifi.slash", tint: Palette.textSecondary, text: problemNote)
-                }
-                if forecast.place.consensusOnly {
-                    note(icon: "clock", tint: Palette.textSecondary,
-                         text: Freshness(forecast: forecast, now: now).headerText)
                 }
             }
         }
@@ -453,19 +447,89 @@ nonisolated enum FooterText {
         }
     }
 
-    static let noStationTitle = String(localized: "No local weather station", comment: "Weather tab, info beside the place name at places without a station: title")
+}
 
-    /// The info text at places without a station, with the same N as the footer.
-    static func noStationBody(_ count: Int) -> String {
+/// The words for places with no truth station (to-do #70): the info button, its sheet, and the empty rings.
+nonisolated enum NoStationText {
+    static let title = String(localized: "No local weather station",
+                              comment: "Title of the info at places without a station (button beside the place name)")
+
+    static let buttonHint = String(localized: "Explains what is different at a place with no weather station",
+                                   comment: "VoiceOver hint on the red info button beside the place name")
+
+    /// The main text, with the same model count as the footer.
+    static func body(_ count: Int) -> String {
         let models = count == 1
             ? String(localized: "1 model", comment: "No-station info: the model count")
             : String(localized: "\(count) models", comment: "No-station info: the model count. Value: models in the file")
-        return String(localized: "There's no official station here, so we can't check forecasts against local readings. Your forecast still combines \(models) with Adaptive Consensus, with less local tuning than places with a station. Certainty is hidden here until we can measure it.",
-                      comment: "Weather tab, info beside the place name at places without a station. Value: '9 models'")
+        return String(localized: "There's no weather station here, so the forecast blends \(models) as a plain average, without local scoring. Certainty can't be measured without a station, so each day's Certainty ring stays empty, with a dash.",
+                      comment: "Info at places without a station. Value: '9 models'")
+    }
+
+    /// "The nearest place with a station is Kitimat."
+    static func nearest(_ name: String) -> String {
+        String(localized: "The nearest place with a station is \(name).",
+               comment: "Info at places without a station. Value: a catalogue place that has a station")
+    }
+
+    /// Beside the big empty ring in a day's consensus.
+    static let certaintyWhy = String(localized: "Certainty needs readings from a local weather station, and there isn't one here.",
+                                     comment: "Day consensus sheet at a place with no station, beside the empty ring")
+
+    /// The models are averaged with no weights.
+    static let plainAverage = String(localized: "With no local scores, every model counts the same.",
+                                     comment: "At a place with no station: how the models are blended")
+
+    /// "HOW 8 MODELS WERE BLENDED".
+    static func modelsHead(_ count: Int) -> String {
+        (count == 1
+            ? String(localized: "How 1 model was blended")
+            : String(localized: "How \(count) models were blended", comment: "Heading over the model list at a place with no station"))
+            .uppercased()
     }
 }
 
-/// The ⓘ beside the place name at places without a local truth station (Certainty is hidden there).
+/// What the red info button opens: no station here, a plain average, no Certainty, the nearest station place.
+struct NoStationInfo: View {
+    let forecast: PlaceForecast
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                NoStationInfoGlyph(size: 22)
+                Text(verbatim: NoStationText.title)
+                    .font(.inter(18, .extraBold, relativeTo: .headline))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            Text(verbatim: NoStationText.body(FooterText.modelCount(forecast)))
+                .font(.inter(14, .regular, relativeTo: .subheadline))
+                .foregroundStyle(Color(Palette.textBody))
+                .fixedSize(horizontal: false, vertical: true)
+            if let nearest = forecast.place.nearestStationPlace() {
+                Text(verbatim: NoStationText.nearest(nearest.name))
+                    .font(.inter(14, .semibold, relativeTo: .subheadline))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// The filled "i" in the soft no-station red, navy dot and stem.
+struct NoStationInfoGlyph: View {
+    var size: CGFloat = 20
+
+    var body: some View {
+        Image(systemName: "info.circle.fill")
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(Color(Palette.ink), Color(Palette.noStationInfo))
+            .font(.system(size: size, weight: .semibold))
+            .accessibilityHidden(true)
+    }
+}
+
+/// The red ⓘ beside the place name at places without a local truth station (to-do #70). Soft rose red, never the
+/// deep red of a weather warning. Opens a short sheet.
 struct NoStationInfoButton: View {
     let forecast: PlaceForecast
     let style: SkyStyle
@@ -473,20 +537,49 @@ struct NoStationInfoButton: View {
 
     var body: some View {
         Button { showing = true } label: {
-            Image(systemName: "info.circle")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Color(style.headerInk))
+            NoStationInfoGlyph(size: 22)
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(Color(style.headerBackdrop.color).opacity(style.headerBackdrop.opacity)))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: FooterText.noStationTitle))
-        .accessibilityHint(Text("Explains why Certainty is hidden here", comment: "Weather tab: VoiceOver hint on the no-station info button"))
-        .alert(FooterText.noStationTitle, isPresented: $showing) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(verbatim: FooterText.noStationBody(FooterText.modelCount(forecast)))
+        .accessibilityLabel(Text(verbatim: NoStationText.title))
+        .accessibilityHint(Text(verbatim: NoStationText.buttonHint))
+        .sheet(isPresented: $showing) {
+            NoStationSheet(forecast: forecast)
         }
+    }
+}
+
+private struct NoStationSheet: View {
+    let forecast: PlaceForecast
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                NoStationInfo(forecast: forecast)
+                Button { dismiss() } label: {
+                    Text("Done", comment: "Closes the no-station info")
+                        .font(.inter(15, .bold, relativeTo: .body))
+                        .foregroundStyle(Color(Palette.link))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .overlay(Capsule().strokeBorder(Color(Palette.link).opacity(0.5)))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(20)
+            .padding(.top, 8)
+        }
+        .foregroundStyle(.white)
+        .presentationDetents([.medium, .large])
+        #if os(iOS)
+        .presentationDragIndicator(.visible)
+        #endif
+        .presentationBackground(Color(Palette.card))
+        #if os(macOS)
+        .frame(minWidth: 380, idealWidth: 420, minHeight: 260)
+        #endif
     }
 }
 
