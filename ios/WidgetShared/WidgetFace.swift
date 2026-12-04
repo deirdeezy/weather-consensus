@@ -227,9 +227,16 @@ struct WidgetFace: View {
                 HStack(alignment: .top, spacing: 1) {
                     ForEach(entry.days[start..<min(start + columns, entry.days.count)]) { item in
                         let d = item.day
+                        let heading = ValueText.dayHeading(d.date, at: entry.date, in: entry.zone)
                         VStack(spacing: 1) {
-                            label(ValueText.weekday(d.date), tall ? 13 : 11, .bold)
+                            ViewThatFits(in: .horizontal) {
+                                label(heading, tall ? 13 : 11, .bold)
+                                    .fixedSize()
+                                label(ValueText.weekday(d.date), tall ? 13 : 11, .bold)
+                            }
+                            .accessibilityLabel(Text(verbatim: heading))
                             if tall { label(ValueText.dayMonth(d.date), 10) }
+                            if item.issueValuesBeta { beta }
                             if let condition = d.condition {
                                 ConditionIcon(condition: condition, size: tall ? 19 : 15)
                                     .accessibilityHidden(false)

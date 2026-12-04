@@ -100,6 +100,7 @@ nonisolated struct WidgetRoute: Equatable {
 nonisolated struct WidgetDay: Identifiable {
     let day: PlaceForecast.Day
     let certainty: Int?
+    var issueValuesBeta = false
     var id: LocalDate { day.date }
 }
 
@@ -154,7 +155,7 @@ nonisolated struct WidgetForecast: TimelineEntry {
         units = preferences.units
         name = f?.place.name ?? place.name
         isPoint = place.id == nil
-        let placeZone = f?.place.timezone.flatMap(TimeZone.init(identifier:)) ?? .gmt
+        let placeZone = f?.place.timeZone ?? .gmt
         zone = placeZone
         freshness = f.map { Freshness(forecast: $0, now: date) }
         let time = f.map { SkyTime.at(date, place: $0.place) } ?? .day
@@ -166,9 +167,8 @@ nonisolated struct WidgetForecast: TimelineEntry {
         checkNote = f?.alerts.flatMap { Self.checkNote($0, layout: layout, warning: warning, at: date, zone: placeZone) }
         route = place.id.map { WidgetRoute(placeID: $0, eventID: warning?.id) }
 
-        // Published climate days run from 06 UTC to 06 UTC. Day 1 normally starts tomorrow.
-        let todayDate = LocalDate.of(date.addingTimeInterval(-6 * 3600), in: .gmt)
-        let today = f?.today.flatMap { $0.date == todayDate ? $0 : nil }
+        let todayDate = LocalDate.of(date, in: placeZone)
+        let today = f?.localToday(at: date)
         let dated = f?.days.first { $0.date == todayDate }
         let obs = f?.now.flatMap { (0...ObservationAge.dimAfter).contains(date.timeIntervalSince($0.observedAt)) ? $0 : nil }
         let measured = obs.flatMap { $0.isBlended ? $0.stationValues?.temp : $0.temp }
@@ -213,8 +213,11 @@ nonisolated struct WidgetForecast: TimelineEntry {
             wetCall = nil
         }
         #endif
-        let future = (f?.days ?? []).filter { $0.date > todayDate }
-        days = future.prefix(layout.days).map { WidgetDay(day: $0, certainty: station ? $0.certainty : nil) }
+        let future = f?.upcomingDays(at: date) ?? []
+        days = future.prefix(layout.days).map { day in
+            WidgetDay(day: day, certainty: station ? day.certainty : nil,
+                      issueValuesBeta: day.day == 0 && day.hasDailyValues && f?.today?.verified != true)
+        }
         todayCertainty = layout == .medium && station ? dated?.certainty : nil
         // The blend bar, like Certainty, only where a truth station sets the weights (the app hides it there too).
         weights = layout.hours > 0 && station ? (dated ?? future.first)?.weights ?? [] : []
@@ -289,7 +292,9 @@ nonisolated enum WidgetSchedule {
     static func dates(_ forecast: PlaceForecast?, from now: Date) -> [Date] {
         guard let f = forecast else { return [now] }
         let updated = f.freshDataAt ?? f.issuedAt
-        var dates = Set([now])
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = f.place.timeZone
+        var dates = Set([now, calendar.dateInterval(of: .day, for: now)!.end])
         for h in 1...24 { dates.insert(updated.addingTimeInterval(Double(h) * 3600)) }
         dates.insert(min(f.issuedAt, updated).addingTimeInterval(f.staleAfterHours * 3600 + 1))
         if let a = f.alerts, let checked = a.checkedAt {

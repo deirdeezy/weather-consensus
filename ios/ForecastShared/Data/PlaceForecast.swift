@@ -340,6 +340,13 @@ nonisolated struct LocalDate: Codable, Hashable, Comparable, Sendable, CustomStr
         return calendar.date(from: DateComponents(year: year, month: month, day: day))
     }
 
+    static func tomorrow(at now: Date, in zone: TimeZone) -> LocalDate {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let midnight = calendar.dateInterval(of: .day, for: now)!.end
+        return .of(midnight, in: zone)
+    }
+
     static func < (lhs: LocalDate, rhs: LocalDate) -> Bool {
         (lhs.year, lhs.month, lhs.day) < (rhs.year, rhs.month, rhs.day)
     }
@@ -404,6 +411,8 @@ extension PlaceForecast.Place {
 }
 
 extension PlaceForecast.Day {
+    nonisolated var hasDailyValues: Bool { high != nil || low != nil || precipMM != nil || condition != nil }
+
     /// The same day with no Certainty and no tier.
     nonisolated var withoutCertainty: Self {
         Self(day: day, date: date, high: high, low: low, precipMM: precipMM, precipChance: precipChance,
@@ -430,5 +439,25 @@ extension PlaceForecast.Day {
                   normal: c.lenient(DayNormal.self, .normal),
                   snowShare: c.lenient(Double.self, .snowShare),
                   scored: c.lenient(PlaceForecast.DayScored.self, .scored))
+    }
+}
+
+nonisolated extension PlaceForecast {
+    func localToday(at now: Date) -> TodayForecast? {
+        today?.date == LocalDate.of(now, in: place.timeZone) ? today : nil
+    }
+
+    /// Published lead numbers stay intact. Lead zero is a display row for the issue date only.
+    func upcomingDays(at now: Date) -> [Day] {
+        let tomorrow = LocalDate.tomorrow(at: now, in: place.timeZone)
+        var future = days.filter { $0.date >= tomorrow }
+        if issueDate == tomorrow && !future.contains(where: { $0.date == tomorrow }) {
+            let block = today?.date == tomorrow ? today : nil
+            // precipChanceRest covers only the remaining hours, unlike a daily chance.
+            future.insert(Day(day: 0, date: tomorrow, high: block?.high, low: block?.low,
+                              precipMM: block?.precipMM, precipChance: nil, certainty: nil,
+                              tier: nil, weights: [], conditionRaw: block?.conditionRaw), at: 0)
+        }
+        return Array(future.prefix(14))
     }
 }

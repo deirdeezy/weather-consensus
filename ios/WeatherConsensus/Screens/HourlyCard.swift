@@ -336,7 +336,7 @@ private struct BetaPreviewStack<Content: View>: View {
 #Preview("Day rows with conditions") {
     @Previewable @State var expanded: Int? = 1
     let model = ForecastScreenModel.previewFixture(beta: true)
-    BetaPreviewStack { ForecastCard(forecast: model.forecast!, expandedDay: $expanded) }
+    BetaPreviewStack { ForecastCard(forecast: model.forecast!, expandedDay: $expanded, now: PreviewClock.beta) }
 }
 
 #Preview("Hourly card, largest text") {

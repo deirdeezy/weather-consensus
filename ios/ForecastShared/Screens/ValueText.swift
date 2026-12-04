@@ -170,6 +170,12 @@ nonisolated enum ValueText {
         return midnight.formatted(Date.FormatStyle(timeZone: .gmt).weekday(.abbreviated).day().month(.abbreviated))
     }
 
+    static func dayHeading(_ date: LocalDate, at now: Date, in zone: TimeZone) -> String {
+        if date == .of(now, in: zone) { return String(localized: "Today") }
+        if date == .tomorrow(at: now, in: zone) { return String(localized: "Tomorrow") }
+        return weekday(date)
+    }
+
     /// "Wed".
     static func weekday(_ date: LocalDate) -> String {
         guard let midnight = date.utcMidnight else { return date.description }

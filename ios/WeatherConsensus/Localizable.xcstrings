@@ -1,6 +1,15 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@, %@" : {
+      "comment" : "Tomorrow row spoken heading and date"
+    },
+    "Beta, not scored" : {
+      "comment" : "VoiceOver for unverified issue-date values"
+    },
+    "Not available yet" : {
+      "comment" : "Tomorrow row when daily forecast values are missing"
+    },
     "%@ %@" : {
       "comment" : "Marine and fishing planning"
     },

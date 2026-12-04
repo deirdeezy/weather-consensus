@@ -10,6 +10,66 @@ struct WidgetTests {
                        preferences: units, date: date ?? file.issuedAt)
     }
 
+    // Sample issues either side of 06 UTC, on the night of December 4 in Vancouver.
+    @Test(arguments: ["05:59", "06:00", "06:30", "06:59", "07:00", "07:30"])
+    func localMidnightRollsDailyRows(utc: String) throws {
+        let now = try Date("2026-12-05T" + utc + ":00Z", strategy: .iso8601)
+        let rolled = utc >= "06:00"
+        let afterMidnight = utc >= "07:00"
+        let issue = rolled ? 5 : 4
+        var object = try Fixture.jsonObject()
+        object["issue_date"] = String(format: "2026-12-%02d", issue)
+        object["issued_at"] = rolled ? "2026-12-05T06:00:00Z" : "2026-12-05T05:00:00Z"
+        object["today"] = ["date": object["issue_date"]!, "high": 30, "low": 20]
+        var days = try #require(object["days"] as? [[String: Any]])
+        for index in days.indices {
+            days[index]["date"] = String(format: "2026-12-%02d", issue + index + 1)
+        }
+        object["days"] = days
+        let f = try ForecastDecoder.decode(Fixture.encode(object))
+        let e = entry(.portrait, f, at: now)
+        let first = afterMidnight ? 6 : 5
+        #expect(e.days.map(\.id.day) == Array(first..<(first + 14)))
+        let rows = f.upcomingDays(at: now)
+        #expect(rows == e.days.map(\.day))
+        try #require(rows.count == 14)
+        let headings = rows.prefix(3).map { ValueText.dayHeading($0.date, at: now, in: f.place.timeZone) }
+        #expect(headings == [String(localized: "Tomorrow"), ValueText.weekday(rows[1].date), ValueText.weekday(rows[2].date)])
+        let localDate = try #require(LocalDate(afterMidnight ? "2026-12-05" : "2026-12-04"))
+        #expect(ValueText.dayHeading(localDate, at: now, in: f.place.timeZone) == String(localized: "Today"))
+        #expect(f.localToday(at: now)?.date == (rolled && !afterMidnight ? nil : localDate))
+        #expect(e.high == (rolled && !afterMidnight ? nil : 30))
+        if !rolled {
+            // The widget can hold this same pre-rollover file until after local midnight.
+            for time in ["06:30", "07:00"] {
+                let later = try Date("2026-12-05T" + time + ":00Z", strategy: .iso8601)
+                let cached = entry(.portrait, f, at: later)
+                let pastMidnight = time == "07:00"
+                #expect(cached.days.first?.day == f.days[pastMidnight ? 1 : 0])
+                #expect(cached.high == (pastMidnight ? f.days.first?.high : 30))
+            }
+        }
+        if rolled && !afterMidnight {
+            #expect(e.days.first?.day.high == 30)
+            #expect(e.days.first?.certainty == nil)
+            #expect(e.days.first?.issueValuesBeta == true)
+            #expect(rows.first?.precipChance == nil)
+            for block in [nil, ["date": "2026-12-04", "high": 99] as [String: Any]?] {
+                object["today"] = block
+                let missing = try ForecastDecoder.decode(Fixture.encode(object))
+                let row = try #require(missing.upcomingDays(at: now).first)
+                #expect(row.date == rows.first?.date)
+                #expect(!row.hasDailyValues)
+                let label = DayRowText.issueDateLabel(row, heading: headings[0], units: .metric, beta: false)
+                #expect(label == "Tomorrow, \(ValueText.dayMonth(row.date)). Not available yet")
+                #expect(row.certainty == nil && row.weights.isEmpty)
+            }
+            #expect(e.days.dropFirst().first?.day == f.days.first)
+            let midnight = try Date("2026-12-05T07:00:00Z", strategy: .iso8601)
+            #expect(WidgetSchedule.dates(f, from: now).contains(midnight))
+        }
+    }
+
     @Test func eachFamilyUsesItsOwnHorizonAndHonestyRules() throws {
         let f = try BlendFixture.forecast()
         var cases: [(ForecastLayout, Int, Int)] = [(.small, 0, 0), (.medium, 4, 0), (.large, 7, 12), (.portrait, 14, 24)]

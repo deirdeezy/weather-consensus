@@ -357,7 +357,7 @@ struct NowCard: View {
 /// the Now card, built only from model data and astronomy, never from a station.
 /// - With the file's hour-by-hour data (a beta): "MODEL ESTIMATE", the blended models' temperature, feels like and
 ///   condition for the current hour, today's high and low, then This hour, Wind and Sun tiles.
-/// - Without it (catalogue places with no station publish daily values only): "TOMORROW, MODEL AVERAGE" (or "MODEL AVERAGE" when day 1 is not tomorrow) with day 1's
+/// - Without it (catalogue places with no station publish daily values only): "TOMORROW, MODEL AVERAGE" (or "MODEL AVERAGE" when the first upcoming date is later) with the first upcoming date's
 ///   high, low, precipitation and chance, then Precipitation, Sun and Moon tiles.
 /// Sun and moon are worked out on the phone (`SolarTimes`, `MoonPhase`). Nothing here is observed.
 struct ModelNowCard: View {
@@ -371,12 +371,14 @@ struct ModelNowCard: View {
 
     var body: some View {
         let current = ModelNowText.current(forecast.hourlyStrip, now: now)
+        // When tomorrow is unavailable, the model summary can still show the next dated outlook.
+        let day = current == nil ? forecast.upcomingDays(at: now).first { $0.day != 0 || $0.hasDailyValues } : nil
         VStack(alignment: .leading, spacing: 14) {
-            header(estimate: current != nil)
+            header(estimate: current != nil, day: day)
             if let current {
                 estimate(current)
                 tiles(current: current)
-            } else if let day = forecast.days.first {
+            } else if let day {
                 outlook(day)
                 tiles(day: day)
             }
@@ -397,17 +399,17 @@ struct ModelNowCard: View {
         .shadow(color: Color(Palette.ink).opacity(0.22), radius: 12, y: 10)
     }
 
-    private func header(estimate: Bool) -> some View {
+    private func header(estimate: Bool, day: PlaceForecast.Day?) -> some View {
         HStack(spacing: 8) {
             Text(verbatim: estimate ? ModelNowText.estimateTitle
-                 : ModelNowText.outlookTitle(forecast.days.first, now: now, timeZone: place.timeZone))
+                 : ModelNowText.outlookTitle(day, now: now, timeZone: place.timeZone))
                 .font(.inter(12.5, .extraBold, relativeTo: .caption))
                 .tracking(0.9)
                 .foregroundStyle(Color(Palette.textSecondary))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             // The hour-by-hour blend is a beta (28 Nov 2026); the daily model average is the forecast itself.
-            if estimate { BetaPill() }
+            if estimate || (day?.day == 0 && day?.hasDailyValues == true && forecast.today?.verified != true) { BetaPill() }
         }
         .frame(minHeight: 20)
         .padding(.horizontal, 4)
@@ -475,7 +477,7 @@ struct ModelNowCard: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
-                if let today = forecast.today, today.high != nil || today.low != nil {
+                if let today = forecast.localToday(at: now), today.high != nil || today.low != nil {
                     arrows(high: today.high, low: today.low,
                            spoken: ModelNowText.spokenToday(high: today.high, low: today.low, unit: units.temperature))
                 }
@@ -489,7 +491,7 @@ struct ModelNowCard: View {
         }
     }
 
-    /// Day 1 (tomorrow) from the model average, when there is no hour-by-hour data.
+    /// The next dated outlook when there is no hour-by-hour data.
     private func outlook(_ day: PlaceForecast.Day) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: ModelNowText.highOf(day))
@@ -547,11 +549,7 @@ nonisolated enum ModelNowText {
     /// day later, and the day's name ("Saturday's high") already says which day it is.
     static func outlookTitle(_ day: PlaceForecast.Day?, now: Date, timeZone: TimeZone) -> String {
         guard let day else { return averageTitle }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        guard let next = calendar.date(byAdding: .day, value: 1, to: now) else { return averageTitle }
-        let tomorrow = LocalDate.of(next, in: timeZone)
-        return day.date == tomorrow ? tomorrowTitle : averageTitle
+        return day.date == .tomorrow(at: now, in: timeZone) ? tomorrowTitle : averageTitle
     }
     static let thisHour = String(localized: "This hour", comment: "Model top card tile: precipitation forecast for the current hour")
 

@@ -80,7 +80,7 @@ struct WeatherScreen: View {
                         FogAlertCard(fog: fog, now: now, timeZone: timeZone)
                     }
                     if let observation = forecast.now {
-                        NowCard(observation: observation, place: forecast.place, now: now, today: forecast.today, fog: forecast.fog)
+                        NowCard(observation: observation, place: forecast.place, now: now, today: forecast.localToday(at: now), fog: forecast.fog)
                     } else if forecast.place.consensusOnly || forecast.place.isTownBlend {
                         // No station reading here: the same top card from model data and astronomy (to-do #70;
                         // a town blend's stations check the days, not the current reading, to-do #71).
@@ -791,7 +791,7 @@ enum PreviewClock {
     @Previewable @State var expanded: Int? = 1
     let model = ForecastScreenModel.previewFixture()
     ScrollView {
-        ForecastCard(forecast: model.forecast!, expandedDay: $expanded).padding(16)
+        ForecastCard(forecast: model.forecast!, expandedDay: $expanded, now: PreviewClock.fresh).padding(16)
     }
     .background(Color(Palette.cardInner))
     .dynamicTypeSize(.accessibility3)
@@ -801,7 +801,7 @@ enum PreviewClock {
     @Previewable @State var expanded: Int? = 1
     let model = ForecastScreenModel.previewFixture()
     ScrollView {
-        ForecastCard(forecast: model.forecast!, expandedDay: $expanded).padding(16)
+        ForecastCard(forecast: model.forecast!, expandedDay: $expanded, now: PreviewClock.fresh).padding(16)
     }
     .background(SkyView(style: SkyStyle(time: .day, weather: nil)))
     // Render with the canvas Contrast variant set to Increased Contrast.

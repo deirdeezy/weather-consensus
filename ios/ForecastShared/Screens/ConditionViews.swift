@@ -159,15 +159,19 @@ struct ConditionIcon: View {
 struct BetaPill: View {
     @State private var showsInfo = false
 
+    static var label: some View {
+        Text("Beta", comment: "Pill on parts of the app that are new and not yet checked")
+            .font(.inter(11, .extraBold, relativeTo: .caption2))
+            .tracking(0.4)
+            .foregroundStyle(Color(Palette.cardInner))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(Color(Palette.textSecondary)))
+    }
+
     var body: some View {
         Button { showsInfo = true } label: {
-            Text("Beta", comment: "Pill on parts of the app that are new and not yet checked")
-                .font(.inter(11, .extraBold, relativeTo: .caption2))
-                .tracking(0.4)
-                .foregroundStyle(Color(Palette.cardInner))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(Capsule().fill(Color(Palette.textSecondary)))
+            Self.label
                 // A comfortable tap target without making the pill bigger.
                 .padding(.vertical, 10)
                 .contentShape(Rectangle())
