@@ -162,21 +162,23 @@ nonisolated enum DayPartLook {
     static let pill = RGB(0x13264A)
     static let pillAlpha = 0.85
     static let chanceAlpha = 0.85
-    static let meniscusWidth: Double = 1.5
-    static let meniscusAlpha = 0.85
+    /// The surface line: thin and soft (owner, 3 Dec 2026); Increase Contrast keeps it 1.5 pt and solid.
+    static let meniscusWidth: Double = 1
+    static let meniscusAlpha = 0.7
+    static let meniscusWidthIncreased: Double = 1.5
     static let snowTop = (RGB(0xFFFFFF), 0.85), snowBottom = (RGB(0xFFFFFF), 0.55)
-    /// Water texture (owner follow-up, 3 Dec 2026): a gentle wave on the surface, two thin highlight lines that follow
+    /// Water texture (owner follow-up, 3 Dec 2026): a gentle wave on the surface, one faint highlight line that follows
     /// it, and faint wave bands in the body. Static: nothing moves, so Reduce Motion needs nothing more. With Increase
     /// Contrast only the plain fill and a solid line are drawn. Snow keeps a flat top and no texture.
-    static let waveAmplitude: Double = 1.5
+    static let waveAmplitude: Double = 0.9
     static let waveLength: Double = 26
     /// Highlights: offset below the surface line's centre, opacity, width. The first starts well below the line, so a
     /// band of plain water always borders the edge (tested), and the texture never touches the contrast at the edge.
-    static let highlights: [(offset: Double, alpha: Double, width: Double)] = [(4.5, 0.22, 1), (8.5, 0.12, 0.8)]
+    static let highlights: [(offset: Double, alpha: Double, width: Double)] = [(4, 0.12, 0.8)]
     static let causticAlpha = 0.06
     static let causticTop: Double = 13
     /// Space above the mean water level that the surface needs: the wave's crest plus half the line.
-    static func surfaceInset(snow: Bool) -> Double { (snow ? 0 : waveAmplitude) + meniscusWidth / 2 }
+    static func surfaceInset(snow: Bool) -> Double { (snow ? 0 : waveAmplitude) + meniscusWidthIncreased / 2 }
 
     /// Deeper water at the bottom of light-sky windows: the top colour mixed this far toward the deep navy.
     private static let deep = RGB(0x081C48)
@@ -200,6 +202,8 @@ nonisolated enum DayPartLook {
         switch slot {
         case 0: (RGB(0x6FC1FF), 0.9, RGB(0x2F6FD6), 0.95)          // night: as before
         case 2: (RGB(0x12409A), 1, RGB(0x12409A).mixed(with: deep, 0.4), 1)
+        // Evening: deepest, so the edge holds 3:1 from the water itself with the softer line (owner, 3 Dec 2026).
+        case 3: (RGB(0x08205A), 1, RGB(0x08205A).mixed(with: deep, 0.4), 1)
         default: (RGB(0x0E3282), 1, RGB(0x0E3282).mixed(with: deep, 0.4), 1)
         }
     }
@@ -273,7 +277,7 @@ struct DaySummaryCard: View {
 }
 
 /// The rain or snow in a window, drawn in a Canvas (no image assets): a gently waved surface with its bright line,
-/// a light to deeper gradient, two highlight lines under the surface and faint wave bands below. Static (to-do #69).
+/// a light to deeper gradient, one faint highlight line under the surface and faint wave bands below. Static (to-do #69).
 struct WaterFill: View {
     let slot: Int
     let snow: Bool
@@ -322,7 +326,8 @@ struct WaterFill: View {
             }
             let m = DayPartLook.meniscus(slot, snow: snow)
             ctx.stroke(surface, with: .color(m.color.color.opacity(plain ? 1 : m.alpha)),
-                       style: StrokeStyle(lineWidth: DayPartLook.meniscusWidth, lineCap: .round, lineJoin: .round))
+                       style: StrokeStyle(lineWidth: plain ? DayPartLook.meniscusWidthIncreased : DayPartLook.meniscusWidth,
+                                          lineCap: .round, lineJoin: .round))
         }
     }
 }

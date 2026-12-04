@@ -32,7 +32,21 @@ struct NextDayLookTests {
         #expect(DayPartLook.causticTop > (DayPartLook.highlights.map(\.offset).max() ?? 0))
         #expect(DayPartLook.causticAlpha <= 0.1)
         #expect(DayPartLook.highlights.allSatisfy { $0.alpha <= 0.25 })
-        #expect(DayPartLook.waveAmplitude <= 2)
+        #expect(DayPartLook.waveAmplitude <= 1)
+        #expect(DayPartLook.meniscusWidth <= 1 && DayPartLook.meniscusAlpha <= 0.75)
+        #expect(DayPartLook.highlights.count == 1)
+    }
+
+    /// Softer line (owner, 3 Dec 2026): on the light skies the water itself holds 3:1, so the line can stay soft.
+    @Test(arguments: 1..<4) func dayWaterBodyHoldsTheEdge(slot: Int) {
+        let w = DayPartLook.water(slot)
+        for mm in amounts {
+            for lift in [-DayPartLook.waveAmplitude, DayPartLook.waveAmplitude] {
+                let sky = DayPartLook.skyAtEdge(slot, total: mm, lift: lift)
+                let c = w.top.over(sky, alpha: w.topAlpha).contrast(with: sky)
+                #expect(c >= 3, "slot \(slot) \(mm) mm: \(c)")
+            }
+        }
     }
 
     /// The pill shares the temperature pill's navy.
