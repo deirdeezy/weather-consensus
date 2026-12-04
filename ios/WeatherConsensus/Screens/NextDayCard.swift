@@ -276,6 +276,123 @@ struct DaySummaryCard: View {
     }
 }
 
+/// Falling rain or snow in a window (owner audit, 3 Dec 2026): single straight streaks at one slant, or soft round
+/// flakes, spread over the whole width and height by a seeded sequence, from under the icon down to the water. Density, length
+/// and size step up with the amount. Static. Drawn behind the temperature pills and the dotted line.
+nonisolated enum PrecipLook {
+    /// Light under 1.5 mm in the 6 hours, moderate under 5 mm, heavy from 5 mm.
+    enum Step: Int, CaseIterable { case light, moderate, heavy }
+    static func step(_ total: Double) -> Step { total < 1.5 ? .light : total < 5 ? .moderate : .heavy }
+
+    /// Lean of the streaks: top right to bottom left, as the icon's drops.
+    static let slantDegrees = 12.0
+    /// Marks start under the condition icon.
+    static let top = 62.0
+    /// Gap kept above the water's highest crest.
+    static let clearance = 2.0
+    /// Marks within this distance of the water fade toward `fadeFloor` of their opacity.
+    static let fadeDistance = 12.0
+    static let fadeFloor = 0.5
+
+    struct Mark: Equatable {
+        /// Top point of a streak, or the centre of a flake.
+        let x: Double
+        let y: Double
+        /// Streak length or flake diameter, pt.
+        let size: Double
+        /// 0 to 1, opacity factor from the fade near the water.
+        let fade: Double
+    }
+
+    static func count(_ step: Step, snow: Bool) -> Int {
+        switch step {
+        case .light: snow ? 9 : 8
+        case .moderate: snow ? 14 : 13
+        case .heavy: snow ? 20 : 19
+        }
+    }
+    static func length(_ step: Step) -> Double { [7, 10, 13][step.rawValue] }
+    static func flake(_ step: Step) -> Double { [2.6, 3.2, 3.8][step.rawValue] }
+    static func opacity(_ step: Step, strong: Bool) -> Double { strong ? 0.95 : [0.72, 0.78, 0.85][step.rawValue] }
+    static func width(_ step: Step, strong: Bool) -> Double { [1.1, 1.25, 1.4][step.rawValue] + (strong ? 0.4 : 0) }
+
+    /// Deterministic 0..<1 numbers from a seed (SplitMix64), so a window looks the same on every draw.
+    struct Random {
+        var state: UInt64
+        mutating func next() -> Double {
+            state &+= 0x9E3779B97F4A7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+            z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+            return Double((z ^ (z >> 31)) >> 11) / Double(1 << 53)
+        }
+    }
+
+    /// The marks for a window `width` wide whose water surface (mean level) sits at `surface` pt from the top.
+    /// Seeded by slot, so a window looks the same on every draw.
+    static func marks(slot: Int, total: Double, snow: Bool, width: Double, surface: Double) -> [Mark] {
+        let step = step(total)
+        let n = count(step, snow: snow)
+        let bottom = surface - DayPartLook.waveAmplitude - DayPartLook.meniscusWidthIncreased / 2 - clearance
+        let tan = Foundation.tan(slantDegrees * .pi / 180)
+        let base = snow ? flake(step) : length(step)
+        guard bottom - top > base + 2, width > 12 else { return [] }
+        var rng = Random(state: UInt64(slot + 1) &* 0x2545F4914F6CDD1D &+ (snow ? 77 : 0))
+        // Streaks lean left as they fall: start the area one full lean in, so the lower end stays inside the window.
+        let left = 4 + (snow ? 0 : base * 1.25 * tan)
+        let span = width - 4 - left
+        let band = (bottom - top) / Double(n)
+        let start = rng.next()
+        var out: [Mark] = []
+        for i in 0..<n {
+            let size = snow ? base * (0.8 + 0.4 * rng.next()) : base * (0.75 + 0.5 * rng.next())
+            let room = snow ? size / 2 : size
+            // One mark per horizontal band, top to bottom, so they reach the water with no gap and no empty middle.
+            // Across: the golden-ratio sequence from a seeded start, with a little jitter. Neighbours land far apart
+            // and no two marks share a column (what made the old streaks stack into zigzags).
+            let u = (start + Double(i) * 0.618_033_988_75 + (rng.next() - 0.5) * 0.06).truncatingRemainder(dividingBy: 1)
+            let x = left + (u < 0 ? u + 1 : u) * span
+            let y = min(top + (Double(i) + rng.next()) * band, bottom - room)
+            let lowest = y + room
+            let fade = max(fadeFloor, min(1, 1 - (1 - fadeFloor) * (1 - (bottom - lowest) / fadeDistance)))
+            out.append(Mark(x: x, y: y, size: size, fade: fade))
+        }
+        return out
+    }
+}
+
+struct PrecipMarks: View {
+    let slot: Int
+    let total: Double
+    let snow: Bool
+    /// Increase Contrast: stronger, wider marks.
+    let strong: Bool
+
+    var body: some View {
+        Canvas { ctx, size in
+            let step = PrecipLook.step(total)
+            let surface = size.height - DayPartLook.waterHeight(total)
+            let marks = PrecipLook.marks(slot: slot, total: total, snow: snow, width: size.width, surface: surface)
+            let alpha = PrecipLook.opacity(step, strong: strong)
+            // A faint navy halo keeps white marks readable on the light day skies; barely visible on dark ones.
+            ctx.addFilter(.shadow(color: Color(DayPartLook.pill).opacity(strong ? 0.6 : 0.35), radius: 0.8))
+            let tan = Foundation.tan(PrecipLook.slantDegrees * .pi / 180)
+            for m in marks {
+                let color = Color.white.opacity(alpha * m.fade)
+                if snow {
+                    let r = m.size / 2
+                    ctx.fill(Path(ellipseIn: CGRect(x: m.x - r, y: m.y - r, width: m.size, height: m.size)), with: .color(color))
+                } else {
+                    var line = Path()
+                    line.move(to: CGPoint(x: m.x, y: m.y))
+                    line.addLine(to: CGPoint(x: m.x - m.size * tan, y: m.y + m.size))
+                    ctx.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: PrecipLook.width(step, strong: strong), lineCap: .round))
+                }
+            }
+        }
+    }
+}
+
 /// The rain or snow in a window, drawn in a Canvas (no image assets): a gently waved surface with its bright line,
 /// a light to deeper gradient, one faint highlight line under the surface and faint wave bands below. Static (to-do #69).
 struct WaterFill: View {
@@ -451,21 +568,8 @@ struct NextDayCard: View {
         return ZStack(alignment: .top) {
             LinearGradient(colors: sky(p.slot), startPoint: .top, endPoint: .bottom)
             if wet {
-                Canvas { ctx, size in
-                    let n = 4 + Int(min(total * 3, 10))
-                    for k in 0..<n {
-                        let x = CGFloat((k * 37) % max(Int(size.width - 8), 1)) + 4
-                        let y0 = 62 + CGFloat((k * 23) % 60)
-                        if p.isSnow {
-                            ctx.fill(Path(ellipseIn: CGRect(x: x, y: y0, width: 3, height: 3)), with: .color(.white.opacity(0.8)))
-                        } else {
-                            var l = Path()
-                            l.move(to: CGPoint(x: x + 2, y: y0))
-                            l.addLine(to: CGPoint(x: x, y: y0 + 8))
-                            ctx.stroke(l, with: .color(.white.opacity(0.45)), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
-                        }
-                    }
-                }
+                PrecipMarks(slot: p.slot, total: total, snow: snow, strong: contrast == .increased)
+                    .accessibilityHidden(true)
             }
             if wet {
                 WaterFill(slot: p.slot, snow: snow, plain: contrast == .increased)
