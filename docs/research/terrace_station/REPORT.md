@@ -148,9 +148,53 @@ If approved, the plan:
    - **(b) Ask first.** One email to ECCC National Climate Services (climate.services@ec.gc.ca) asking whether OGL – Canada covers redistribution of NAV CANADA-operated stations' daily climate data. This conflicts with the 28 Nov "no permission requests" decision, so only the owner can choose it.
    - **(c) Keep Terrace without a truth station.**
 
+   All three cost nothing. A paid NAV CANADA licence is out under the free-sources rule (section 5a).
+
    My read: (a) is defensible on the published terms, and (b) removes the remaining doubt.
 2. **If accepted: Option A (airport point) or Option B (town point with a separate offset test)?**
 3. **BC Wildfire 3851: no reason to revisit.** It is still "Access Only" on BC's catalogue. It is 9.6 km from town, 118 m higher, gives hourly values without a daily max/min, and has records only from July 2024. Even with permission it would be a worse truth station than Terrace A.
+
+## 5a. Free sources only (owner rule, 3 Dec 2026)
+
+Data sources must be free. A paid NAV CANADA licence is not an option. It could come up only if the app ever earns money.
+
+### 1. Is ECCC's archive copy of Terrace A under the Open Government Licence?
+**Yes, as ECCC publishes it.**
+- The Open Government Portal records for "Daily Climate Observations" and "Hourly Climate Observations" give the licence as "Open Government Licence - Canada". Their resources are the OGC API `climate-daily` and `climate-hourly` collections and the Datamart climate CSVs.
+- No record in those channels carries a NAV CANADA notice (section 1b).
+- The licence text says: "You are free to: Copy, modify, publish, translate, adapt, distribute or otherwise use the Information in any medium, mode or format for any lawful purpose."
+- The one limit: "This licence does not grant you any right to use: ... third party rights the Information Provider is not authorized to license". No public document we found says whether NAV CANADA's grant to ECCC covers the archive.
+
+Sources: https://open.canada.ca/data/en/dataset/5f963c2d-d4ed-5a79-8a31-c9c582ca5098 ; https://open.canada.ca/data/en/dataset/df2e6e1a-6057-4c4d-a509-94aa57705a8c ; https://open.canada.ca/en/open-government-licence-canada
+
+### 2. Free, open stations near Terrace
+| Station | Free and open? | Usable as truth? |
+|---|---|---|
+| Terrace A 1068134, ECCC archive only | Yes, as listed (OGL – Canada), with the third-party gap above | **Yes.** Daily max/min, next day, 58 of 60 days complete |
+| Terrace Skeena Middle School E300350, Province's own file | Yes: Open Government Licence – British Columbia, "Copy, modify, publish, translate, adapt, distribute or otherwise use the Information" | **No.** Hourly averages only, which are steadily offset from a true high and low (section 3a). Good as a check |
+| Terrace PCC 1068131 | Yes: OGL – Canada, and ECCC itself operates the Co-operative Climate Network | **No.** 7 of the last 60 days |
+| BC Wildfire 3851, BC highways Shames and Onion Lake | No: "Access Only", or no licence found | No |
+
+OGL-BC source: https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61
+
+### 3. Restricted readings used only inside nightly scoring, with only weights and Certainty published
+**The stated terms do not allow it. None of them has an exception for internal use or for derived results.** Exact text, by source:
+
+- **Terrace A real-time (SWOB, Datamart and OGC):**
+  - Each record says: "Observational data provided by NAV CANADA. All rights reserved."
+  - The ECCC Data Server End-use Licence grants its rights only for "Information" offered under it. Section 4 says: "This licence does not grant you any right to use: ... Third party rights that the Information Provider or the Third Party Information Contributor is not authorized to licence".
+  - A Third Party Information Contributor is one "which agreed to grant end-use as well as redistribution rights to its Information to ECCC" (definition 8).
+  - So for this feed, the licence grants no right to *use* the data at all. "Use" includes private scoring, not only redistribution.
+  - Source: https://eccc-msc.github.io/open-data/licence/readme_en/
+- **BC Wildfire and other "Access Only" BC Data Catalogue records:** "the materials are "access only" and reproduction is not permitted without written permission." Downloading readings into a nightly job and keeping them for 60-day windows is reproduction. Permission is free to ask for (Copyright Permission Request Form), but asking conflicts with the 28 Nov "no permission requests" decision. Source: https://www2.gov.bc.ca/gov/content?id=1AAACC9C65754E4D89A118B875E0FBDA
+- **NAV CANADA's own website terms** (these cover its site, not ECCC's feeds): "It is strictly prohibited: (a) to copy or reproduce the Site or its content, data or underlying database, in whole or in part, directly or indirectly in any way and for any purpose ... unless express prior authorization has been granted by NAV CANADA". Source: https://www.navcanada.ca/en/terms-of-use.aspx
+
+What this means for Terrace:
+- **We don't need a restricted feed.** The archive copy of Terrace A is the same daily high and low, and it is listed as open.
+- **Internal-only use only shrinks the third-party question; it doesn't settle it.** If the owner wants the smallest exposure while relying on the archive, the nightly job could score Terrace A without committing its daily values to the public `data` branch. It would keep them in the git-ignored cache and republish them from ECCC each night (about 3 requests), then publish only weights, habit fixes, misses and Certainty.
+  - That is a design choice to keep exposure small, not something any licence asks for.
+  - Under OGL – Canada, republishing the values is allowed anyway.
+- **Not a legal opinion.** Whether bare temperature readings are protected by copyright at all is a legal question this report does not answer.
 
 ## 6. How the numbers were made (reproducible; nothing downloaded is committed)
 
