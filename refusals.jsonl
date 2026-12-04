@@ -467,3 +467,4 @@
 {"time": "2026-12-04T13:23:50Z", "place": "kitimat", "source": "publish", "kind": "ledger_held", "detail": "morning 2026-12-04T13:00:00Z: not recorded, a place of this run was not published", "runner": "AWS us-east-1 (runner setup record)"}
 {"time": "2026-12-04T13:23:50Z", "place": "lakelse-lake", "source": "publish", "kind": "ledger_held", "detail": "morning 2026-12-04T13:00:00Z: not recorded, a place of this run was not published", "runner": "AWS us-east-1 (runner setup record)"}
 {"time": "2026-12-04T13:23:50Z", "place": "mk-bay-marina", "source": "publish", "kind": "ledger_held", "detail": "morning 2026-12-04T13:00:00Z: not recorded, a place of this run was not published", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-12-04T13:55:53Z", "place": "terrace", "source": "publish", "kind": "publish", "detail": "no scores.json: run score.py first", "runner": "Azure southcentralus (runner setup record)"}
