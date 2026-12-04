@@ -151,6 +151,80 @@ nonisolated enum DaySummary {
     }
 }
 
+/// Colours of the Next 24 hours windows (to-do #69, owner 3 Dec 2026). The water must stand apart from any sky:
+/// on light skies (morning, afternoon, evening) it is a deep, saturated blue; on the dark night sky it keeps the light
+/// water. A thin bright line (the meniscus) marks the water level on every window, and the amount pill uses the
+/// temperature pill's navy. Colours are fixed per part of the day, the same in light and dark mode.
+/// Targets (tested in NextDayLookTests): the edge, the better of the line or the water against the sky right above
+/// it, at least 3:1 for every part and amount; pill text at least 4.5:1 on any background.
+nonisolated enum DayPartLook {
+    static let windowHeight: Double = 210
+    static let pill = RGB(0x13264A)
+    static let pillAlpha = 0.85
+    static let chanceAlpha = 0.85
+    static let meniscusWidth: Double = 1.5
+    static let meniscusAlpha = 0.85
+    static let snowTop = (RGB(0xFFFFFF), 0.85), snowBottom = (RGB(0xFFFFFF), 0.55)
+    /// Deeper water at the bottom of light-sky windows: the top colour mixed this far toward the deep navy.
+    private static let deep = RGB(0x081C48)
+
+    static func sky(_ slot: Int) -> (top: RGB, bottom: RGB) {
+        switch slot {
+        case 0: (RGB(0x0A1430), RGB(0x1A2B57))
+        case 1: (RGB(0x2D5A9E), RGB(0xE9A46B))
+        case 2: (RGB(0x3B7BD0), RGB(0x9CCBFF))
+        default: (RGB(0x27306B), RGB(0xD9785E))
+        }
+    }
+
+    /// Water height, pt: full (70) at 6 mm, at least 8 when wet.
+    static func waterHeight(_ total: Double) -> Double {
+        total >= 0.05 ? max(min(total / 6, 1).squareRoot() * 70, 8) : 0
+    }
+
+    /// Rain water, top and bottom of the gradient, each with its opacity.
+    static func water(_ slot: Int) -> (top: RGB, topAlpha: Double, bottom: RGB, bottomAlpha: Double) {
+        switch slot {
+        case 0: (RGB(0x6FC1FF), 0.9, RGB(0x2F6FD6), 0.95)          // night: as before
+        case 2: (RGB(0x12409A), 1, RGB(0x12409A).mixed(with: deep, 0.4), 1)
+        default: (RGB(0x0E3282), 1, RGB(0x0E3282).mixed(with: deep, 0.4), 1)
+        }
+    }
+
+    /// The meniscus line: white, except navy on snow under a light sky (white on white would vanish).
+    static func meniscus(_ slot: Int, snow: Bool) -> (color: RGB, alpha: Double) {
+        snow && slot != 0 ? (Palette.ink, 0.9) : (Palette.white, meniscusAlpha)
+    }
+
+    /// The sky colour right above the water line, as the window's gradient draws it.
+    static func skyAtEdge(_ slot: Int, total: Double) -> RGB {
+        let s = sky(slot)
+        return s.top.mixed(with: s.bottom, (windowHeight - waterHeight(total)) / windowHeight)
+    }
+
+    /// Contrast of the water edge against the sky above it: the better of the meniscus line and the water itself.
+    static func edgeContrast(_ slot: Int, total: Double, snow: Bool) -> Double {
+        let sky = skyAtEdge(slot, total: total)
+        let m = meniscus(slot, snow: snow)
+        let line = m.color.over(sky, alpha: m.alpha)
+        let w = water(slot)
+        let top = snow ? snowTop.0.over(sky, alpha: snowTop.1) : w.top.over(sky, alpha: w.topAlpha)
+        return max(line.contrast(with: sky), top.contrast(with: sky))
+    }
+
+    /// The worst contrast of the pill's two lines of white text, over any colour the pill can sit on in this window.
+    static func pillTextContrast(_ slot: Int, snow: Bool) -> Double {
+        let s = sky(slot), w = water(slot)
+        var below = [s.top, s.bottom, s.top.mixed(with: s.bottom, 0.5)]
+        below += snow ? [snowTop.0.over(s.bottom, alpha: snowTop.1), snowBottom.0.over(s.bottom, alpha: snowBottom.1)]
+                      : [w.top.over(s.bottom, alpha: w.topAlpha), w.bottom.over(s.bottom, alpha: w.bottomAlpha)]
+        return below.map { bg in
+            let back = pill.over(bg, alpha: pillAlpha)
+            return min(Palette.white.contrast(with: back), Palette.white.over(back, alpha: chanceAlpha).contrast(with: back))
+        }.min() ?? 1
+    }
+}
+
 /// The summary sentence on its own small card.
 struct DaySummaryCard: View {
     let forecast: PlaceForecast
@@ -182,7 +256,7 @@ struct NextDayCard: View {
 
     @Environment(\.unitChoice) private var units
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    static let height: CGFloat = 210
+    static let height = CGFloat(DayPartLook.windowHeight)
     static let gap: CGFloat = 6
 
     private var timeZone: TimeZone { forecast.place.timeZone }
@@ -258,7 +332,7 @@ struct NextDayCard: View {
                     Text(verbatim: ValueText.shortTemperature(p.temp, in: units.temperature))
                         .font(.inter(17, .extraBold, relativeTo: .headline))
                         .padding(.horizontal, 8).padding(.vertical, 2)
-                        .background(Capsule().fill(Color(RGB(0x13264A))))
+                        .background(Capsule().fill(DayPartLook.pill.color))
                         .overlay(Capsule().strokeBorder(Color.white.opacity(0.25)))
                         .position(pts[i])
                         .accessibilityHidden(true)
@@ -268,12 +342,8 @@ struct NextDayCard: View {
     }
 
     private func sky(_ slot: Int) -> [Color] {
-        switch slot {
-        case 0: [Color(RGB(0x0A1430)), Color(RGB(0x1A2B57))]
-        case 1: [Color(RGB(0x2D5A9E)), Color(RGB(0xE9A46B))]
-        case 2: [Color(RGB(0x3B7BD0)), Color(RGB(0x9CCBFF))]
-        default: [Color(RGB(0x27306B)), Color(RGB(0xD9785E))]
-        }
+        let s = DayPartLook.sky(slot)
+        return [s.top.color, s.bottom.color]
     }
 
     private func amountText(_ p: DayPart) -> String {
@@ -291,7 +361,9 @@ struct NextDayCard: View {
     private func window(_ p: DayPart) -> some View {
         let total = p.total ?? 0
         let wet = total >= 0.05
-        let water = wet ? max(CGFloat(min(total / 6, 1).squareRoot()) * 70, 8) : 0   // full at 6 mm
+        let water = CGFloat(DayPartLook.waterHeight(total))   // full at 6 mm
+        let look = DayPartLook.water(p.slot)
+        let snow = p.isSnow
         let mid = p.hours[p.hours.count / 2].time
         return ZStack(alignment: .top) {
             LinearGradient(colors: sky(p.slot), startPoint: .top, endPoint: .bottom)
@@ -315,10 +387,19 @@ struct NextDayCard: View {
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
                 Rectangle()
-                    .fill(LinearGradient(colors: p.isSnow ? [.white.opacity(0.85), .white.opacity(0.55)]
-                                                          : [Color(RGB(0x6FC1FF)).opacity(0.9), Color(RGB(0x2F6FD6)).opacity(0.95)],
+                    .fill(LinearGradient(colors: snow ? [DayPartLook.snowTop.0.color.opacity(DayPartLook.snowTop.1),
+                                                         DayPartLook.snowBottom.0.color.opacity(DayPartLook.snowBottom.1)]
+                                                      : [look.top.color.opacity(look.topAlpha), look.bottom.color.opacity(look.bottomAlpha)],
                                          startPoint: .top, endPoint: .bottom))
                     .frame(height: water)
+                    .overlay(alignment: .top) {
+                        if wet {
+                            let m = DayPartLook.meniscus(p.slot, snow: snow)
+                            Rectangle()
+                                .fill(m.color.color.opacity(m.alpha))
+                                .frame(height: DayPartLook.meniscusWidth)
+                        }
+                    }
             }
             VStack(spacing: 4) {
                 Text(verbatim: p.name).font(.inter(12, .bold, relativeTo: .caption))
@@ -341,12 +422,14 @@ struct NextDayCard: View {
             VStack(spacing: 0) {
                 Text(verbatim: amountText(p))
                     .font(.inter(12, .extraBold, relativeTo: .caption))
-                    .foregroundStyle(p.isSnow && wet ? Color(Palette.ink) : .white)
+                    .foregroundStyle(.white)
                 Text(verbatim: ValueText.percent(p.chance)).font(.inter(10.5, .bold, relativeTo: .caption2))
-                    .foregroundStyle(p.isSnow && wet ? Color(Palette.ink).opacity(0.8) : .white.opacity(0.8))
+                    .foregroundStyle(.white.opacity(DayPartLook.chanceAlpha))
             }
             .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(RoundedRectangle(cornerRadius: 8).fill(Color.black.opacity(p.isSnow && wet ? 0 : 0.22)))
+            // The temperature pill's navy, slightly see-through, so it reads on any sky or water (to-do #69).
+            .background(RoundedRectangle(cornerRadius: 8).fill(DayPartLook.pill.color.opacity(DayPartLook.pillAlpha)))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.25)))
             .frame(maxHeight: .infinity, alignment: .bottom)
             .padding(.bottom, 6)
         }
