@@ -10,9 +10,6 @@
     "SAMPLE %@ · %@ · %@" : {
       "comment" : "Marine and fishing planning"
     },
-    "%@ · %@ · Run %@" : {
-      "comment" : "Marine and fishing planning"
-    },
     "%@ ft" : {
       "comment" : "Marine and fishing planning"
     },
@@ -22,97 +19,22 @@
     "%lld kt" : {
       "comment" : "Marine and fishing planning"
     },
-    "Atmospheric grid near Nanakwa Shoal. Shore terrain can affect the grid wind." : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Before you fish" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Buoy observation stale." : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Buoy observation unavailable." : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Cached marine data" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Check official marine warnings" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Check the tide at CHS" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Checked %@" : {
-      "comment" : "Marine and fishing planning"
-    },
     "Chinook" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Choose a return date and time after launch." : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Close" : {
       "comment" : "Marine and fishing planning"
     },
     "Coho" : {
       "comment" : "Marine and fishing planning"
     },
-    "Conditions" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Conditions at launch" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Current warning status unverified." : {
-      "comment" : "Marine and fishing planning"
-    },
     "DFO · Area 6 rules and subarea map" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "DFO · Fishery Notices" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Model outlook unavailable." : {
       "comment" : "Marine and fishing planning"
     },
     "Data Source: Environment and Climate Change Canada" : {
       "comment" : "Marine and fishing planning"
     },
-    "Data and licences" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Daylight %@ to %@ · MK Bay" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Daylight unavailable." : {
-      "comment" : "Marine and fishing planning"
-    },
     "Douglas Channel" : {
       "comment" : "Marine and fishing planning"
     },
-    "ECCC at %@" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "ECCC buoy 46181 via NOAA NDBC" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "ECCC marine warnings" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "ECCC · Douglas Channel forecast" : {
-      "comment" : "Marine and fishing planning"
-    },
     "Fishing" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Forecast stale. Check the official update." : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Grid wind %@ · Gust %@" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Gust %@" : {
       "comment" : "Marine and fishing planning"
     },
     "Gusts" : {
@@ -121,40 +43,10 @@
     "Height" : {
       "comment" : "Marine and fishing planning"
     },
-    "Model hours unavailable or stale." : {
-      "comment" : "Marine and fishing planning"
-    },
     "Illustration only · synthetic Chart Datum" : {
       "comment" : "Marine and fishing planning"
     },
-    "In-app heights and tide movement unavailable. Current and slack predictions unavailable at this launch." : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Kitimat Arm and MK Bay are in subarea 6-1. Check the map for each fishing spot and any in-season notices." : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Kitimat local time" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Kitimat local time · Trip planning only. Use official charts for navigation." : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Kitimat station is across the upper arm from MK Bay Marina. Ramp heights and time offsets are unverified." : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Kitimat · CHS 09140 · Chart Datum" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Knots" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Last observation %@" : {
-      "comment" : "Marine and fishing planning"
-    },
     "Launch" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Launch and return" : {
       "comment" : "Marine and fishing planning"
     },
     "Loading marine data" : {
@@ -166,73 +58,7 @@
     "Look for bait schools in the upper water column. Try trolling a lure through feeding fish." : {
       "comment" : "Marine and fishing planning"
     },
-    "Marine & Fishing" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Marine file unavailable. Official links still work." : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Marine view" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Measured water temperature" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Model visibility unavailable. See ECCC’s forecast below." : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Moon phase is trip context. Tide movement at launch is available on the CHS station page." : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Nanakwa Shoal atmospheric grid · wind and gusts by forecast hour" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Nanakwa Shoal buoy" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Nanakwa Shoal · ECCC buoy 46181 via NOAA NDBC" : {
-      "comment" : "Marine and fishing planning"
-    },
     "Next days" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Next hours" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "No recent water temperature." : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Observed %@ · %@" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Official channel forecast" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Official forecast unavailable." : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Open CHS tide curve, highs and lows" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Open-Meteo · CC BY 4.0" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Pacific salmon depth study · Movement Ecology" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Pacific salmon trolling · NOAA Fisheries" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Precip %@" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Precip %@ · Visibility %@" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Range across available hours. Expand a day for direction, rain and visibility." : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Reference for the head of Kitimat Arm. Choose the station for your launch farther down-channel." : {
       "comment" : "Marine and fishing planning"
     },
     "Return" : {
@@ -244,9 +70,6 @@
     "SAMPLE · fictional gauge" : {
       "comment" : "Marine and fishing planning"
     },
-    "Show SAMPLE tide timeline" : {
-      "comment" : "Marine and fishing planning"
-    },
     "Show heights in feet" : {
       "comment" : "Marine and fishing planning"
     },
@@ -256,28 +79,7 @@
     "Species" : {
       "comment" : "Marine and fishing planning"
     },
-    "Station tides" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Summer and autumn research on adult fish across Pacific waters. These depths describe fish habitat. Local depth and timing vary." : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Tagged Chinook averaged 142 ft (43.4 m) in Pacific studies." : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Tagged coho averaged 31 ft (9.4 m) in Pacific studies." : {
-      "comment" : "Marine and fishing planning"
-    },
-    "The warning check below describes its check time. Recheck before each leg." : {
-      "comment" : "Marine and fishing planning"
-    },
     "Time" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Trip" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Trip timeline" : {
       "comment" : "Marine and fishing planning"
     },
     "Turning" : {
@@ -286,40 +88,10 @@
     "Unavailable" : {
       "comment" : "Marine and fishing planning"
     },
-    "Updated %@" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Use app wind units" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Visibility %@" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Water temperature %@" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Wave forecast unavailable for this channel." : {
-      "comment" : "Marine and fishing planning"
-    },
     "Waves" : {
       "comment" : "Marine and fishing planning"
     },
-    "Waves %@" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "ECCC HRDPS and RDPS models, averaged by Weather Consensus" : {
-      "comment" : "Marine and fishing planning"
-    },
     "What to try" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Wind %@ to %@ · Gust %@" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Wind %@ · Gust %@" : {
-      "comment" : "Marine and fishing planning"
-    },
-    "Wind (kt)" : {
       "comment" : "Marine and fishing planning"
     },
     "SAMPLE ft" : {
@@ -2316,6 +2088,372 @@
     },
     "wind" : {
       "comment" : "Now card, in the list of newer values"
+    },
+    "The Kitimat station is at the head of Kitimat Arm, across the upper arm from MK Bay Marina. Times and heights at your launch can differ. Farther down-channel, choose a closer station on tides.gc.ca. Current and slack are not predicted here." : {
+      "comment" : "Marine tab"
+    },
+    "Light to moderate" : {
+      "comment" : "Marine wind level under 20 knots"
+    },
+    "Strong wind" : {
+      "comment" : "Marine wind level, ECCC: 20 to 33 knots"
+    },
+    "Gale force" : {
+      "comment" : "Marine wind level, ECCC: 34 to 47 knots"
+    },
+    "Storm force" : {
+      "comment" : "Marine wind level, ECCC: 48 to 63 knots"
+    },
+    "Hurricane force" : {
+      "comment" : "Marine wind level, ECCC: 64 knots or more"
+    },
+    "Under 20 kt" : {
+      "comment" : "Marine tab"
+    },
+    "20 to 33 kt" : {
+      "comment" : "Marine tab"
+    },
+    "34 to 47 kt" : {
+      "comment" : "Marine tab"
+    },
+    "48 to 63 kt" : {
+      "comment" : "Marine tab"
+    },
+    "64 kt or more" : {
+      "comment" : "Marine tab"
+    },
+    "Marine data unavailable. The official links below still work." : {
+      "comment" : "Marine tab"
+    },
+    "Showing saved marine data. Could not refresh." : {
+      "comment" : "Marine tab"
+    },
+    "Marine area: %@" : {
+      "comment" : "Marine tab"
+    },
+    "Choose another marine area" : {
+      "comment" : "Marine tab"
+    },
+    "Marine sources and details" : {
+      "comment" : "Marine tab"
+    },
+    "Shows the wind levels, model details and every source" : {
+      "comment" : "Marine tab"
+    },
+    "Marine area" : {
+      "comment" : "Marine tab"
+    },
+    "Times are %@ local time (%@)." : {
+      "comment" : "Marine tab"
+    },
+    "Trip planning only. Not for navigation: use official charts, forecasts and warnings." : {
+      "comment" : "Marine tab"
+    },
+    "Wind level: %@, %@" : {
+      "comment" : "Marine tab"
+    },
+    "ECCC models, averaged by Weather Consensus" : {
+      "comment" : "Marine tab"
+    },
+    "%@ mi" : {
+      "comment" : "Marine tab"
+    },
+    "%@ km" : {
+      "comment" : "Marine tab"
+    },
+    "Trip planner" : {
+      "comment" : "Marine tab"
+    },
+    "Choose a return time after the launch." : {
+      "comment" : "Marine tab"
+    },
+    "No model wind for these times." : {
+      "comment" : "Marine tab"
+    },
+    "Strongest model wind" : {
+      "comment" : "Marine tab"
+    },
+    "%@%@" : {
+      "comment" : "Marine tab"
+    },
+    " · gusts to %@ in this trip" : {
+      "comment" : "Marine tab"
+    },
+    "Recheck ECCC's forecast and warnings before each leg." : {
+      "comment" : "Marine tab"
+    },
+    "At launch" : {
+      "comment" : "Marine tab"
+    },
+    "At return" : {
+      "comment" : "Marine tab"
+    },
+    "No model hour" : {
+      "comment" : "Marine tab"
+    },
+    "Gusts %@" : {
+      "comment" : "Marine tab"
+    },
+    "ECCC lists a marine warning. See the top of this tab." : {
+      "comment" : "Marine tab"
+    },
+    "Tides" : {
+      "comment" : "Marine tab"
+    },
+    "Tide times and heights come from the Canadian Hydrographic Service. This app links to them and does not copy them." : {
+      "comment" : "Marine tab"
+    },
+    "Show SAMPLE tide timeline (Debug only)" : {
+      "comment" : "Marine tab"
+    },
+    "%@ · CHS station %@" : {
+      "comment" : "Marine tab"
+    },
+    "Heights above Chart Datum" : {
+      "comment" : "Marine tab"
+    },
+    "Open the official tide prediction" : {
+      "comment" : "Marine tab"
+    },
+    "Highs, lows and the curve on tides.gc.ca" : {
+      "comment" : "Marine tab"
+    },
+    "Marine details" : {
+      "comment" : "Marine tab"
+    },
+    "Wind levels" : {
+      "comment" : "Marine tab"
+    },
+    "Model details" : {
+      "comment" : "Marine tab"
+    },
+    "Sources and licences" : {
+      "comment" : "Marine tab"
+    },
+    "ECCC sets these levels by the mean wind, not gusts. It sets no knot boundary between light and moderate winds, so everything under 20 kt is one band here. A level is a word for the wind, not advice to go out." : {
+      "comment" : "Marine tab"
+    },
+    "Marine Alerting Program" : {
+      "comment" : "Marine tab"
+    },
+    "Next hours, Next days and the trip planner average two ECCC models, served by Open-Meteo, hour by hour at the grid point nearest the %@ buoy. Shore terrain can change the real wind." : {
+      "comment" : "Marine tab"
+    },
+    "No marine file yet." : {
+      "comment" : "Marine tab"
+    },
+    "Grid point %@" : {
+      "comment" : "Marine tab"
+    },
+    "Model run %@" : {
+      "comment" : "Marine tab"
+    },
+    "ECCC HRDPS (high resolution)" : {
+      "comment" : "Marine tab"
+    },
+    "ECCC RDPS (regional)" : {
+      "comment" : "Marine tab"
+    },
+    "Marine file published %@" : {
+      "comment" : "Marine tab"
+    },
+    "ECCC page updated %@, checked %@" : {
+      "comment" : "Marine tab"
+    },
+    "Model hours are hidden when the file is over 6 hours old or a model run is over 18 hours old. Buoy values are hidden after 3 hours." : {
+      "comment" : "Marine tab"
+    },
+    "Wind by hour" : {
+      "comment" : "Marine tab"
+    },
+    "wind %lld knots" : {
+      "comment" : "Marine tab"
+    },
+    "gusts %lld knots" : {
+      "comment" : "Marine tab"
+    },
+    "rain %@ millimetres" : {
+      "comment" : "Marine tab"
+    },
+    "Blows toward" : {
+      "comment" : "Marine tab"
+    },
+    "Marine warning check incomplete at %@" : {
+      "comment" : "Marine tab"
+    },
+    "Marine warnings not checked since %@" : {
+      "comment" : "Marine tab"
+    },
+    "Marine warnings not checked" : {
+      "comment" : "Marine tab"
+    },
+    "ECCC, checked %@" : {
+      "comment" : "Marine tab"
+    },
+    "Read it on weather.gc.ca" : {
+      "comment" : "Marine tab"
+    },
+    "Warnings may be in effect. Check ECCC before you go out." : {
+      "comment" : "Marine tab"
+    },
+    "Check marine warnings on weather.gc.ca" : {
+      "comment" : "Marine tab"
+    },
+    "Right now" : {
+      "comment" : "Marine tab"
+    },
+    "No buoy reading in the latest marine file." : {
+      "comment" : "Marine tab"
+    },
+    "ECCC buoy %@ via NOAA NDBC" : {
+      "comment" : "Marine tab"
+    },
+    "%@ buoy" : {
+      "comment" : "Marine tab"
+    },
+    "Measured %@ · %@" : {
+      "comment" : "Marine tab"
+    },
+    "Significant height" : {
+      "comment" : "Marine tab"
+    },
+    "Water" : {
+      "comment" : "Marine tab"
+    },
+    "Sea surface" : {
+      "comment" : "Marine tab"
+    },
+    "Reading is over 3 hours old, so its values are hidden. They may no longer be true." : {
+      "comment" : "Marine tab"
+    },
+    "ECCC forecast" : {
+      "comment" : "Marine tab"
+    },
+    "ECCC forecast unavailable in the latest marine file." : {
+      "comment" : "Marine tab"
+    },
+    "Full forecast on weather.gc.ca" : {
+      "comment" : "Marine tab"
+    },
+    "This forecast is out of date. Check the full forecast on weather.gc.ca." : {
+      "comment" : "Marine tab"
+    },
+    "Next 3 days" : {
+      "comment" : "Marine tab"
+    },
+    "%@ · issued %@" : {
+      "comment" : "Marine tab"
+    },
+    "Wind up to %lld kt" : {
+      "comment" : "Marine tab"
+    },
+    "Next 12 hours" : {
+      "comment" : "Marine tab"
+    },
+    "Model hours unavailable or out of date." : {
+      "comment" : "Marine tab"
+    },
+    "Now" : {
+      "comment" : "Marine tab"
+    },
+    "Model wind at the %@ grid point. Shore terrain can change it." : {
+      "comment" : "Marine tab"
+    },
+    "Model file updated %@" : {
+      "comment" : "Marine tab"
+    },
+    "No rain in the model for these hours." : {
+      "comment" : "Marine tab"
+    },
+    "Rain %@ over these hours." : {
+      "comment" : "Marine tab"
+    },
+    "Rain amounts unavailable." : {
+      "comment" : "Marine tab"
+    },
+    "Gusts to %@" : {
+      "comment" : "Marine tab"
+    },
+    "%lld to %@" : {
+      "comment" : "Marine tab"
+    },
+    "Wind %lld kt" : {
+      "comment" : "Marine tab"
+    },
+    "Wind %lld to %lld kt" : {
+      "comment" : "Marine tab"
+    },
+    "Wind unavailable" : {
+      "comment" : "Marine tab"
+    },
+    "Model outlook unavailable or out of date." : {
+      "comment" : "Marine tab"
+    },
+    "Bar: lowest to highest wind. Orange tick: strongest gust. Yellow line: 20 kt, where strong wind starts. The level follows the highest wind." : {
+      "comment" : "Marine tab"
+    },
+    "%lld to %lld kt" : {
+      "comment" : "Marine tab"
+    },
+    "Gusts %lld kt" : {
+      "comment" : "Marine tab"
+    },
+    "wind %lld to %lld knots" : {
+      "comment" : "Marine tab"
+    },
+    "gusts to %lld knots" : {
+      "comment" : "Marine tab"
+    },
+    "rain %@" : {
+      "comment" : "Marine tab"
+    },
+    "Marine" : {
+      "comment" : "Marine tab"
+    },
+    "For %@, the launch day" : {
+      "comment" : "Marine tab"
+    },
+    "Check the rules for each spot and any in-season notice before you fish." : {
+      "comment" : "Marine tab"
+    },
+    "Not recent" : {
+      "comment" : "Marine tab"
+    },
+    "No reading in 3 hours" : {
+      "comment" : "Marine tab"
+    },
+    "DFO subarea" : {
+      "comment" : "Marine tab"
+    },
+    "Kitimat Arm and MK Bay" : {
+      "comment" : "Marine tab"
+    },
+    "DFO · Fishery notices" : {
+      "comment" : "Marine tab"
+    },
+    "Daylight" : {
+      "comment" : "Marine tab"
+    },
+    "Sunrise" : {
+      "comment" : "Marine tab"
+    },
+    "At %@" : {
+      "comment" : "Marine tab"
+    },
+    "Adult fish in summer and autumn research across Pacific waters. Local depth and timing vary." : {
+      "comment" : "Marine tab"
+    },
+    "Pacific salmon depth study" : {
+      "comment" : "Marine tab"
+    },
+    "Pacific salmon trolling" : {
+      "comment" : "Marine tab"
+    },
+    "Average depth of tagged Chinook in Pacific studies." : {
+      "comment" : "Marine tab"
+    },
+    "Average depth of tagged coho in Pacific studies." : {
+      "comment" : "Marine tab"
     }
   },
   "version" : "1.0"
