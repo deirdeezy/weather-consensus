@@ -1,0 +1,26 @@
+E300350 days 701 2025-01-01 2026-12-02
+Model days 311 2025-11-20 2026-12-01
+--- all overlap
+E300350 hourly-mean extremes minus Terrace A     tmax: n=685 bias=+0.90 sd=0.79 mae=0.98 within2=94% | tmin: n=685 bias=+1.53 sd=0.95 mae=1.59 within2=74%
+Terrace PCC minus Terrace A                      tmax: n=314 bias=+1.29 sd=1.26 mae=1.47 within2=80% | tmin: n=314 bias=+0.82 sd=1.43 mae=1.34 within2=81%
+Model mean day1 (town pt) minus Terrace A        tmax: n=300 bias=+0.26 sd=1.37 mae=1.05 within2=88% | tmin: n=300 bias=+0.28 sd=1.70 mae=1.31 within2=80%
+Model mean day1 (town pt) minus E300350 proxy    tmax: n=311 bias=-0.69 sd=1.32 mae=1.22 within2=82% | tmin: n=311 bias=-1.23 sd=1.77 mae=1.64 within2=70%
+Model mean day1 minus Terrace PCC                tmax: n=106 bias=-0.97 sd=1.61 mae=1.54 within2=68% | tmin: n=106 bias=-0.55 sd=2.22 mae=1.78 within2=64%
+--- last ~90 d
+E300350 hourly-mean extremes minus Terrace A     tmax: n=90 bias=+1.20 sd=0.62 mae=1.22 within2=93% | tmin: n=90 bias=+1.52 sd=0.92 mae=1.55 within2=78%
+Terrace PCC minus Terrace A                      tmax: n=13 bias=+1.35 sd=0.84 mae=1.39 within2=85% | tmin: n=13 bias=-0.00 sd=1.43 mae=1.02 within2=92%
+Model mean day1 (town pt) minus Terrace A        tmax: n=90 bias=+0.71 sd=1.32 mae=1.12 within2=86% | tmin: n=90 bias=+0.53 sd=1.64 mae=1.26 within2=83%
+Model mean day1 (town pt) minus E300350 proxy    tmax: n=92 bias=-0.50 sd=1.32 mae=1.13 within2=86% | tmin: n=92 bias=-1.00 sd=1.48 mae=1.39 within2=76%
+Model mean day1 minus Terrace PCC                tmax: n=13 bias=-1.40 sd=1.57 mae=1.57 within2=54% | tmin: n=13 bias=+0.40 sd=1.77 mae=1.38 within2=77%
+--- last 60 d
+E300350 hourly-mean extremes minus Terrace A     tmax: n=59 bias=+1.27 sd=0.69 mae=1.31 within2=90% | tmin: n=59 bias=+1.47 sd=1.01 mae=1.50 within2=80%
+Terrace PCC minus Terrace A                      tmax: n=7 bias=+1.29 sd=0.81 mae=1.37 within2=86% | tmin: n=7 bias=-0.10 sd=0.61 mae=0.44 within2=100%
+Model mean day1 (town pt) minus Terrace A        tmax: n=59 bias=+0.73 sd=1.26 mae=1.09 within2=85% | tmin: n=59 bias=+0.26 sd=1.67 mae=1.26 within2=85%
+Model mean day1 (town pt) minus E300350 proxy    tmax: n=61 bias=-0.56 sd=1.28 mae=1.15 within2=87% | tmin: n=61 bias=-1.22 sd=1.52 mae=1.47 within2=72%
+Model mean day1 minus Terrace PCC                tmax: n=7 bias=-1.13 sd=1.45 mae=1.44 within2=57% | tmin: n=7 bias=-0.45 sd=1.70 mae=1.24 within2=71%
+PCC shifted -1 d minus A (2024-2026)             tmax: n=604 bias=+1.11 sd=3.35 mae=2.77 within2=45% | tmin: n=604 bias=+0.78 sd=2.39 mae=1.87 within2=64%
+PCC shifted +0 d minus A (2024-2026)             tmax: n=604 bias=+1.25 sd=1.88 mae=1.72 within2=73% | tmin: n=604 bias=+0.84 sd=1.69 mae=1.50 within2=76%
+PCC shifted +1 d minus A (2024-2026)             tmax: n=603 bias=+1.17 sd=3.45 mae=2.81 within2=47% | tmin: n=603 bias=+0.86 sd=2.93 mae=2.38 within2=52%
+Terrace A days with max&min in 60 d to 1 Dec: 58
+E300350 days with max&min in 60 d to 1 Dec: 60
+PCC days with max&min in 60 d to 1 Dec: 7

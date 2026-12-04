@@ -18,6 +18,7 @@ Studies behind the build plan. Each report leads with its answer; scripts and ta
 | `PLACES_LOCATION.md` | Can one station's calibration serve another place? | `places_location/` |
 | [No-station forecasts](../handoff/37-40-no-station.md) | Can neighbours' corrections serve a place with no station? Audit and pre-registered winter replay: not adopted (owner, 30 Nov 2026) | [Study, audit and winter replay](no_station/) (inputs on branch `audit/37-40`) |
 | `PLACES_SCALING.md` | Cost of serving many places in Canada and the US | `places_location/place_scaling.py` |
+| [Terrace truth station](terrace_station/REPORT.md) | Recheck (3 Dec 2026): can any station near Terrace be truth? Terrace A archive under OGL – Canada, owner decision pending | `terrace_station/` |
 | `PLACES_SOURCES.md` | Provider terms, prices, iPhone location rules (as read 28 Nov 2026) | |
 | `CHATGPT_HANDOFF.md` | ChatGPT's tracker for the six studies, kept as a record | |
 

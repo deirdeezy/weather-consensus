@@ -1,0 +1,169 @@
+# Terrace truth station: recheck (to-do #71)
+
+Checked from scratch on 3 Dec 2026 (Pacific time; some calls fell just after 00 UTC on 4 Dec). Every source below was read on that date.
+
+## Answer
+
+- **Terrace A (ECCC climate id 1068134) is the only usable truth station for Terrace.** It gives the same product Kitimat uses (ECCC's daily high and low, next day), with 58 of the last 60 days complete.
+- **The licence differs by channel, and the old note mixed them up.** "All rights reserved" comes from the **real-time** feed (SWOB). The **climate archive** (the channel we would score from) is published by ECCC under the Open Government Licence – Canada, with no NAV CANADA notice on any record we read.
+- **One gap remains.** Both ECCC licences exclude "third party rights" that ECCC can't license, and no document we found says what NAV CANADA granted ECCC. Kitimat has no such gap because ECCC runs Forest Ave itself. **The owner decides** whether ECCC's open-licence listing is enough, or whether we ask ECCC's climate services office first.
+- **Terrace PCC did not stop.** Its records run to 1 Dec 2026, but only 7 of the last 60 days have values. A truth station needs at least 20 days in a 60-day window, so PCC can't be one.
+- **Terrace Skeena Middle School (BC air, E300350)** is openly licensed and sits on the town point. It reports hourly averages only. Its daily extremes read about 0.9 °C (1.6 °F) warmer on highs and 1.5 °C (2.7 °F) warmer on lows than the airport. Use it to check, not as truth.
+- **Nothing else qualifies within 15 km (9 mi).** BC Wildfire 3851 is "Access Only" and 9.6 km out. The two BC highways stations are 23 to 25 km out. Every other ECCC station closed between 1953 and 2013.
+- **The airport is not the town.** The airport sits 136 m (446 ft) higher and 6.2 km (3.9 mi) from the town point. Adopting Terrace A also means deciding which point we forecast for (section 4).
+
+## 1. Terrace A: owner and licence, channel by channel
+
+| Item | Finding | Source (read 3 Dec 2026) |
+|---|---|---|
+| Owner and operator | `ENG_STN_OPERATOR_NAME` "NAV Canada", `STATION_TYPE` "Aviation-Staffed", climate id 1068134, TC id YXT, WMO 71951. 54.4686 N, 128.5783 W, 217.3 m (713 ft). Daily from 17 Jan 2013 to 1 Dec 2026. | https://api.weather.gc.ca/collections/climate-stations/items?CLIMATE_IDENTIFIER=1068134 |
+| Kitimat for contrast | Forest Ave's `ENG_STN_OPERATOR_NAME` is "Environment and Climate Change Canada - Meteorological Service of Canada", `STATION_TYPE` "Climate-Auto". Its SWOB `data_pvdr` is "MSC", with no attribution notice. | https://api.weather.gc.ca/collections/climate-stations/items?CLIMATE_IDENTIFIER=1064324 ; https://api.weather.gc.ca/collections/swob-realtime/items?clim_id-value=1064324 |
+| ECCC on NAV CANADA sites | ECCC's climate archive notice answers "Who owns / runs these observing sites?" with "owned and operated by NAV CANADA in support of aviation needs". It adds that MSC works with NAV CANADA to make these reports available to the public through its weather and climate archive websites. | https://climate.weather.gc.ca/archived_messages_e.html |
+
+### 1a. Real time: OGC `swob-realtime` and Datamart `swob-ml` (not needed for scoring)
+- `swob-realtime`, latest Terrace record (02 UTC 4 Dec): `data_pvdr` "NAV CANADA", `data_attrib_not` "Observational data provided by NAV CANADA. All rights reserved." Source: https://api.weather.gc.ca/collections/swob-realtime/items?clim_id-value=1068134
+- Datamart file `2026-12-04-0200-CYXT-MAN-swob.xml` carries the same two elements. Source: https://dd.weather.gc.ca/today/observations/swob-ml/20261204/CYXT/
+- ECCC's station list names the provider "NAV CANADA", network "NC-HWOS". Source: https://dd.weather.gc.ca/today/observations/doc/swob-xml_station_list.csv
+- Licence: ECCC Data Server End-use Licence v2.1.1 (August 2026). Section 4 gives no right to use "Third party rights that the Information Provider or the Third Party Information Contributor is not authorized to licence". Definition 8 limits a "Third Party Information Contributor" to one that "agreed to grant end-use as well as redistribution rights" to ECCC. A provider that marks its data "All rights reserved" has not made that grant openly. Source: https://eccc-msc.github.io/open-data/licence/readme_en/
+- **Verdict: not usable without NAV CANADA's permission.** This matches the existing rule. We don't need it, because scoring uses the next day's high and low.
+
+### 1b. Historical climate archive (what scoring would use)
+- **OGC API `climate-daily` and `climate-hourly`:** each record has station, date and values only. No provider field, no attribution notice, no rights statement. Terrace A daily for 2 Dec 2026 (1.2 / −0.1 °C) was already there on 3 Dec. Collection metadata links to Climate Data Online as canonical. Sources: https://api.weather.gc.ca/collections/climate-daily?f=json ; https://api.weather.gc.ca/collections/climate-daily/items?CLIMATE_IDENTIFIER=1068134
+- **Open Government Portal records:** ECCC publishes both collections under the **Open Government Licence – Canada**. "Daily Climate Observations" (record 5f963c2d) lists the OGC API `climate-daily` and the Datamart daily CSVs as its resources. "Hourly Climate Observations" (record df2e6e1a) lists `climate-hourly` and the Datamart hourly folder. Sources: https://open.canada.ca/data/en/dataset/5f963c2d-d4ed-5a79-8a31-c9c582ca5098 ; https://open.canada.ca/data/en/dataset/df2e6e1a-6057-4c4d-a509-94aa57705a8c
+- **OGL – Canada terms:** "Copy, modify, publish, translate, adapt, distribute or otherwise use the Information in any medium, mode or format for any lawful purpose", with attribution. Exemptions: no right to use "third party rights the Information Provider is not authorized to license". Source: https://open.canada.ca/en/open-government-licence-canada
+- **Datamart climate CSV:** `climate_daily_BC_1068134_2026_P1D.csv` has a plain header and data rows, with no notice. Source: https://dd.weather.gc.ca/today/climate/observations/daily/csv/BC/
+- **climate.weather.gc.ca:** the Terrace A daily page shows no NAV CANADA or rights notice (searched the page text). Its FAQ treats NAVCAN as an ordinary station operator. Sources: https://climate.weather.gc.ca/climate_data/daily_data_e.html?StationID=51037&timeframe=2&Year=2026&Month=11 ; https://climate.weather.gc.ca/FAQ_e.html
+- **Older ECCC data licence:** the site still shows "Licence Agreement for Use of Environment and Climate Change Canada Data" (page modified 22 Oct 2026). It allows redistribution with no fee for the data and the credit "based on Environment and Climate Change Canada data". The open.canada records above name OGL – Canada for the same collections, and that is the newer and wider licence. Source: https://climate.weather.gc.ca/prods_servs/attachment1_e.html
+- **NAV CANADA's own terms** cover its website ("Copyright © NAV CANADA. All rights reserved.", no copying of the Site's "content, data or underlying database"). They are not terms for ECCC's archive, and we found no NAV CANADA statement about the climate archive. Source: https://www.navcanada.ca/en/terms-of-use.aspx
+
+**Reading.** ECCC publishes Terrace A's daily high and low under OGL – Canada, with no reservation in any archive channel. ECCC says it makes these reports available to the public through its climate archive in cooperation with NAV CANADA. What we could not find is a statement of the rights NAV CANADA granted ECCC. The archive's openness rests on ECCC's own listing, and the third-party exemption leaves a gap. This is an owner decision (section 5), not a clear yes.
+
+## 2. Every station within about 15 km (9 mi) of Terrace town (54.52167 N, 128.6075 W, 81 m)
+
+Distances are great-circle distances from the town point. "Daily max/min" means a true daily maximum and minimum, the same kind of value as Forest Ave.
+
+| Station | Runs it | Reporting now? | Values | Licence | Distance, elevation vs town |
+|---|---|---|---|---|---|
+| Terrace Skeena Middle School, BC air E300350 | BC Ministry of Environment (`STATION_OWNER` ENV, opened 8 Dec 2014) | Yes: 18:00 PST 3 Dec in the current-hour file; 60 of the last 60 days | Hourly means only (`TEMP_MEAN`); no daily max/min | OGL – British Columbia (BC Data Catalogue record). The ECCC Datamart copy says "All rights reserved", so use the Province's file | 0.0 km (the town point), 81 m (same) |
+| Terrace PCC, ECCC 1068131 | ECCC Co-operative Climate Network (volunteer), "Climate-Staffed" | Intermittent. Not stopped: values on 25 Nov to 1 Dec 2026. Only 7 of the last 60 days; 0 in Oct; 42 days since 1 May | Daily max/min (one reading a day, 0.5 °C steps) | ECCC climate archive, OGL – Canada; ECCC is the operator | 2.5 km, 67 m (14 m lower) |
+| Terrace A, ECCC 1068134 | NAV CANADA | Yes, daily to 2 Dec 2026; 58 of the last 60 days | Daily max/min and hourly | Section 1 | 6.2 km, 217.3 m (136 m higher) |
+| BC Wildfire 3851 "TERRACE" | BC Wildfire Service (installed 11 Jul 2024) | Yes (BCWS data mart daily files to 3 Dec 2026) | Hourly values; no daily max/min field | BC Data Catalogue: "Access Only" for both BCWS station records | 9.6 km (54.4380 N, 128.5714 W), 199 m (118 m higher) |
+| Terrace, ECCC 1068100 | historical | Closed 1953 | Daily | archive | 1.7 km |
+| Terrace A, ECCC 1068130 | historical (replaced by 1068134) | Closed 16 Jan 2013 | Daily, hourly | archive | 6.4 km, 217.3 m |
+| Terrace Gossan Creek, ECCC 106H130 | historical | Closed 1986 | Daily | archive | 13.2 km, 107 m |
+| Lakelse Lake, ECCC 1064497 | historical | Closed 30 Sep 1999 | Daily | archive | 15.0 km, 76 m |
+| BC MoTI Shames 52401, Onion Lake 52093 | BC Ministry of Transportation and Infrastructure | Yes (on ECCC's partner list) | Hourly | No open licence found (`docs/research/NOW_STATIONS.md`); ECCC partner notice "All rights reserved" | About 23 km (740 m) and 25 km (220 m): outside 15 km |
+
+Sources:
+- ECCC climate stations within the box 54.38 to 54.66 N, 128.85 to 128.37 W: https://api.weather.gc.ca/collections/climate-stations/items?bbox=-128.85,54.38,-128.37,54.66
+- ECCC automatic and NAV CANADA real-time stations: https://dd.weather.gc.ca/today/observations/doc/swob-xml_station_list.csv. Only CYXT lies within 20 km; ECCC runs no automatic station in Terrace.
+- ECCC partner stations: https://dd.weather.gc.ca/today/observations/doc/swob-xml_partner_station_list.csv. Within 20 km there is only E300350; no Rio Tinto, BC snow or BC Hydro station.
+- `swob-realtime`, 2 to 3 Dec, same box: only Terrace A reported.
+- PCC records: https://api.weather.gc.ca/collections/climate-daily/items?CLIMATE_IDENTIFIER=1068131&sortby=-LOCAL_DATE
+- BC air current hour: https://envistaweb.env.gov.bc.ca/aqo/csv/bc_air_monitoring_stations.csv
+- BC air history: ftp://ftp.env.gov.bc.ca/pub/outgoing/AIR/Hourly_Raw_Air_Data/Year_to_Date/STATION_DATA/E300350.csv
+- BC air licence (Open Government Licence – British Columbia, record modified 31 Oct 2026): https://catalogue.data.gov.bc.ca/dataset/air-quality-and-climate-monitoring-unverified-hourly-air-quality-and-meteorological-data
+- BCWS station location (WFS layer `PROT_WEATHER_STATIONS_SP`): https://openmaps.gov.bc.ca/geo/pub/wfs. Its licence ("Access Only"): https://catalogue.data.gov.bc.ca/dataset/bc-wildfire-active-weather-stations and https://catalogue.data.gov.bc.ca/dataset/bc-wildfire-service-weather-stations
+- BCWS data mart: https://www.for.gov.bc.ca/ftp/HPR/external/!publish/BCWS_DATA_MART/
+- PCIC BC Station Data portal: not available on 3 Dec 2026. `https://services.pacificclimate.org/met-data-portal-pcds/api/networks` returned HTTP 503, and `https://data.pacificclimate.org/portal/pcds/map/` redirected to a notice page that returned 404. PCIC's terms still say "the data are subject to the terms of use of each source organization": https://www.uvic.ca/pcic/data-analysis-tools/data-portal/station-data/index.php. PCIC holds copies of other networks, so it can't add a licence the source network doesn't give. The networks it would show near Terrace (ECCC, BC ENV, BCWS, MoTI) are covered above.
+
+Correction to the record. The 30-places audit (`docs/handoff/30-places.md`) said PCC's last daily record was 21 Sep 2026. Records for 25 Nov to 1 Dec have appeared since, so the station reports in batches. It is intermittent, not stopped. The audit's other point stands: there are far too few days for a 60-day window.
+
+The BC Wildfire distance in `docs/research/NOW_STATIONS.md` (3.4 km) was measured from the old airport point. From the town point it is 9.6 km.
+
+## 3. Fit for our method
+
+Truth must be a station's daily high and low on the ECCC climate day, the same as Kitimat Forest Ave. All numbers below come from scratch scripts run on 3 Dec 2026 (section 6). They are internal aggregates only. No NAV CANADA value is in this repo.
+
+### 3a. Day-to-day agreement (difference = first minus second, °C)
+
+| Pair | Window | Highs: n, bias, SD | Lows: n, bias, SD |
+|---|---|---|---|
+| E300350 hourly-mean extremes − Terrace A | 1 Jan 2025 to 1 Dec 2026 | 685, +0.90, 0.79 | 685, +1.53, 0.95 |
+| same | last 60 days | 59, +1.27, 0.69 | 59, +1.47, 1.01 |
+| Terrace PCC − Terrace A | 2025 to 2026 | 314, +1.29, 1.26 | 314, +0.82, 1.43 |
+| Model mean, day 1, town point − Terrace A | 20 Nov 2025 to 1 Dec 2026 | 300, +0.26, 1.37 | 300, +0.28, 1.70 |
+| same | last 60 days | 59, +0.73, 1.26 | 59, +0.26, 1.67 |
+| Model mean, day 1, town point − E300350 proxy | 20 Nov 2025 to 1 Dec 2026 | 311, −0.69, 1.32 | 311, −1.23, 1.77 |
+| Model mean, day 1 − Terrace PCC | same | 106, −0.97, 1.61 | 106, −0.55, 2.22 |
+
+In °F: +0.90 °C is +1.6 °F and +1.53 °C is +2.8 °F. A spread of 0.79 °C is 1.4 °F.
+
+What this shows:
+- **The town is warmer than the airport, by more than the hourly averages show for highs.** Hourly averages read below the true daily high: at Forest Ave the highest hourly value was 0.43 °C (0.8 °F) under ECCC's maximum, over 1,402 days (`docs/research/NOW_STATIONS.md`). The town's true high is likely 1.0 to 1.5 °C (1.8 to 2.7 °F) above the airport's. Hourly averages read above the true daily low, so the 1.5 °C gap on lows is an upper bound. That fits a valley floor against a bench 136 m higher.
+- **E300350 tracks Terrace A closely from day to day** (spread 0.8 °C on highs), but with a steady offset. An hourly-average series can't stand in for a daily high and low unless that offset is calibrated against a real max/min station. The only such station here is Terrace A itself. This is the Haisla Village problem again; see also `docs/handoff/37-40-no-station.md`.
+- **PCC's day matches Terrace A's day** (shifting it by one day doubles the spread). It is warmer on highs, as a low valley site should be, but too sparse to use.
+
+### 3b. Preliminary day-1 backtest (scratch, same functions as `backend/scripts/backtest.py`)
+
+`wxc.consensus.temperature_consensus` and `wxc.certainty` were run on the nine deterministic models at the town point (Previous Runs, day 1). Scored 20 Jan to 1 Dec 2026; 20 Nov 2025 to 19 Jan 2026 warmed up the windows. Day 1 only, one window, so this is not the full backtest.
+
+| Truth | Variable | Plain average: MAE, within 2 °C | Consensus: MAE, within 2 °C | Certainty said |
+|---|---|---|---|---|
+| Terrace A | high | 1.08, 88% | 0.93, 90% | 89% |
+| Terrace A | low | 1.20, 84% | 1.03, 85% | 88% |
+| E300350 proxy | high | 1.24, 82% | 0.92, 91% | 91% |
+| E300350 proxy | low | 1.46, 73% | 1.11, 85% | 84% |
+
+(MAE 1.08 °C = 1.9 °F; 0.93 °C = 1.7 °F.)
+
+- With Terrace A as truth, the consensus beats the plain average by 0.15 °C (0.27 °F) on highs and 0.17 °C (0.31 °F) on lows. Certainty is close on highs (89% said, 90% came true) and a little high on lows (88% said, 85% came true).
+- The weights barely change with the truth station. On 1 Dec the high weights from either truth were within 0.03 of each other for every model (ICON 0.19 and 0.18, UKMO 0.16 and 0.16, GEM 0.14 and 0.14). Model skill ranks the same at the airport and in town.
+
+## 4. Recommendation (plan only; nothing changed in scoring or publishing)
+
+**Best truth station: Terrace A (1068134), from the ECCC climate archive only.** It is the only station within 15 km with a complete daily high and low. It gives the same product as Forest Ave, arrives the next day, and is published by ECCC under OGL – Canada. It is usable **if the owner accepts the archive licence** (section 5). If the owner does not, there is no truth station for Terrace. The exact reason: the only daily max/min station is NAV CANADA-owned, and ECCC's licences exclude third-party rights they are not authorized to license.
+
+If approved, the plan:
+
+1. **Decide the forecast point.** By our schema (`docs/JSON_SCHEMA.md`, `lat`/`lon`), the forecast point is the truth station's location, as at Kitimat, where Forest Ave is 2.0 km from the town point. Two options:
+   - **Option A (cleaner, recommended): forecast and Certainty for Terrace A's point**, 54.4686 N, 128.5783 W, 217 m. Name it in the app as Terrace with the station named "Terrace A (airport)". The method is exactly Kitimat's. The cost is honesty about place: town highs likely run 1 to 1.5 °C warmer than what we show.
+   - **Option B: keep the town point, with weights and Certainty from Terrace A.** The habit fix would pull the town forecast toward airport temperatures, about 1 °C too cold. This is only acceptable with a separate town offset, which needs its own pre-registered test. Not recommended now.
+2. **Config change (Option A), not applied:**
+   ```json
+   "truth": {"network": "ECCC", "climate_id": "1068134", "station": "Terrace A"},
+   "lat": 54.4686, "lon": -128.5783, "elevation_m": 217,
+   "comparison_station": {"id": "E300350", "name": "Terrace Skeena Middle School"}
+   ```
+   - Leave `obs_station` empty. Real-time Terrace A is NAV CANADA "All rights reserved", and the `now` block needs an approved station.
+   - Normal: add only after checking which station ECCC lists with 1991 to 2020 normals. PCC has `HAS_NORMALS_DATA` Y.
+   - Remove Terrace from the app decoder's no-station list (`DisplayTruthTests`), coordinated with to-do #70.
+3. **History needed.** The method needs 60 days of scored history for weights (minimum 20 in the window), 30 days for the habit fix (minimum 10), and the 60-day Certainty window. Terrace A has daily records from 2013. A Previous Runs backfill at the new point gives a full window on day one:
+   - 9 models × 1 variable over about 380 days is about 25 weighted Open-Meteo calls (measured today: 24.3 for 9 models × 1 variable × 378 days).
+   - The full backtest variables (temperature and precipitation, leads 1 to 7) are 14 variables × 9 models a call. Expect about 300 to 400 weighted calls in total, spread over several minutes with the existing pacing (2 in flight, 0.5 s gap). That is well inside the 5,000 an hour and 10,000 a day limits.
+4. **Backtest before shipping** (CLAUDE.md rule):
+   - Add a `--place terrace` mode to `backend/scripts/backtest.py`, reading `daily_1068134.json` and the new point's Previous Runs cache.
+   - Report before (plain average, as Terrace publishes today) and after (consensus) MAE and within-2 °C for highs and lows, leads 1 to 7. Include the Certainty reliability table and per-source rows.
+   - Pass rule: consensus no worse than the plain average at any lead, and the Certainty reliability bins within the tolerance Kitimat uses.
+   - Day 1 preview from section 3b: highs 1.08 → 0.93, lows 1.20 → 1.03.
+5. **Data handling.** Nightly scoring writes truth values to the public `data` branch (`data/store/<place>/`), so Terrace A's daily high and low would be republished there.
+   - Credit: "Data Source: Environment and Climate Change Canada", plus "Contains information licensed under the Open Government Licence – Canada".
+   - Do not add a NAV CANADA credit unless NAV CANADA asks for one; naming them could suggest an endorsement.
+   - Keep `data/cache/` git-ignored as now.
+
+## 5. Owner decisions
+
+1. **Accept ECCC's open-licence archive for Terrace A's daily high and low?** Pick one:
+   - **(a) Accept now.** ECCC lists it under OGL – Canada with no reservation.
+   - **(b) Ask first.** One email to ECCC National Climate Services (climate.services@ec.gc.ca) asking whether OGL – Canada covers redistribution of NAV CANADA-operated stations' daily climate data. This conflicts with the 28 Nov "no permission requests" decision, so only the owner can choose it.
+   - **(c) Keep Terrace without a truth station.**
+
+   My read: (a) is defensible on the published terms, and (b) removes the remaining doubt.
+2. **If accepted: Option A (airport point) or Option B (town point with a separate offset test)?**
+3. **BC Wildfire 3851: no reason to revisit.** It is still "Access Only" on BC's catalogue. It is 9.6 km from town, 118 m higher, gives hourly values without a daily max/min, and has records only from July 2024. Even with permission it would be a worse truth station than Terrace A.
+
+## 6. How the numbers were made (reproducible; nothing downloaded is committed)
+
+Scripts in this folder, run from the repo root:
+- `sh docs/research/terrace_station/fetch.sh` downloads the inputs to the git-ignored `data/cache/terrace_station/`.
+- `uv run python docs/research/terrace_station/compare.py` gives section 3a; its output is saved in `compare_output.txt`.
+- `uv run python docs/research/terrace_station/mini_backtest.py` gives section 3b; its output is saved in `mini_backtest_output.txt`.
+
+Both outputs hold aggregates only. What the scripts read:
+- **ECCC:** `climate-daily` for 1068134 and 1068131, 2024-01-01 to 2026-12-03, one request each, plus station and SWOB lookups.
+- **BC air:** E300350 year-to-date CSV (13.3 MB, 1 Jan 2025 to 3 Dec 2026). Hour-ending PST was converted to hour-start UTC, then grouped with `wxc.daily.hourly_to_daily` (−6 h climate day, 22 of 24 hours needed).
+- **Open-Meteo:** one Previous Runs call, nine models, `temperature_2m_previous_day1`, town point at 81 m, 20 Nov 2025 to 2 Dec 2026. Headers: cost 24.3, remaining 575.7 of 600 per minute. Paced through `wxc.openmeteo.get_json`.
+- **Scoring:** `wxc.consensus.temperature_consensus` and `wxc.certainty.certainty`, lead 1, scored from 2026-01-20.
+- NAV CANADA-operated values were used only for the internal comparison above. This report holds aggregates only, as `docs/research/GOES_CLOUD.md` did.
+
+Weather data by Open-Meteo.com (CC BY 4.0). Contains information licensed under the Open Government Licence – British Columbia. Data Source: Environment and Climate Change Canada.
