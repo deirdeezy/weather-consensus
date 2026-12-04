@@ -457,3 +457,18 @@ Either way the nightly needs these inputs:
 | **Total** | **19** | **560.3** |
 
 All paced through `wxc.openmeteo.get_json`: 2 in flight, 0.5 s gap. Lowest remaining: 361.8 of 600 per minute.
+
+## 10. The shipped blend against the research run (4 Dec 2026)
+
+Owner decision (4 Dec): ship candidate (c) for highs and lows on days 1 to 7. Days 8 to 14 and precipitation stay a plain average, with no Certainty. Code: `backend/wxc/townblend.py`, wired into `backend/wxc/score.py` and `backend/wxc/publish.py`.
+
+The shipped code differs from section 9's script in two ways, both on purpose:
+- The town series uses the rounded constants `SPOT_GAP` and `MEAN_SMOOTHING` instead of recomputing them. The largest difference from section 9's series is 0.001 deg C (0.002 deg F) on 701 days.
+- The guardrails (2% floor, 35% cap) are applied after masking to the sources present at the town point, as publish's `consensus.blend` does. Section 9 applied them at the airport, before masking.
+
+Result (`town_blend_shipped.py`, output in `town_blend_shipped_output.txt`, same days 1 Jan to 1 Dec 2026, no new downloads):
+- Mean miss over the 14 cells: shipped 1.410 deg C, section 9's (c) 1.409, plain average 1.806 (2.538, 2.536 and 3.251 deg F).
+- Only day 4 changes: high 1.343 to 1.347, low 1.370 to 1.375. All other cells are identical to 3 decimals.
+- No cell is worse than the plain average. Certainty reliability: PASS, every bin of 100 or more days within 0.063.
+
+Nightly cost: one more set of Previous Runs (the airport point, the same 9 deterministic sources) and, on most nights, one Province file of about 6 MB. Terrace has no Single Runs and no normal, so it skips those calls.
