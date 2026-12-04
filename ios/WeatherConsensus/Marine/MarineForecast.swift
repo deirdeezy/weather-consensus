@@ -1,23 +1,186 @@
 import Foundation
 
-nonisolated struct CoastalArea: Equatable, Sendable {
+/// A marine area with its own tab content: ECCC forecast site, buoy, tide station and model point.
+/// Only areas with verified sources are listed (`docs/marine/README.md`); the picker lists `all`.
+nonisolated struct CoastalArea: Hashable, Identifiable, Sendable {
     let rawValue, name: String
     let placeIDs: [String]
     let station, buoy, site: String
     let zone: TimeZone
     let forecastURL: URL
+    /// Names shown beside the sources, so a later area never shows Douglas Channel's.
+    let buoyName, tideStationName: String
+    /// Where sunrise and sunset are worked out for the Fishing tiles.
+    let daylightName: String
+    let daylightLatitude, daylightLongitude: Double
+    /// DFO recreational subarea for the launch, shown on the Fishing tiles.
+    let fishingSubarea: String
+    /// How far the tide station's prediction carries to the launches in this area.
+    let tideNote: String
+    var id: String { rawValue }
 
     static let douglasChannel = Self(rawValue: "douglas-channel", name: String(localized: "Douglas Channel"),
                                      placeIDs: ["kitimat", "mk-bay-marina"], station: "09140", buoy: "46181",
                                      site: "m0000152", zone: TimeZone(identifier: "America/Vancouver")!,
-                                     forecastURL: URL(string: "https://weather.gc.ca/marine/forecast_e.html?mapID=01&siteID=03700")!)
+                                     forecastURL: URL(string: "https://weather.gc.ca/marine/forecast_e.html?mapID=01&siteID=03700")!,
+                                     buoyName: "Nanakwa Shoal", tideStationName: "Kitimat",
+                                     daylightName: "MK Bay", daylightLatitude: 53.9806, daylightLongitude: -128.652,
+                                     fishingSubarea: "6-1",
+                                     tideNote: String(localized: "The Kitimat station is at the head of Kitimat Arm, across the upper arm from MK Bay Marina. Times and heights at your launch can differ. Farther down-channel, choose a closer station on tides.gc.ca. Current and slack are not predicted here."))
+
+    /// Every area the Marine tab offers, in picker order. Add one only with verified sources.
+    static let all: [Self] = [douglasChannel]
 
     static func forPlace(_ id: String) -> Self? {
-        [douglasChannel].first { $0.placeIDs.contains(id) }
+        all.first { $0.placeIDs.contains(id) }
+    }
+
+    static func withID(_ id: String) -> Self? {
+        all.first { $0.rawValue == id }
     }
 
     var tideURL: URL { URL(string: "https://tides.gc.ca/en/stations/" + station)! }
     var warningsURL: URL { forecastURL }
+}
+
+/// ECCC's marine wind levels, from the "Guide to marine weather forecasts" (Marine Alerting Program, canada.ca,
+/// page modified 27 Oct 2026, read 3 Dec 2026): strong wind 20 to 33 kt, gale force 34 to 47 kt, storm force
+/// 48 to 63 kt, hurricane force 64 kt or more. The levels apply to the mean wind, not gusts. ECCC sets no knot
+/// boundary between light and moderate winds, so everything under 20 kt is one band here.
+/// Words and colours only: never "safe" or "go".
+nonisolated enum MarineStrength: Int, CaseIterable, Comparable, Sendable {
+    case lightToModerate, strong, gale, storm, hurricane
+
+    static let guide = URL(string: "https://www.canada.ca/en/environment-climate-change/services/general-marine-weather-information/publications/guide-forecasts.html")!
+
+    init(knots: Int) {
+        switch knots {
+        case ..<20: self = .lightToModerate
+        case 20...33: self = .strong
+        case 34...47: self = .gale
+        case 48...63: self = .storm
+        default: self = .hurricane
+        }
+    }
+
+    /// From a mean wind in km/h (the published unit); nil when the value is missing or not a wind.
+    init?(kmh: Double?) {
+        guard let knots = MarineWind.knots(kmh) else { return nil }
+        self.init(knots: knots)
+    }
+
+    static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
+
+    var name: String {
+        switch self {
+        case .lightToModerate: String(localized: "Light to moderate", comment: "Marine wind level under 20 knots")
+        case .strong: String(localized: "Strong wind", comment: "Marine wind level, ECCC: 20 to 33 knots")
+        case .gale: String(localized: "Gale force", comment: "Marine wind level, ECCC: 34 to 47 knots")
+        case .storm: String(localized: "Storm force", comment: "Marine wind level, ECCC: 48 to 63 knots")
+        case .hurricane: String(localized: "Hurricane force", comment: "Marine wind level, ECCC: 64 knots or more")
+        }
+    }
+
+    var range: String {
+        switch self {
+        case .lightToModerate: String(localized: "Under 20\u{00A0}kt")
+        case .strong: String(localized: "20 to 33\u{00A0}kt")
+        case .gale: String(localized: "34 to 47\u{00A0}kt")
+        case .storm: String(localized: "48 to 63\u{00A0}kt")
+        case .hurricane: String(localized: "64\u{00A0}kt or more")
+        }
+    }
+
+    /// Pill and chart colour. Light to moderate is a plain pale blue, never green: no colour here means "go".
+    var fill: RGB {
+        switch self {
+        case .lightToModerate: RGB(0xBFE3FF)
+        case .strong: RGB(0xF5C542)
+        case .gale: RGB(0xF08A3C)
+        case .storm: RGB(0xFF6B6B)
+        case .hurricane: RGB(0xD9A6FF)
+        }
+    }
+
+    /// Text on the pill.
+    static let ink = RGB(0x10213F)
+
+    /// The first knot value of the level, for chart reference lines.
+    var lowerKnots: Int {
+        switch self {
+        case .lightToModerate: 0
+        case .strong: 20
+        case .gale: 34
+        case .storm: 48
+        case .hurricane: 64
+        }
+    }
+}
+
+nonisolated enum MarineWind {
+    static let kmhPerKnot = 1.852
+
+    /// Whole knots from km/h, half away from zero; nil for a missing or impossible value.
+    static func knots(_ kmh: Double?) -> Int? {
+        guard let kmh, (0...1000).contains(kmh) else { return nil }
+        return Int((kmh / kmhPerKnot).rounded())
+    }
+
+    /// "12 kt".
+    static func knotsText(_ kmh: Double?) -> String {
+        guard let k = knots(kmh) else { return MarineFormat.missing }
+        return String(localized: "\(k)\u{00A0}kt")
+    }
+
+    /// The same wind in the app's own unit: "22 km/h" or "14 mph".
+    static func appUnitText(_ kmh: Double?, _ unit: WindUnit) -> String {
+        guard let kmh, (0...1000).contains(kmh) else { return MarineFormat.missing }
+        return ValueText.wind(kmh, in: unit)
+    }
+
+    /// Arrow rotation for a wind from `degrees`: the arrow points the way the wind blows. nil when calm or unknown.
+    static func arrow(from degrees: Double?, kmh: Double?) -> Double? {
+        guard let degrees, (0...360).contains(degrees), let k = knots(kmh), k > 0 else { return nil }
+        return (degrees + 180).truncatingRemainder(dividingBy: 360)
+    }
+
+    /// The highest wind number in ECCC's forecast sentences that talk about wind ("15 to 25 knots" gives 25).
+    /// nil when no sentence names a wind speed. ECCC's "Wind light." has no number and gives nil.
+    static func peakKnots(in lines: [String]) -> Int? {
+        let sentences = lines.flatMap { $0.split(separator: ".") }.filter { $0.localizedCaseInsensitiveContains("wind") }
+        let numbers = sentences.flatMap { sentence in
+            sentence.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+        }.filter { (0...200).contains($0) }
+        return numbers.max()
+    }
+}
+
+/// One local calendar day of model hours (partial at the ends), for the Next days rows.
+nonisolated struct MarineDay: Identifiable, Sendable {
+    let start: Date
+    let hours: [MarineForecast.Hour]
+    var id: Date { start }
+
+    var lowWind: Double? { hours.compactMap(\.wind).min() }
+    var highWind: Double? { hours.compactMap(\.wind).max() }
+    var highGust: Double? { hours.compactMap(\.gust).max() }
+    /// Sum of the hours that have an amount; nil when none has one.
+    var rain: Double? {
+        let amounts = hours.compactMap(\.rain)
+        return amounts.isEmpty ? nil : amounts.reduce(0, +)
+    }
+    var strength: MarineStrength? { MarineStrength(kmh: highWind) }
+    /// Direction of the windiest hour.
+    var direction: Double? { hours.filter { $0.wind != nil }.max { $0.wind! < $1.wind! }?.direction }
+    var first: Date { hours.first?.time ?? start }
+    var last: Date { hours.last?.time ?? start }
+
+    static func group(_ hours: [MarineForecast.Hour], zone: TimeZone) -> [Self] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let groups = Dictionary(grouping: hours) { calendar.startOfDay(for: $0.time) }
+        return groups.keys.sorted().map { Self(start: $0, hours: groups[$0]!.sorted { $0.time < $1.time }) }
+    }
 }
 
 nonisolated struct MarineForecast: Decodable, Sendable {

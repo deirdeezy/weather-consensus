@@ -1,7 +1,8 @@
 import AppKit
 import SwiftUI
 
-enum MacForecastPage: String, CaseIterable { case weather = "Weather", consensus = "Consensus" }
+/// Weather and Consensus follow the place in the sidebar; Marine is its own area (owner, to-do #74, 3 Dec 2026).
+enum MacForecastPage: String, CaseIterable { case weather = "Weather", consensus = "Consensus", marine = "Marine" }
 
 struct MacForecastWindow: View {
     @Bindable var session: MacForecastSession
@@ -52,7 +53,7 @@ struct MacWindowContent: View {
                     ForEach(MacForecastPage.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
                 }
                 .labelsHidden().pickerStyle(.segmented)
-                .frame(maxWidth: 270).padding(10)
+                .frame(maxWidth: 360).padding(10)
                 GeometryReader { area in
                     Group {
                         switch page {
@@ -61,6 +62,8 @@ struct MacWindowContent: View {
                                           openCredits: credits, widgetAlert: $session.widgetAlert)
                         case .consensus:
                             ConsensusScreen(model: session.model, openCredits: credits)
+                        case .marine:
+                            MarineScreen(store: session.marineStore)
                         }
                     }
                     .id(session.model.placeID)

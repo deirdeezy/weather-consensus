@@ -1,4 +1,3 @@
-#if os(iOS)
 import SwiftUI
 
 nonisolated enum MarineLinks {
@@ -13,68 +12,127 @@ nonisolated enum MarineLinks {
         let sources = ["weather.gc.ca", "www.ndbc.noaa.gov", "open-meteo.com", "eccc-msc.github.io",
                        "tides.gc.ca", "www.tides.gc.ca", "creativecommons.org", "www.pac.dfo-mpo.gc.ca",
                        "www-ops2.pac.dfo-mpo.gc.ca", "doi.org", "www.fisheries.noaa.gov",
-                       "gml.noaa.gov", "science.nasa.gov", "open.canada.ca"]
+                       "gml.noaa.gov", "science.nasa.gov", "open.canada.ca", "www.canada.ca"]
         return url.scheme == "https" && (url.port == nil || url.port == 443) && url.user == nil &&
             url.password == nil && sources.contains(url.host ?? "")
     }
 }
 
-struct MarineFishing: View {
+/// Fishing as tiles: daylight and the moon on the trip day, water temperature, the DFO subarea, what to try,
+/// and the DFO rules and notices as links.
+struct MarineFishingCard: View {
     let area: CoastalArea
-    @Environment(\.marineWindUnit) private var windUnit
-    let doc: MarineForecast?
-    let launch: Date
+    let buoy: MarineForecast.Buoy?
+    /// The trip's launch day.
+    let day: Date
     let now: Date
     @State private var chinook = true
     @Environment(\.unitChoice) private var units
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        MarineCard(title: "What to try", beta: true) {
+        MarineCard(title: "Fishing", icon: "fish", beta: true) {
+            Text("For \(MarineFormat.dayName(day, now: now, area.zone)), the launch day")
+                .font(.inter(12.5, .semibold, relativeTo: .caption))
+                .foregroundStyle(Color(Palette.textSecondary))
+            tiles
+            species
+            VStack(spacing: 8) {
+                linkRow("DFO · Area 6 rules and subarea map", icon: "list.bullet.rectangle", url: MarineLinks.rules)
+                linkRow("DFO · Fishery notices", icon: "bell", url: MarineLinks.notices)
+            }
+            Text("Check the rules for each spot and any in-season notice before you fish.")
+                .font(.inter(12.5, .regular, relativeTo: .caption))
+                .foregroundStyle(Color(Palette.textSecondary))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder private var tiles: some View {
+        let sun = SolarTimes(date: day, latitude: area.daylightLatitude, longitude: area.daylightLongitude, timeZone: area.zone)
+        let moon = MoonPhase(date: day)
+        let daylight: MarineTile = {
+            if case let .normal(rise, set) = sun.kind {
+                return MarineTile(title: String(localized: "Sunrise"), icon: "sunrise",
+                                  value: MarineFormat.time(rise, area.zone, day: false),
+                                  notes: [String(localized: "Sunset \(MarineFormat.time(set, area.zone, day: false))"),
+                                          String(localized: "At \(area.daylightName)")])
+            }
+            return MarineTile(title: String(localized: "Daylight"), icon: "sunrise", value: MarineFormat.missing)
+        }()
+        let moonTile = MarineTile(title: String(localized: "Moon"), icon: moon.symbol, value: moon.name, notes: [moon.litText])
+        let fresh = buoy.map { $0.water != nil && $0.observed.isRecent(at: now, hours: MarineNowCard.freshHours) } ?? false
+        let water = MarineTile(title: String(localized: "Water"), icon: "thermometer.medium",
+                               value: fresh ? ValueText.temperature(buoy?.water, in: units.temperature) : String(localized: "Not recent"),
+                               notes: [fresh ? String(localized: "\(area.buoyName) buoy") : String(localized: "No reading in 3 hours")])
+        let subarea = MarineTile(title: String(localized: "DFO subarea"), icon: "map", value: area.fishingSubarea,
+                                 notes: [String(localized: "Kitimat Arm and MK Bay")])
+        if typeSize.isAccessibilitySize {
+            VStack(spacing: 8) { daylight; moonTile; water; subarea }
+        } else {
+            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                GridRow { daylight; moonTile }
+                GridRow { water; subarea }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var species: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("What to try").font(.inter(15, .extraBold, relativeTo: .subheadline))
             Picker("Species", selection: $chinook) {
                 Text("Chinook").tag(true)
                 Text("Coho").tag(false)
-            }.pickerStyle(.segmented)
-            if chinook {
-                Text("Look for bait schools in deeper open water. Vary the depth as you troll.")
-                Text("Tagged Chinook averaged 142 ft (43.4 m) in Pacific studies.")
-            } else {
-                Text("Look for bait schools in the upper water column. Try trolling a lure through feeding fish.")
-                Text("Tagged coho averaged 31 ft (9.4 m) in Pacific studies.")
             }
-            Text("Summer and autumn research on adult fish across Pacific waters. These depths describe fish habitat. Local depth and timing vary.").font(.footnote)
-            Link("Pacific salmon depth study · Movement Ecology", destination: MarineLinks.study).foregroundStyle(.cyan).multilineTextAlignment(.leading)
-            Link("Pacific salmon trolling · NOAA Fisheries", destination: MarineLinks.troll).foregroundStyle(.cyan).multilineTextAlignment(.leading)
-        }
-        MarineCard(title: "Conditions at launch", beta: true) {
-            Text(verbatim: MarineFormat.time(launch, area.zone)).bold()
-            let h = doc?.hour(for: launch, now: now)
-            Text("Grid wind \(MarineFormat.wind(h?.wind, direction: h?.direction, unit: windUnit)) · Gust \(MarineFormat.wind(h?.gust, unit: windUnit))")
-            switch SolarTimes(date: launch, latitude: 53.9806, longitude: -128.652, timeZone: area.zone).kind {
-            case let .normal(rise, set):
-                Text("Daylight \(MarineFormat.time(rise, area.zone, day: false)) to \(MarineFormat.time(set, area.zone, day: false)) · MK Bay")
-            default: Text("Daylight unavailable.")
+            .pickerStyle(.segmented)
+            .environment(\.colorScheme, .dark)
+            let depthLayout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            depthLayout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: chinook ? "142 ft" : "31 ft").font(.inter(24, .extraBold, relativeTo: .title2))
+                    Text(verbatim: chinook ? "43.4 m" : "9.4 m").font(.inter(12.5, .semibold, relativeTo: .caption))
+                        .foregroundStyle(Color(Palette.textSecondary))
+                }
+                .frame(minWidth: 74, alignment: .leading)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(chinook ? "Average depth of tagged Chinook in Pacific studies."
+                                 : "Average depth of tagged coho in Pacific studies.")
+                        .font(.inter(13.5, .semibold, relativeTo: .subheadline))
+                    Text(chinook ? "Look for bait schools in deeper open water. Vary the depth as you troll."
+                                 : "Look for bait schools in the upper water column. Try trolling a lure through feeding fish.")
+                        .font(.inter(13.5, .regular, relativeTo: .subheadline))
+                        .foregroundStyle(Color(Palette.textBody))
+                }
+                .fixedSize(horizontal: false, vertical: true)
             }
-            let moon = MoonPhase(date: launch)
-            Label { Text(verbatim: moon.name) } icon: { Image(systemName: moon.symbol) }
-            Text("Moon phase is trip context. Tide movement at launch is available on the CHS station page.").font(.footnote)
-            Link("Check the tide at CHS", destination: area.tideURL).foregroundStyle(.cyan).multilineTextAlignment(.leading)
-            MarineModelCredit()
-        }
-        MarineCard(title: "Measured water temperature") {
-            if let o = doc?.buoy, let t = o.water, o.observed.isRecent(at: now, hours: 3) {
-                Text(verbatim: ValueText.temperature(t, in: units.temperature)).font(.title2.bold())
-                Text("Observed \(MarineFormat.time(o.observed, area.zone)) · \(MarineFormat.age(o.observed, at: now))")
-            } else {
-                Text("No recent water temperature.")
-                if let o = doc?.buoy { Text("Last observation \(MarineFormat.time(o.observed, area.zone))") }
-            }
-            Link("Nanakwa Shoal · ECCC buoy 46181 via NOAA NDBC", destination: MarineLinks.buoy).foregroundStyle(.cyan).multilineTextAlignment(.leading)
-        }
-        MarineCard(title: "Before you fish") {
-            Text("Kitimat Arm and MK Bay are in subarea 6-1. Check the map for each fishing spot and any in-season notices.")
-            Link("DFO · Area 6 rules and subarea map", destination: MarineLinks.rules).foregroundStyle(.cyan).multilineTextAlignment(.leading)
-            Link("DFO · Fishery Notices", destination: MarineLinks.notices).foregroundStyle(.cyan).multilineTextAlignment(.leading)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(Palette.heroPanel)))
+            Text("Adult fish in summer and autumn research across Pacific waters. Local depth and timing vary.")
+                .font(.inter(12.5, .regular, relativeTo: .caption))
+                .foregroundStyle(Color(Palette.textSecondary))
+                .fixedSize(horizontal: false, vertical: true)
+            MarineSourceLine(title: "Movement Ecology", url: MarineLinks.study, note: String(localized: "Pacific salmon depth study"))
+            MarineSourceLine(title: "NOAA Fisheries", url: MarineLinks.troll, note: String(localized: "Pacific salmon trolling"))
         }
     }
+
+    private func linkRow(_ title: LocalizedStringKey, icon: String, url: URL) -> some View {
+        Link(destination: url) {
+            HStack(spacing: 10) {
+                Image(systemName: icon).font(.system(size: 15, weight: .semibold)).frame(width: 22)
+                Text(title).font(.inter(14.5, .bold, relativeTo: .body)).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .bold))
+            }
+            .foregroundStyle(Color(Palette.link))
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(Palette.heroPanel)))
+        }
+        .accessibilityHint(Text("Opens in your browser"))
+    }
 }
-#endif

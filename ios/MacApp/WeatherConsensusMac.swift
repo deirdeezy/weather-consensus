@@ -32,10 +32,13 @@ final class MacForecastSession {
     private(set) var savedIDs: Set<String>
     var settingsPath: [SettingsPage] = []
     var widgetAlert: WidgetRoute?
+    /// The Marine page's file store; a test passes its own.
+    @ObservationIgnored let marineStore: MarineStore
 
     init(places: PlaceSelection = PlaceSelection(), settings: AppSettings = AppSettings(),
-         model: ForecastScreenModel? = nil, defaults: UserDefaults = .standard) {
+         model: ForecastScreenModel? = nil, defaults: UserDefaults = .standard, marineStore: MarineStore = .shared) {
         self.defaults = defaults
+        self.marineStore = marineStore
         savedIDs = Set(defaults.stringArray(forKey: "savedPublishedPlaces") ?? ["kitimat"])
         self.places = places
         self.settings = settings
