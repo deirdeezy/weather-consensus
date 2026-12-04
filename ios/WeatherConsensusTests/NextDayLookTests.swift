@@ -37,19 +37,17 @@ struct NextDayLookTests {
         #expect(DayPartLook.highlights.count == 1)
     }
 
-    /// Softer line (owner, 3 Dec 2026): on the light skies the water itself holds 3:1, so the line can stay soft.
-    @Test(arguments: 1..<4) func dayWaterBodyHoldsTheEdge(slot: Int) {
+    /// Softer line (owner, 3 Dec 2026): wherever the line alone falls short of 3:1, the water itself holds it.
+    @Test(arguments: 0..<4) func waterBodyHoldsTheEdgeWhereTheLineCannot(slot: Int) {
         let w = DayPartLook.water(slot)
+        let m = DayPartLook.meniscus(slot, snow: false)
         for mm in amounts {
-            for lift in [-DayPartLook.waveAmplitude, DayPartLook.waveAmplitude] {
-                let sky = DayPartLook.skyAtEdge(slot, total: mm, lift: lift)
-                let c = w.top.over(sky, alpha: w.topAlpha).contrast(with: sky)
-                #expect(c >= 3, "slot \(slot) \(mm) mm: \(c)")
-            }
+            let sky = DayPartLook.skyAtEdge(slot, total: mm)
+            let line = m.color.over(sky, alpha: m.alpha).contrast(with: sky)
+            let water = w.top.over(sky, alpha: w.topAlpha).contrast(with: sky)
+            if line < 3 { #expect(water >= 3, "slot \(slot) \(mm) mm: line \(line), water \(water)") }
         }
     }
-
-    // MARK: Amount scale (owner, 3 Dec 2026)
 
     @Test func scaleHitsTheOwnersPoints() {
         let points: [(Double, Double)] = [(0.2, 0.05), (1, 0.13), (2.5, 0.25), (5, 0.5), (10, 0.75), (20, 0.92), (40, 1), (80, 1)]
@@ -73,16 +71,53 @@ struct NextDayLookTests {
         #expect(h[1] - h[0] >= 3 && h[2] - h[1] >= 3, "\(h)")
         let steps = [1.0, 5, 20].map(DayPartLook.waterHeight)
         #expect(steps[1] - steps[0] >= 20 && steps[2] - steps[1] >= 20, "\(steps)")
-        #expect(DayPartLook.waterHeight(0.2) > 0 && DayPartLook.waterHeight(0.2) < 4)
+        #expect(DayPartLook.waterHeight(0.2) > 0 && DayPartLook.waterHeight(0.2) <= 5)   // barely visible
     }
 
     /// The tallest water stays clear of the lowest temperature pill (about 26 pt tall at the largest non-accessibility
     /// text size, so 13 from its centre), with 4 pt to spare.
     @Test func waterNeverReachesTheTemperaturePill() {
-        let pillBottom = DayPartLook.tempBottom + 13
+        let pillBottom = DayPartLook.tempBottom + DayPartLook.tempPillHalf
         let waterTop = DayPartLook.windowHeight - DayPartLook.waterHeight(1000) - DayPartLook.surfaceInset(snow: false)
         #expect(waterTop - pillBottom >= 4, "gap \(waterTop - pillBottom)")
-        #expect(DayPartLook.tempTop - 13 > 62)   // below the condition icon
+        #expect(DayPartLook.tempTop - DayPartLook.tempPillHalf > 62)   // below the condition icon
+    }
+
+    /// A real gauge (lead audit, 3 Dec 2026): the fullest water is 45 to 50% of the window.
+    @Test func gaugeIsTall() {
+        let full = DayPartLook.waterHeight(1000) / DayPartLook.windowHeight
+        #expect(full >= 0.45 && full <= 0.5, "\(full)")
+    }
+
+    /// The water line is never under the amount pill, from a trace to a downpour, rain or snow.
+    @Test func amountPillNeverCoversTheWaterLine() {
+        for i in 5...4000 {
+            let mm = Double(i) / 100
+            let water = DayPartLook.waterHeight(mm)
+            let line = water + DayPartLook.meniscusWidthIncreased / 2   // top of the line, from the bottom
+            let lineLow = water - DayPartLook.meniscusWidthIncreased / 2
+            let bottom = DayPartLook.amountPillBottom(water: water), top = bottom + DayPartLook.amountPillHeight
+            #expect(lineLow >= top + 2 || line <= bottom - 2, "\(mm) mm: line \(lineLow)...\(line), pill \(bottom)...\(top)")
+            // ...and the amount pill stays clear of the temperature pills.
+            let fromTop = DayPartLook.windowHeight - top
+            #expect(fromTop >= DayPartLook.tempBottom + DayPartLook.tempPillHalf + 2, "\(mm) mm: pill top \(fromTop)")
+        }
+        #expect(DayPartLook.amountPillBottom(water: 0) == DayPartLook.amountPillInset)
+    }
+
+    /// Every temperature pill reads as a pill on its sky: its fill or its border at least 3:1 against the sky behind
+    /// it, anywhere in the pill band (the Night pill used to read as an outline only).
+    @Test(arguments: 0..<4) func temperaturePillStandsApartFromTheSky(slot: Int) {
+        let s = DayPartLook.sky(slot)
+        let fill = DayPartLook.pill
+        let border = Palette.white.over(fill, alpha: DayPartLook.tempBorderAlpha(slot))
+        var y = DayPartLook.tempTop - DayPartLook.tempPillHalf
+        while y <= DayPartLook.tempBottom + DayPartLook.tempPillHalf {
+            let sky = s.top.mixed(with: s.bottom, y / DayPartLook.windowHeight)
+            let c = max(fill.contrast(with: sky), border.contrast(with: sky))
+            #expect(c >= 3, "slot \(slot) y \(y): \(c)")
+            y += 1
+        }
     }
 
     /// The pill shares the temperature pill's navy.

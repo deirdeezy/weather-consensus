@@ -31,3 +31,6 @@ public/marine/*.json
 
 # Signing: account-specific, never committed (ios/Config/Signing.local.example.xcconfig is the template)
 ios/Config/Signing.local.xcconfig
+
+# To-do #69 audit renders (full resolution and 3x crops, large; local review only)
+docs/display/69-audit/

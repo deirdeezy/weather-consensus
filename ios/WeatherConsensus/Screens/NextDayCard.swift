@@ -202,12 +202,31 @@ nonisolated enum DayPartLook {
     /// fill is about one hour of moderate rain or six hours of drizzle, and full needs hours of heavy rain.
     static let scale: [(amount: Double, fraction: Double)] = [
         (0, 0), (0.2, 0.05), (1, 0.13), (2.5, 0.25), (5, 0.5), (10, 0.75), (20, 0.92), (40, 1)]
-    /// Tallest fill, pt. Leaves `headroom` under the lowest temperature pill (tested).
-    static let maxFill: Double = 64
-    static let minFill: Double = 2.5
-    /// Temperature pills: centre from `tempTop` (warmest) to `tempBottom` (coldest), pt from the window's top.
-    static let tempTop: Double = 84
-    static let tempBottom: Double = 126
+    /// Tallest fill, pt: a real gauge, 46% of the window (lead audit, 3 Dec 2026), up to just under the lowest
+    /// temperature pill (tested). The thinnest wet fill is 4 pt, high enough that the rounded corners leave most of
+    /// its line showing.
+    static let maxFill: Double = 96
+    static let minFill: Double = 4
+    /// Temperature pills: centre from `tempTop` (warmest) to `tempBottom` (coldest), pt from the window's top, between
+    /// the condition icon and the fullest water. Half a pill is about 13 pt.
+    static let tempTop: Double = 76
+    static let tempBottom: Double = 95
+    static let tempPillHalf: Double = 13
+    /// Temperature pill border, by part of the day: brighter where the navy fill alone does not stand apart from the
+    /// sky (night, evening; morning for margin), so every pill reads as a pill, not an outline (tested 3:1).
+    static func tempBorderAlpha(_ slot: Int) -> Double { slot == 2 ? 0.25 : 0.7 }
+
+    /// The amount pill: fixed height, two short lines. It never covers the water line (tested): in the water at the
+    /// bottom when the water is tall enough to clear it, otherwise resting just above the water line.
+    static let amountPillHeight: Double = 30
+    static let amountPillInset: Double = 5
+    static let amountPillGap: Double = 4
+    /// Distance from the window's bottom to the amount pill's bottom, for a fill of `water` pt (0 when dry).
+    static func amountPillBottom(water: Double) -> Double {
+        let line = water + meniscusWidthIncreased / 2
+        guard water > 0, line < amountPillInset + amountPillHeight + amountPillGap else { return amountPillInset }
+        return line + amountPillGap
+    }
 
     static func fillFraction(_ amount: Double) -> Double {
         guard amount > 0 else { return 0 }
@@ -319,6 +338,13 @@ nonisolated enum PrecipLook {
     static let fadeDistance = 12.0
     static let fadeFloor = 0.5
 
+    /// Where the amount pill sits in a window of `size` (its widest, about 64 pt, centred), so marks can avoid it.
+    static func amountPillArea(size: CGSize, water: Double) -> CGRect {
+        let w = min(64, size.width - 8), bottom = DayPartLook.amountPillBottom(water: water)
+        return CGRect(x: (size.width - w) / 2, y: size.height - bottom - DayPartLook.amountPillHeight,
+                      width: w, height: DayPartLook.amountPillHeight)
+    }
+
     struct Mark: Equatable {
         /// Top point of a streak, or the centre of a flake.
         let x: Double
@@ -402,7 +428,12 @@ struct PrecipMarks: View {
             // A faint navy halo keeps white marks readable on the light day skies; barely visible on dark ones.
             ctx.addFilter(.shadow(color: Color(DayPartLook.pill).opacity(strong ? 0.6 : 0.35), radius: 0.8))
             let tan = Foundation.tan(PrecipLook.slantDegrees * .pi / 180)
+            // Leave out marks behind the amount pill: its fill is slightly see-through, so they would ghost through.
+            let pill = PrecipLook.amountPillArea(size: size, water: DayPartLook.waterHeight(total))
             for m in marks {
+                let box = snow ? CGRect(x: m.x - m.size / 2, y: m.y - m.size / 2, width: m.size, height: m.size)
+                    : CGRect(x: m.x - m.size * tan, y: m.y, width: m.size * tan, height: m.size)
+                if box.insetBy(dx: -1.5, dy: -1.5).intersects(pill) { continue }
                 let color = Color.white.opacity(alpha * m.fade)
                 if snow {
                     let r = m.size / 2
@@ -535,7 +566,7 @@ struct NextDayCard: View {
             let w = (g.size.width - Self.gap * (n - 1)) / n
             let temps = parts.compactMap(\.temp)
             let lo = (temps.min() ?? 0) - 1.5, hi = (temps.max() ?? 1) + 1.5
-            // Temperature height: 84 to 126 pt from the top, warmer higher, clear of the tallest water (to-do #69).
+            // Temperature height: 76 to 95 pt from the top, warmer higher, clear of the tallest water (to-do #69).
             let band = DayPartLook.tempBottom - DayPartLook.tempTop
             let y: (Double?) -> CGFloat = { t in DayPartLook.tempBottom - band * CGFloat(((t ?? lo) - lo) / max(hi - lo, 0.1)) }
             let pts = parts.enumerated().map { i, p in CGPoint(x: (w + Self.gap) * CGFloat(i) + w / 2, y: y(p.temp)) }
@@ -560,7 +591,7 @@ struct NextDayCard: View {
                         .font(.inter(17, .extraBold, relativeTo: .headline))
                         .padding(.horizontal, 8).padding(.vertical, 2)
                         .background(Capsule().fill(DayPartLook.pill.color))
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.25)))
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(DayPartLook.tempBorderAlpha(p.slot))))
                         .position(pts[i])
                         .accessibilityHidden(true)
                 }
@@ -623,17 +654,19 @@ struct NextDayCard: View {
             .padding(.top, 8)
             VStack(spacing: 0) {
                 Text(verbatim: amountText(p))
-                    .font(.inter(12, .extraBold, relativeTo: .caption))
+                    .font(.inter(11.5, .extraBold, relativeTo: .caption))
                     .foregroundStyle(.white)
-                Text(verbatim: ValueText.percent(p.chance)).font(.inter(10.5, .bold, relativeTo: .caption2))
+                Text(verbatim: ValueText.percent(p.chance)).font(.inter(10, .bold, relativeTo: .caption2))
                     .foregroundStyle(.white.opacity(DayPartLook.chanceAlpha))
             }
-            .padding(.horizontal, 8).padding(.vertical, 3)
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .padding(.horizontal, 7)
+            .frame(height: DayPartLook.amountPillHeight)
             // The temperature pill's navy, slightly see-through, so it reads on any sky or water (to-do #69).
             .background(RoundedRectangle(cornerRadius: 8).fill(DayPartLook.pill.color.opacity(DayPartLook.pillAlpha)))
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.25)))
             .frame(maxHeight: .infinity, alignment: .bottom)
-            .padding(.bottom, 6)
+            .padding(.bottom, DayPartLook.amountPillBottom(water: water))
         }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
