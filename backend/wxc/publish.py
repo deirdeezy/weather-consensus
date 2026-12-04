@@ -62,6 +62,7 @@ from . import eccc
 from . import horizon as hz
 from . import hourly as hr
 from . import bcair, citypage, nowblend, nowcast, obs
+from . import townblend as tb
 from .daily import CLIMATE_DAY_OFFSET_H
 from .refresh import _write_json, iso, load_state, refusal_logger
 from .score import ALL_LEADS, LEDGER, LIVE_MIN_DAYS, NORMAL, _daily_from_pull
@@ -78,6 +79,10 @@ OPEN_METEO = {"text": "Weather data by Open-Meteo.com",
               "licence": "CC BY 4.0",
               "url": "https://open-meteo.com/",
               "licence_url": "https://creativecommons.org/licenses/by/4.0/"}
+ECCC_ARCHIVE = {"text": tb.ECCC_ARCHIVE_CREDIT,
+                "licence": "Open Government Licence – Canada",
+                "url": "https://open.canada.ca/data/en/dataset/5f963c2d-d4ed-5a79-8a31-c9c582ca5098",
+                "licence_url": "https://open.canada.ca/en/open-government-licence-canada"}
 ECCC = {"text": eccc.CREDIT,
         "licence": "ECCC Data Servers End-use Licence",
         "url": "https://eccc-msc.github.io/open-data/licence/readme_en/",
@@ -190,7 +195,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
 
     targets = [issue + dt.timedelta(days=L) for L in ALL_LEADS]
     unverified = plain(place)
-    N = hz.normal_for(normal, targets) if normal is not None and not unverified else None
+    town = tb.is_town_blend(place)  # to-do #71: only some leads and variables scored
+    N = hz.normal_for(normal, targets) if normal is not None and not unverified and not town else None
     labels = cfg.get("labels", {})
     shown = set()
     used_weights = {}
@@ -203,6 +209,17 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         if unverified:
             hi, w = _mean(row["tmax"])
             lo, w_lo = _mean(row["tmin"])
+            mm, w_pcp = _mean(row["pcp"])
+        elif town:
+            spread = float("nan")
+            if tb.scored(place, L, "tmax"):
+                hi, spread, w = _temperature(row["tmax"], _stats(scores, L, "tmax"))
+            else:
+                hi, w = _mean(row["tmax"])
+            if tb.scored(place, L, "tmin"):
+                lo, _, w_lo = _temperature(row["tmin"], _stats(scores, L, "tmin"))
+            else:
+                lo, w_lo = _mean(row["tmin"])
             mm, w_pcp = _mean(row["pcp"])
         else:
             hi, spread, w = _temperature(_with_normal(row["tmax"], N, T, "tmax", L), _stats(scores, L, "tmax"))
@@ -227,7 +244,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
 
         # Certainty is about the high: no high, no Certainty (review finding 3).
         c = None
-        if not unverified and not math.isnan(hi):
+        if not unverified and not math.isnan(hi) and (not town or tb.scored(place, L, "tmax")):
             st = (scores.get("leads", {}).get(str(L)) or {}).get("tmax", {})
             p = cert.certainty(pd.Series([st.get("consensus_mae")], dtype=float),
                                pd.Series([spread], dtype=float),
@@ -248,6 +265,9 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             "source_counts": {"high": int(w.notna().sum()), "low": int(w_lo.notna().sum()),
                               "precip": int(w_pcp.notna().sum())},
         })
+        if town:  # additive (to-do #71): which of this day's values are scored
+            days[-1]["scored"] = {"high": tb.scored(place, L, "tmax"), "low": tb.scored(place, L, "tmin"),
+                                  "precip": tb.scored(place, L, "pcp")}
         if N is not None:  # additive (29 Nov 2026): the normal itself, for comparison only
             days[-1]["normal"] = {"high": _r(N.at[T, "tmax"], 1), "low": _r(N.at[T, "tmin"], 1)}
 
@@ -266,7 +286,9 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             "timezone": place.get("timezone"),
             "truth_station": None if not truth else {
                 "network": truth.get("network"), "id": truth.get("climate_id"),
-                "name": truth.get("station")},
+                "name": truth.get("station"),
+                **({"town_correction": {k: place["town_blend"]["town_station"][k]
+                                        for k in ("network", "id", "name")}} if town else {})},
             "consensus_only": not truth,
         },
         "issued_at": iso(now),
@@ -285,6 +307,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
     if unverified:
         doc["credits"] = [OPEN_METEO]
         doc["place"]["verification_note"] = UNVERIFIED
+    elif town:
+        doc["credits"] = [OPEN_METEO, ECCC_ARCHIVE, bcair.CREDIT]  # town station: same OGL-BC dataset
     doc["credits"].append({
         "text": ("Forecasts blend Open-Meteo model data. "
                  + ("This place uses an uncorrected model average. " if unverified else
@@ -308,7 +332,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         doc["backtest_file"] = backtest_pointer(place["id"], backtest_bytes(backtest))
     if now_block:  # only for a place with an approved station (backend/wxc/obs.py)
         doc["now"] = now_block
-    if not unverified and hourly_inputs and hourly_inputs.get("sources"):
+    # A town blend has no hourly truth yet (to-do #75): no beta blocks.
+    if not unverified and not town and hourly_inputs and hourly_inputs.get("sources"):
         add_beta(doc, hourly_inputs, scores, now, issue, station_block if station_block is not None else now_block)
         if ((now_block or {}).get("blend") or {}).get("status") == "blended":
             doc["verification"]["unverified"].append("now.blend")

@@ -86,6 +86,13 @@ struct ForecastCard: View {
                         .foregroundStyle(Color(Palette.textSecondary))
                         .fixedSize(horizontal: false, vertical: true)
                     }
+                    // A town blend (to-do #71): the empty rings past the scored days are explained once, here.
+                    if let last = DayRowText.lastScoredDay(forecast) {
+                        Text(verbatim: CertaintyText.scoredDaysLine(last: last))
+                            .font(.inter(12.5, .semibold, relativeTo: .caption))
+                            .foregroundStyle(Color(Palette.textSecondary))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     // The rows' sky conditions are new and not yet scored (to-do #58), as the widgets say.
                     if DayRowText.conditionsAreBeta(forecast.days) {
                         HStack(spacing: 8) {
@@ -143,6 +150,8 @@ struct DayRow: View {
     private var detail: (cloud: Int?, rate: Double?) { DayRowText.iconDetail(hours) }
     /// No truth station: the badge is an empty ring that says so (to-do #70).
     private var noStation: Bool { place?.consensusOnly ?? false }
+    /// No station, or a town blend's unscored day (to-do #71): the same empty ring.
+    private var emptyRing: Bool { noStation || !day.highScored }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -183,7 +192,7 @@ struct DayRow: View {
                 }
                 HStack(spacing: 10) { precipitation; chance; if !fog.isEmpty { fogMark } }
                 HStack(spacing: 10) { highLow(stacked: true); chevron }
-                CertaintyBadge(day: day, noStation: noStation)
+                CertaintyBadge(day: day, noStation: emptyRing)
             }
             .padding(.vertical, 8)
             .padding(.horizontal, 4)
@@ -207,7 +216,7 @@ struct DayRow: View {
                 }
                 .padding(.vertical, 6)
                 .padding(.leading, 4)
-                CertaintyBadge(day: day, noStation: noStation)
+                CertaintyBadge(day: day, noStation: emptyRing)
                     .padding(.trailing, 2)
             }
             .monospacedDigit()
@@ -307,6 +316,13 @@ struct DayRow: View {
 
 nonisolated extension DayRowText {
     /// "Wednesday 25 November. Precipitation 21 mm, chance 100%. High 6°, low 2°. Certainty 91 percent, High tier."
+    /// The last day with a scored high at a station place whose file leaves later days unscored (a town blend,
+    /// to-do #71); nil when every day is scored or none is.
+    static func lastScoredDay(_ forecast: PlaceForecast) -> Int? {
+        guard !forecast.place.consensusOnly, forecast.days.contains(where: { !$0.highScored }) else { return nil }
+        return forecast.days.filter(\.highScored).map(\.day).max()
+    }
+
     static func label(_ day: PlaceForecast.Day, units: UnitChoice = .metric, noStation: Bool = false) -> String {
         let amount = ValueText.rowPrecipitation(day.precipMM, in: units.rain)
         let split = Self.amount(day, unit: units.rain)
@@ -394,6 +410,7 @@ struct DayPanel: View {
     @State private var showsConsensus = false
 
     private var noStation: Bool { place?.consensusOnly ?? false }
+    private var emptyRing: Bool { noStation || !day.highScored }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -532,11 +549,12 @@ struct DayPanel: View {
                          : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
         return layout {
             HStack(spacing: 10) {
-                CertaintyBadge(day: day, noStation: noStation)
+                CertaintyBadge(day: day, noStation: emptyRing)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: noStation ? CertaintyText.noStationHead : DayRowText.certaintyHead(day))
+                    Text(verbatim: emptyRing ? CertaintyText.noStationHead : DayRowText.certaintyHead(day))
                         .font(.inter(14, .extraBold, relativeTo: .subheadline))
-                    Text(verbatim: noStation ? CertaintyText.noStationNote : DayRowText.certaintyNote(units.temperature))
+                    Text(verbatim: noStation ? CertaintyText.noStationNote
+                                   : emptyRing ? CertaintyText.notScoredNote : DayRowText.certaintyNote(units.temperature))
                         .font(.inter(12, .regular, relativeTo: .caption))
                         .foregroundStyle(Color(Palette.textSecondary))
                         .fixedSize(horizontal: false, vertical: true)
@@ -605,7 +623,7 @@ struct DayConsensusSheet: View {
                     .font(.inter(19, .extraBold, relativeTo: .title3))
                     .accessibilityAddTraits(.isHeader)
                     .fixedSize(horizontal: false, vertical: true)
-                if noStation {
+                if noStation || !day.highScored {
                     noStationBox
                     modelsSection
                 } else {
@@ -658,7 +676,7 @@ struct DayConsensusSheet: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: CertaintyText.noStationHead)
                     .font(.inter(15, .extraBold, relativeTo: .subheadline))
-                Text(verbatim: NoStationText.certaintyWhy)
+                Text(verbatim: noStation ? NoStationText.certaintyWhy : CertaintyText.notScoredWhy)
                     .font(.inter(14, .regular, relativeTo: .subheadline))
                     .foregroundStyle(Color(Palette.textBody))
                     .fixedSize(horizontal: false, vertical: true)
@@ -674,7 +692,7 @@ struct DayConsensusSheet: View {
         let models = day.weights.filter { $0.weight > 0 && $0.id != "normal" }
         return VStack(alignment: .leading, spacing: 8) {
             capsLabel(NoStationText.modelsHead(models.count))
-            Text(verbatim: NoStationText.plainAverage)
+            Text(verbatim: noStation ? NoStationText.plainAverage : NoStationText.plainAverageAhead)
                 .font(.inter(13, .regular, relativeTo: .footnote))
                 .foregroundStyle(Color(Palette.textBody))
                 .fixedSize(horizontal: false, vertical: true)

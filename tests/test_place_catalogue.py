@@ -21,7 +21,7 @@ def test_flag_and_archive_gate(monkeypatch, tmp_path):
     (tmp_path / "catalogue-archive.json").write_text(json.dumps(records))
     catalogue = places.catalogue(places.selected(config=tmp_path))
     assert [p["id"] for p in catalogue["places"]] == ["kitimat", "terrace", "lakelse-lake", "mk-bay-marina"]
-    assert [p["station_checked"] for p in catalogue["places"]] == [True, False, False, False]
+    assert [p["station_checked"] for p in catalogue["places"]] == [True, True, False, False]  # Terrace: Terrace A since to-do #71
 
 
 @pytest.mark.parametrize("now_only", [False, True])

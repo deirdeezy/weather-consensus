@@ -249,9 +249,27 @@ nonisolated enum CertaintyText {
     static let noStationNote = String(localized: "No weather station here to check against",
                                       comment: "Opened day at a place with no weather station, under 'Certainty not measured'")
 
+    /// A town blend's unscored day (to-do #71, Terrace days 8 to 14): VoiceOver for the empty ring.
+    static let notScoredSpoken = String(localized: "Certainty not measured this far ahead",
+                                        comment: "VoiceOver: the empty Certainty ring on a day past the scored days (Terrace days 8 to 14)")
+
+    /// Opened day, under "Certainty not measured", on such a day.
+    static let notScoredNote = String(localized: "Not checked this far ahead yet",
+                                      comment: "Opened day past the scored days (Terrace days 8 to 14), under 'Certainty not measured'")
+
+    /// Under the 14-day header at a town blend: "Certainty is measured on days 1 to 7 here."
+    static func scoredDaysLine(last: Int) -> String {
+        String(localized: "Certainty is measured on days 1 to \(last) here. Later rings stay empty.",
+               comment: "14-day card at a place where only the first days are scored (Terrace). Value: the last scored day")
+    }
+
+    /// Beside the big empty ring in such a day's consensus.
+    static let notScoredWhy = String(localized: "This far ahead the models are a plain average here, not yet checked against the stations, so there is no Certainty.",
+                                     comment: "Day consensus sheet on a day past the scored days (Terrace days 8 to 14), beside the empty ring")
+
     /// "Certainty 91 percent, High tier", or the no-station words for an empty ring.
     static func ringLabel(_ day: PlaceForecast.Day, noStation: Bool) -> String {
-        noStation ? noStationSpoken : ringLabel(day)
+        noStation ? noStationSpoken : day.highScored ? ringLabel(day) : notScoredSpoken
     }
 
     /// "Certainty 91 percent, High tier".

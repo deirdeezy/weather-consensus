@@ -1,0 +1,51 @@
+Town series: 701 days shipped, 701 research; largest difference high 0.001, low 0.001 deg C (rounded constants)
+
+Average miss against the town series (deg C) and share within 2 deg C; scored 2026-01-01 to 2026-12-01
+== tmax
+ lead   n  P_mae  c_mae  shipped_mae  P_in2  c_in2  shipped_in2  largest_change
+    1 335  1.537  0.943        0.943  0.701  0.896        0.896           0.000
+    2 335  1.544  1.065        1.065  0.693  0.863        0.863           0.000
+    3 335  1.654  1.176        1.176  0.642  0.851        0.851           0.000
+    4 335  1.817  1.343        1.347  0.588  0.779        0.776           1.141
+    5 335  1.928  1.531        1.531  0.567  0.722        0.722           0.000
+    6 335  2.065  1.715        1.715  0.552  0.675        0.675           0.000
+    7 335  2.366  2.019        2.019  0.525  0.579        0.579           0.000
+== tmin
+ lead   n  P_mae  c_mae  shipped_mae  P_in2  c_in2  shipped_in2  largest_change
+    1 335  1.414  1.155        1.155  0.749  0.827        0.827           0.000
+    2 335  1.457  1.178        1.178  0.746  0.821        0.821           0.000
+    3 335  1.506  1.242        1.242  0.728  0.797        0.797           0.000
+    4 335  1.812  1.370        1.375  0.651  0.737        0.737           0.757
+    5 335  1.795  1.467        1.467  0.642  0.710        0.710           0.000
+    6 335  2.017  1.663        1.663  0.582  0.672        0.672           0.000
+    7 335  2.373  1.862        1.862  0.531  0.594        0.594           0.000
+
+Shipped mean MAE 1.410 vs research (c) 1.409 vs plain average 1.806; cells worse than the plain average: none
+
+Certainty reliability (c), against the town series, leads 1 to 7: PASS
+  tmax (0.0, 0.5]: 62 days, said 0.467, came true 0.532 (+0.065)
+  tmax (0.5, 0.6]: 234 days, said 0.560, came true 0.611 (+0.051) ok
+  tmax (0.6, 0.7]: 473 days, said 0.652, came true 0.691 (+0.039) ok
+  tmax (0.7, 0.8]: 596 days, said 0.750, came true 0.745 (-0.005) ok
+  tmax (0.8, 0.9]: 636 days, said 0.849, came true 0.851 (+0.002) ok
+  tmax (0.9, 1.0]: 314 days, said 0.940, came true 0.927 (-0.014) ok
+  tmin (0.0, 0.5]: 39 days, said 0.465, came true 0.410 (-0.055)
+  tmin (0.5, 0.6]: 283 days, said 0.558, came true 0.594 (+0.036) ok
+  tmin (0.6, 0.7]: 441 days, said 0.651, came true 0.678 (+0.027) ok
+  tmin (0.7, 0.8]: 559 days, said 0.752, came true 0.744 (-0.008) ok
+  tmin (0.8, 0.9]: 880 days, said 0.849, came true 0.806 (-0.043) ok
+  tmin (0.9, 1.0]: 113 days, said 0.916, came true 0.903 (-0.013) ok
+
+Certainty reliability (shipped), against the town series, leads 1 to 7: PASS
+  tmax (0.0, 0.5]: 62 days, said 0.467, came true 0.532 (+0.065)
+  tmax (0.5, 0.6]: 234 days, said 0.560, came true 0.611 (+0.051) ok
+  tmax (0.6, 0.7]: 475 days, said 0.652, came true 0.688 (+0.036) ok
+  tmax (0.7, 0.8]: 596 days, said 0.750, came true 0.747 (-0.003) ok
+  tmax (0.8, 0.9]: 634 days, said 0.849, came true 0.850 (+0.002) ok
+  tmax (0.9, 1.0]: 314 days, said 0.940, came true 0.927 (-0.014) ok
+  tmin (0.0, 0.5]: 39 days, said 0.465, came true 0.410 (-0.055)
+  tmin (0.5, 0.6]: 286 days, said 0.558, came true 0.594 (+0.037) ok
+  tmin (0.6, 0.7]: 442 days, said 0.651, came true 0.674 (+0.023) ok
+  tmin (0.7, 0.8]: 555 days, said 0.752, came true 0.748 (-0.005) ok
+  tmin (0.8, 0.9]: 880 days, said 0.849, came true 0.806 (-0.043) ok
+  tmin (0.9, 1.0]: 113 days, said 0.916, came true 0.903 (-0.013) ok

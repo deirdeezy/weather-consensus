@@ -68,6 +68,7 @@ from . import horizon as hz
 from . import hourly as hr
 from . import openmeteo as om
 from . import previous_history
+from . import townblend as tb
 from .retention import pull_paths, read_pull
 from .daily import CLIMATE_DAY_OFFSET_H, hourly_to_daily, previous_runs_daily
 from .refresh import _write_json, api_id, iso, pull_problem, refusal_logger
@@ -182,22 +183,29 @@ def rebuild_due(entry: dict, issue: dt.date) -> bool:
 
 def fetch_history(place: dict, cfg: dict, store: Path, issue: dt.date,
                   get=om.get_json, fetch_obs=eccc.fetch_daily, log=None,
-                  stale: list | None = None, rebuild: dict | None = None) -> tuple:
+                  stale: list | None = None, rebuild: dict | None = None, *,
+                  history_subdir: str | None = None, with_obs: bool = True) -> tuple:
     """Station observations and Previous Runs for every deterministic source.
     With fast_nightly, rebuild (when given) is filled with the weekly full
     rebuild's outcome: due, rebuilt, refused, not_compared (no saved copy to
     stitch), models (value drift per model) and stitched (the warm path's
-    history for each rebuilt model, for the weight comparison in score())."""
+    history for each rebuilt model, for the weight comparison in score()).
+    history_subdir: keep these copies in <place>/history/<subdir>/ (a town
+    blend's airport point, to-do #71). with_obs=False: Previous Runs only."""
     hist = store / place["id"] / "history"
+    if history_subdir:
+        hist = hist / history_subdir
     start = (issue - dt.timedelta(days=HISTORY_DAYS)).isoformat()
     # freshest_day (off by default): the final six UTC hours of yesterday's
     # climate day fall on the issue date; without them yesterday has 18 of 24
     # hours and drops out of training.
     end = issue.isoformat() if cfg.get("freshest_day") else (issue - dt.timedelta(days=1)).isoformat()
-    cid = place["truth"]["climate_id"]
-    obs = _fetch_or_stale(f"eccc_{cid}", hist / f"eccc_daily_{cid}.json",
-                          lambda: fetch_obs(cid, start, issue.isoformat()), log, stale, "station",
-                          check=station_problem)
+    obs = None
+    if with_obs:
+        cid = place["truth"]["climate_id"]
+        obs = _fetch_or_stale(f"eccc_{cid}", hist / f"eccc_daily_{cid}.json",
+                              lambda: fetch_obs(cid, start, issue.isoformat()), log, stale, "station",
+                              check=station_problem)
     fast = bool(cfg.get("fast_nightly"))
     weekly = fast and cfg.get("weekly_rebuild", True)
     state = (_read(hist / REBUILD_STATE) or {}) if weekly else {}
@@ -433,6 +441,76 @@ def build_scores(obs: pd.DataFrame, prev: dict, pool: list[str], issue: dt.date,
     }
 
 
+def airport_point(place: dict) -> dict:
+    """The place with the truth station's point in place of the town's (a
+    town blend's weights come from there, to-do #71)."""
+    a = place["town_blend"]["airport"]
+    return {**place, "lat": a["lat"], "lon": a["lon"], "elevation_m": a["elevation_m"]}
+
+
+def build_town_scores(obs_air: pd.DataFrame, town: pd.DataFrame, prev_air: dict, prev_town: dict,
+                      pool: list[str], issue: dt.date, *, hour_ending_rain: bool = False) -> dict:
+    """Scores for a town blend (backend/wxc/townblend.py, candidate (c)): only
+    the scored leads and variables. Each source's weight from its record at the
+    airport point against the truth station; its habit fix, its miss and the
+    consensus's own miss (for Certainty) at the town point against the town series."""
+    air = {m: previous_runs_daily(p, leads=LEADS, hour_ending_rain=hour_ending_rain)
+           for m, p in prev_air.items()}
+    short = {m: previous_runs_daily(p, leads=LEADS, hour_ending_rain=hour_ending_rain)
+             for m, p in prev_town.items()}
+    leads_out = {}
+    for lead in tb.SCORED_LEADS:
+        out = {}
+        for var in tb.SCORED_VARS:
+            Ft = pd.DataFrame({m: d[lead][var] for m, d in short.items() if lead in d}).reindex(columns=pool)
+            Fa = pd.DataFrame({m: d[lead][var] for m, d in air.items() if lead in d}).reindex(columns=pool)
+            if not len(Ft.index) or not len(town.index) or not len(obs_air.index):
+                continue
+            st = tb.lead_stats(Fa, Ft, obs_air[var], town[var], lead, issue)
+            w = cs.weights_from_error(st["mse"])
+            out[var] = {"consensus_mae": _num(st["consensus_mae"]),
+                        "consensus_days": _int(st["consensus_days"]),
+                        "spread_ref": _num(st["spread_ref"]),
+                        "sources": {m: {"habit_fix": _num(st["habit_fix"][m]),
+                                        "mse": _num(st["mse"][m]), "weight": _num(w[m]),
+                                        "mae": _num(st["mae"][m]), "days": _int(st["days"][m]),
+                                        "bias_days": _int(st["bias_days"][m]),
+                                        "weight_days": _int(st["weight_days"][m])}
+                                    for m in pool}}
+        if out:
+            leads_out[str(lead)] = out
+    seen = town[(town.index < issue)].dropna(how="all")
+    seen_air = obs_air[(obs_air.index < issue)].dropna(how="all")
+    return {
+        "format": SCORES_FORMAT,
+        "issue_date": issue.isoformat(),
+        "obs_through": seen.index.max().isoformat() if len(seen) else None,
+        "airport_obs_through": seen_air.index.max().isoformat() if len(seen_air) else None,
+        "windows": windows(issue),
+        "sources_with_history": sorted(short),
+        "sources_missing": [m for m in pool if m not in short],
+        "airport_sources_with_history": sorted(air),
+        "long_sources_with_history": [],
+        "scored": {"leads": list(tb.SCORED_LEADS), "vars": list(tb.SCORED_VARS)},
+        "method": {**({"hour_ending_rain": True} if hour_ending_rain else {}),
+                   "town_blend": tb.METHOD,
+                   "history": "Open-Meteo Previous Runs API (days 1 to 7) at the town point "
+                              "and at the truth station's point",
+                   "weights": "inverse 60-day squared error at the truth station's point, after "
+                              "that point's own habit fix, against the truth station",
+                   "habit_fix": "30-day bias at the town point against the town series",
+                   "town_series": "town station daily max and min of hourly means, corrected to "
+                                  "true extremes (backend/wxc/townblend.py SPOT_GAP)",
+                   "unscored": "days 8 to 14 and precipitation: plain average, no Certainty",
+                   "bias_days": cs.BIAS_DAYS, "weight_days": cs.WEIGHT_DAYS,
+                   "floor": cs.FLOOR, "cap": cs.CAP, "climate_day_offset_h": CLIMATE_DAY_OFFSET_H,
+                   "weight_note": "weight = share if every source has a forecast; "
+                                  "publish re-splits among sources present"},
+        "normal": None,
+        "leads": leads_out,
+    }
+
+
 # --- our own stored pulls vs the station ------------------------------------
 
 def _daily_from_pull(rec: dict, *, hour_ending_rain: bool = False) -> pd.DataFrame | None:
@@ -619,11 +697,13 @@ def why_unusable(scores: dict) -> list[str]:
     precipitation (a source with an error) and every lead 8 to 14 highs and
     lows (a source with a habit fix and an error), each from a source other
     than the normal (to-do #57: a candidate without Single Runs or without
-    precipitation stats is not promoted)."""
+    precipitation stats is not promoted). A town blend (scores["scored"],
+    to-do #71) needs only its scored leads and variables, each as days 1 to 7."""
+    scored = scores.get("scored")  # a town blend: only its scored leads and variables
     missing: dict[str, list[int]] = {}
-    for L in ALL_LEADS:
+    for L in (scored["leads"] if scored else ALL_LEADS):
         lead = (scores.get("leads") or {}).get(str(L)) or {}
-        for var in ("tmax", "tmin", "pcp"):
+        for var in (scored["vars"] if scored else ("tmax", "tmin", "pcp")):
             v = lead.get(var) or {}
             srcs = v.get("sources") or {}
             if var == "pcp":
@@ -706,6 +786,11 @@ def score(place: dict, cfg: dict, store: Path, issue: dt.date | None = None,
     log = refusal_logger(store, pid, echo)
     stale: list[dict] = []
     rebuild: dict = {}
+    if tb.is_town_blend(place):
+        scores, live_obs = _town_blend_scores(place, cfg, store, issue, get, fetch_obs, log, stale, now)
+        return _finish(place, cfg, store, issue, now, scores, live_obs, stale, log,
+                       {"truth": place["truth"], "town_station": place["town_blend"]["town_station"],
+                        "credit": [om.CREDIT, tb.ECCC_ARCHIVE_CREDIT, tb.CREDIT]})
     obs_payload, prev = fetch_history(place, cfg, store, issue, get, fetch_obs, log, stale, rebuild)
     if obs_payload is None:
         if rebuild["due"]:  # the histories were rebuilt; keep the value drift without weights
@@ -726,6 +811,44 @@ def score(place: dict, cfg: dict, store: Path, issue: dt.date | None = None,
                                 **flags)
             change = largest_weight_change(warm, scores)
         _append_drift(store, pid, drift_record(rebuild, issue, now, change))
+    return _finish(place, cfg, store, issue, now, scores, obs, stale, log,
+                   {"truth": place["truth"], "credit": [om.CREDIT, eccc.CREDIT]})
+
+
+def _town_blend_scores(place, cfg, store, issue, get, fetch_obs, log, stale, now) -> tuple:
+    """A town blend's candidate scores and the series its live record is
+    scored against (the town series). Both points' Previous Runs, the truth
+    station's archive and the town station's hours, each with the usual
+    retries and saved-copy fallback. Never airport weights without the town
+    habit fix: without the town series the candidate has no scored stats and
+    why_unusable rejects it, so the last good scores stay."""
+    pid = place["id"]
+    flags = {k: bool(cfg.get(k, False)) for k in CLIMATE_DAY_FLAGS}
+    first = len(stale)
+    rebuild_air: dict = {}
+    obs_payload, prev_air = fetch_history(airport_point(place), cfg, store, issue, get, fetch_obs,
+                                          log, stale, rebuild_air, history_subdir="airport")
+    for x in stale[first:]:
+        x["point"] = "airport"
+    rebuild: dict = {}
+    _, prev_town = fetch_history(place, cfg, store, issue, get, fetch_obs, log, stale, rebuild,
+                                 with_obs=False)
+    for point, r in (("airport", rebuild_air), ("town", rebuild)):
+        if r["due"]:
+            _append_drift(store, pid, {**drift_record(r, issue, now, None), "point": point})
+    if obs_payload is None:
+        raise RuntimeError("no truth station observations, scores not updated")
+    obs_air = eccc.parse_daily(obs_payload)
+    town = tb.town_series(tb.fetch_town_hours(place, store, now, log, stale))
+    scores = build_town_scores(obs_air, town, prev_air, prev_town, cfg["deterministic_pool"], issue,
+                               hour_ending_rain=flags["hour_ending_rain"])
+    return scores, town
+
+
+def _finish(place, cfg, store, issue, now, scores, obs, stale, log, about: dict) -> dict:
+    """Live record, promotion rule and the score files, the same for every place."""
+    pid = place["id"]
+    flags = {k: bool(cfg.get(k, False)) for k in CLIMATE_DAY_FLAGS}
     live = live_scores(store, pid, obs, hour_ending_rain=flags["hour_ending_rain"])
     ours = consensus_scores(store, pid, obs)
     issues = ledger_scores(store, pid, obs)
@@ -733,9 +856,7 @@ def score(place: dict, cfg: dict, store: Path, issue: dt.date | None = None,
     summary["consensus"] = consensus_summary(ours, issue)
     summary["issues"] = {slot: consensus_summary(issues[issues["slot"] == slot], issue)
                          for slot in LEDGER_SLOTS}
-    scores.update(place=pid, computed_at=iso(now),
-                  truth=place["truth"], credit=[om.CREDIT, eccc.CREDIT], downloads_stale=stale,
-                  live=summary)
+    scores.update(place=pid, computed_at=iso(now), **about, downloads_stale=stale, live=summary)
     why = why_unusable(scores)
     if why:  # keep the last good scores; nothing else is written either
         old = _read(store / pid / "scores.json")

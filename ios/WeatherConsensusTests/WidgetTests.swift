@@ -80,7 +80,7 @@ struct WidgetTests {
     @Test func noStationPlacesSuppressEvenAccidentalCertainty() throws {
         var object = try #require(JSONSerialization.jsonObject(with: BlendFixture.data()) as? [String: Any])
         var place = try #require(object["place"] as? [String: Any])
-        for id in ["terrace", "lakelse-lake", "mk-bay-marina"] {
+        for id in ["lakelse-lake", "mk-bay-marina"] {  // Terrace has stations since to-do #71
             place["id"] = id
             object["place"] = place
             let f = try ForecastDecoder.decode(Fixture.encode(object))
@@ -92,6 +92,20 @@ struct WidgetTests {
                 #expect(e.todayCertainty == nil)
                 #expect(e.days.allSatisfy { $0.certainty == nil })
                 #expect(e.weights.isEmpty) // No "High blend" bar either (audit of #61).
+            }
+        }
+    }
+
+    /// Terrace (to-do #71): Certainty on the widgets only on the days the file scores.
+    @Test func townBlendShowsCertaintyOnlyOnScoredDays() throws {
+        let f = try ForecastDecoder.decode(Fixture.encode(Fixture.townBlendObject()))
+        #expect(f.place.hasStation && f.place.isTownBlend)
+        #expect(f.days.filter { $0.day <= 7 }.allSatisfy { $0.certainty != nil })
+        #expect(f.days.filter { $0.day > 7 }.allSatisfy { $0.certainty == nil && !$0.highScored })
+        for layout in ForecastLayout.allCases {
+            let e = entry(layout, f)
+            for (shown, day) in zip(e.days, f.days.filter({ $0.date >= e.days.first?.day.date ?? $0.date })) {
+                #expect(shown.certainty == day.certainty)
             }
         }
     }

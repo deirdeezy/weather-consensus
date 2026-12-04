@@ -237,6 +237,8 @@ enum ConsensusGlyph {
 /// - `-sampleAlerts`: with `-fixture`, a real 30 Nov 2026 file with a SAMPLE alerts block (`AlertsPreview`; every
 ///   description starts "SAMPLE"). Use with `-now 2026-11-30T18:20:00Z` (checked recently) or `-now 2026-11-30T21:20:00Z`
 ///   (the check is old).
+/// - `-fixtureFile /path/to/place.json`: show a published place file from disk (for example a dry publish), never
+///   the network (to-do #71).
 /// - `-now 2026-11-25T16:30:00Z`: pretend it is this time (for the stale-data case).
 /// - `-tab consensus`: open on that tab.
 /// - `-settings` (or `-settings about`, `privacy`, `acknowledgements`): open the Settings sheet, on that page.
@@ -246,6 +248,12 @@ enum DebugLaunch {
     static var arguments: [String] { ProcessInfo.processInfo.arguments }
 
     static func model() -> ForecastScreenModel? {
+        if let path = value(after: "-fixtureFile"), let data = try? Data(contentsOf: URL(filePath: path)),
+           let forecast = try? ForecastDecoder.decode(data) {
+            let store = ForecastStore(directory: URL.temporaryDirectory.appending(path: "PreviewForecasts"))
+            return ForecastScreenModel(placeID: forecast.place.id, forecast: forecast,
+                                       loader: ForecastLoader(store: store) { _ in data }, backtest: nil)
+        }
         guard arguments.contains("-fixture") else { return nil }
         if arguments.contains("-sampleAlertsIncomplete") { return AlertsPreview.model(incomplete: true) }
         if arguments.contains("-sampleAlerts") { return AlertsPreview.model() }
@@ -288,6 +296,11 @@ enum DebugLaunch {
         case .interLicence: return [.about, .acknowledgements, .interLicence]
         case .credits: return [.credits]
         }
+    }
+
+    private static func value(after flag: String) -> String? {
+        guard let index = arguments.firstIndex(of: flag), arguments.indices.contains(index + 1) else { return nil }
+        return arguments[index + 1]
     }
 
     static var now: Date? {

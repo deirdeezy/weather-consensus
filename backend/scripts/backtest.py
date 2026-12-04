@@ -3,6 +3,8 @@
 Run from the repo root:
     uv run python backend/scripts/backtest.py            # scores + Certainty check
     uv run python backend/scripts/backtest.py --align    # climate-day offset check
+    uv run python backend/scripts/backtest.py --place terrace --fetch   # download Terrace's inputs once
+    uv run python backend/scripts/backtest.py --place terrace           # Terrace A (airport), to-do #71
 
 Reads data/cache/prev/*.json (Open-Meteo Previous Runs) and
 data/cache/daily_1064324.json (ECCC Kitimat Forest Ave). Scores 2026-01-01 on;
@@ -12,6 +14,12 @@ Any change to the algorithm must be run through this script before shipping.
 Also writes data/backtest/kitimat.json (committed): the numbers the app's
 "Tested on real Kitimat weather" card shows, published as `backtest` in the
 place file by publish.py. Only numbers this script computes go in it.
+
+--place terrace reads data/cache/terrace/ (Previous Runs at Terrace A's point,
+54.4686 N, 128.5783 W, 217 m, and ECCC climate-daily 1068134 from the climate
+archive), writes data/backtest/terrace.json and checks the pass rule from
+docs/research/terrace_station/REPORT.md (pass_rule()). Kitimat's defaults are
+unchanged: the same files in, the same numbers out.
 """
 from __future__ import annotations
 
@@ -36,11 +44,62 @@ EVAL_FROM = pd.Timestamp("2026-01-01").date()
 RESULTS = ROOT / "data" / "backtest" / "kitimat.json"
 STATION = {"network": "ECCC", "id": "1064324", "name": "Kitimat Forest Ave"}
 BASELINE = "ecmwf_ifs"
+PLACE = "kitimat"
+DAILY = CACHE / "daily_1064324.json"
+PREV = CACHE / "prev"
+SCORES_CSV = "backtest_scores.csv"  # under ROOT / "data", read at run time
+
+# Every place this script can test. Kitimat is the pilot (the defaults above).
+PLACES = {
+    "kitimat": {"daily": DAILY, "prev": PREV, "results": RESULTS, "station": STATION,
+                "scores_csv": SCORES_CSV},
+    "terrace": {"daily": CACHE / "terrace" / "daily_1068134.json", "prev": CACHE / "terrace" / "prev",
+                "results": ROOT / "data" / "backtest" / "terrace.json",
+                "station": {"network": "ECCC", "id": "1068134", "name": "Terrace A (airport)"},
+                "scores_csv": "backtest_scores_terrace.csv",
+                # Download window for --fetch: Nov and Dec 2025 warm up, as for Kitimat.
+                "point": (54.4686, -128.5783, 217), "fetch": ("2025-11-01", "2026-12-02")},
+}
+
+
+def use_place(place_id: str) -> dict:
+    """Point the module's inputs and outputs at one place."""
+    global PLACE, DAILY, PREV, RESULTS, STATION, SCORES_CSV
+    p = PLACES[place_id]
+    PLACE, DAILY, PREV, RESULTS, STATION, SCORES_CSV = (
+        place_id, p["daily"], p["prev"], p["results"], p["station"], p["scores_csv"])
+    return p
+
+
+def fetch(place_id: str) -> None:
+    """Download a place's backtest inputs into the git-ignored cache, once.
+    Open-Meteo: one Previous Runs call a model (temperature and precipitation,
+    leads 1 to 7), through the shared pacing in wxc.openmeteo. Files already
+    there are not downloaded again."""
+    from wxc import eccc
+    from wxc import openmeteo as om
+    p = PLACES[place_id]
+    lat, lon, elev = p["point"]
+    start, end = p["fetch"]
+    ids = json.loads((ROOT / "config" / "sources.json").read_text()).get("docs_ids", {})
+    p["prev"].mkdir(parents=True, exist_ok=True)
+    for m in POOL:
+        path = p["prev"] / f"{m}.json"
+        if path.exists():
+            continue
+        url = om.previous_runs_url(lat, lon, elev, ids.get(m, m), start, end, leads=range(1, 8))
+        path.write_text(json.dumps(om.get_json(url)))
+        print("saved", path.relative_to(ROOT))
+    if not p["daily"].exists():
+        cid = p["station"]["id"]
+        p["daily"].write_text(json.dumps(eccc.fetch_daily(cid, "2024-01-01", end)))
+        print("saved", p["daily"].relative_to(ROOT))
+    print(om.usage_summary())
 
 
 def load(offset_h: int = -6):
-    obs = parse_daily(json.loads((CACHE / "daily_1064324.json").read_text()))
-    models = {m: previous_runs_daily(json.loads((CACHE / "prev" / f"{m}.json").read_text()), offset_h)
+    obs = parse_daily(json.loads(DAILY.read_text()))
+    models = {m: previous_runs_daily(json.loads((PREV / f"{m}.json").read_text()), offset_h)
               for m in POOL}
     return obs, models
 
@@ -97,11 +156,49 @@ def scores():
         print(f"Certainty reliability, {var}, leads 1 to 7\n", t.round(3).to_string(), "\n")
     V = pd.DataFrame(versus)
     print_versus(V)
-    out = ROOT / "data" / "backtest_scores.csv"
+    if PLACE != "kitimat":
+        ok, lines = pass_rule(R, A)
+        print("Pass rule (docs/research/terrace_station/REPORT.md):")
+        print("\n".join("  " + x for x in lines))
+        print("  PASS" if ok else "  FAIL: results file not written")
+        if not ok:
+            return
+    out = ROOT / "data" / SCORES_CSV
     R.to_csv(out, index=False)
     print("saved", out.relative_to(ROOT))
     write_results(R, V, min(scored), max(scored), models[BASELINE][1].dropna(how="all").index.min())
     print("saved", RESULTS.relative_to(ROOT))
+
+
+# Largest |came true - said| in any Certainty bin with 100+ days, highs and
+# lows, leads 1 to 7, in Kitimat's own backtest (this script, 3 Dec 2026:
+# tmin 0.7 to 0.8 bin, said 0.746, came true 0.802).
+KITIMAT_RELIABILITY_GAP = 0.063
+RELIABILITY_MIN_DAYS = 100
+
+
+def pass_rule(R: pd.DataFrame, A: pd.DataFrame) -> tuple[bool, list[str]]:
+    """Ship a new truth station only if (1) the Consensus misses no more than
+    the plain average of the sources (equal weights) at every lead 1 to 7, for
+    highs and for lows, and (2) every Certainty bin with RELIABILITY_MIN_DAYS
+    or more days came true within KITIMAT_RELIABILITY_GAP of what it said."""
+    ok, lines = True, []
+    for r in R[R["var"].isin(["tmax", "tmin"])].itertuples():
+        good = r.consensus <= r.equal_weights
+        ok &= bool(good)
+        lines.append(f"{r.var} day {r.lead}: consensus {r.consensus:.3f} vs plain average "
+                     f"{r.equal_weights:.3f} {'ok' if good else 'WORSE'}")
+    for var in ("tmax", "tmin"):
+        a = A[A["var"] == var]
+        t = a.groupby(pd.cut(a.p, [0, .5, .6, .7, .8, .9, 1.0]), observed=True).agg(
+            days=("hit", "size"), said=("p", "mean"), came_true=("hit", "mean"))
+        for b, x in t[t.days >= RELIABILITY_MIN_DAYS].iterrows():
+            gap = x.came_true - x.said
+            good = abs(gap) <= KITIMAT_RELIABILITY_GAP
+            ok &= bool(good)
+            lines.append(f"{var} Certainty {b}: {int(x.days)} days, said {x.said:.3f}, came true "
+                         f"{x.came_true:.3f} ({gap:+.3f}) {'ok' if good else 'OUTSIDE'}")
+    return ok, lines
 
 
 def per_source(F: pd.DataFrame, o: pd.Series, ev: pd.DataFrame, var: str, lead: int) -> list[dict]:
@@ -167,7 +264,7 @@ def results(R: pd.DataFrame, V: pd.DataFrame, first, last, warmup_from) -> dict:
         leads.append(e)
     return {
         "basis": "backtest",
-        "place": "kitimat",
+        "place": PLACE,
         "station": STATION,
         "scored_from": first.isoformat(),
         "scored_to": last.isoformat(),
@@ -196,5 +293,11 @@ def align():
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--align", action="store_true")
+    ap.add_argument("--place", choices=sorted(PLACES), default="kitimat")
+    ap.add_argument("--fetch", action="store_true", help="download the place's inputs into data/cache")
     args = ap.parse_args()
-    align() if args.align else scores()
+    use_place(args.place)
+    if args.fetch:
+        fetch(args.place)
+    else:
+        align() if args.align else scores()

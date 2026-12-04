@@ -81,8 +81,9 @@ struct WeatherScreen: View {
                     }
                     if let observation = forecast.now {
                         NowCard(observation: observation, place: forecast.place, now: now, today: forecast.today, fog: forecast.fog)
-                    } else if forecast.place.consensusOnly {
-                        // No station: the same top card from model data and astronomy (to-do #70).
+                    } else if forecast.place.consensusOnly || forecast.place.isTownBlend {
+                        // No station reading here: the same top card from model data and astronomy (to-do #70;
+                        // a town blend's stations check the days, not the current reading, to-do #71).
                         ModelNowCard(forecast: forecast, now: now)
                     }
                     if StatusCard.isNeeded(forecast: forecast, now: now, problemNote: model.problemNote) {
@@ -111,6 +112,8 @@ struct WeatherScreen: View {
             PlaceTitlePill(name: model.forecast?.place.name, style: style)
             if let forecast = model.forecast, forecast.place.consensusOnly {
                 NoStationInfoButton(forecast: forecast, style: style)
+            } else if let forecast = model.forecast, forecast.place.isTownBlend {
+                TownBlendInfoButton(forecast: forecast, style: style)
             }
             Spacer(minLength: 0)
             #if os(iOS)
@@ -480,6 +483,10 @@ nonisolated enum NoStationText {
     static let plainAverage = String(localized: "With no local scores, every model counts the same.",
                                      comment: "At a place with no station: how the models are blended")
 
+    /// The same on a town blend's unscored day (to-do #71).
+    static let plainAverageAhead = String(localized: "With no local scores this far ahead, every model counts the same.",
+                                          comment: "Day past the scored days (Terrace days 8 to 14): how the models are blended")
+
     /// "HOW 8 MODELS WERE BLENDED".
     static func modelsHead(_ count: Int) -> String {
         (count == 1
@@ -515,6 +522,81 @@ struct NoStationInfo: View {
     }
 }
 
+/// The words for a town blend (to-do #71, Terrace): the info button beside the place name and its sheet.
+nonisolated enum TownBlendText {
+    static func title(_ place: String) -> String {
+        String(localized: "How \(place) is checked",
+               comment: "Title of the info beside the place name at a town blend (Terrace). Value: the place name")
+    }
+
+    static let buttonHint = String(localized: "Explains which weather stations check this place's forecast",
+                                   comment: "VoiceOver hint on the info button beside the place name at a town blend (Terrace)")
+
+    /// "Terrace's forecast is for town. ..."
+    static func body(place: String, station: String, town: String, lastDay: Int) -> String {
+        String(localized: "\(place)'s forecast is for town. Each model's say comes from its record at \(station), and its habit fix and Certainty from the town air station, \(town). Days 1 to \(lastDay) are checked this way; later days and rain are a plain average of the models.",
+               comment: "Info at a town blend (Terrace). Values: place name, the truth station (Terrace A (airport)), the town station, the last scored day")
+    }
+}
+
+/// What the info button beside the place name opens at a town blend.
+struct TownBlendInfo: View {
+    let forecast: PlaceForecast
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                TownBlendInfoGlyph(size: 22)
+                Text(verbatim: TownBlendText.title(forecast.place.name))
+                    .font(.inter(18, .extraBold, relativeTo: .headline))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            if let station = forecast.place.truthStation, let town = station.townCorrection {
+                Text(verbatim: TownBlendText.body(place: forecast.place.name, station: station.name, town: town.name,
+                                                  lastDay: DayRowText.lastScoredDay(forecast) ?? 7))
+                    .font(.inter(14, .regular, relativeTo: .subheadline))
+                    .foregroundStyle(Color(Palette.textBody))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// A plain white "i": nothing is missing here, so not the no-station red.
+struct TownBlendInfoGlyph: View {
+    var size: CGFloat = 20
+
+    var body: some View {
+        Image(systemName: "info.circle.fill")
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(Color(Palette.ink), Color.white)
+            .font(.system(size: size, weight: .semibold))
+            .accessibilityHidden(true)
+    }
+}
+
+struct TownBlendInfoButton: View {
+    let forecast: PlaceForecast
+    let style: SkyStyle
+    @State private var showing = false
+
+    var body: some View {
+        Button { showing = true } label: {
+            TownBlendInfoGlyph(size: 22)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Color(style.headerBackdrop.color).opacity(style.headerBackdrop.opacity)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: TownBlendText.title(forecast.place.name)))
+        .accessibilityHint(Text(verbatim: TownBlendText.buttonHint))
+        .sheet(isPresented: $showing) {
+            InfoSheet { TownBlendInfo(forecast: forecast) }
+        }
+    }
+}
+
 /// The filled "i" in the soft no-station red, navy dot and stem.
 struct NoStationInfoGlyph: View {
     var size: CGFloat = 20
@@ -546,19 +628,20 @@ struct NoStationInfoButton: View {
         .accessibilityLabel(Text(verbatim: NoStationText.title))
         .accessibilityHint(Text(verbatim: NoStationText.buttonHint))
         .sheet(isPresented: $showing) {
-            NoStationSheet(forecast: forecast)
+            InfoSheet { NoStationInfo(forecast: forecast) }
         }
     }
 }
 
-private struct NoStationSheet: View {
-    let forecast: PlaceForecast
+/// The short info sheet behind the button beside the place name, with Done.
+private struct InfoSheet<Content: View>: View {
+    @ViewBuilder let content: Content
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                NoStationInfo(forecast: forecast)
+                content
                 Button { dismiss() } label: {
                     Text("Done", comment: "Closes the no-station info")
                         .font(.inter(15, .bold, relativeTo: .body))
