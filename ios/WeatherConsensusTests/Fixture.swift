@@ -42,6 +42,30 @@ enum Fixture {
 
     enum FixtureError: Error { case missing }
 
+    /// The Kitimat fixture turned into a town blend file like Terrace's (to-do #71): truth station with a town
+    /// correction, days 1 to 7 scored for highs and lows, days 8 to 14 a plain average with no Certainty.
+    static func townBlendObject() throws -> [String: Any] {
+        var object = try jsonObject()
+        var place = object["place"] as! [String: Any]
+        place["id"] = "terrace"
+        place["name"] = "Terrace"
+        place["lat"] = 54.52167
+        place["lon"] = -128.6075
+        place["consensus_only"] = false
+        place["truth_station"] = ["network": "ECCC", "id": "1068134", "name": "Terrace A (airport)",
+                                  "town_correction": ["network": "BC-ENV-AQ", "id": "E300350",
+                                                      "name": "Terrace Skeena Middle School"]]
+        object["place"] = place
+        var days = object["days"] as! [[String: Any]]
+        for i in days.indices {
+            let scored = (days[i]["day"] as! Int) <= 7
+            days[i]["scored"] = ["high": scored, "low": scored, "precip": false]
+            if !scored { days[i]["certainty"] = NSNull(); days[i]["tier"] = NSNull() }
+        }
+        object["days"] = days
+        return object
+    }
+
     /// A second real file: `kitimat.json` scored and published on this Mac on 27 Nov 2026 00:49 UTC from a copy of
     /// the `data` branch with the track record code (issued_at 2026-11-27T00:49:39Z), before the live file had
     /// `track_record`. Real data, not sample data. Its `backtest_file` pointer was added afterwards with the backend's

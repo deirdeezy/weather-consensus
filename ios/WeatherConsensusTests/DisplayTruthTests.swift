@@ -199,7 +199,7 @@ struct DisplayTruthTests {
         #expect(kitimat.days.contains { $0.certainty != nil })
         #expect(!kitimat.place.consensusOnly)
         var cases: [[String: Any]] = []
-        for id in ["terrace", "lakelse-lake", "mk-bay-marina"] {
+        for id in ["lakelse-lake", "mk-bay-marina"] {  // Terrace has stations since to-do #71
             var object = try Fixture.jsonObject()
             var p = object["place"] as! [String: Any]
             p["id"] = id
@@ -222,5 +222,26 @@ struct DisplayTruthTests {
             #expect(f.place.consensusOnly)
             #expect(!f.place.hasStation)
         }
+    }
+
+    /// Terrace (to-do #71): a station place, Certainty only where the file marks the high as scored; a file that
+    /// gives Certainty on an unscored day anyway is refused; the empty rings get their own words, never "no station".
+    @Test func townBlendShowsCertaintyOnlyOnScoredDays() throws {
+        var object = try Fixture.townBlendObject()
+        var days = object["days"] as! [[String: Any]]
+        days[9]["certainty"] = 80; days[9]["tier"] = "High"  // a stray number on day 10
+        object["days"] = days
+        let f = try ForecastDecoder.decode(Fixture.encode(object))
+        #expect(!f.place.consensusOnly && f.place.isTownBlend)
+        #expect(f.place.truthStation?.townCorrection?.id == "E300350")
+        #expect(f.days.filter { $0.day <= 7 }.allSatisfy { $0.certainty != nil && $0.highScored })
+        #expect(f.days.filter { $0.day > 7 }.allSatisfy { $0.certainty == nil && $0.tier == nil })
+        #expect(DayRowText.lastScoredDay(f) == 7)
+        #expect(CertaintyText.ringLabel(f.days[9], noStation: false) == CertaintyText.notScoredSpoken)
+        #expect(!PlaceForecast.Place.noStationIDs.contains("terrace"))
+        #expect(f.place.nearestStationPlace() == nil)
+        // Kitimat's file has no scored field: every day as before.
+        let kitimat = try Fixture.forecast()
+        #expect(DayRowText.lastScoredDay(kitimat) == nil && kitimat.days.allSatisfy(\.highScored))
     }
 }

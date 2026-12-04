@@ -85,7 +85,8 @@ struct BigCertaintyRing: View {
         }
         .frame(width: size, height: size)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(CertaintyText.ringLabel(day, noStation: noStation))
+        // An empty ring on a town blend's unscored day (to-do #71) says why in its own words, not "no station".
+        .accessibilityLabel(CertaintyText.ringLabel(day, noStation: noStation && day.highScored))
     }
 }
 

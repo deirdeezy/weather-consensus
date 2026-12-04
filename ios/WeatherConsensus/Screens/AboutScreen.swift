@@ -136,7 +136,17 @@ private struct SourcesCard: View {
                 Paragraph(text: AboutText.ukmoLicence)
                 CardLink(title: "CC BY-SA 4.0", url: AboutText.ccBySAURL)
             }
-            if let place = forecast?.place, let checked = AboutText.checkedAgainst(place) {
+            if let place = forecast?.place, place.isTownBlend, let station = place.truthStation,
+               let town = station.townCorrection {
+                // A town blend (to-do #71): the airport's climate archive sets the weights, the town station the rest.
+                RowDivider()
+                creditRow(String(localized: "Checked against")) {
+                    Paragraph(text: AboutText.townBlendStation(station.name))
+                    CardLink(title: AboutText.oglCanadaTitle, url: AboutText.oglCanadaURL)
+                    Paragraph(text: AboutText.townBlendTown(town.name))
+                    CardLink(title: AboutText.oglBCTitle, url: AboutText.oglBCURL)
+                }
+            } else if let place = forecast?.place, let checked = AboutText.checkedAgainst(place) {
                 RowDivider()
                 creditRow(String(localized: "Checked against")) {
                     Paragraph(text: checked)
@@ -294,6 +304,20 @@ nonisolated enum AboutText {
     static let nearbyStations = String(localized: "BC Ministry of Environment air monitoring stations, for the current temperature and humidity. Contains information licensed under the Open Government Licence – British Columbia.",
                                        comment: "About, Data and credits: the BC air stations. The second sentence is the licence's required statement; keep its meaning exact.")
     static let oglBCTitle = String(localized: "Open Government Licence – BC")
+    /// A town blend's truth station (to-do #71): ECCC's climate archive, under the Open Government Licence – Canada
+    /// (open.canada.ca record 5f963c2d, checked 3 Dec 2026). "Based on Environment and Climate Change Canada data" is
+    /// the credit ECCC's data licence page asks for (climate.weather.gc.ca/prods_servs/attachment1_e.html).
+    static func townBlendStation(_ name: String) -> String {
+        String(localized: "\(name), Environment Canada's climate archive, for each model's weight. Based on Environment and Climate Change Canada data.",
+               comment: "Data and credits, Checked against, at a town blend (Terrace). Value: the truth station. Keep 'Based on Environment and Climate Change Canada data' exact.")
+    }
+    /// The town station behind the habit fix and Certainty, with the licence's required statement.
+    static func townBlendTown(_ name: String) -> String {
+        String(localized: "\(name), BC Ministry of Environment air station, for the habit fix and Certainty. Contains information licensed under the Open Government Licence – British Columbia.",
+               comment: "Data and credits, Checked against, at a town blend (Terrace). Value: the town station. The second sentence is the licence's required statement; keep its meaning exact.")
+    }
+    static let oglCanadaTitle = String(localized: "Open Government Licence – Canada")
+    static let oglCanadaURL = URL(string: "https://open.canada.ca/en/open-government-licence-canada")!
     static let oglBCURL = URL(string: "https://www2.gov.bc.ca/gov/content/data/policy-standards/open-data/open-government-licence-bc")!
     static let madeIn = String(localized: "Made in Kitimat, BC", comment: "About footer")
 

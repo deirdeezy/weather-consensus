@@ -117,6 +117,8 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         alerts = c.lenient(EcccAlerts.self, .alerts)
         // Certainty only where a truth station checks the numbers (to-do #58): a file that gives one anyway is refused.
         if !place.hasStation { days = days.map(\.withoutCertainty) }
+        // A town blend (to-do #71) scores only some days: Certainty only where the file marks the high as scored.
+        days = days.map { $0.highScored ? $0 : $0.withoutCertainty }
         // A block that is there but cannot be read at all says "not checked", never nothing (to-do #56).
         if alerts == nil, c.contains(.alerts), (try? c.decodeNil(forKey: .alerts)) != true {
             alerts = .unreadable
@@ -163,6 +165,26 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         let network: String
         let id: String
         let name: String
+        /// A town blend (to-do #71): the town station behind the habit fix and Certainty. Weights come from `name`.
+        var townCorrection: StationRef? = nil
+
+        enum CodingKeys: String, CodingKey {
+            case network, id, name
+            case townCorrection = "town_correction"
+        }
+    }
+
+    nonisolated struct StationRef: Codable, Equatable, Sendable {
+        let network: String
+        let id: String
+        let name: String
+    }
+
+    /// Which of a day's values come from the place's track record (to-do #71). Only a town blend's file has it.
+    nonisolated struct DayScored: Codable, Equatable, Sendable {
+        let high: Bool
+        let low: Bool
+        let precip: Bool
     }
 
     nonisolated struct Units: Codable, Equatable, Sendable {
@@ -200,6 +222,12 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         var normal: DayNormal? = nil
         /// Beta (29 Nov 2026), unverified: on a wet day, the share of `precipMM` falling as snow, 0 to 1.
         var snowShare: Double? = nil
+        /// A town blend's day (to-do #71): which values are scored. Nil everywhere else.
+        var scored: DayScored? = nil
+
+        /// False on a day whose high the file marks as a plain average (a town blend's days 8 to 14): no Certainty,
+        /// an empty ring. True when the file says nothing (every value scored at a station place, as before).
+        var highScored: Bool { scored?.high ?? true }
 
         var id: Int { day }
         var condition: WeatherCondition? { WeatherCondition(raw: conditionRaw) }
@@ -218,6 +246,7 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
             case conditionRaw = "condition"
             case normal
             case snowShare = "snow_share"
+            case scored
         }
     }
 
@@ -318,7 +347,8 @@ nonisolated struct LocalDate: Codable, Hashable, Comparable, Sendable, CustomStr
 
 extension PlaceForecast.Place {
     /// Places that have no open truth station (owner, 30 Nov 2026), even if a file says otherwise.
-    nonisolated static let noStationIDs: Set<String> = ["terrace", "lakelse-lake", "mk-bay-marina"]
+    /// Terrace left the list on 4 Dec 2026 (to-do #71): Terrace A (airport) and the town air station check it.
+    nonisolated static let noStationIDs: Set<String> = ["lakelse-lake", "mk-bay-marina"]
 
     /// A station checks this place's numbers, so Certainty and the blend bar may show (to-do #58).
     nonisolated var hasStation: Bool { !consensusOnly }
@@ -327,7 +357,12 @@ extension PlaceForecast.Place {
     /// block). A test keeps this list in step with the config.
     nonisolated static let stationPlaces: [(id: String, name: String, lat: Double, lon: Double)] = [
         ("kitimat", "Kitimat", 54.0536, -128.6336),
+        ("terrace", "Terrace", 54.52167, -128.6075),
     ]
+
+    /// A town blend (to-do #71): weights from the truth station, habit fix and Certainty from a town station, and
+    /// only some days scored (`Day.scored`).
+    nonisolated var isTownBlend: Bool { !consensusOnly && truthStation?.townCorrection != nil }
 
     /// The nearest place with a station, for the no-station info (to-do #70). Nil for a place with a station, or
     /// when none is within `withinKM` (a far-off current location gets no name).
@@ -372,7 +407,8 @@ extension PlaceForecast.Day {
     /// The same day with no Certainty and no tier.
     nonisolated var withoutCertainty: Self {
         Self(day: day, date: date, high: high, low: low, precipMM: precipMM, precipChance: precipChance,
-             certainty: nil, tier: nil, weights: weights, conditionRaw: conditionRaw, normal: normal, snowShare: snowShare)
+             certainty: nil, tier: nil, weights: weights, conditionRaw: conditionRaw, normal: normal, snowShare: snowShare,
+             scored: scored)
     }
 
     /// As the synthesized decoder, plus one rule: Certainty is about the high, so a day with no high
@@ -392,6 +428,7 @@ extension PlaceForecast.Day {
                   weights: try c.decode([PlaceForecast.Weight].self, forKey: .weights),
                   conditionRaw: c.lenient(String.self, .conditionRaw),
                   normal: c.lenient(DayNormal.self, .normal),
-                  snowShare: c.lenient(Double.self, .snowShare))
+                  snowShare: c.lenient(Double.self, .snowShare),
+                  scored: c.lenient(PlaceForecast.DayScored.self, .scored))
     }
 }
