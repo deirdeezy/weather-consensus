@@ -21,21 +21,12 @@ The publisher includes the current hour and up to 72 hours ahead while source da
 
 The screen uses the app's Beta pill on derived model, trip, lunar, daylight and fishing information. A Debug-only toggle illustrates tide height, high and low water and rising or falling water on a fictional gauge. Release links to the official CHS curve. Ramp thresholds remain a future user-entered feature. A verified local current product is required before displaying current or slack.
 
-## Workflow handoff
+## Workflows (wired 3 Dec 2026)
 
-1. In the hourly refresh, run the following after the land work and **before** the existing save of `data/store`. Pass a persistent marine state directory. The script refreshes the fixed ECCC feature and buoy, checks the two free model metadata endpoints, and fetches a model only on a newly available run. ECCC requests wait two seconds. Model requests use the shared pacing client. A successful new cycle for both models costs two weighted units at the measured request size.
-
-   ```sh
-   uv run --no-sync python backend/scripts/publish_marine.py --state-dir data/store/marine
-   ```
-
-2. The now-only, nightly and retry deployments replace the whole Pages site. When the first hourly snapshot exists, run the following before **each** applicable Pages upload. It restores the saved marine product without fetching providers or advancing any clock.
-
-   ```sh
-   uv run --no-sync python backend/scripts/publish_marine.py --state-dir data/store/marine --restore
-   ```
-
-3. After rollout, confirm the published marine URL returns its own schema, verify the source clocks and warning state on a phone, and check that the next now-only and nightly deployments preserve the file. The local default uses the ignored `data/cache/marine` directory. Production wiring belongs to the lead.
+- Hourly (`backend/ci/hourly.sh`, `.github/workflows/refresh.yml`): after the land publish and before the save of `data/store`, `publish_marine.py --state-dir data/store/marine`. It refreshes the fixed ECCC feature and buoy, checks the two free model metadata endpoints, and fetches a model only on a newly available run. ECCC requests wait two seconds. Model requests use the shared pacing client. A failure is a warning; the job then restores the last good file so the Pages upload keeps it.
+- Now only (`now.sh`), nightly and its retry job (`nightly.sh`): the Pages upload replaces the whole site, so each runs `publish_marine.py --state-dir data/store/marine --restore` before the save. No provider is fetched and no clock moves forward. Until the first hourly snapshot exists this is a warning only.
+- `tests/test_marine_ci.py` checks the order in each script.
+- After rollout: confirm the marine URL returns its own schema, check the source clocks and warning state on a phone, and check that the next now-only and nightly deployments keep the file. The local default state folder is the ignored `data/cache/marine`.
 
 For another BC area, add an explicit place-to-area mapping and verified ECCC feature, buoy, grid anchor and tide-station relationship. Verify the DFO subarea and local fishing sources before adding its guide. The decoder, model blend, cache, clock checks and trip timeline can be reused. [Source register](SOURCES.md)
 

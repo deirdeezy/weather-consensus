@@ -14,6 +14,13 @@ Data Source: Environment and Climate Change Canada. The MSC licence authorizes r
 
 CHS restricts commercial derivative products and navigation uses. The app opens the station's own curve and predictions. The synthetic development gauge has independent, fixed mathematical values. The publisher makes zero CHS requests. DFO restricts commercial redistribution of website material, so the app carries links for openings, closures and notices. The publisher makes zero fishery-notice requests.
 
+### Licence check, 3 December 2026 (audit)
+
+- CHS: the [licence agreement](https://www.tides.gc.ca/en/licence-agreement) (modified 14 Aug 2023) bars passing the data to third parties (clause 3), commercial derivative products (clause 4) and navigation use (clause 5), and asks derivative products to say they are not for navigation (clause 10). It does not cover linking. The app links to the station page and shows no CHS values.
+- ECCC: the [end-use licence](https://eccc-msc.github.io/open-data/licence/readme_en/) (version 2.1.1, Aug 2026) allows redistribution and adaptation with "Data Source: Environment and Climate Change Canada" and a licence link, and asks that warnings be reproduced without changing their content or intent. Warning names and statuses appear as issued. The [usage policy](https://eccc-msc.github.io/open-data/usage-policy/readme_en/) asks for a meaningful User-Agent and sets its contact threshold at 86,400 requests a day; this product makes one GeoMet request an hour.
+- Open-Meteo: the [terms](https://open-meteo.com/en/terms) allow non-commercial use under 10,000 calls a day, 5,000 an hour and 600 a minute; the [licence page](https://open-meteo.com/en/licence) asks for CC BY 4.0 credit with "a link next to any location Open-Meteo data are displayed" and a note of changes. Every card that shows the model blend carries a linked "Weather data by Open-Meteo.com" and "ECCC HRDPS and RDPS models, averaged by Weather Consensus". The product uses the forecast API with the GEM models, not the Open-Meteo Marine API.
+- NDBC: the station page refused automated fetches (HTTP 403) on 3 Dec 2026, so the owner of buoy 46181 was not rechecked; the ECCC station page above lists it as an ECCC buoy, and the app credits ECCC under its licence.
+
 ## Fishing guidance
 
 | App content | Evidence and limits |
