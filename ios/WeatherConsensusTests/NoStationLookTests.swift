@@ -64,7 +64,7 @@ struct NoStationLookTests {
     @Test func emptyRingSaysNoStationAndNeverANumber() throws {
         let f = try noStation()
         #expect(f.days.allSatisfy { $0.certainty == nil && $0.certaintyTier == nil })
-        #expect(CertaintyText.noStationRing == "No\nstation")
+        #expect(CertaintyText.noStationLine == "No weather station here, so the Certainty rings stay empty.")
         for day in f.days {
             let spoken = CertaintyText.ringLabel(day, noStation: true)
             #expect(spoken == "No weather station here, so no Certainty")
@@ -129,13 +129,49 @@ struct NoStationLookTests {
         let catalog = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let keys = Set(try #require(catalog["strings"] as? [String: Any]).keys)
         for key in ["No local weather station", "Explains what is different at a place with no weather station",
-                    "There's no weather station here, so the forecast blends %@ as a plain average, without local scoring. Certainty can't be measured without a station, so each day shows an empty ring instead of a number.",
-                    "The nearest place with a station is %@.", "No\nstation", "No weather station here, so no Certainty",
+                    "There's no weather station here, so the forecast blends %@ as a plain average, without local scoring. Certainty can't be measured without a station, so each day's Certainty ring stays empty, with a dash.",
+                    "The nearest place with a station is %@.", "No weather station here, so the Certainty rings stay empty.", "No weather station here, so no Certainty",
                     "Certainty not measured", "No weather station here to check against", "plain average",
-                    "How %lld models were blended", "Nearest place with a station", "No station here"] {
+                    "How %lld models were blended", "Nearest place with a station", "No station here",
+                    "MODEL ESTIMATE", "TOMORROW, MODEL AVERAGE", "MODEL AVERAGE", "This hour"] {
             #expect(keys.contains(key), "\(key)")
         }
         // The old wording that said weights were borrowed is gone (the backend uses a plain average).
         #expect(!keys.contains { $0.contains("borrowed") })
+    }
+    // MARK: The model top card (lead audit of #70)
+
+    /// Terrace's file has daily values only: the card shows tomorrow's model average, never a "now" value.
+    @Test func modelTopCardWithoutHourlyShowsTomorrowOnly() throws {
+        let f = try noStation()
+        #expect(f.now == nil)
+        #expect(ModelNowText.current([], now: f.issuedAt) == nil)
+        // "TOMORROW" only when day 1 is tomorrow at the place; a file that starts later says "MODEL AVERAGE".
+        let zone = f.place.timeZone
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let dayStart = try #require(calendar.date(from: DateComponents(year: f.days[0].date.year, month: f.days[0].date.month,
+                                                                        day: f.days[0].date.day, hour: 12)))
+        let eveningBefore = try #require(calendar.date(byAdding: .hour, value: -14, to: dayStart))
+        let twoDaysBefore = try #require(calendar.date(byAdding: .day, value: -2, to: dayStart))
+        #expect(ModelNowText.outlookTitle(f.days[0], now: eveningBefore, timeZone: zone) == "TOMORROW, MODEL AVERAGE")
+        #expect(ModelNowText.outlookTitle(f.days[0], now: twoDaysBefore, timeZone: zone) == "MODEL AVERAGE")
+        #expect(ModelNowText.outlookTitle(nil, now: eveningBefore, timeZone: zone) == "MODEL AVERAGE")
+        let day = f.days[0]
+        #expect(ModelNowText.spokenOutlook(day, unit: .celsius).hasPrefix("\(ValueText.spokenDate(day.date)), model average: high"))
+    }
+
+    /// Test hours (made up for this check): the card takes the hour that covers now, and none before the strip.
+    @Test func modelTopCardUsesTheHourThatCoversNow() {
+        let start = Date(timeIntervalSince1970: 1_796_306_400)
+        let strip = (0..<3).map { i in
+            ForecastHour(time: start.addingTimeInterval(Double(i) * 3600), hours: 1, condition: .cloudy, temp: Double(i),
+                         feelsLike: nil, precipChance: 10, precipMM: 0, windKMH: 5, cloudPct: 80)
+        }
+        #expect(ModelNowText.current(strip, now: start.addingTimeInterval(5400))?.temp == 1)
+        #expect(ModelNowText.current(strip, now: start.addingTimeInterval(-1)) == nil)
+        #expect(ModelNowText.current(strip, now: start.addingTimeInterval(3 * 3600)) == nil)
+        #expect(ModelNowText.estimateTitle == "MODEL ESTIMATE")
+        #expect(ModelNowText.spokenEstimate(4, unit: .celsius) == "Model estimate: Temperature 4°C")
     }
 }

@@ -23,7 +23,8 @@ struct CertaintyRing: View {
 /// Part of the row button, so VoiceOver reads it in the row's label.
 /// The % inside the ring, one uniform circle per day (owner, 28 Nov 2026; was a small ring beside the %
 /// in a capsule). Hidden from VoiceOver: the row's label reads Certainty.
-/// `noStation`: the same circle with the bare ring outline and "No station" inside (to-do #70): never a number.
+/// `noStation`: the same circle with a dim, empty ring and a dash (to-do #70, lead audit): never a number. The reason
+/// is said once, under the 14-day header and in the info sheet.
 struct CertaintyBadge: View {
     let day: PlaceForecast.Day
     var noStation = false
@@ -32,11 +33,12 @@ struct CertaintyBadge: View {
     var body: some View {
         ZStack {
             Circle().fill(Color(Palette.cardInner))
-            CertaintyRing(certainty: noStation ? nil : day.certainty, tier: day.certaintyTier, lineWidth: 3.5 * size / 44)
-                .padding(1.5 * size / 44)
             if noStation {
-                NoStationRingText(size: size, fontSize: 8.5)
+                EmptyRing(lineWidth: 3.5 * size / 44).padding(1.5 * size / 44)
+                NoStationDash(fontSize: 13)
             } else {
+                CertaintyRing(certainty: day.certainty, tier: day.certaintyTier, lineWidth: 3.5 * size / 44)
+                    .padding(1.5 * size / 44)
                 Text(verbatim: ValueText.percent(day.certainty))
                     .font(.inter(12, .extraBold, relativeTo: .footnote))
                     .monospacedDigit()
@@ -68,10 +70,11 @@ struct BigCertaintyRing: View {
 
     var body: some View {
         ZStack {
-            CertaintyRing(certainty: noStation ? nil : day.certainty, tier: day.certaintyTier, lineWidth: 8 * size / 72)
             if noStation {
-                NoStationRingText(size: size, fontSize: fontSize * 0.62)
+                EmptyRing(lineWidth: 8 * size / 72)
+                NoStationDash(fontSize: fontSize)
             } else {
+                CertaintyRing(certainty: day.certainty, tier: day.certaintyTier, lineWidth: 8 * size / 72)
                 Text(verbatim: ValueText.percent(day.certainty))
                     .font(.inter(fontSize, .extraBold, relativeTo: .title2))
                     .monospacedDigit()
@@ -86,20 +89,25 @@ struct BigCertaintyRing: View {
     }
 }
 
-/// "No station" on two lines inside an empty Certainty ring (to-do #70). Grey, not a tier colour.
-struct NoStationRingText: View {
-    let size: CGFloat
+/// A dim, empty Certainty ring for a place with no station (to-do #70): the track only, fainter than a real ring's.
+struct EmptyRing: View {
+    let lineWidth: CGFloat
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        Circle().stroke(Color.white.opacity(contrast == .increased ? 0.4 : 0.12), lineWidth: lineWidth)
+            .padding(lineWidth / 2)
+    }
+}
+
+/// The dash inside an empty ring. Grey, not a tier colour; VoiceOver reads the ring's own label.
+struct NoStationDash: View {
     let fontSize: CGFloat
 
     var body: some View {
-        Text(verbatim: CertaintyText.noStationRing)
-            .font(.inter(fontSize, .bold, relativeTo: .caption2))
+        Text(verbatim: ValueText.missing)
+            .font(.inter(fontSize, .bold, relativeTo: .footnote))
             .foregroundStyle(Color(Palette.textSecondary))
-            .multilineTextAlignment(.center)
-            .lineLimit(2)
-            .lineSpacing(-1)
-            .minimumScaleFactor(0.6)
-            .padding(.horizontal, size * 0.16)
             .accessibilityHidden(true)
     }
 }

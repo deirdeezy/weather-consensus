@@ -2286,9 +2286,6 @@
     "wind" : {
       "comment" : "Now card, in the list of newer values"
     },
-    "No\nstation" : {
-      "comment" : "Inside the empty Certainty ring at a place with no weather station. Two short lines; keep it very short."
-    },
     "No weather station here, so no Certainty" : {
       "comment" : "VoiceOver: the empty Certainty ring at a place with no weather station"
     },
@@ -2300,9 +2297,6 @@
     },
     "Explains what is different at a place with no weather station" : {
       "comment" : "VoiceOver hint on the red info button beside the place name"
-    },
-    "There's no weather station here, so the forecast blends %@ as a plain average, without local scoring. Certainty can't be measured without a station, so each day shows an empty ring instead of a number." : {
-      "comment" : "Info at places without a station. Value: '9 models'"
     },
     "The nearest place with a station is %@." : {
       "comment" : "Info at places without a station. Value: a catalogue place that has a station"
@@ -2337,11 +2331,44 @@
     "Weights come from each model's local track record. With no station here, every model counts the same, so there are no weights to show." : {
       "comment" : "Step 4 text at a place with no station"
     },
-    "Certainty is the odds a day's high lands within %@ of our number. It's measured against a local weather station, so here each day shows an empty ring instead." : {
-      "comment" : "Step 5 text at a place with no station. Value: the Certainty band in the chosen unit."
-    },
     "plain average" : {
       "comment" : "Small label under the hero diagram's bar at a place with no station"
+    },
+    "There's no weather station here, so the forecast blends %@ as a plain average, without local scoring. Certainty can't be measured without a station, so each day's Certainty ring stays empty, with a dash." : {
+      "comment" : "Info at places without a station. Value: '9 models'"
+    },
+    "Certainty is the odds a day's high lands within %@ of our number. It's measured against a local weather station, so here each day's ring stays empty, with a dash." : {
+      "comment" : "Step 5 text at a place with no station. Value: the Certainty band in the chosen unit."
+    },
+    "No weather station here, so the Certainty rings stay empty." : {
+      "comment" : "14-day card at a place with no weather station, under the header"
+    },
+    "MODEL ESTIMATE" : {
+      "comment" : "Top card heading at a place with no station, in capitals: the models' value for this hour"
+    },
+    "TOMORROW, MODEL AVERAGE" : {
+      "comment" : "Top card heading at a place with no station and no hourly data, in capitals"
+    },
+    "MODEL AVERAGE" : {
+      "comment" : "Top card heading at a place with no station and no hourly data, when day 1 is not tomorrow, in capitals"
+    },
+    "This hour" : {
+      "comment" : "Model top card tile: precipitation forecast for the current hour"
+    },
+    "%lld%% chance" : {
+      "comment" : "Model top card tile note: chance of precipitation"
+    },
+    "Model estimate: %@" : {
+      "comment" : "VoiceOver, model top card: the models' temperature for this hour (not measured)"
+    },
+    "%@, model average: high %@" : {
+      "comment" : "VoiceOver, model top card with no hourly data: tomorrow's date and high"
+    },
+    "High %@, low %@" : {
+      "comment" : "VoiceOver, model top card: high and low"
+    },
+    "%@'s high" : {
+      "comment" : "Model top card with no hourly data, over the big number. Value: a weekday name"
     }
   },
   "version" : "1.0"

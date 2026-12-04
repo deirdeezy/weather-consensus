@@ -75,6 +75,17 @@ struct ForecastCard: View {
                         .foregroundStyle(Color(Palette.textSecondary))
                         .fixedSize(horizontal: false, vertical: true)
                     }
+                    if forecast.place.consensusOnly {
+                        Label {
+                            Text(verbatim: CertaintyText.noStationLine)
+                        } icon: {
+                            NoStationInfoGlyph(size: 12)
+                        }
+                        .labelStyle(TightLabel())
+                        .font(.inter(12.5, .semibold, relativeTo: .caption))
+                        .foregroundStyle(Color(Palette.textSecondary))
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
                     // The rows' sky conditions are new and not yet scored (to-do #58), as the widgets say.
                     if DayRowText.conditionsAreBeta(forecast.days) {
                         HStack(spacing: 8) {

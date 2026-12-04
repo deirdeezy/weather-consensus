@@ -223,7 +223,7 @@ nonisolated enum ConsensusText {
                                             comment: "Step 4 text at a place with no station")
 
     static func noStationSureText(_ unit: TemperatureUnit = .celsius) -> String {
-        String(localized: "Certainty is the odds a day's high lands within \(CertaintyText.band(unit)) of our number. It's measured against a local weather station, so here each day shows an empty ring instead.",
+        String(localized: "Certainty is the odds a day's high lands within \(CertaintyText.band(unit)) of our number. It's measured against a local weather station, so here each day's ring stays empty, with a dash.",
                comment: "Step 5 text at a place with no station. Value: the Certainty band in the chosen unit.")
     }
 

@@ -233,8 +233,10 @@ nonisolated enum CertaintyText {
         return min(10, max(0, Int((Double(certainty) / 10).rounded())))
     }
 
-    /// Inside an empty ring at a place with no station (to-do #70). Two short lines.
-    static let noStationRing = String(localized: "No\nstation", comment: "Inside the empty Certainty ring at a place with no weather station. Two short lines; keep it very short.")
+    /// Under the 14-day header at a place with no station (to-do #70): the one place the empty rings are explained
+    /// on the card (the info sheet says more).
+    static let noStationLine = String(localized: "No weather station here, so the Certainty rings stay empty.",
+                                      comment: "14-day card at a place with no weather station, under the header")
 
     /// VoiceOver for the empty ring at a place with no station.
     static let noStationSpoken = String(localized: "No weather station here, so no Certainty",

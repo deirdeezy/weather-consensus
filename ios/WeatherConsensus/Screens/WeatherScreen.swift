@@ -81,12 +81,16 @@ struct WeatherScreen: View {
                     }
                     if let observation = forecast.now {
                         NowCard(observation: observation, place: forecast.place, now: now, today: forecast.today, fog: forecast.fog)
+                    } else if forecast.place.consensusOnly {
+                        // No station: the same top card from model data and astronomy (to-do #70).
+                        ModelNowCard(forecast: forecast, now: now)
                     }
                     if StatusCard.isNeeded(forecast: forecast, now: now, problemNote: model.problemNote) {
                         StatusCard(forecast: forecast, now: now, problemNote: model.problemNote)
                     }
                     #if os(iOS)
-                    if let area = CoastalArea.forPlace(forecast.place.id) {
+                    // No Marine card at no-station places: Marine moves to its own tab (to-do #74).
+                    if !forecast.place.consensusOnly, let area = CoastalArea.forPlace(forecast.place.id) {
                         MarineEntry(area: area, placeID: forecast.place.id, style: style)
                     }
                     #endif
@@ -206,7 +210,7 @@ struct NoForecastView: View {
                 .frame(maxWidth: 420)
                 .padding(24)
                 #if os(iOS)
-                if let area = CoastalArea.forPlace(model.placeID) {
+                if !PlaceForecast.Place.noStationIDs.contains(model.placeID), let area = CoastalArea.forPlace(model.placeID) {
                     MarineEntry(area: area, placeID: model.placeID, style: style).padding(.horizontal)
                 }
                 #endif
@@ -469,7 +473,7 @@ nonisolated enum NoStationText {
         let models = count == 1
             ? String(localized: "1 model", comment: "No-station info: the model count")
             : String(localized: "\(count) models", comment: "No-station info: the model count. Value: models in the file")
-        return String(localized: "There's no weather station here, so the forecast blends \(models) as a plain average, without local scoring. Certainty can't be measured without a station, so each day shows an empty ring instead of a number.",
+        return String(localized: "There's no weather station here, so the forecast blends \(models) as a plain average, without local scoring. Certainty can't be measured without a station, so each day's Certainty ring stays empty, with a dash.",
                       comment: "Info at places without a station. Value: '9 models'")
     }
 

@@ -18,6 +18,11 @@ final class NoStationRenderTests: XCTestCase {
                                         openConsensus: {}),
                            size, scheme, "nostation-14day-\(tag)")
                 try render(Card { NoStationInfo(forecast: forecast) }, size, scheme, "nostation-info-\(tag)")
+                try render(ModelNowCard(forecast: forecast, now: PreviewClock.places), size, scheme, "nostation-top-daily-\(tag)")
+                // SAMPLE: no no-station file has hours yet, so the hourly case uses Kitimat's real beta hours (28 Nov 2026).
+                let hours = try XCTUnwrap(ForecastScreenModel.previewFixture(beta: true).forecast)
+                try render(ModelNowCard(forecast: hours, now: PreviewClock.betaMidday), size, scheme,
+                           "nostation-top-hourly-SAMPLE-kitimat-hours-\(tag)")
                 // The sheet scrolls, so it gets a fixed height (a ScrollView has no height of its own here).
                 try render(DayConsensusSheet(day: day, names: SourceNames(forecast), noStation: true)
                             .frame(height: size == .medium ? 760 : 1500)
