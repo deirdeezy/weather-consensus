@@ -32,6 +32,6 @@ For another BC area, add an explicit place-to-area mapping and verified ECCC fea
 
 ## Simulator views
 
-The three app screens use a recorded live marine file and its fixed publication clock. The fourth view is the separately labelled synthetic tide example. PNGs are exported from the iOS simulator test host and stripped of ancillary metadata.
+The three app screens use a recorded live marine file and its fixed publication clock. The fourth view is the separately labelled synthetic tide example. PNGs are exported from the iOS simulator test host, resized to 500 px wide and stripped of ancillary metadata.
 
 [Conditions](conditions.png) · [Trip](trip.png) · [Fishing](fishing.png) · [SAMPLE tide curve](tide-sample.png)
