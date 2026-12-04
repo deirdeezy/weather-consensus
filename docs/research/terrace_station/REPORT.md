@@ -304,3 +304,57 @@ Kitimat **fails rule 1**: at day 7 its Consensus is worse than the plain average
 - **Terrace A as a sanity check for Lakelse Lake:**
   - Terrace A is 8.8 km (5.5 mi) from the Lakelse Lake point and 141 m (463 ft) higher. It sits on a bench, while the lake is on a valley floor by water. Lows will differ most, on calm, clear nights.
   - Only as a check on the plain average (bias and spread over 60 days, like section 3a). It must never be shown as a Lakelse Lake Certainty, which would need a station at the lake.
+
+## 8. Town-point smart blend (owner, 3 Dec 2026): pre-registration
+
+Owner's direction: keep Terrace's forecast at the town point (54.52167 N, 128.6075 W, 81 m), where people live, and use Terrace A behind the scenes. **Option A is cancelled.** Config lat, lon and elevation do not change.
+
+The rules below were written and committed **before any town candidate was scored**. The inputs were already downloaded (`town_fetch.py`, section 8.6). No town scoring numbers had been computed when this section was committed.
+
+### 8.1 Inputs
+- `F_air`: Previous Runs at Terrace A's point (54.4686 N, 128.5783 W, 217 m), temperature, leads 1 to 7, from `backtest.py --place terrace --fetch`.
+- `F_town`: Previous Runs at the town point, temperature, leads 1 to 7, 1 Nov 2025 to 2 Dec 2026, from `town_fetch.py`.
+- `A`: Terrace A (1068134) daily max and min, ECCC climate archive.
+- `E`: E300350 hourly means, as daily max and min of the hourly means on our 06 UTC climate day (`wxc.daily.hourly_to_daily`, 22 of 24 hours needed). The file's hour-ending PST stamp becomes hour-start UTC.
+- The model daily values use `wxc.daily.previous_runs_daily`, as the backtest does.
+
+### 8.2 Town truth series `T` (E corrected to true extremes)
+- **Spot gap by calendar month**, measured at Kitimat Forest Ave (1064324, ECCC climate-daily and climate-hourly, Sep 2022 to Nov 2026, complete days only, same 06 UTC day):
+  - `gs_max[m]`: mean of (ECCC daily max minus the highest on-the-hour temperature).
+  - `gs_min[m]`: mean of (ECCC daily min minus the lowest on-the-hour temperature), which is negative.
+- **Extra smoothing of hourly means over spot hours**, from Forest Ave's last 30 days of `swob-realtime` hourly records (complete days only):
+  - `dx_max`: mean of (highest spot `air_temp` on the hour minus highest `avg_air_temp_pst1hr`).
+  - `dx_min`: mean of (lowest `avg_air_temp_pst1hr` minus lowest spot).
+  - Both are constants, because only 30 days exist; they are winter-only and labelled as such.
+- **The series:** `T_max = E_max + gs_max[m] + dx_max` and `T_min = E_min + gs_min[m] - dx_min`.
+- A month with fewer than 20 complete Forest Ave days uses the all-month mean.
+
+### 8.3 Candidates
+All use past data only, lagged by lead + 1 like `consensus._trailing`, with the same windows as `wxc.consensus`: habit 30 days (at least 10), error 60 days (at least 20), guardrails 2% floor and 35% cap.
+- **P (today):** plain average of `F_town`.
+- **OA (reference only, Option A):** `temperature_consensus(F_air, A)`, scored against `A`.
+- **Weights `W`:** the `w_` columns of `temperature_consensus(F_air, A)`, for each date, lead and variable.
+- **(a) No habit fix:** `sum W * F_town`, renormalised over models present in both.
+- **(b) Airport consensus plus a rolling offset:** `OA + off`, where `off` is the trailing 30-day mean of `(T - A)`, lagged lead + 1, with at least 10 days.
+  - This reads "airport habit fix plus a town minus airport offset" as: the habit-fixed airport forecast, moved to town by the measured offset. Applying airport habits to town-point model values would count the models' own elevation adjustment twice.
+- **(c) Town habit fix:** `sum W * (F_town - b_town)`, where `b_town` is the trailing 30-day mean of `(F_town - T)` for each model, lagged lead + 1, with at least 10 days.
+
+### 8.4 Scoring and the selection rule
+- **Scoring:** 1 Jan to 1 Dec 2026, leads 1 to 7, highs and lows. Each (lead, variable) cell is scored on the days where P, (a), (b), (c) and `T` all have values.
+- **Reported:** MAE and the within-2 °C rate against `T`. MAE against `A` is reported as a sanity check, where the town candidates are expected to read warm.
+- **Selection rule:**
+  1. A town candidate is **eligible** only if its MAE against `T` is no more than P's at every lead 1 to 7, for highs and for lows.
+  2. Among eligible candidates, the one with the lowest mean MAE over the 14 cells is chosen. If another eligible candidate is within 0.02 °C of it, the simpler one wins, in the order (a), (c), (b).
+  3. If no candidate is eligible, Terrace keeps the plain average.
+
+### 8.5 Certainty at town
+- For the chosen candidate, compute `wxc.certainty.certainty(trailing MAE of the candidate against T, spread, spread_reference)`, the same call as `backtest.py`.
+- **Spread:** the W-weighted spread of the values that were blended. For (a) that is `F_town`, for (c) `F_town - b_town`, and for (b) the OA spread.
+- **Pass:** every Certainty bin with 100 or more days, leads 1 to 7, comes true against `T` within 0.063 of what it said. This is the same rule 2 as section 7. Reliability against `A` is reported as a sanity check only.
+- **If it fails:** town Certainty is not shown. Certainty "verified at Terrace A (airport)" is not a fallback either, because the airport-point backtest already failed its own reliability rule on lows (section 7).
+- **Limit stated in advance:** `T` is a constructed series. Its level rests on the Forest Ave correction measured 46 km (29 mi) away, so a pass is evidence, not proof, at the town itself.
+
+### 8.6 Inputs downloaded (before this section)
+- `uv run python docs/research/terrace_station/town_fetch.py`.
+- Open-Meteo: 9 Previous Runs calls at the town point, temperature only, 19.85 weighted each, **178.7 weighted** (headers).
+- ECCC and BC files are free. All go to the git-ignored `data/cache/terrace/`.
