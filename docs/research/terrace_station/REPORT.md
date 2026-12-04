@@ -211,3 +211,96 @@ Both outputs hold aggregates only. What the scripts read:
 - NAV CANADA-operated values were used only for the internal comparison above. This report holds aggregates only, as `docs/research/GOES_CLOUD.md` did.
 
 Weather data by Open-Meteo.com (CC BY 4.0). Contains information licensed under the Open Government Licence – British Columbia. Data Source: Environment and Climate Change Canada.
+
+## 7. Full backtest at Terrace A's point (owner approval and Option A, 3 Dec 2026)
+
+**Result: FAIL under the pre-set rule, so nothing was shipped.** Scoring, publishing, config and the app are unchanged.
+- Accuracy passes clearly: the Consensus beats the plain average at every lead 1 to 7, for highs and lows.
+- Certainty reliability misses in two low-temperature bins. One is just past the limit in the overconfident direction; the other is underconfident.
+
+The rule was written into `backend/scripts/backtest.py` (`pass_rule()`) before Terrace was run:
+1. The Consensus misses no more than the plain average at every lead 1 to 7, highs and lows.
+2. Every Certainty bin with 100 or more days comes true within 0.063 of what it said. 0.063 is the largest such gap in Kitimat's own backtest (lows, 0.7 to 0.8 bin).
+
+How it was run:
+- Command: `uv run python backend/scripts/backtest.py --place terrace`. Full output in `backtest_terrace_output.txt`.
+- Scored 1 Jan to 1 Dec 2026, warm-up from 1 Nov 2025, the same method as Kitimat.
+- Inputs: Previous Runs at 54.4686 N, 128.5783 W, 217 m, and ECCC climate-daily 1068134 from the climate archive. The real-time NAV CANADA feed was never used.
+
+### Before (plain average) and after (Consensus): average miss, °C
+
+| Lead | High: plain | High: Consensus | Low: plain | Low: Consensus | Days |
+|---|---|---|---|---|---|
+| 1 | 1.364 | **0.957** | 1.166 | **1.019** | 308 |
+| 2 | 1.401 | **1.087** | 1.264 | **1.074** | 307 |
+| 3 | 1.449 | **1.187** | 1.267 | **1.149** | 306 |
+| 4 | 1.588 | **1.334** | 1.521 | **1.290** | 323 |
+| 5 | 1.732 | **1.500** | 1.543 | **1.397** | 299 |
+| 6 | 1.863 | **1.703** | 1.726 | **1.512** | 293 |
+| 7 | 2.185 | **2.063** | 2.127 | **1.760** | 312 |
+
+- Day 1 high: 1.364 → 0.957 °C (2.46 → 1.72 °F), 30% less miss.
+- Kitimat's day 1 high is 1.004 °C on its own (different) period.
+- For every source at every lead, the Consensus missed less than that source alone, for highs and lows ("Consensus not closer: none").
+
+### Certainty reliability (leads 1 to 7)
+
+| Bin | High: days, said, came true | Low: days, said, came true |
+|---|---|---|
+| 0.5 to 0.6 | 211, 0.559, 0.588 | 157, 0.559, **0.669 (+0.109, outside)** |
+| 0.6 to 0.7 | 486, 0.654, 0.698 | 353, 0.655, 0.680 |
+| 0.7 to 0.8 | 571, 0.751, 0.765 | 561, 0.754, 0.765 |
+| 0.8 to 0.9 | 528, 0.846, 0.847 | 700, 0.853, 0.830 |
+| 0.9 to 1.0 | 274, 0.943, 0.920 | 348, 0.925, **0.859 (−0.066, outside)** |
+
+- **Highs:** every bin passes.
+- **Lows, 0.9 to 1.0:** overconfident by 0.066, against a tolerance of 0.063. This is the bin that matters: a "High" day said 92.5% and came true 85.9%.
+- **Lows, 0.5 to 0.6:** underconfident (said less than happened), which is the safe direction.
+
+### For comparison: Kitimat under the same rule
+Kitimat **fails rule 1**: at day 7 its Consensus is worse than the plain average (high 2.154 vs 2.099, low 1.613 vs 1.597). It passes rule 2, because the tolerance was taken from Kitimat's own record. Terrace does better than Kitimat on accuracy, and worse on the top bin for lows.
+
+### Options (lead or owner decides; the rule says stop)
+1. **Keep the rule and wait.** Rerun after more days, for example monthly. Today's input files stay in the git-ignored cache (`data/cache/terrace/`); the run needs a fresh `--fetch` for newer days.
+2. **Ship with a Certainty ceiling for lows at Terrace.** Cap the shown low Certainty (for example at 85%) until the 0.9 to 1.0 bin passes. This is an algorithm change: it needs its own pre-registered test on this backtest and on Kitimat.
+3. **Ship as is.** The miss is 0.003 past the tolerance in one bin. This means changing the rule after seeing the result, which our backtest rule exists to prevent. Not recommended.
+
+### Open-Meteo use for this step
+- 9 Previous Runs calls, one per model: temperature and precipitation, leads 1 to 7, 1 Nov 2025 to 2 Dec 2026.
+- **357.3 weighted** (39.7 each), confirmed by response headers. The lowest remaining was 361.8 of 600 per minute.
+- Together with the earlier 24.3 for section 3, this task used 381.6 weighted calls on 3 Dec 2026, from this computer's address (not GitHub's).
+
+### What shipping would need, when the backtest passes (not done)
+1. **`config/places.json`, Terrace:**
+   - `truth` {ECCC, 1068134, "Terrace A (airport)"}.
+   - `lat` 54.4686, `lon` -128.5783, `elevation_m` 217.
+   - Keep `comparison_station` E300350. No `obs_station`.
+   - Add a `normal` (see the normal item below).
+2. **`config/catalogue-archive.json`:** `places.selected()` refuses a catalogue place whose point does not match its verified archive. That error would stop every job with `PLACE_CATALOGUE=1`. Either:
+   - rerun `docs/research/catalogue/archive.py` and `verify.py` for the new point (2024 to now; about 680 weighted calls, from the 30-places run), or
+   - change the gate so a place with a truth station needs a passing backtest file at its point instead. This is the cheaper option.
+3. **Normal:**
+   - ECCC's GeoMet normals list Terrace A under the old id 1068130 (and Terrace PCC 1068131). The new 1068134 has none. Those normals are 1981 to 2010 (Kitimat Townsite's normal record says `PERIOD_BEGIN` 1981, `PERIOD_END` 2010).
+   - Our normal is built from 1991 to 2020 daily records (`wxc.horizon.fetch_normal_records`, one climate id). At the airport those records are split: 1068130 to 16 Jan 2013, then 1068134.
+   - Needs a small change: allow a list of ids for one normal, for example `"normal": {"climate_id": "1068130", "continued_by": "1068134", "station": "Terrace A", "period": "1991-2020"}`. Test it so Kitimat is byte-identical.
+   - Source: https://api.weather.gc.ca/collections/climate-normals/items?CLIMATE_IDENTIFIER=1068130
+4. **Credit:** no new wording needed.
+   - Scoring already adds `wxc.eccc.CREDIT` ("Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada.") for any truth station, exactly as for Kitimat. The app's credit line is "Data Source: Environment and Climate Change Canada" (`ios/ForecastShared/Data/EcccAlerts.swift`).
+   - Neither place uses "based on Environment and Climate Change Canada data". That phrase is from ECCC's older licence agreement page, so Kitimat's wording is kept.
+5. **First nightly cost:** days 8 to 14 need Single Runs at the new point.
+   - `fetch_long` asks for every missing 00 UTC run since 2 Apr 2026 (`SINGLE_RUNS_FROM`), within 200 days: about 200 days × 9 models, about 1,800 calls on the first night.
+   - At about 1.1 to 1.2 weighted each, that is roughly 2,000 weighted (**estimate**, not measured). It fits inside 5,000 an hour and 10,000 a day with the existing 0.25 s pacing, but the first night after switching will be much heavier than usual.
+6. **Data branch:** nightly scoring saves `eccc_daily_1068134.json` and the normal records under `data/store/terrace/history/`, which is public (OGL – Canada, section 5a).
+7. **App (owner rule: the #70 session owns this area). Exact Swift changes for the lead to coordinate:**
+   - `ios/ForecastShared/Data/PlaceForecast.swift:321`: `noStationIDs` becomes `["lakelse-lake", "mk-bay-marina"]`.
+   - `ios/WeatherConsensus/Data/PlaceSelection.swift:253`: the Terrace choice moves to `latitude: 54.4686, longitude: -128.5783`.
+   - `ios/WeatherConsensusTests/WidgetTests.swift:83` and `DisplayTruthTests`: drop "terrace" from the no-station lists, and add a case that Terrace shows Certainty when its file has `truth_station`.
+
+### Other free uses of the same data (plan only)
+- **E300350 as a check at Terrace A:**
+  - Over 685 days, its hourly-average extremes ran +0.90 °C on highs and +1.53 °C on lows against Terrace A, with spreads of 0.79 and 0.95 (section 3a).
+  - A nightly check could flag Terrace A days that break that pattern by more than 3 spreads, as a sign of a bad archive value.
+  - It could also give the app a "town is usually about 1 °C warmer" note. Both need their own test before use.
+- **Terrace A as a sanity check for Lakelse Lake:**
+  - Terrace A is 8.8 km (5.5 mi) from the Lakelse Lake point and 141 m (463 ft) higher. It sits on a bench, while the lake is on a valley floor by water. Lows will differ most, on calm, clear nights.
+  - Only as a check on the plain average (bias and spread over 60 days, like section 3a). It must never be shown as a Lakelse Lake Certainty, which would need a station at the lake.
