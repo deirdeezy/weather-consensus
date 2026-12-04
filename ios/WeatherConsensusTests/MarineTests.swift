@@ -137,6 +137,125 @@ struct MarineTests {
         #expect(d.credits.allSatisfy { MarineLinks.allowed($0.url) && ($0.licence.map(MarineLinks.allowed) ?? true) })
     }
 
+
+    // MARK: To-do #74: Marine tab and redesign
+
+    /// ECCC's levels (Guide to marine weather forecasts, modified 27 Oct 2026): strong 20 to 33 kt, gale 34 to 47,
+    /// storm 48 to 63, hurricane force 64 or more, all inclusive. Under 20 kt is one band, since ECCC sets no
+    /// knot boundary between light and moderate.
+    @Test func strengthLevelsFollowEccc() {
+        let cases: [(Int, MarineStrength)] = [(0, .lightToModerate), (19, .lightToModerate), (20, .strong), (33, .strong),
+                                             (34, .gale), (47, .gale), (48, .storm), (63, .storm), (64, .hurricane), (120, .hurricane)]
+        for (knots, level) in cases { #expect(MarineStrength(knots: knots) == level, "\(knots) kt") }
+        // From km/h, rounded to whole knots first: 19.5 kt rounds to 20.
+        #expect(MarineStrength(kmh: 19.4 * 1.852) == .lightToModerate)
+        #expect(MarineStrength(kmh: 19.5 * 1.852) == .strong)
+        #expect(MarineStrength(kmh: nil) == nil)
+        #expect(MarineStrength(kmh: -3) == nil)
+        #expect(MarineStrength.allCases.map(\.lowerKnots) == [0, 20, 34, 48, 64])
+        #expect(MarineStrength.guide.host == "www.canada.ca" && MarineLinks.allowed(MarineStrength.guide))
+    }
+
+    /// Words only, never advice: no level says safe, go, calm or OK.
+    @Test func strengthWordsNeverSaySafe() {
+        for level in MarineStrength.allCases {
+            let words = (level.name + " " + level.range).lowercased()
+            for banned in ["safe", "go", "calm", "ok", "good"] {
+                #expect(!words.split(separator: " ").contains(Substring(banned)), "\(level.name)")
+            }
+        }
+        #expect(MarineStrength.lightToModerate.name == String(localized: "Light to moderate"))
+        #expect(MarineStrength.gale.range == String(localized: "34 to 47\u{00A0}kt"))
+    }
+
+    /// Pill text 4.5:1 on its colour; each colour 3:1 on the navy card (a graphic); light to moderate is not green.
+    @Test func strengthColoursAreReadable() {
+        for level in MarineStrength.allCases {
+            #expect(MarineStrength.ink.contrast(with: level.fill) >= 4.5, "\(level.name)")
+            #expect(level.fill.contrast(with: Palette.card) >= 3, "\(level.name)")
+        }
+        let light = MarineStrength.lightToModerate.fill
+        #expect(!(light.green > light.red && light.green > light.blue))
+    }
+
+    @Test func eccForecastPeakComesFromWindSentences() throws {
+        let d = try MarineForecast.decode(MarineFixture.data(), for: area)
+        let products = try #require(d.official?.products)
+        #expect(MarineWind.peakKnots(in: products[0].lines) == 25)
+        #expect(MarineWind.peakKnots(in: products[1].lines) == 25)
+        #expect(MarineWind.peakKnots(in: ["Wind light.", "Visibility 1 mile or less in rain."]) == nil)
+        #expect(MarineWind.peakKnots(in: ["Seas 2 to 3 metres. Wind southeast gales 35 to 45 knots."]) == 45)
+    }
+
+    @Test func knotsAndArrows() {
+        #expect(MarineWind.knots(18.52) == 10)
+        #expect(MarineWind.knots(nil) == nil && MarineWind.knots(-1) == nil)
+        #expect(MarineWind.knotsText(18.52) == String(localized: "\(10)\u{00A0}kt"))
+        #expect(MarineWind.appUnitText(18.52, .kilometresPerHour) == ValueText.wind(18.52, in: .kilometresPerHour))
+        // The arrow points downwind; calm or unknown draws none.
+        #expect(MarineWind.arrow(from: 45, kmh: 20) == 225)
+        #expect(MarineWind.arrow(from: 300, kmh: 20) == 120)
+        #expect(MarineWind.arrow(from: 45, kmh: 0.5) == nil)
+        #expect(MarineWind.arrow(from: nil, kmh: 20) == nil)
+    }
+
+    /// Days follow the area's calendar, partial at the ends, with their range, gust, rain and level.
+    @Test func daysGroupByLocalCalendar() throws {
+        let d = try MarineForecast.decode(MarineFixture.data(), for: area)
+        let hours = d.hours(at: d.published)
+        let days = MarineDay.group(hours, zone: area.zone)
+        #expect(days.count == 4)
+        #expect(days.map(\.hours.count).reduce(0, +) == hours.count)
+        #expect(MarineDayRow.partial(days[0], zone: area.zone) == String(localized: "From \(MarineFormat.hour(days[0].first, area.zone))"))
+        #expect(MarineDayRow.partial(days[1], zone: area.zone) == nil)
+        #expect(MarineDayRow.partial(days[3], zone: area.zone) != nil)
+        let saturday = days[2]
+        #expect(MarineWind.knots(saturday.highGust) == 34)
+        #expect(saturday.strength == .lightToModerate)
+        #expect(saturday.rain.map { $0 > 0 } == true)
+    }
+
+    @Test func chartScaleAlwaysShowsStrongLine() throws {
+        let d = try MarineForecast.decode(MarineFixture.data(), for: area)
+        let hours = d.hours(at: d.published)
+        #expect(MarineWindChart.scaleTop(Array(hours.prefix(12))) == 25)
+        #expect(MarineWindChart.scaleTop(hours) == 40)
+        #expect(MarineWindChart.gridStep(25) == 5 && MarineWindChart.gridStep(40) == 10)
+        #expect(MarineWindChart.labelEvery(column: 27, labelWidth: 44) == 2)
+        #expect(MarineWindChart.labelEvery(column: 5, labelWidth: 44) == 12)
+        #expect(MarineWindChart.step(column: 27, minimum: 22) == 1)
+        #expect(MarineWindChart.step(column: 10, minimum: 22) == 3)
+        #expect(MarineWindChart.runs([1, nil, 2, 3, nil]) == [[0], [2, 3]])
+    }
+
+    /// One area today; the title turns into a picker once a second verified area is added.
+    @Test func areaPickerIsReadyForMoreAreas() {
+        #expect(CoastalArea.all == [.douglasChannel])
+        #expect(CoastalArea.withID("douglas-channel") == .douglasChannel)
+        #expect(CoastalArea.withID("unknown") == nil)
+        #expect(!MarineScreen.offersPicker(CoastalArea.all))
+        #expect(MarineScreen.offersPicker([.douglasChannel, .douglasChannel]))
+        #expect(Set(CoastalArea.all.map(\.id)).count == CoastalArea.all.count)
+    }
+
+    @Test func tripStartsOnTheNextWholeHour() throws {
+        let iso = ISO8601DateFormatter()
+        #expect(MarineTripDefaults.launch(now: try #require(iso.date(from: "2026-12-03T21:22:47Z"))) == iso.date(from: "2026-12-03T22:00:00Z"))
+        #expect(MarineTripDefaults.launch(now: try #require(iso.date(from: "2026-12-03T22:00:00Z"))) == iso.date(from: "2026-12-03T22:00:00Z"))
+    }
+
+    /// The grey banner never reads as an all-clear.
+    @Test func notCheckedLineNamesTheProblem() throws {
+        let d = try MarineForecast.decode(MarineFixture.data(), for: area)
+        let b = try #require(d.official)
+        let line = MarineWarning.notCheckedLine(b, now: b.checked, cached: true, zone: area.zone)
+        #expect(line.contains(String(localized: "not checked")) || line.hasPrefix("Marine warnings not checked"))
+        #expect(MarineWarning.notCheckedLine(nil, now: b.checked, cached: false, zone: area.zone) == String(localized: "Marine warnings not checked"))
+        for text in [line, MarineWarning.notCheckedLine(nil, now: b.checked, cached: false, zone: area.zone)] {
+            #expect(!text.lowercased().contains("no warning") && !text.lowercased().contains("safe"))
+        }
+    }
+
     /// As on Weather (#68): a verified check with nothing listed shows no warning card;
     /// a listed warning or a stale, cached, incomplete or missing check always shows it.
     @Test func emptyVerifiedWarningCheckIsHidden() throws {
@@ -175,3 +294,14 @@ struct MarineTests {
     }
     #endif
 }
+
+#if os(iOS)
+/// The fifth tab (owner, 3 Dec 2026): Weather, Radar, Consensus, Marine, Places.
+@MainActor
+struct MarineTabTests {
+    @Test func marineIsTheFourthOfFiveTabs() {
+        #expect(ContentView.TabID.allCases == [.weather, .radar, .consensus, .marine, .places])
+        #expect(ContentView.TabID(rawValue: "marine") == .marine)
+    }
+}
+#endif

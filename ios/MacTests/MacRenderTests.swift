@@ -31,6 +31,51 @@ final class MacRenderTests: XCTestCase {
         }
     }
 
+    /// The Marine page in the window, light and dark, from the recorded Douglas Channel file (to-do #74).
+    func testMarinePage() async throws {
+        let bytes = try MarineFixture.data()
+        let d = try MarineForecast.decode(bytes, for: .douglasChannel)
+        let dir = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let model = ForecastScreenModel.previewFile("preview-blend-kitimat-2026-11-28T2010Z")
+        let f = try XCTUnwrap(model.forecast)
+        let choice = ForecastChoice(name: f.place.name, placeID: f.place.id, latitude: f.place.lat, longitude: f.place.lon)
+        let defaults = UserDefaults.preview
+        let session = MacForecastSession(places: .preview(choice: choice), settings: .init(defaults: defaults), model: model,
+                                         defaults: defaults, marineStore: MarineStore(directory: dir) { _ in bytes })
+        for scheme in [ColorScheme.light, .dark] {
+            let content = MacWindowContent(session: session, page: .constant(.marine))
+                .frame(width: 1120, height: 740)
+                .environment(\.nowOverride, d.published)
+                .environment(\.colorScheme, scheme)
+            try await attachLoadedWindow(content, scheme: scheme, name: "window-marine-\(scheme == .dark ? "dark" : "light")")
+        }
+    }
+
+    /// As `attachWindow`, after the page's own task has read its file.
+    private func attachLoadedWindow(_ content: some View, scheme: ColorScheme, name: String) async throws {
+        let host = NSHostingView(rootView: content)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 740),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                              backing: .buffered, defer: false)
+        window.title = "Weather Consensus"
+        window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+        try await Task.sleep(for: .milliseconds(700))
+        let frame = try XCTUnwrap(host.superview)
+        frame.layoutSubtreeIfNeeded()
+        frame.displayIfNeeded()
+        let bitmap = try XCTUnwrap(frame.bitmapImageRepForCachingDisplay(in: frame.bounds))
+        frame.cacheDisplay(in: frame.bounds, to: bitmap)
+        let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+        let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        attachment.name = name + ".png"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     // Native text fields, segmented controls and scroll views require an AppKit host. Capture the
     // actual window into a bitmap, then use ImageRenderer for the PNG at its original pixel size.
     private func attachWindow(_ content: some View, scheme: ColorScheme, name: String) throws {
