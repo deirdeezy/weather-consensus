@@ -315,6 +315,8 @@ struct DaySummaryCard: View {
 struct DaySummaryLine: View {
     let forecast: PlaceForecast
     let now: Date
+    /// Wide layout: the text block is centred under the reading.
+    var centered = false
     @Environment(\.unitChoice) private var units
 
     static func sentence(_ forecast: PlaceForecast, now: Date, unit: RainUnit) -> String? {
@@ -330,7 +332,8 @@ struct DaySummaryLine: View {
                     .font(.inter(15, .semibold, relativeTo: .body))
                     .foregroundStyle(.white)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(centered ? .center : .leading)
+                    .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
                 BetaPill()
             }
         }

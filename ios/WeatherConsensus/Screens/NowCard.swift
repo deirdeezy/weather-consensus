@@ -59,7 +59,7 @@ struct NowCard: View {
                         HStack(alignment: .center, spacing: 18) {
                             VStack(spacing: 14) {
                                 temperatureBlock
-                                summaryLine
+                                summaryLine(centered: true)
                             }
                             .frame(width: NowHero.readingWidth)
                             tiles
@@ -197,8 +197,10 @@ struct NowCard: View {
         .presentationCompactAdaptation(.popover)
     }
 
-    @ViewBuilder private var summaryLine: some View {
-        if let summary { DaySummaryLine(forecast: summary, now: now).padding(.horizontal, 4) }
+    private var summaryLine: some View { summaryLine(centered: false) }
+
+    @ViewBuilder private func summaryLine(centered: Bool) -> some View {
+        if let summary { DaySummaryLine(forecast: summary, now: now, centered: centered).padding(.horizontal, 4) }
     }
 
     @ViewBuilder private var temperatureBlock: some View {
@@ -278,7 +280,8 @@ struct NowCard: View {
                         .font(.inter(hero ? NowHero.bigSize : 84, .bold, relativeTo: .largeTitle))
                         .tracking(hero ? -4.4 : -3.4)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.5)
+                        .minimumScaleFactor(hero ? 1 : 0.5)
+                        .fixedSize(horizontal: hero, vertical: false)
                     Text(verbatim: units.temperature == .celsius ? "°C" : "°F")
                         .font(.inter(hero ? 34 : 28, .semibold, relativeTo: .title))
                         .padding(.top, hero ? 12 : 8)
@@ -427,7 +430,7 @@ struct NowCard: View {
 
 /// Sizes of the wide layout's top card (Mac redesign, 4 Dec 2026), shared by the Now card and the model card.
 enum NowHero {
-    static let readingWidth: CGFloat = 320
+    static let readingWidth: CGFloat = 400
     static let bigSize: CGFloat = 108
 }
 
@@ -461,7 +464,7 @@ struct ModelNowCard: View {
             if let current {
                 if hero {
                     HStack(alignment: .top, spacing: 18) {
-                        VStack(spacing: 14) { estimate(current); modelSummary }.frame(width: NowHero.readingWidth)
+                        VStack(spacing: 14) { estimate(current); modelSummary(centered: true) }.frame(width: NowHero.readingWidth)
                         tiles(current: current)
                     }
                 } else {
@@ -497,8 +500,10 @@ struct ModelNowCard: View {
         .shadow(color: Color(Palette.ink).opacity(0.22), radius: 12, y: 10)
     }
 
-    @ViewBuilder private var modelSummary: some View {
-        if let summary { DaySummaryLine(forecast: summary, now: now).padding(.horizontal, 4) }
+    private var modelSummary: some View { modelSummary(centered: false) }
+
+    @ViewBuilder private func modelSummary(centered: Bool) -> some View {
+        if let summary { DaySummaryLine(forecast: summary, now: now, centered: centered).padding(.horizontal, 4) }
     }
 
     private func header(estimate: Bool, day: PlaceForecast.Day?) -> some View {
