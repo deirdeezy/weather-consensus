@@ -23,6 +23,7 @@ struct ConsensusScreen: View {
             let style = SkyStyle.current(for: model.forecast, now: nowOverride ?? context.date, living: livingSky)
             ScrollView {
                 content(style: style)
+                    .environment(\.cardFill, .on(style))   // glass cards on the sky (to-do #85)
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
                     .padding(.bottom, 24)
@@ -385,7 +386,7 @@ private struct SourceChip: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 10).padding(.vertical, 6)
-        .background(Capsule().fill(Color(Palette.cardInner)))
+        .background(Capsule().fill(CardFill.tileColor))
         .overlay(Capsule().strokeBorder(Color.white.opacity(contrast == .increased ? 0.6 : 0.16), lineWidth: 1))
     }
 }
@@ -529,7 +530,7 @@ private struct HeroDiagram: View {
         }
         .frame(maxWidth: .infinity)
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.heroPanel)))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(CardFill.tileColor))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: ConsensusText.diagramLabel(day, noStation: noStation)))
     }

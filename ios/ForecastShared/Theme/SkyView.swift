@@ -50,6 +50,8 @@ extension EnvironmentValues {
     /// False where a window already draws one sky behind every page (the Mac window, 4 Dec 2026), so a page does
     /// not draw a second sky with a seam at its edge.
     @Entry var drawsScreenSky = true
+    /// Cards on a living sky are glass (to-do #85); the screens that draw a sky set this from it.
+    @Entry var cardFill = CardFill.solid
 }
 
 /// How the canvas's 390 pt frame lies across a sky of any width: scaled to the width up to `maxScale`, then
@@ -289,3 +291,25 @@ struct SkyPreviewCase: Hashable {
     }
 }
 #endif
+
+extension CardFill {
+    var color: Color {
+        switch self {
+        case .solid: Color(Palette.card)
+        case .glass(let alpha): Color(Self.tint).opacity(alpha)
+        }
+    }
+
+    /// Inner tiles: the shade over their card (solid or glass).
+    static var tileColor: Color { Color(tileShade).opacity(tileOpacity) }
+}
+
+/// A card's navy, glass on a living sky (`cardFill` from the environment).
+struct CardFillShape: View {
+    var cornerRadius: CGFloat
+    @Environment(\.cardFill) private var fill
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(fill.color)
+    }
+}

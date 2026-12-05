@@ -75,7 +75,7 @@ struct MarineTripCard: View {
             picker("Return", $back)
         }
         .padding(.horizontal, 12)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(Palette.heroPanel)))
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(CardFill.tileColor))
     }
 
     /// One row per end: the name on the left, date and time on the right; stacked at large text.

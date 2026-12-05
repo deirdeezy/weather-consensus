@@ -76,7 +76,7 @@ struct MarineDetailsSheet: View {
                 .foregroundStyle(Color(Palette.textBody))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(Palette.heroPanel)))
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CardFill.tileColor))
             }
             if let doc {
                 VStack(alignment: .leading, spacing: 2) {

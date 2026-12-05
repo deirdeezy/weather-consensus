@@ -41,6 +41,7 @@ struct MarineScreen: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     content(now: now, style: style)
+                        .environment(\.cardFill, .on(style))   // glass cards on the sky (to-do #85)
                         .padding(.horizontal, 16)
                         .padding(.top, 8)
                         .padding(.bottom, 24)
@@ -202,7 +203,7 @@ extension View {
             .foregroundStyle(.white)
             .padding(.horizontal, 14).padding(.vertical, 11)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.card)))
+            .background(CardFillShape(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
     }
 }

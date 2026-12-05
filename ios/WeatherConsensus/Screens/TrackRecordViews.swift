@@ -37,7 +37,7 @@ struct ChoiceSegments<Value: Hashable>: View {
             }
         }
         .padding(3)
-        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color(Palette.cardInner)))
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(CardFill.tileColor))
         .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.white.opacity(0.16)))
     }
 }
@@ -128,7 +128,7 @@ private struct LiveNote: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(Palette.cardInner)))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CardFill.tileColor))
         .accessibilityElement(children: .combine)
     }
 }
@@ -231,7 +231,7 @@ struct MissChart: View {
         .padding(.horizontal, row.isConsensus ? 8 : 0)
         .background {
             if row.isConsensus {
-                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(Palette.cardInner))
+                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(CardFill.tileColor)
             }
         }
         .padding(.horizontal, row.isConsensus ? -8 : 0) // canvas: the highlight reaches past the columns
@@ -319,7 +319,7 @@ struct HabitList: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(Palette.cardInner)))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CardFill.tileColor))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: TrackRecordText.habitLabel(habit, variable, unit: units.temperature)))
     }

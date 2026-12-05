@@ -135,3 +135,50 @@ nonisolated enum Palette {
 extension Color {
     init(_ rgb: RGB) { self = rgb.color }
 }
+
+/// How the navy cards sit on the living sky (to-do #85, owner: "a bit more transparency with the tiles so I can see
+/// the live sky more"). Solid navy where no sky is behind a card; glass where one is: a slightly deeper navy than the
+/// card, at an opacity set by how bright that sky can get under a card, so every text colour on a card keeps 4.5:1
+/// and the Certainty colours 3:1 (`CardFillTests`). Inner tiles are the canvas shade over the card, so they stay
+/// darker than their card and read as separate.
+nonisolated enum CardFill: Equatable, Sendable {
+    case solid
+    case glass(Double)
+
+    /// The glass tint: deeper than `Palette.card`, so over a mid-blue sky the card still reads as the canvas navy.
+    static let tint = RGB(0x12305E)
+    /// Day, dawn and dusk skies end near white (base 0xEAF3FC to 0xFFF3EA, white clouds): checked over white.
+    static let brightSkyOpacity = 0.88
+    /// Night skies: checked over the brightest night mix (glow and two cloud layers on the fog sky's middle).
+    static let nightSkyOpacity = 0.71
+    /// Inner tiles: the canvas shade (rgba(9,26,54,0.5)) over whatever card they sit on.
+    static let tileShade = RGB(0x091A36)
+    static let tileOpacity = 0.5
+
+    static func on(_ style: SkyStyle) -> CardFill {
+        .glass(style.time == .night ? nightSkyOpacity : brightSkyOpacity)
+    }
+
+    /// The colour seen where the card covers `background`.
+    func seen(over background: RGB) -> RGB {
+        switch self {
+        case .solid: Palette.card
+        case .glass(let alpha): Self.tint.over(background, alpha: alpha)
+        }
+    }
+}
+
+/// The widgets' glass (to-do #85, owner: "Same for the widgets"). A navy scrim over the widget's sky, set by how
+/// bright that sky can get (not by light or dark mode), and lighter panels on it, so more sky shows while body text
+/// keeps 4.5:1 over the brightest day, dawn and dusk sky (`CardFillTests`).
+nonisolated enum WidgetGlass {
+    static let scrim = Palette.cardInner
+    static let brightSkyScrim = 0.82
+    static let nightSkyScrim = 0.57
+    /// Hourly and daily panels on the scrim.
+    static let panelOpacity = 0.5
+    /// Each day's own tile in the daily panel, so days read apart from the hourly row (owner, 5 Dec 2026).
+    static let dayTileWhite = 0.06
+
+    static func scrimOpacity(_ time: SkyTime) -> Double { time == .night ? nightSkyScrim : brightSkyScrim }
+}

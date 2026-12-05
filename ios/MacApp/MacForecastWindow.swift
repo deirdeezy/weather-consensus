@@ -140,7 +140,7 @@ struct MacWindowContent: View {
         }
         .padding(.horizontal, 10)
         .frame(height: 34)
-        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color(Palette.cardInner)))
+        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(CardFill.tileColor))
         .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.white.opacity(0.1)))
     }
 
@@ -177,7 +177,7 @@ struct MacWindowContent: View {
                     .foregroundStyle(Color(Palette.link))
                     .padding(.horizontal, 12)
                     .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
-                    .background(Capsule().fill(Color(Palette.cardInner)))
+                    .background(Capsule().fill(CardFill.tileColor))
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -209,7 +209,7 @@ struct MacPanelBackground: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        shape.fill(Color(Palette.card).opacity(0.9))
+        shape.fill(CardFill.glass(CardFill.brightSkyOpacity).color)
             .overlay(shape.strokeBorder(Color.white.opacity(0.12)))
             .shadow(color: Color(Palette.ink).opacity(0.22), radius: 12, y: 8)
     }
