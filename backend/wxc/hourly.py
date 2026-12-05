@@ -329,6 +329,12 @@ def hour_fix(hscores: dict, m: str, L: int, hour: int):
 
 
 def blend_temp(sources: dict, key: str, t: dt.datetime, L: int, scores: dict, hscores: dict):
+    return blend_parts(sources, key, t, L, scores, hscores)[0]
+
+
+def blend_parts(sources: dict, key: str, t: dt.datetime, L: int, scores: dict, hscores: dict):
+    """(blended temperature, {source: its corrected temperature}) for the sources that
+    went into the blend: the models Agreement is counted over (to-do #93)."""
     fc = {}
     for m, s in sources.items():
         f = s["temp"].get(key)
@@ -343,12 +349,12 @@ def blend_temp(sources: dict, key: str, t: dt.datetime, L: int, scores: dict, hs
             continue
         fc[m] = f - b
     if not fc:
-        return None
+        return None, {}
     w = temp_weights(scores, L, list(fc))
     w = w.dropna()
     if w.empty:
-        return None
-    return float(sum(fc[m] * w[m] for m in w.index) / w.sum())
+        return None, {}
+    return float(sum(fc[m] * w[m] for m in w.index) / w.sum()), {m: fc[m] for m in w.index}
 
 
 def _equal(present: list[str]) -> pd.Series:
@@ -385,8 +391,10 @@ def hour_values(sources: dict, t: dt.datetime, issue: dt.date, scores: dict, hsc
             shares.append(min(1.0, sn / 0.7 / precs[m]))
     winds = [s["wind"].get(key) for s in sources.values()]
     dirs = [s["wind_dir"].get(key) for s in sources.values()]
+    temp, temp_by_source = blend_parts(sources, key, t, L, scores, hscores)
     return {
-        "temp": blend_temp(sources, key, t, L, scores, hscores),
+        "temp": temp,
+        "temp_by_source": temp_by_source,
         "precip_mm": _amount(precs, scores, L),
         "chance": (len(wet_src) / len(precs)) if precs else None,
         "snow_share": _median(shares),
@@ -432,10 +440,44 @@ def nudged(temp, t: dt.datetime, offset, obs_t):
     return temp + offset * math.exp(-h / NUDGE_FADE_H)
 
 
+# --- Agreement (to-do #93) ---------------------------------------------------------------------
+
+AGREE_WITHIN_C = 1.0   # a model counts as agreeing within this many deg C of the published temperature
+AGREE_MIN_MODELS = 3   # fewer models than this: no Agreement is published
+
+
+def agreement(published, temps: dict) -> int | None:
+    """Share (whole percent) of the models whose temperature is within AGREE_WITHIN_C of the
+    published temperature; None with fewer than AGREE_MIN_MODELS models or no published
+    temperature. Both sides are the published 1-decimal values, so the app can recount it.
+    It measures how closely the models match each other, never how right they are."""
+    vals = [x for x in temps.values() if x is not None]
+    if published is None or len(vals) < AGREE_MIN_MODELS:
+        return None
+    near = sum(1 for x in vals if round(abs(x - published), 6) <= AGREE_WITHIN_C)
+    return int(100 * near / len(vals) + 0.5)
+
+
+def by_source(entries: list[dict]) -> dict:
+    """{source: {"temp": [...], "precip_mm": [...]}}, arrays aligned with the entries' time,
+    null where a source has no value; sources with no value at all are left out."""
+    ids = sorted({m for e in entries for m in e.get("by_source", {})})
+    out = {}
+    for m in ids:
+        cols = {"temp": [(e.get("by_source", {}).get(m) or {}).get("temp") for e in entries],
+                "precip_mm": [(e.get("by_source", {}).get(m) or {}).get("precip_mm") for e in entries]}
+        if any(x is not None for c in cols.values() for x in c):
+            out[m] = cols
+    return out
+
+
 # --- the published blocks ------------------------------------------------------------------
 
 def _hour_entry(v: dict, t, offset, obs_t, wind_bias_kmh=None):
     temp = nudged(v["temp"], t, offset, obs_t)
+    # Each model gets the same nudge as the blend, so the nudge never changes Agreement.
+    src_temps = {m: _r(nudged(x, t, offset, obs_t)) for m, x in v["temp_by_source"].items()}
+    src_precip = {m: _r(max(p, 0.0)) for m, p in v["precip_by_source"].items()}
     return {
         "time": t.strftime("%Y-%m-%dT%H:00:00Z"),
         "condition": condition_of(v["chance"], v["snow_share"], temp, v["cloud"]),
@@ -446,15 +488,18 @@ def _hour_entry(v: dict, t, offset, obs_t, wind_bias_kmh=None):
         "cloud_pct": None if v["cloud"] is None else int(round(v["cloud"])),
         "wind_kmh": _r(v["wind"], 0) if v["wind"] is not None else None,
         "wind_dir_deg": v["wind_dir"],
+        "agreement": agreement(_r(temp), src_temps),
+        "by_source": {m: {"temp": src_temps.get(m), "precip_mm": src_precip.get(m)}
+                      for m in sorted(set(src_temps) | set(src_precip))},
     }
 
 
 FIELDS = ("time", "condition", "temp", "feels_like", "precip_chance", "precip_mm",
-          "cloud_pct", "wind_kmh", "wind_dir_deg")
+          "cloud_pct", "wind_kmh", "wind_dir_deg", "agreement")
 
 
 def _columns(entries: list[dict]) -> dict:
-    return {f: [e[f] for e in entries] for f in FIELDS}
+    return {**{f: [e[f] for e in entries] for f in FIELDS}, "by_source": by_source(entries)}
 
 
 def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
@@ -493,6 +538,15 @@ def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
         mid = vs[1]
         temp = sum(temps) / len(temps) if temps else None
         cloud = _median([v["cloud"] for v in vs])
+        # Per model: its mean temperature and total rain over the block, only if it has all 3 hours.
+        src_temps, src_precip = {}, {}
+        for m in sorted({m for v in vs for m in v["temp_by_source"]}):
+            xs = [nudged(v["temp_by_source"][m], t, offset, obs_t) for v, t in zip(vs, ts) if m in v["temp_by_source"]]
+            if len(xs) == BLOCK_H:
+                src_temps[m] = _r(sum(xs) / BLOCK_H)
+        for m, total in totals.items():
+            if all(m in v["precip_by_source"] for v in vs):
+                src_precip[m] = _r(max(total, 0.0))
         blocks.append({
             "time": ts[0].strftime("%Y-%m-%dT%H:00:00Z"),
             "condition": condition_of(chance, _median(shares), temp, cloud),
@@ -503,6 +557,9 @@ def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
             "cloud_pct": None if cloud is None else int(round(cloud)),
             "wind_kmh": _r(mid["wind"], 0) if mid["wind"] is not None else None,
             "wind_dir_deg": mid["wind_dir"],
+            "agreement": agreement(_r(temp), src_temps),
+            "by_source": {m: {"temp": src_temps.get(m), "precip_mm": src_precip.get(m)}
+                          for m in sorted(set(src_temps) | set(src_precip))},
         })
 
     return {"hourly": hourly, "blocks": blocks,

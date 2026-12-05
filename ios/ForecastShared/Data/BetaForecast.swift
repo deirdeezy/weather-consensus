@@ -89,8 +89,41 @@ nonisolated struct ForecastHour: Equatable, Sendable, Identifiable {
     let windKMH: Double?
     /// Cloud cover, percent (median of the sources). Hours only; blocks have none. Drives how cloudy the icon looks.
     var cloudPct: Int? = nil
+    /// Model agreement, percent (to-do #93): the share of the models within 1 deg C of `temp`. Nil in files from before
+    /// 5 Dec 2026 and where fewer than 3 models are present. Never an accuracy.
+    var agreement: Int? = nil
+    /// Each model's own values for this hour or block, by source id. Empty in older files.
+    var bySource: [String: SourceValue] = [:]
 
     var id: Date { time }
+}
+
+/// One model's temperature (deg C) and precipitation (mm) for an hour or a 3-hour block (`by_source`).
+nonisolated struct SourceValue: Equatable, Sendable {
+    let temp: Double?
+    let precipMM: Double?
+}
+
+/// One model's columns in `by_source`, aligned with `time`.
+nonisolated struct SourceSeries: Codable, Equatable, Sendable {
+    let temp: [Double?]
+    let precipMM: [Double?]
+
+    enum CodingKeys: String, CodingKey {
+        case temp
+        case precipMM = "precip_mm"
+    }
+
+    init(temp: [Double?], precipMM: [Double?]) {
+        self.temp = temp
+        self.precipMM = precipMM
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        temp = c.lenient([Double?].self, .temp) ?? []
+        precipMM = c.lenient([Double?].self, .precipMM) ?? []
+    }
 }
 
 /// The file's column arrays (`time`, `condition`, `temp`, ...), all as long as `time`.
@@ -106,10 +139,14 @@ nonisolated struct ForecastSeries: Codable, Equatable, Sendable {
     let precipMM: [Double?]
     let windKMH: [Double?]
     let cloudPct: [Double?]
+    /// Added 5 Dec 2026 (to-do #93); empty in older files.
+    let agreement: [Int?]
+    let bySource: [String: SourceSeries]
 
     enum CodingKeys: String, CodingKey {
         case stepH = "step_h"
-        case method, verified, time, condition, temp
+        case method, verified, time, condition, temp, agreement
+        case bySource = "by_source"
         case feelsLike = "feels_like"
         case precipChance = "precip_chance"
         case precipMM = "precip_mm"
@@ -118,7 +155,8 @@ nonisolated struct ForecastSeries: Codable, Equatable, Sendable {
     }
 
     init(stepH: Int, time: [Date], condition: [String?], temp: [Double?], feelsLike: [Double?] = [],
-         precipChance: [Int?] = [], precipMM: [Double?] = [], windKMH: [Double?] = [], cloudPct: [Double?] = []) {
+         precipChance: [Int?] = [], precipMM: [Double?] = [], windKMH: [Double?] = [], cloudPct: [Double?] = [],
+         agreement: [Int?] = [], bySource: [String: SourceSeries] = [:]) {
         self.stepH = stepH
         self.method = nil
         self.verified = false
@@ -130,6 +168,8 @@ nonisolated struct ForecastSeries: Codable, Equatable, Sendable {
         self.precipMM = precipMM
         self.windKMH = windKMH
         self.cloudPct = cloudPct
+        self.agreement = agreement
+        self.bySource = bySource
     }
 
     init(from decoder: any Decoder) throws {
@@ -145,6 +185,8 @@ nonisolated struct ForecastSeries: Codable, Equatable, Sendable {
         precipMM = c.lenient([Double?].self, .precipMM) ?? []
         windKMH = c.lenient([Double?].self, .windKMH) ?? []
         cloudPct = c.lenient([Double?].self, .cloudPct) ?? []
+        agreement = c.lenient([Int?].self, .agreement) ?? []
+        bySource = c.lenient([String: SourceSeries].self, .bySource) ?? [:]
     }
 
     /// One entry per time; a column that is short or missing gives nil, never a crash.
@@ -156,7 +198,9 @@ nonisolated struct ForecastSeries: Codable, Equatable, Sendable {
                          temp: at(temp, i), feelsLike: at(feelsLike, i),
                          precipChance: at(precipChance, i), precipMM: at(precipMM, i),
                          windKMH: at(windKMH, i),
-                         cloudPct: at(cloudPct, i).map { Int($0.rounded()) })
+                         cloudPct: at(cloudPct, i).map { Int($0.rounded()) },
+                         agreement: at(agreement, i).flatMap { (0...100).contains($0) ? $0 : nil },
+                         bySource: bySource.mapValues { SourceValue(temp: at($0.temp, i), precipMM: at($0.precipMM, i)) })
         }
     }
 }

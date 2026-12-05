@@ -159,7 +159,7 @@ def test_48_hours_from_the_current_hour_then_16_blocks_of_3_hours_to_96():
     assert len(b["blocks"]) == 16 and b["blocks"][0]["time"] == "2026-11-30T04:00:00Z"
     assert b["blocks"][-1]["time"] == "2026-12-02T01:00:00Z"  # 93 h after the first hour
     e = b["hourly"][0]
-    assert set(e) == set(hr.FIELDS) and e["condition"] == "partly" and e["precip_chance"] == 0
+    assert set(e) == set(hr.FIELDS) | {"by_source"} and e["condition"] == "partly" and e["precip_chance"] == 0
 
 
 def test_block_precipitation_is_the_total_and_chance_the_wet_share():

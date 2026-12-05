@@ -20,6 +20,8 @@ struct HourlyCard: View {
         let entries = HourlyText.upcoming(forecast.hourlyStrip, now: now)
         // Nothing falling anywhere in the strip: a short lane with its "Dry" marks, and no colour key.
         let anyWet = entries.contains { ![.none, .unknown].contains(RibbonText.band($0)) }
+        // Model agreement (to-do #93): a badge on a tile when the file has one; every tile keeps the row so heights match.
+        let showsAgreement = entries.contains { $0.agreement != nil }
         if !entries.isEmpty {
             Card(padding: EdgeInsets(top: 16, leading: 12, bottom: 14, trailing: 12), stretch: true) {
                 VStack(alignment: .leading, spacing: 12) {
@@ -61,7 +63,8 @@ struct HourlyCard: View {
                                         .accessibilityLabel(Text(verbatim: group.title))
                                     HStack(spacing: 6) {
                                         ForEach(group.entries) { entry in
-                                            HourTile(entry: entry, place: forecast.place)
+                                            HourTile(entry: entry, place: forecast.place, sources: forecast.sources,
+                                                     reservesAgreement: showsAgreement)
                                                 .frame(width: tileWidth)
                                         }
                                     }
@@ -116,6 +119,10 @@ struct HourlyCard: View {
 struct HourTile: View {
     let entry: ForecastHour
     let place: PlaceForecast.Place
+    /// The file's sources, for the names in the agreement popup.
+    var sources: [PlaceForecast.Source] = []
+    /// Keep the badge's row even for a tile without one, so the strip stays level.
+    var reservesAgreement = false
 
     @Environment(\.unitChoice) private var units
 
@@ -123,6 +130,22 @@ struct HourTile: View {
         // From the hour's start, so a tile never shows a sun before sunrise (owner, 29 Nov 2026).
         let night = Daylight.isNight(entry.time, place: place)
         let amount = HourlyText.amount(entry, unit: units.rain)
+        VStack(spacing: 4) {
+            content(night: night, amount: amount)
+            if let detail = Agreement.detail(entry, title: HourlyText.agreementTitle(entry, timeZone: place.timeZone), sources: sources) {
+                AgreementButton(detail: detail)
+            } else if reservesAgreement {
+                Color.clear.frame(height: 19)
+            }
+        }
+        .monospacedDigit()
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .padding(.horizontal, 2)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CardFill.tileColor))
+    }
+
+    private func content(night: Bool, amount: HourlyText.Amount?) -> some View {
         VStack(spacing: 2) {
             Text(verbatim: HourlyText.time(entry, timeZone: place.timeZone))
                 .font(.inter(11.5, .semibold, relativeTo: .caption2))
@@ -151,11 +174,6 @@ struct HourTile: View {
             .foregroundStyle(Color.white)
             .frame(minHeight: 13)
         }
-        .monospacedDigit()
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .padding(.horizontal, 2)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CardFill.tileColor))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: [HourlyText.spoken(entry, night: night, unit: units.temperature,
                                                               timeZone: place.timeZone),
@@ -297,6 +315,16 @@ nonisolated enum HourlyText {
     /// 30% or more stands out in blue; lower chances are muted so dry hours read as checked, not empty.
     static func chanceStands(_ entry: ForecastHour) -> Bool {
         (entry.precipChance ?? 0) >= chanceShownFrom
+    }
+
+    /// The popup's second line for an hour or block: "Sun, 3 PM", a block "Sun, 3 PM to 6 PM", on the place's clock.
+    static func agreementTitle(_ entry: ForecastHour, timeZone: TimeZone) -> String {
+        let day = Date.FormatStyle(timeZone: timeZone).weekday(.abbreviated).hour()
+        let hour = Date.FormatStyle(timeZone: timeZone).hour()
+        let start = entry.time.formatted(day)
+        guard entry.hours > 1 else { return start }
+        return String(localized: "\(start) to \(entry.time.addingTimeInterval(Double(entry.hours) * 3600).formatted(hour))",
+                      comment: "Agreement popup, 3-hour block: day and start hour, then the end hour")
     }
 
     /// "3 PM, rain, 5°, chance of precipitation 60%." For a block: "3 PM to 6 PM, ...".

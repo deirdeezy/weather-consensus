@@ -479,7 +479,23 @@
         "precip_mm": {"type": "array", "items": {"type": ["number", "null"], "minimum": 0}},
         "cloud_pct": {"type": "array", "items": {"type": ["integer", "null"], "minimum": 0, "maximum": 100}},
         "wind_kmh": {"type": "array", "items": {"type": ["number", "null"], "minimum": 0}},
-        "wind_dir_deg": {"type": "array", "items": {"type": ["integer", "null"], "minimum": 0, "maximum": 359}}
+        "wind_dir_deg": {"type": "array", "items": {"type": ["integer", "null"], "minimum": 0, "maximum": 359}},
+        "agreement": {
+          "description": "Optional (added 5 Dec 2026, to-do #93). Model agreement for each hour or block: the share (whole percent) of the models present whose temperature is within 1 deg C of the published temp. Null with fewer than 3 models. Measures how closely the models match each other, not accuracy; never call it Certainty.",
+          "type": "array", "items": {"type": ["integer", "null"], "minimum": 0, "maximum": 100}
+        },
+        "by_source": {
+          "description": "Optional (added 5 Dec 2026, to-do #93). Each model's own values, keyed by source id, arrays aligned with time, null where the model has no value: temp (deg C, 1 decimal; a block's mean) and precip_mm (1 decimal; a block's total).",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["temp", "precip_mm"],
+            "properties": {
+              "temp": {"type": "array", "items": {"type": ["number", "null"]}},
+              "precip_mm": {"type": "array", "items": {"type": ["number", "null"], "minimum": 0}}
+            }
+          }
+        }
       }
     },
     "eccc_event": {
