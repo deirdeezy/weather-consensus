@@ -69,6 +69,19 @@ def test_blend_wraparound_cancellation_missing_and_expired_runs():
     assert c.blend([a], NOW + 20 * 3600)["hours"] == []
 
 
+def test_blend_gust_takes_max():
+    a = c.model_grid(grid(), "a", NOW, c.AREA)
+    b = copy.deepcopy(a)
+    b["id"] = "b"
+    b["hours"][0].update(wind=20, gust=35.126)
+    row = c.blend([a, b], NOW)["hours"][0]
+    assert (row["wind"], row["gust"]) == (15, 35.13)
+    b["hours"][0]["gust"] = None
+    assert c.blend([a, b], NOW)["hours"][0]["gust"] == 20
+    a["hours"][0]["gust"] = None
+    assert c.blend([a, b], NOW)["hours"][0]["gust"] is None
+
+
 BUOY = """#YY MM DD hh mm WTMP WVHT WSPD GST WDIR
 #yr mo dy hr mn degC m m/s m/s degT
 2027 01 15 08 00 MM 0.4 5.0 MM 180"""
