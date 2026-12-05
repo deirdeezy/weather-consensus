@@ -1,5 +1,6 @@
 """Offline marine-v1 checks. Positions and source shapes, synthetic values."""
 import copy
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sys
@@ -99,9 +100,9 @@ def test_publish_reuses_runs_and_keeps_last_success_with_original_clock(tmp_path
     assert first["official"]["complete"] and first["model"]["hours"]
     def offline(_):
         raise OSError()
-    second = pub.publish(state, output, now=NOW+60, get=get, read_url=offline)
+    second = pub.publish(state, output, now=NOW+60, get=get, read_url=offline, sleep=lambda s: None)
     assert len(calls) == 2
-    assert second["official"]["checked"] == NOW and not second["official"]["complete"]
+    assert second["official"] == first["official"]
     assert second["buoy"] == first["buoy"]
     assert list(output.iterdir()) == [output / "douglas-channel.json"]
     assert second["tides"]["mode"] == "linkOnly"
@@ -128,12 +129,11 @@ def test_older_eccc_response_cannot_resurrect_a_warning(tmp_path):
     def refuse(*args, **kwargs):
         raise OSError()
     def run(data, when):
-        return pub.publish(tmp_path / "state", tmp_path / "public", now=when, get=refuse,
+        return pub.publish(tmp_path / "state", tmp_path / "public", now=when, get=refuse, sleep=lambda s: None,
                            read_url=lambda url: BUOY if "ndbc" in url else json.dumps(data))
     now = c.epoch("2027-01-15T10:00:00Z")
     run(feature(), now)
     doc = run(old, now + 3600)
-    assert not doc["official"]["complete"]
     assert doc["official"]["checked"] == now
     assert doc["official"]["events"] == []
 
@@ -145,3 +145,74 @@ def test_credits_are_public_sources_only():
     assert not any("kitimatlodge" in h for h in hosts)
     assert all(h.endswith((".gc.ca", ".gov", ".org", ".com", ".io", ".ca")) for h in hosts)
     assert "open-meteo.com" in hosts
+
+
+# To-do #84: the real ECCC response (api.weather.gc.ca/collections/marineweather-realtime/items/m0000152?f=json,
+# saved 5 Dec 2026). ECCC answers from more than one server: the same bulletin came back with lastUpdated a few
+# seconds apart (data-branch history: 23:01:45 then 23:01:48, 17:39:16 then 17:39:17, 09:34:00 then 09:34:02 UTC).
+REAL = ROOT / "tests/fixtures/eccc_marine/m0000152-2026-12-05T1129Z.json"
+
+
+def real(seconds_earlier=0):
+    f = json.loads(REAL.read_bytes())
+    stamp = c.epoch(f["properties"]["lastUpdated"]) - seconds_earlier
+    f["properties"]["lastUpdated"] = datetime.fromtimestamp(stamp, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return f
+
+
+def run_real(tmp_path, copies, when, sleeps=None):
+    answers = iter(copies)
+
+    def read(url):
+        if "ndbc" in url:
+            return BUOY
+        answer = next(answers)
+        if isinstance(answer, Exception):
+            raise answer
+        return json.dumps(answer)
+
+    def refuse(*args, **kwargs):
+        raise OSError()
+    return pub.publish(tmp_path / "state", tmp_path / "public", now=when, get=refuse, read_url=read,
+                       sleep=(sleeps.append if sleeps is not None else lambda s: None))
+
+
+def test_real_eccc_bulletin_with_no_warnings_is_complete():
+    b = c.parse_official(real(), c.AREA, NOW)
+    assert b["complete"] and b["events"] == [] and b["products"]
+
+
+def test_same_bulletin_from_a_server_a_second_behind_is_a_complete_check(tmp_path):
+    first = c.epoch(real()["properties"]["lastUpdated"]) + 3600
+    run_real(tmp_path, [real()], first)
+    doc = run_real(tmp_path, [real(seconds_earlier=1)], first + 3600)
+    assert doc["official"]["complete"]
+    assert doc["official"]["checked"] == first + 3600
+    assert doc["official"]["updated"] == c.epoch(real()["properties"]["lastUpdated"])
+
+
+def test_failed_fetch_is_retried(tmp_path):
+    when = c.epoch(real()["properties"]["lastUpdated"]) + 3600
+    sleeps = []
+    doc = run_real(tmp_path, [OSError("refused"), ValueError("truncated"), real()], when, sleeps)
+    assert doc["official"]["complete"] and doc["official"]["checked"] == when
+    assert len(sleeps) == 2
+
+
+def test_failed_check_keeps_last_verified_result_and_its_check_time(tmp_path):
+    first = c.epoch(real()["properties"]["lastUpdated"]) + 600
+    good = run_real(tmp_path, [real()], first)["official"]
+    doc = run_real(tmp_path, [OSError()] * pub.OFFICIAL_TRIES, first + 3600)
+    # Not called incomplete: the app works out from `checked` how long it stays usable (90 minutes, as on land).
+    assert doc["official"] == good
+
+
+def test_different_bulletin_with_an_older_clock_is_still_refused(tmp_path):
+    changed = real(seconds_earlier=1)
+    changed["properties"]["warnings"] = {"locations": [{"events": [
+        {"name": {"en": "SAMPLE gale warning"}, "status": {"en": "IN EFFECT"}}]}]}
+    far = real(seconds_earlier=3600)
+    first = c.epoch(real()["properties"]["lastUpdated"]) + 600
+    good = run_real(tmp_path, [real()], first)["official"]
+    doc = run_real(tmp_path, [changed, far, changed], first + 3600)
+    assert doc["official"] == good

@@ -37,7 +37,23 @@ def read(url):
         return response.read().decode()
 
 
-def publish(state_dir, output, *, area=AREA, now=None, read_url=read, get=om.get_json):
+# ECCC's GeoMet OGC API answers from more than one server. The same bulletin can come back with lastUpdated a few
+# seconds apart (data branch, 4 to 5 Dec 2026: 23:01:45 then 23:01:48, 17:39:16 then 17:39:17, 09:34:00 then
+# 09:34:02 UTC). A copy at most this far behind, with the same products and warnings, is the same bulletin.
+MIRROR_SKEW_S = 60
+# Tries per hourly job, spaced out so a later try can reach another server. MSC open data usage policy
+# (https://eccc-msc.github.io/open-data/usage-policy/readme_en/, read 5 Dec 2026): contact MSC at 86,400 requests
+# a day or more. This is at most 3 an hour.
+OFFICIAL_TRIES = 3
+OFFICIAL_PAUSE_S = 10
+FAILURES = (OSError, ValueError, RuntimeError, TypeError, IndexError, KeyError, AttributeError)
+
+
+def same_bulletin(new, old):
+    return all(new[k] == old.get(k) for k in ("site", "complete", "products", "events"))
+
+
+def publish(state_dir, output, *, area=AREA, now=None, read_url=read, get=om.get_json, sleep=time.sleep):
     now = int(time.time()) if now is None else now
     state = state_dir / area["id"]
 
@@ -52,20 +68,35 @@ def publish(state_dir, output, *, area=AREA, now=None, read_url=read, get=om.get
             value = obtain(old)
             if clock and (value[clock] > now or old and value[clock] < old[clock]):
                 raise ValueError("Source clock regressed or is in the future")
-        except (OSError, ValueError, RuntimeError, TypeError, IndexError, KeyError, AttributeError) as exc:
+        except FAILURES as exc:
             print(f"Marine {name} unavailable ({type(exc).__name__})", file=sys.stderr)
             return old, False
         if value != old:
             write(path, value)
         return value, True
 
-    def official(_):
+    def official(old):
         url = "https://api.weather.gc.ca/collections/marineweather-realtime/items/" + area["site"] + "?f=json"
-        return parse_official(json.loads(read_url(url)), area, now)
+        for attempt in range(1, OFFICIAL_TRIES + 1):
+            try:
+                value = parse_official(json.loads(read_url(url)), area, now)
+                if value["updated"] > now:
+                    raise ValueError("Source clock is in the future")
+                if old and value["updated"] < old["updated"]:
+                    if old["updated"] - value["updated"] > MIRROR_SKEW_S or not same_bulletin(value, old):
+                        raise ValueError("Source clock regressed")
+                    value["updated"] = old["updated"]  # same bulletin from a server a moment behind
+                return value
+            except FAILURES as exc:
+                print(f"Marine official try {attempt}/{OFFICIAL_TRIES} failed ({type(exc).__name__}: {exc})",
+                      file=sys.stderr)
+                if attempt == OFFICIAL_TRIES:
+                    raise
+                sleep(OFFICIAL_PAUSE_S)
 
-    bulletin, checked = update("official", official, clock="updated")
-    if bulletin and not checked:
-        bulletin = dict(bulletin, complete=False)
+    # After a failed check the last verified bulletin stays as it was, with its own `checked` time: the app
+    # treats it as current for 90 minutes after that check (as the land alerts do), then says "not checked since".
+    bulletin, _ = update("official", official)
     station = area["buoy"]
     buoy, _ = update("buoy-" + station, lambda _: parse_buoy(
         read_url(f"https://www.ndbc.noaa.gov/data/realtime2/{station}.txt"), station), clock="observed")
