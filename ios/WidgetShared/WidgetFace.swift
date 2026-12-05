@@ -21,6 +21,8 @@ struct WidgetFace: View {
     private var fullColor: Bool { mode == .fullColor && showsBackground }
     private var primaryInk: Color { fullColor ? .white : .primary }
     private var tall: Bool { entry.layout == .portrait }
+    /// Hourly and Daily titles and icons: warm yellow, so they stand out from the white values (to-do #87).
+    private var accentInk: Color { fullColor ? Color(WidgetGlass.accent) : .primary }
     private var secondaryInk: Color { fullColor ? Color(Palette.textBody) : .primary }
 
     var body: some View {
@@ -76,6 +78,50 @@ struct WidgetFace: View {
         }
     }
 
+    /// "Updated <1 h ago": smaller and dimmer than the place (to-do #87), still 4.5:1 on the scrim (`CardFillTests`).
+    private var ageLabel: some View {
+        label(entry.age, 10.5, .medium).foregroundStyle(fullColor ? Color(Palette.textSecondary) : .secondary)
+    }
+
+    /// Line 1: the place on the left, the age right-aligned on the same line, or under the place where it will not fit.
+    private func topLine(_ size: CGFloat, ageBelow: Bool = false) -> some View {
+        Group {
+            if ageBelow {
+                VStack(alignment: .leading, spacing: 0) { placeLine(size); ageLabel }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    placeLine(size).layoutPriority(1)
+                    Spacer(minLength: 4)
+                    ageLabel
+                }
+            }
+        }
+    }
+
+    /// Line 2: condition icon, the big temperature, then the condition word over "H 5°  L 1°", one Beta for the row.
+    @ViewBuilder private func readingRow(temp: CGFloat, art: CGFloat, word: CGFloat, range: CGFloat, showRange: Bool = true) -> some View {
+        let showWord = entry.condition != nil && entry.alert == nil && entry.checkNote == nil
+        let showBeta = entry.currentBeta || showWord
+        HStack(alignment: .center, spacing: 5) {
+            conditionArt(art)
+            if entry.current != nil { bigTemperature(temp) }
+            VStack(alignment: .leading, spacing: 1) {
+                if showWord, let c = entry.condition {
+                    HStack(spacing: 3) { label(ConditionText.day(c), word, .semibold); if showBeta { beta } }
+                }
+                if showRange {
+                    HStack(spacing: 3) { label(extrema, range, .semibold); if showBeta && !showWord { beta } }
+                } else if showBeta && !showWord { beta }
+            }
+        }
+    }
+
+    /// A warning, and the not-checked note, under the reading row.
+    @ViewBuilder private var warnings: some View {
+        if let event = entry.alert { banner(event) }
+        if let note = entry.checkNote { notChecked(note) }
+    }
+
     /// The temperature now, large. Only called when there is one (`entry.current`); never a dash.
     private func bigTemperature(_ size: CGFloat) -> some View {
         Text(verbatim: entry.temp(entry.current))
@@ -121,38 +167,18 @@ struct WidgetFace: View {
     private var small: some View {
         // A warning and its note need the height: the reading gets smaller and H/L gives way, as before.
         let crowded = entry.alert != nil || entry.checkNote != nil
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 4) {
-                placeLine(16)
-                Spacer(minLength: 0)
-                conditionArt(24)
-            }
+        return VStack(alignment: .leading, spacing: 3) {
+            topLine(16, ageBelow: true)
             if let lead = entry.leadDay {
                 leadDay(lead).padding(.top, 4)
-            } else {
-                if entry.current != nil {
-                    HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        bigTemperature(crowded ? 32 : 44)
-                        if entry.currentBeta { beta }
-                    }
-                }
-                // No room for H/L, a two-line warning and its note: the warning and note win.
-                if entry.alert == nil || entry.checkNote == nil {
-                    HStack(spacing: 4) {
-                        label(extrema, 13, .semibold)
-                        if entry.current == nil && entry.currentBeta { beta }
-                    }
-                }
+            } else if entry.hasNow {
+                readingRow(temp: crowded ? 28 : 34, art: crowded ? 18 : 20, word: 11, range: 10.5,
+                           showRange: entry.alert == nil || entry.checkNote == nil)
             }
             Spacer(minLength: 3)
             VStack(alignment: .leading, spacing: 3) {
-                if let event = entry.alert { banner(event) }
-                if let note = entry.checkNote { notChecked(note) }
-                else if entry.alert == nil, let c = entry.condition { condition(c, icon: false) }
-                VStack(alignment: .leading, spacing: 0) {
-                    label(entry.age, 10.5, .semibold)
-                    label("Open-Meteo.com", 9.5).foregroundStyle(secondaryInk)
-                }
+                warnings
+                label("Open-Meteo.com", 9.5).foregroundStyle(secondaryInk)
             }
         }
     }
@@ -161,25 +187,16 @@ struct WidgetFace: View {
     private var medium: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 1) {
-                    placeLine(16)
+                VStack(alignment: .leading, spacing: 4) {
+                    topLine(16, ageBelow: true)
                     if entry.hasNow {
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            if entry.current != nil { bigTemperature(entry.alert == nil ? 42 : 30) }
-                            conditionArt(22)
-                        }
+                        readingRow(temp: entry.alert == nil ? 34 : 28, art: 20, word: 11, range: 10.5,
+                                   showRange: entry.alert == nil || entry.checkNote == nil)
+                    } else if entry.alert == nil && entry.checkNote == nil, let c = entry.condition {
+                        condition(c, icon: false)
                     }
-                    statusLine(conditionIcon: false)
-                    if entry.hasNow && (entry.alert == nil || entry.checkNote == nil) {
-                        HStack(spacing: 4) {
-                            label(extrema, 11.5, .semibold)
-                            if entry.currentBeta { beta }
-                        }
-                    }
-                    // With a warning, its note sits under it (above); the age stays at the foot.
-                    if entry.alert != nil, let note = entry.checkNote { notChecked(note) }
+                    warnings
                     Spacer(minLength: 0)
-                    label(entry.age, 10.5, .semibold)
                 }
                 .frame(width: 132, alignment: .leading)
                 .frame(maxHeight: .infinity, alignment: .topLeading)
@@ -228,30 +245,14 @@ struct WidgetFace: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                placeLine(tall ? 22 : 19)
-                // The big icon sits by the temperature when there is one; otherwise the small one here.
-                statusLine(conditionIcon: !entry.hasNow)
-                // With a warning, its note sits under it, beside nothing else.
-                if entry.alert != nil, let note = entry.checkNote { notChecked(note) }
-                label(entry.age, 11, .semibold)
-            }
-            .layoutPriority(1)
-            Spacer(minLength: 4)
+        VStack(alignment: .leading, spacing: tall ? 6 : 4) {
+            topLine(tall ? 22 : 19)
             if entry.hasNow {
-                VStack(alignment: .trailing, spacing: 0) {
-                    HStack(alignment: .center, spacing: 6) {
-                        conditionArt(tall ? 40 : 34)
-                        if entry.current != nil { bigTemperature(tall ? 50 : 44) }
-                    }
-                    HStack(spacing: 4) {
-                        if entry.currentBeta { beta }
-                        label(extrema, 11.5, .semibold)
-                    }
-                }
-                .fixedSize()
+                readingRow(temp: tall ? 50 : 44, art: tall ? 40 : 34, word: tall ? 15 : 14, range: tall ? 13 : 12)
+            } else if entry.alert == nil, entry.checkNote == nil, let c = entry.condition {
+                condition(c, icon: true)
             }
+            warnings
         }
     }
 
@@ -351,7 +352,8 @@ struct WidgetFace: View {
             // different lines at a glance (owner, 5 Dec 2026).
             HStack(spacing: 5) {
                 Image(systemName: "clock").font(.system(size: tall ? 12 : 10, weight: .bold)).accessibilityHidden(true)
-                label("Hourly", tall ? 14 : 12, .bold)
+                    .foregroundStyle(accentInk)
+                label("Hourly", tall ? 14 : 12, .bold).foregroundStyle(accentInk)
                 if entry.hourlyBeta { beta }
             }
             ForEach(Array(stride(from: 0, to: entry.hours.count, by: hoursPerRow)), id: \.self) { start in
@@ -393,7 +395,8 @@ struct WidgetFace: View {
         return VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 4) {
                 Image(systemName: "calendar").font(.system(size: 10, weight: .bold)).accessibilityHidden(true)
-                label("Daily", 12, .bold)
+                    .foregroundStyle(accentInk)
+                label("Daily", 12, .bold).foregroundStyle(accentInk)
                 if entry.modelAverageBeta { label("Model average", 10); beta }
                 else if entry.skyAndPhaseBeta { label("Sky & phase", 10); beta }
                 // What the coloured % means, on the heading line so the days keep the height.

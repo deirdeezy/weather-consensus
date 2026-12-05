@@ -178,6 +178,8 @@ nonisolated enum CardFill: Equatable, Sendable {
 /// keeps 4.5:1 over the brightest day, dawn and dusk sky (`CardFillTests`).
 nonisolated enum WidgetGlass {
     static let scrim = Palette.cardInner
+    /// The Hourly and Daily panel titles and icons (to-do #87): the app's warm yellow, 4.5:1 on scrim and panels.
+    static let accent = Palette.nowMarker
     static let brightSkyScrim = 0.82
     static let nightSkyScrim = 0.57
     /// Hourly and daily panels on the scrim.

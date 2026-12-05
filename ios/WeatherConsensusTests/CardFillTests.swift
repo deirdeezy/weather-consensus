@@ -67,10 +67,11 @@ struct CardFillTests {
             let onSky = WidgetGlass.scrim.over(Self.brightest(time), alpha: WidgetGlass.scrimOpacity(time))
             let panel = Palette.cardInner.over(onSky, alpha: WidgetGlass.panelOpacity)
             let dayTile = Palette.white.over(panel, alpha: WidgetGlass.dayTileWhite)
-            for colour in [Palette.white, Palette.textBody, Palette.link] {
+            for colour in [Palette.white, Palette.textBody, Palette.link, Palette.textSecondary, WidgetGlass.accent] {
                 #expect(colour.contrast(with: onSky) >= 4.5, "\(time): \(colour) on the scrim")
             }
             for background in [panel, dayTile] {
+                #expect(WidgetGlass.accent.contrast(with: background) >= 4.5, "\(time): accent on \(background)")
                 for colour in Self.text + CertaintyTier.allCases.map(Palette.tierText) {
                     #expect(colour.contrast(with: background) >= 4.5, "\(time): \(colour) on \(background)")
                 }
