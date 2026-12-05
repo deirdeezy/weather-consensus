@@ -294,6 +294,15 @@ From 4 Dec 2026 (to-do #75) every place has these blocks. Where no station score
 
 Size: Kitimat's file was 19.5 to 20.0 KB with the beta blocks (28 Nov 2026), up from about 14.7 KB.
 
+**Agreement** (added 5 Dec 2026, to-do #93; optional, schema version unchanged; `docs/ALGORITHM.md`, "Agreement"). `hourly` and `blocks` each also carry:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `agreement` | array of integer or null | As long as `time`. Share of the models present whose temperature is within 1 deg C of the published `temp`, whole percent (0 to 100). Null with fewer than 3 models. Tiers: High 75 and up, Medium 50 to 74, Low under 50. How closely the models match each other, not how right they are: never label it Certainty or an accuracy. |
+| `by_source` | object | Keyed by source id (the ids in `sources[]`). Each value `{"temp": [...], "precip_mm": [...]}`, arrays as long as `time`, null where that model has no value: temperature in deg C (a block: the mean of its 3 hours; as the blend used it, after the habit fix where the place has one and the same nudge), precipitation in mm (a block: its total). 1 decimal. A source with no value at all is left out. |
+
+Readers must accept files without either field (no badge). with 9 models `agreement` and `by_source` add about 5.8 KB to a place file (measured on a 9-model synthetic fixture, compact JSON: hourly 2,974 to 7,199 bytes, blocks 1,042 to 2,643).
+
 ## `now` (optional)
 The latest observation at the place's approved station (the newest minute or hourly record, value by value), and what the station has seen so far in the current climate day. Written by `backend/wxc/obs.py` from ECCC's real-time SWOB (MSC GeoMet `swob-realtime`). Observations, not a forecast: the name `today` is kept for a later lead 0 forecast, and `days` still starts at day 1.
 
