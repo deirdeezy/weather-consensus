@@ -48,16 +48,16 @@ struct MacWindowContent: View {
     @Environment(\.nowOverride) private var nowOverride
     private var places: PlaceSelection { session.places }
 
-    /// Room at the top of the places panel for the window's close, minimise and zoom buttons.
-    static let titleBarInset: CGFloat = 42
+    /// The places panel starts below the window's close, minimise and zoom buttons, which sit on the sky, so they
+    /// never cut into its corner (owner, 5 Dec 2026).
+    static let titleBarInset: CGFloat = 46
     static let sidebarWidth: CGFloat = 248
 
     var body: some View {
         HStack(spacing: 0) {
             sidebar
                 .frame(width: Self.sidebarWidth)
-                // Inset so the close, minimise and zoom buttons sit inside the panel's rounded corner.
-                .padding(.leading, 6).padding(.vertical, 6)
+                .padding(.leading, 10).padding(.bottom, 10).padding(.top, Self.titleBarInset)
             VStack(spacing: 0) {
                 MacPageSwitcher(page: $page)
                     .padding(.top, 10).padding(.bottom, 6)
@@ -195,7 +195,7 @@ struct MacWindowContent: View {
                 .padding(.horizontal, 4)
         }
         .padding(.horizontal, 10)
-        .padding(.top, Self.titleBarInset)
+        .padding(.top, 14)
         .padding(.bottom, 14)
         .frame(maxHeight: .infinity, alignment: .top)
         .foregroundStyle(.white)
