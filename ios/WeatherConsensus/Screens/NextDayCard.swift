@@ -303,18 +303,35 @@ struct DaySummaryCard: View {
     @Environment(\.unitChoice) private var units
 
     var body: some View {
-        if let sentence = DaySummary.sentence(HourlyText.upcoming(forecast.hourlyStrip, now: now), unit: units.rain,
-                                               timeZone: forecast.place.timeZone) {
+        if DaySummaryLine.sentence(forecast, now: now, unit: units.rain) != nil {
             Card(padding: EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14)) {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "text.bubble.fill").foregroundStyle(Color(Palette.link))
-                        .accessibilityHidden(true)
-                    Text(verbatim: sentence)
-                        .font(.inter(15, .semibold, relativeTo: .body))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    BetaPill()
-                }
+                DaySummaryLine(forecast: forecast, now: now)
+            }
+        }
+    }
+}
+
+/// The plain sentence with its speech bubble and Beta mark, for inside the Now card (owner, 5 Dec 2026, to-do #91).
+struct DaySummaryLine: View {
+    let forecast: PlaceForecast
+    let now: Date
+    @Environment(\.unitChoice) private var units
+
+    static func sentence(_ forecast: PlaceForecast, now: Date, unit: RainUnit) -> String? {
+        DaySummary.sentence(HourlyText.upcoming(forecast.hourlyStrip, now: now), unit: unit, timeZone: forecast.place.timeZone)
+    }
+
+    var body: some View {
+        if let sentence = Self.sentence(forecast, now: now, unit: units.rain) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "text.bubble.fill").foregroundStyle(Color(Palette.link))
+                    .accessibilityHidden(true)
+                Text(verbatim: sentence)
+                    .font(.inter(15, .semibold, relativeTo: .body))
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                BetaPill()
             }
         }
     }

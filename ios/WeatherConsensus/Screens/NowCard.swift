@@ -24,6 +24,8 @@ struct NowCard: View {
     var today: TodayForecast? = nil
     /// Environment Canada's fog forecast (29 Nov 2026): a Fog chip when it names fog for the current part of the day.
     var fog: FogForecast? = nil
+    /// The file, for the plain-language summary under the reading (owner, 5 Dec 2026, to-do #91).
+    var summary: PlaceForecast? = nil
 
     @Environment(\.unitChoice) private var units
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -55,11 +57,16 @@ struct NowCard: View {
                     if hero {
                         // Wide (Mac redesign, 4 Dec 2026): the reading on the left, every tile beside it.
                         HStack(alignment: .center, spacing: 18) {
-                            temperatureBlock.frame(width: NowHero.readingWidth)
+                            VStack(spacing: 14) {
+                                temperatureBlock
+                                summaryLine
+                            }
+                            .frame(width: NowHero.readingWidth)
                             tiles
                         }
                     } else {
                         temperatureBlock
+                        summaryLine
                         tiles
                     }
                 }
@@ -188,6 +195,10 @@ struct NowCard: View {
         .frame(idealWidth: 300, maxWidth: 340, alignment: .leading)
         .presentationBackground(Color(Palette.card))
         .presentationCompactAdaptation(.popover)
+    }
+
+    @ViewBuilder private var summaryLine: some View {
+        if let summary { DaySummaryLine(forecast: summary, now: now).padding(.horizontal, 4) }
     }
 
     @ViewBuilder private var temperatureBlock: some View {
@@ -363,7 +374,7 @@ struct NowCard: View {
                             note: trend?.clockwise == nil ? NowText.tendency(observation.pressureTendency) : nil,
                             spoken: [String(localized: "Pressure"), pressureValue, NowText.tendency(observation.pressureTendency)]
                                 .compactMap { $0 }.joined(separator: ", "),
-                            graphic: observation.pressureKPA.map { AnyView(PressureDial(kPa: $0, trend: trend)) })
+                            graphic: observation.pressureKPA.map { AnyView(PressureDial(kPa: $0, trend: trend).padding(.top, 10)) })
         let sunTile = SunTile(lines: NowText.sun(sun, timeZone: placeTimeZone), arc: SunArc.progress(sun, now: now))
         let moonTile = MoonTile(moon: MoonPhase(date: now))
         // Rain, wind and sun in one row; humidity, pressure and the moon open from "More" (owner, 28 Nov 2026).
@@ -430,6 +441,8 @@ enum NowHero {
 struct ModelNowCard: View {
     let forecast: PlaceForecast
     let now: Date
+    /// Show the plain-language summary under the reading (to-do #91).
+    var summary: PlaceForecast? = nil
 
     @Environment(\.unitChoice) private var units
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -448,11 +461,12 @@ struct ModelNowCard: View {
             if let current {
                 if hero {
                     HStack(alignment: .top, spacing: 18) {
-                        estimate(current).frame(width: NowHero.readingWidth)
+                        VStack(spacing: 14) { estimate(current); modelSummary }.frame(width: NowHero.readingWidth)
                         tiles(current: current)
                     }
                 } else {
                     estimate(current)
+                    modelSummary
                     tiles(current: current)
                 }
             } else if let day {
@@ -481,6 +495,10 @@ struct ModelNowCard: View {
         }
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
         .shadow(color: Color(Palette.ink).opacity(0.22), radius: 12, y: 10)
+    }
+
+    @ViewBuilder private var modelSummary: some View {
+        if let summary { DaySummaryLine(forecast: summary, now: now).padding(.horizontal, 4) }
     }
 
     private func header(estimate: Bool, day: PlaceForecast.Day?) -> some View {
@@ -766,7 +784,7 @@ private struct MoonTile: View {
             VStack(spacing: 5) {
             HStack(spacing: 6) {
                 Image(systemName: moon.symbol)
-                    .font(.system(size: compact ? 20 : 24))
+                    .font(.system(size: compact ? 30 : 38))
                     .foregroundStyle(Color(ConditionIcon.moon))
                 Text(verbatim: moon.name)
                     .font(.inter(compact ? 13 : 15, .extraBold, relativeTo: .subheadline))

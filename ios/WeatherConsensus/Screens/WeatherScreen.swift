@@ -80,11 +80,12 @@ struct WeatherScreen: View {
                     FogAlertCard(fog: fog, now: now, timeZone: timeZone)
                 }
                 if let observation = forecast.now {
-                    NowCard(observation: observation, place: forecast.place, now: now, today: forecast.localToday(at: now), fog: forecast.fog)
+                    NowCard(observation: observation, place: forecast.place, now: now, today: forecast.localToday(at: now), fog: forecast.fog,
+                            summary: forecast)
                 } else if forecast.place.consensusOnly || forecast.place.isTownBlend {
                     // No station reading here: the same top card from model data and astronomy (to-do #70;
                     // a town blend's stations check the days, not the current reading, to-do #71).
-                    ModelNowCard(forecast: forecast, now: now)
+                    ModelNowCard(forecast: forecast, now: now, summary: forecast)
                 }
                 if StatusCard.isNeeded(forecast: forecast, now: now, problemNote: model.problemNote) {
                     StatusCard(forecast: forecast, now: now, problemNote: model.problemNote)
@@ -94,7 +95,6 @@ struct WeatherScreen: View {
                 // itself; at a place with no station the day rows show an empty ring that says so, never a number.
                 CardColumns(wide: regular) {
                     VStack(spacing: 14) {
-                        DaySummaryCard(forecast: forecast, now: now)
                         NextDayCard(forecast: forecast, now: now)
                     }
                     HourlyCard(forecast: forecast, now: now)
