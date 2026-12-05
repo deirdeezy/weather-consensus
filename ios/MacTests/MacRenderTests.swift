@@ -81,9 +81,9 @@ final class MacRenderTests: XCTestCase {
 
     // Native text fields, segmented controls and scroll views require an AppKit host. Capture the
     // actual window into a bitmap, then use ImageRenderer for the PNG at its original pixel size.
-    private func attachWindow(_ content: some View, scheme: ColorScheme, name: String) throws {
+    private func attachWindow(_ content: some View, scheme: ColorScheme, name: String, height: CGFloat = 740) throws {
         let host = NSHostingView(rootView: content)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 740),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: height),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
         window.title = "Weather Consensus"
@@ -99,6 +99,32 @@ final class MacRenderTests: XCTestCase {
         frame.cacheDisplay(in: frame.bounds, to: bitmap)
         let cg = try XCTUnwrap(bitmap.cgImage)
         try attach(Image(decorative: cg, scale: 1), name: name, scale: 1)
+    }
+
+    /// To-do #93: the Agreement badges on the Next 24 hours and Hour by hour cards and the popup, from the SAMPLE file
+    /// (real Kitimat file with made-up model values). Tall window so both cards show without scrolling.
+    func testAgreementBadgesAndPopup() throws {
+        let data = try AgreementFixture.data()
+        let f = try ForecastDecoder.decode(data)
+        let store = ForecastStore(directory: URL.temporaryDirectory.appending(path: "PreviewForecasts"))
+        let model = ForecastScreenModel(placeID: f.place.id, forecast: f,
+                                        loader: ForecastLoader(store: store) { _ in data }, backtest: nil)
+        let p = f.place
+        let choice = ForecastChoice(name: p.name, placeID: p.id, latitude: p.lat, longitude: p.lon)
+        let defaults = UserDefaults.preview
+        let session = MacForecastSession(places: .preview(choice: choice), settings: .init(defaults: defaults),
+                                         model: model, defaults: defaults)
+        let content = MacWindowContent(session: session, page: .constant(.weather))
+            .frame(width: 1120, height: 1900)
+            .environment(\.nowOverride, f.issuedAt)
+            .environment(\.colorScheme, .dark)
+        try attachWindow(content, scheme: .dark, name: "agreement-window-sample", height: 1900)
+
+        let entry = try XCTUnwrap(f.hourlyStrip.first { $0.agreement != nil })
+        let detail = try XCTUnwrap(Agreement.detail(entry, title: "Sat 1 AM", sources: f.sources))
+        let popup = AgreementPopup(detail: detail, units: .metric)
+            .environment(\.colorScheme, .dark)
+        try attach(popup.background(Color(Palette.card)), name: "agreement-popup-sample", scale: 2)
     }
 
     func testDesktopWidgets() throws {
