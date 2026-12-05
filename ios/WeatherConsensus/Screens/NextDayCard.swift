@@ -564,6 +564,7 @@ struct NextDayCard: View {
                         VStack(spacing: 8) { ForEach(parts) { listRow($0) } }
                     } else {
                         windows(parts).frame(minHeight: Self.height, maxHeight: .infinity)
+                        agreementRow(parts)
                     }
                     if let fog = forecast.fog, parts.contains(where: { !self.fog($0).isEmpty }) {
                         Label {
@@ -618,6 +619,36 @@ struct NextDayCard: View {
                 }
             }
         }
+    }
+
+    /// Model agreement of each part (to-do #93), counted from the hourly values the part is made of: a small badge under
+    /// each window, with one caption above the row. No badge for a part with fewer than 3 models or an older file.
+    @ViewBuilder private func agreementRow(_ parts: [DayPart]) -> some View {
+        let details = parts.map(agreement)
+        if details.contains(where: { $0 != nil }) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Model agreement", comment: "Caption over the row of agreement badges under the Next 24 hours windows")
+                    .font(.inter(11.5, .semibold, relativeTo: .caption2))
+                    .foregroundStyle(Color(Palette.textSecondary))
+                    .padding(.horizontal, 4)
+                HStack(spacing: Self.gap) {
+                    ForEach(Array(parts.enumerated()), id: \.element.id) { i, _ in
+                        HStack {
+                            if let detail = details[i] { AgreementButton(detail: detail) }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 26)
+                    }
+                }
+            }
+        }
+    }
+
+    private func agreement(_ p: DayPart) -> Agreement.Detail? {
+        guard let first = p.hours.first, let last = p.hours.last else { return nil }
+        let style = Date.FormatStyle(timeZone: timeZone).hour()
+        let range = String(localized: "\(first.time.formatted(style)) to \(last.time.addingTimeInterval(3600).formatted(style))",
+                           comment: "Agreement popup: the hours a part of the day covers, start then end")
+        return Agreement.detail(p.hours, title: "\(p.name), \(range)", sources: forecast.sources)
     }
 
     private func sky(_ slot: Int) -> [Color] {
@@ -698,26 +729,29 @@ struct NextDayCard: View {
     /// Largest text sizes: a plain list, so nothing squeezes.
     private func listRow(_ p: DayPart) -> some View {
         HStack(spacing: 10) {
-            ConditionIcon(condition: p.condition, night: Daylight.isNight(p.hours[p.hours.count / 2].time, place: forecast.place))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: p.name).font(.inter(15, .bold, relativeTo: .body))
-                Text(verbatim: "\(ValueText.shortTemperature(p.temp, in: units.temperature)) · \(amountText(p)) · \(ValueText.percent(p.chance))")
-                    .font(.inter(14, .regular, relativeTo: .body))
-                    .foregroundStyle(Color(Palette.textBody))
-                    .fixedSize(horizontal: false, vertical: true)
-                ForEach(fog(p)) { m in
-                    Text(verbatim: FogText.sentence(m))
+            HStack(spacing: 10) {
+                ConditionIcon(condition: p.condition, night: Daylight.isNight(p.hours[p.hours.count / 2].time, place: forecast.place))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: p.name).font(.inter(15, .bold, relativeTo: .body))
+                    Text(verbatim: "\(ValueText.shortTemperature(p.temp, in: units.temperature)) · \(amountText(p)) · \(ValueText.percent(p.chance))")
                         .font(.inter(14, .regular, relativeTo: .body))
                         .foregroundStyle(Color(Palette.textBody))
                         .fixedSize(horizontal: false, vertical: true)
+                    ForEach(fog(p)) { m in
+                        Text(verbatim: FogText.sentence(m))
+                            .font(.inter(14, .regular, relativeTo: .body))
+                            .foregroundStyle(Color(Palette.textBody))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: spoken(p)))
+            if let detail = agreement(p) { AgreementButton(detail: detail) }
         }
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 14).fill(CardFill.tileColor))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: spoken(p)))
     }
 
     private func spoken(_ p: DayPart) -> String {

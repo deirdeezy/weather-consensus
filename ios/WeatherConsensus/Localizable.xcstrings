@@ -1,6 +1,45 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Model agreement" : {
+      "comment" : "Title of the popup that opens from the agreement badge\nCaption over the row of agreement badges under the Next 24 hours windows"
+    },
+    "Shows which models agree" : {
+      "comment" : "VoiceOver hint on the model agreement badge"
+    },
+    "Agreement shows how closely the models match each other. It is not a measure of accuracy." : {
+      "comment" : "Model agreement popup footnote: not an accuracy, not Certainty"
+    },
+    "Model" : {
+      "comment" : "Model agreement popup: column heading"
+    },
+    "Temp" : {
+      "comment" : "Model agreement popup: temperature column heading"
+    },
+    "Our number" : {
+      "comment" : "Model agreement popup: the published value the models are compared with"
+    },
+    "Models agree closely." : {
+      "comment" : "Model agreement popup: 75% or more of the models are within 1 degree"
+    },
+    "Models agree in part, so some change is possible." : {
+      "comment" : "Model agreement popup: 50 to 74% of the models are within 1 degree"
+    },
+    "Models disagree, so expect changes." : {
+      "comment" : "Model agreement popup: under 50% of the models are within 1 degree"
+    },
+    "%lld of %lld models within %@ of our number. %@" : {
+      "comment" : "Model agreement popup: how many models are within the distance, then a plain verdict. Values: count, total, '1°C' or '1.8°F', verdict sentence"
+    },
+    "Model agreement %lld percent, %@" : {
+      "comment" : "VoiceOver, hour or day-part badge: model agreement percent and its tier (high, medium, low)"
+    },
+    "Within %@ of our number." : {
+      "comment" : "VoiceOver, agreement popup row: this model agrees"
+    },
+    "%@: %@, rain %@. %@" : {
+      "comment" : "VoiceOver, agreement popup row: model, temperature, rain, whether within the distance"
+    },
     "%@, %@" : {
       "comment" : "Tomorrow row spoken heading and date"
     },
