@@ -21,7 +21,7 @@ struct HourlyCard: View {
         // Nothing falling anywhere in the strip: a short lane with its "Dry" marks, and no colour key.
         let anyWet = entries.contains { ![.none, .unknown].contains(RibbonText.band($0)) }
         if !entries.isEmpty {
-            Card(padding: EdgeInsets(top: 16, leading: 12, bottom: 14, trailing: 12)) {
+            Card(padding: EdgeInsets(top: 16, leading: 12, bottom: 14, trailing: 12), stretch: true) {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 8) {
                         Text("Hour by hour").font(.inter(18, .extraBold, relativeTo: .headline))

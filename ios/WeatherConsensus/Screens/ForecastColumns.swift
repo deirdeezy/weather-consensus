@@ -41,9 +41,11 @@ struct CardColumns: Layout {
                 size = CGSize(width: width, height: rightHeight)
             } else if wide {
                 let column = Plan.columnWidth(width, wide: true, hasLeft: true, columnSpacing: columnSpacing)
-                left = CGRect(x: 0, y: 0, width: column, height: leftHeight)
-                right = CGRect(x: column + columnSpacing, y: 0, width: column, height: rightHeight)
-                size = CGSize(width: width, height: max(leftHeight, rightHeight))
+                // Both columns take the taller one's height (to-do #92).
+                let tall = max(leftHeight, rightHeight)
+                left = CGRect(x: 0, y: 0, width: column, height: tall)
+                right = CGRect(x: column + columnSpacing, y: 0, width: column, height: tall)
+                size = CGSize(width: width, height: tall)
             } else {
                 left = CGRect(x: 0, y: 0, width: width, height: leftHeight)
                 right = CGRect(x: 0, y: leftHeight + rowSpacing, width: width, height: rightHeight)

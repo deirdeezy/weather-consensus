@@ -8,7 +8,7 @@ import Testing
 struct CardColumnsTests {
     @Test func wideSplitsEvenly() {
         let plan = CardColumns.Plan(width: 816, leftHeight: 900, rightHeight: 950, wide: true, columnSpacing: 16, rowSpacing: 14)
-        #expect(plan.left == CGRect(x: 0, y: 0, width: 400, height: 900))
+        #expect(plan.left == CGRect(x: 0, y: 0, width: 400, height: 950))
         #expect(plan.right == CGRect(x: 416, y: 0, width: 400, height: 950))
         #expect(plan.size == CGSize(width: 816, height: 950))
     }

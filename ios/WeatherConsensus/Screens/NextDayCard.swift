@@ -304,19 +304,18 @@ struct DaySummaryCard: View {
 
     var body: some View {
         if DaySummaryLine.sentence(forecast, now: now, unit: units.rain) != nil {
-            Card(padding: EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14)) {
+            Card(padding: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)) {
                 DaySummaryLine(forecast: forecast, now: now)
             }
         }
     }
 }
 
-/// The plain sentence with its speech bubble and Beta mark, for inside the Now card (owner, 5 Dec 2026, to-do #91).
+/// The plain sentence in its own darker inset tile inside the Now card (owner, 5 Dec 2026, to-do #92). The Beta
+/// mark is the card header's.
 struct DaySummaryLine: View {
     let forecast: PlaceForecast
     let now: Date
-    /// Wide layout: the text block is centred under the reading.
-    var centered = false
     @Environment(\.unitChoice) private var units
 
     static func sentence(_ forecast: PlaceForecast, now: Date, unit: RainUnit) -> String? {
@@ -325,17 +324,19 @@ struct DaySummaryLine: View {
 
     var body: some View {
         if let sentence = Self.sentence(forecast, now: now, unit: units.rain) {
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Image(systemName: "text.bubble.fill").foregroundStyle(Color(Palette.link))
                     .accessibilityHidden(true)
                 Text(verbatim: sentence)
                     .font(.inter(15, .semibold, relativeTo: .body))
                     .foregroundStyle(.white)
+                    .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(centered ? .center : .leading)
-                    .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
-                BetaPill()
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.black.opacity(0.3)))
         }
     }
 }
@@ -551,7 +552,7 @@ struct NextDayCard: View {
     var body: some View {
         let parts = self.parts
         if !parts.isEmpty {
-            Card(padding: EdgeInsets(top: 16, leading: 12, bottom: 14, trailing: 12)) {
+            Card(padding: EdgeInsets(top: 16, leading: 12, bottom: 14, trailing: 12), stretch: true) {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 8) {
                         Text("Next 24 hours").font(.inter(18, .extraBold, relativeTo: .headline))
@@ -562,7 +563,7 @@ struct NextDayCard: View {
                     if dynamicTypeSize.isAccessibilitySize {
                         VStack(spacing: 8) { ForEach(parts) { listRow($0) } }
                     } else {
-                        windows(parts).frame(height: Self.height)
+                        windows(parts).frame(minHeight: Self.height, maxHeight: .infinity)
                     }
                     if let fog = forecast.fog, parts.contains(where: { !self.fog($0).isEmpty }) {
                         Label {

@@ -94,9 +94,7 @@ struct WeatherScreen: View {
                 // The same cards in the same order at every place (to-do #70). A card with nothing in the file hides
                 // itself; at a place with no station the day rows show an empty ring that says so, never a number.
                 CardColumns(wide: regular) {
-                    VStack(spacing: 14) {
-                        NextDayCard(forecast: forecast, now: now)
-                    }
+                    NextDayCard(forecast: forecast, now: now)
                     HourlyCard(forecast: forecast, now: now)
                 }
                 ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus)
@@ -139,12 +137,14 @@ struct WeatherScreen: View {
 /// Navy card from the canvas.
 struct Card<Content: View>: View {
     var padding = EdgeInsets(top: 16, leading: 14, bottom: 14, trailing: 14)
+    /// Fills the height it is offered, so two cards side by side share one height (to-do #92).
+    var stretch = false
     @ViewBuilder let content: Content
 
     var body: some View {
         content
             .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: stretch ? .infinity : nil, alignment: .topLeading)
             .foregroundStyle(.white)
             .background(CardFillShape(cornerRadius: 28))
             .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.12)))

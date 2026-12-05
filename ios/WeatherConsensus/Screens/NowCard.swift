@@ -56,12 +56,15 @@ struct NowCard: View {
                 Group {
                     if hero {
                         // Wide (Mac redesign, 4 Dec 2026): the reading on the left, every tile beside it.
-                        HStack(alignment: .center, spacing: 18) {
-                            VStack(spacing: 14) {
+                        HStack(alignment: .top, spacing: 18) {
+                            // Left-aligned: hero at the top of the grid, summary tile at its bottom (to-do #92).
+                            VStack(alignment: .leading, spacing: 10) {
                                 temperatureBlock
-                                summaryLine(centered: true)
+                                Spacer(minLength: 0)
+                                summaryLine
                             }
-                            .frame(width: NowHero.readingWidth)
+                            .frame(width: NowHero.readingWidth, alignment: .leading)
+                            .frame(maxHeight: .infinity, alignment: .top)
                             tiles
                         }
                     } else {
@@ -121,6 +124,7 @@ struct NowCard: View {
                 .padding(.leading, -12)
                 .accessibilityLabel(Text("About this observation"))
                 .popover(isPresented: $showsInfo) { infoPopup(age: age) }
+                headerBeta
                 if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
             }
             .frame(minHeight: 20)
@@ -197,18 +201,25 @@ struct NowCard: View {
         .presentationCompactAdaptation(.popover)
     }
 
+    /// One Beta mark for the card's modelled values (to-do #92): the condition, feels like, and the day's high and
+    /// low, and the temperature too when it is a blend of stations. The measured station values carry none.
+    @ViewBuilder private var headerBeta: some View {
+        if observation.condition?.condition != nil || betaMarks.blend || betaMarks.feelsLike || betaMarks.today {
+            BetaPill()
+        }
+    }
+
     private var summaryLine: some View { summaryLine(centered: false) }
 
     @ViewBuilder private func summaryLine(centered: Bool) -> some View {
-        if let summary { DaySummaryLine(forecast: summary, now: now, centered: centered).padding(.horizontal, 4) }
+        if let summary { DaySummaryLine(forecast: summary, now: now) }
     }
 
     @ViewBuilder private var temperatureBlock: some View {
         if hero, let condition = observation.condition?.condition {
-            // Wide: temperature, icon and word as one compact block, feels like and high/low right under it, the
-            // whole group centred against the tiles (owner, 5 Dec 2026, to-do #89).
-            VStack(alignment: .center, spacing: 10) {
-                HStack(alignment: .center, spacing: 10) {
+            // Wide: temperature with the icon and word to its right, then one info line (to-do #92).
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .center, spacing: 14) {
                     bigTemperature
                     VStack(spacing: 6) {
                         ConditionIcon(condition: condition, night: Daylight.isNight(now, place: place), size: 64,
@@ -255,8 +266,6 @@ struct NowCard: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: String(localized: "Now: \(word)",
                                                      comment: "VoiceOver, Now card: the current condition (the Beta button follows)")))
-            // Its own element, so VoiceOver can reach the Beta button.
-            BetaPill()
         }
     }
 
@@ -289,20 +298,20 @@ struct NowCard: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: NowText.spokenTemperature(observation.temp, unit: units.temperature)))
                 // A blend of nearby stations is not one station's reading (to-do #58). Its own element for VoiceOver.
-                if betaMarks.blend { BetaPill().padding(.top, 14) }
             }
     }
 
     @ViewBuilder private var temperatureDetails: some View {
+        // Wide: feels like, high and low on one line with generous spacing (to-do #92); narrow keeps the rows.
+        let line = hero ? AnyLayout(HStackLayout(spacing: 28)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+        line {
             // Feels like sits under the big number (owner, 28 Nov 2026), no longer a tile.
             let feels = FeelsLike.from(temp: observation.temp, windKMH: observation.windKMH, dewPoint: observation.dewPoint)
             HStack(spacing: 8) {
                 Text(verbatim: NowText.feelsLine(feels, unit: units.temperature))
-                    .font(.inter(15, .semibold, relativeTo: .subheadline))
+                    .font(.inter(hero ? 17 : 15, .medium, relativeTo: .subheadline))
                     .foregroundStyle(Color(Palette.textBody))
                     .fixedSize(horizontal: false, vertical: true)
-                // Worked out on the phone from the readings, not measured (to-do #58).
-                if betaMarks.feelsLike { BetaPill() }
             }
             if let condition = observation.condition?.condition {
                 // Larger text has no room on the right: the word stays here with a small icon.
@@ -326,8 +335,6 @@ struct NowCard: View {
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(verbatim: today.spoken))
-                    // Partly forecast, so unverified (to-do #58).
-                    if betaMarks.today { BetaPill() }
                 }
             } else if let soFar = NowText.soFar(observation, unit: units.temperature, now: now, timeZone: placeTimeZone) {
                 let layout = dynamicTypeSize.isAccessibilitySize
@@ -343,6 +350,7 @@ struct NowCard: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: soFar.spoken))
             }
+        }
     }
 
     private func arrowValue(_ symbol: String, _ tint: RGB, _ text: String) -> some View {
@@ -503,7 +511,7 @@ struct ModelNowCard: View {
     private var modelSummary: some View { modelSummary(centered: false) }
 
     @ViewBuilder private func modelSummary(centered: Bool) -> some View {
-        if let summary { DaySummaryLine(forecast: summary, now: now, centered: centered).padding(.horizontal, 4) }
+        if let summary { DaySummaryLine(forecast: summary, now: now) }
     }
 
     private func header(estimate: Bool, day: PlaceForecast.Day?) -> some View {
