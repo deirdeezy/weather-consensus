@@ -70,7 +70,7 @@ struct NowCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(.white)
         .background {
-            RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color(Palette.card))
+            CardFillShape(cornerRadius: 28)
                 .overlay(alignment: .topLeading) {
                     // Decoration at a fixed height (canvas), so left out when larger text moves the content.
                     if age.state != .hidden && !dynamicTypeSize.isAccessibilitySize {
@@ -424,7 +424,7 @@ struct ModelNowCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(.white)
         .background {
-            RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color(Palette.card))
+            CardFillShape(cornerRadius: 28)
                 .overlay(alignment: .topLeading) {
                     if !dynamicTypeSize.isAccessibilitySize {
                         Ridges().allowsHitTesting(false).accessibilityHidden(true)
@@ -664,7 +664,7 @@ private struct Tile: View {
         .padding(compact ? EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 8)
                          : EdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12))
         .frame(maxWidth: .infinity, minHeight: compact ? 0 : 88, maxHeight: .infinity, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.heroPanel)))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(CardFill.tileColor))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: spoken ?? [title, value, note].compactMap { $0 }.joined(separator: ", ")))
     }
@@ -720,7 +720,7 @@ private struct MoonTile: View {
         .padding(compact ? EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 8)
                          : EdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12))
         .frame(maxWidth: .infinity, minHeight: compact ? 0 : 88, maxHeight: .infinity, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.heroPanel)))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(CardFill.tileColor))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: String(localized: "Moon: \(moon.name), \(moon.litText).",
                                                  comment: "VoiceOver, moon tile")))
@@ -760,7 +760,7 @@ private struct SunTile: View {
         .padding(compact ? EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 8)
                          : EdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12))
         .frame(maxWidth: .infinity, minHeight: compact ? 0 : 88, maxHeight: .infinity, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.heroPanel)))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(CardFill.tileColor))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: lines.map(\.spoken).joined(separator: ", ")))
     }

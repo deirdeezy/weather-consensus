@@ -37,6 +37,7 @@ struct WeatherScreen: View {
             let style = skyStyle(now: now)
             ScrollView {
                 content(now: now, style: style)
+                    .environment(\.cardFill, .on(style))   // glass cards on the sky (to-do #85)
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
                     .padding(.bottom, 24)
@@ -145,7 +146,7 @@ struct Card<Content: View>: View {
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .foregroundStyle(.white)
-            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color(Palette.card)))
+            .background(CardFillShape(cornerRadius: 28))
             .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
             .shadow(color: Color(Palette.ink).opacity(0.22), radius: 12, y: 10)
     }

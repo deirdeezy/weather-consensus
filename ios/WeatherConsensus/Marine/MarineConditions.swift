@@ -174,7 +174,7 @@ struct MarineEmpty: View {
             .foregroundStyle(Color(Palette.textBody))
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(Palette.heroPanel)))
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(CardFill.tileColor))
     }
 }
 
@@ -238,7 +238,7 @@ struct MarineTile: View {
         .padding(12)
         // Tiles in a grid row share the tallest one's height; the lone wind tile keeps its own.
         .frame(maxWidth: .infinity, maxHeight: compass ? nil : .infinity, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.heroPanel)))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(CardFill.tileColor))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: ([title, value] + notes + [strength?.name, gust?.gustName].compactMap { $0 }).joined(separator: ", ")))
     }

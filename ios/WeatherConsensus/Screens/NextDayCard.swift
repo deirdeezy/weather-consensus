@@ -694,7 +694,7 @@ struct NextDayCard: View {
             Spacer(minLength: 0)
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color(Palette.heroPanel)))
+        .background(RoundedRectangle(cornerRadius: 14).fill(CardFill.tileColor))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: spoken(p)))
     }

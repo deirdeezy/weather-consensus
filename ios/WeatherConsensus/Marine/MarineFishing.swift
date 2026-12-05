@@ -110,7 +110,7 @@ struct MarineFishingCard: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(Palette.heroPanel)))
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(CardFill.tileColor))
             Text("Adult fish in summer and autumn research across Pacific waters. Local depth and timing vary.")
                 .font(.inter(12.5, .regular, relativeTo: .caption))
                 .foregroundStyle(Color(Palette.textSecondary))
@@ -131,7 +131,7 @@ struct MarineFishingCard: View {
             .foregroundStyle(Color(Palette.link))
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(Palette.heroPanel)))
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CardFill.tileColor))
         }
         .accessibilityHint(Text("Opens in your browser"))
     }
