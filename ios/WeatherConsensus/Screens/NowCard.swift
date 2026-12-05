@@ -665,6 +665,9 @@ private struct Tile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             TileTitle(title: title, icon: icon, tint: tint)
+            // The picture, value and note centred in the room under the title (owner, 5 Dec 2026, to-do #87).
+            Spacer(minLength: 0)
+            VStack(spacing: 5) {
             if let graphic { graphic.padding(.vertical, 2) }
             Text(verbatim: value)
                 .font(.inter(compact ? 20 : 24, .extraBold, relativeTo: .title2))
@@ -681,8 +684,12 @@ private struct Tile: View {
                 Text(verbatim: note ?? " ")
                     .font(.inter(compact ? 11.5 : 12.5, .regular, relativeTo: .caption))
                     .foregroundStyle(Color(Palette.textSecondary))
+                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            }
+            .frame(maxWidth: .infinity)
+            Spacer(minLength: 0)
         }
         .padding(compact ? EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 8)
                          : EdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12))
@@ -726,6 +733,8 @@ private struct MoonTile: View {
         VStack(alignment: .leading, spacing: 5) {
             TileTitle(title: String(localized: "Moon", comment: "Now card tile title: moon phase"),
                       icon: "moon.fill", tint: ConditionIcon.moon)
+            Spacer(minLength: 0)
+            VStack(spacing: 5) {
             HStack(spacing: 6) {
                 Image(systemName: moon.symbol)
                     .font(.system(size: compact ? 20 : 24))
@@ -739,6 +748,9 @@ private struct MoonTile: View {
             Text(verbatim: moon.litText)
                 .font(.inter(compact ? 11.5 : 12.5, .regular, relativeTo: .caption))
                 .foregroundStyle(Color(Palette.textSecondary))
+            }
+            .frame(maxWidth: .infinity)
+            Spacer(minLength: 0)
         }
         .padding(compact ? EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 8)
                          : EdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12))
@@ -764,6 +776,8 @@ private struct SunTile: View {
             TileTitle(title: compact ? String(localized: "Sun", comment: "Now card tile title, narrow tile: sunrise and sunset")
                                      : String(localized: "Sunrise/Sunset", comment: "Now card tile title, as on the canvas"),
                       icon: "sun.max.fill", tint: Palette.tierMedium)
+            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 5) {
             if let arc { SunArc(progress: arc.progress, up: arc.up).frame(height: compact ? 30 : 38).padding(.vertical, 2) }
             ForEach(lines, id: \.text) { line in
                 HStack(spacing: compact ? 4 : 7) {
@@ -779,6 +793,9 @@ private struct SunTile: View {
                         .minimumScaleFactor(0.7)
                 }
             }
+            }
+            .frame(maxWidth: .infinity)
+            Spacer(minLength: 0)
         }
         .padding(compact ? EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 8)
                          : EdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12))
