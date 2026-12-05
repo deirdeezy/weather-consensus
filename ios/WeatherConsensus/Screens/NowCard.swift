@@ -54,7 +54,7 @@ struct NowCard: View {
                 Group {
                     if hero {
                         // Wide (Mac redesign, 4 Dec 2026): the reading on the left, every tile beside it.
-                        HStack(alignment: .top, spacing: 18) {
+                        HStack(alignment: .center, spacing: 18) {
                             temperatureBlock.frame(width: NowHero.readingWidth)
                             tiles
                         }
@@ -190,7 +190,28 @@ struct NowCard: View {
         .presentationCompactAdaptation(.popover)
     }
 
-    private var temperatureBlock: some View {
+    @ViewBuilder private var temperatureBlock: some View {
+        if hero, let condition = observation.condition?.condition {
+            // Wide: temperature, icon and word as one compact block, feels like and high/low right under it, the
+            // whole group centred against the tiles (owner, 5 Dec 2026, to-do #89).
+            VStack(alignment: .center, spacing: 10) {
+                HStack(alignment: .center, spacing: 10) {
+                    bigTemperature
+                    VStack(spacing: 6) {
+                        ConditionIcon(condition: condition, night: Daylight.isNight(now, place: place), size: 64,
+                                      cloudPct: observation.condition?.cloudPct, rate: observation.precip1hMM)
+                        conditionWord(condition)
+                    }
+                }
+                temperatureDetails
+            }
+            .padding(.horizontal, 4)
+        } else {
+            stackedTemperatureBlock
+        }
+    }
+
+    private var stackedTemperatureBlock: some View {
         HStack(alignment: .top, spacing: 8) {
             temperatureColumn
             Spacer(minLength: 0)
@@ -233,6 +254,13 @@ struct NowCard: View {
 
     private var temperatureColumn: some View {
         VStack(alignment: .leading, spacing: 6) {
+            bigTemperature
+            temperatureDetails
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private var bigTemperature: some View {
             HStack(alignment: .top, spacing: 8) {
                 HStack(alignment: .top, spacing: 2) {
                     Text(verbatim: NowText.bigTemperature(observation.temp, unit: units.temperature))
@@ -249,6 +277,9 @@ struct NowCard: View {
                 // A blend of nearby stations is not one station's reading (to-do #58). Its own element for VoiceOver.
                 if betaMarks.blend { BetaPill().padding(.top, 14) }
             }
+    }
+
+    @ViewBuilder private var temperatureDetails: some View {
             // Feels like sits under the big number (owner, 28 Nov 2026), no longer a tile.
             let feels = FeelsLike.from(temp: observation.temp, windKMH: observation.windKMH, dewPoint: observation.dewPoint)
             HStack(spacing: 8) {
@@ -298,8 +329,6 @@ struct NowCard: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: soFar.spoken))
             }
-        }
-        .padding(.horizontal, 4)
     }
 
     private func arrowValue(_ symbol: String, _ tint: RGB, _ text: String) -> some View {
@@ -663,7 +692,7 @@ private struct Tile: View {
     @Environment(\.tileCompact) private var compact
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(spacing: 5) {
             TileTitle(title: title, icon: icon, tint: tint)
             // The picture, value and note centred in the room under the title (owner, 5 Dec 2026, to-do #87).
             Spacer(minLength: 0)
@@ -693,7 +722,7 @@ private struct Tile: View {
         }
         .padding(compact ? EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 8)
                          : EdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12))
-        .frame(maxWidth: .infinity, minHeight: compact ? 0 : 88, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: compact ? 0 : 88, maxHeight: .infinity, alignment: .top)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(CardFill.tileColor))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: spoken ?? [title, value, note].compactMap { $0 }.joined(separator: ", ")))
@@ -730,7 +759,7 @@ private struct MoonTile: View {
     @Environment(\.tileCompact) private var compact
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(spacing: 5) {
             TileTitle(title: String(localized: "Moon", comment: "Now card tile title: moon phase"),
                       icon: "moon.fill", tint: ConditionIcon.moon)
             Spacer(minLength: 0)
@@ -754,7 +783,7 @@ private struct MoonTile: View {
         }
         .padding(compact ? EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 8)
                          : EdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12))
-        .frame(maxWidth: .infinity, minHeight: compact ? 0 : 88, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: compact ? 0 : 88, maxHeight: .infinity, alignment: .top)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(CardFill.tileColor))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: String(localized: "Moon: \(moon.name), \(moon.litText).",
@@ -771,13 +800,13 @@ private struct SunTile: View {
     @Environment(\.tileCompact) private var compact
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(spacing: 5) {
             // "Sun" when three share a row; "Sunrise/Sunset" does not fit there.
             TileTitle(title: compact ? String(localized: "Sun", comment: "Now card tile title, narrow tile: sunrise and sunset")
                                      : String(localized: "Sunrise/Sunset", comment: "Now card tile title, as on the canvas"),
                       icon: "sun.max.fill", tint: Palette.tierMedium)
             Spacer(minLength: 0)
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .center, spacing: 5) {
             if let arc { SunArc(progress: arc.progress, up: arc.up).frame(height: compact ? 30 : 38).padding(.vertical, 2) }
             ForEach(lines, id: \.text) { line in
                 HStack(spacing: compact ? 4 : 7) {
@@ -799,7 +828,7 @@ private struct SunTile: View {
         }
         .padding(compact ? EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 8)
                          : EdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12))
-        .frame(maxWidth: .infinity, minHeight: compact ? 0 : 88, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: compact ? 0 : 88, maxHeight: .infinity, alignment: .top)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(CardFill.tileColor))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: lines.map(\.spoken).joined(separator: ", ")))
