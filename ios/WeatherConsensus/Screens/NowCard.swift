@@ -303,7 +303,7 @@ struct NowCard: View {
 
     @ViewBuilder private var temperatureDetails: some View {
         // Wide: feels like, high and low on one line with generous spacing (to-do #92); narrow keeps the rows.
-        let line = hero ? AnyLayout(HStackLayout(spacing: 28)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+        let line = AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
         line {
             // Feels like sits under the big number (owner, 28 Nov 2026), no longer a tile.
             let feels = FeelsLike.from(temp: observation.temp, windKMH: observation.windKMH, dewPoint: observation.dewPoint)
@@ -322,9 +322,7 @@ struct NowCard: View {
                 }
             }
             if let today = NowText.today(today, unit: units.temperature) {
-                let layout = dynamicTypeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                    : AnyLayout(HStackLayout(spacing: 14))
+                let layout = AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         layout {
@@ -337,9 +335,7 @@ struct NowCard: View {
                     .accessibilityLabel(Text(verbatim: today.spoken))
                 }
             } else if let soFar = NowText.soFar(observation, unit: units.temperature, now: now, timeZone: placeTimeZone) {
-                let layout = dynamicTypeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                    : AnyLayout(HStackLayout(spacing: 14))
+                let layout = AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
                 VStack(alignment: .leading, spacing: 2) {
                     layout {
                         arrowValue("arrow.up", Palette.warm, soFar.high)
