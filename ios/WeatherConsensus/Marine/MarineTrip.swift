@@ -18,7 +18,6 @@ struct MarineTripCard: View {
     let area: CoastalArea
     let doc: MarineForecast?
     let now: Date
-    let cached: Bool
     @Binding var launch: Date
     @Binding var back: Date
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -128,7 +127,7 @@ struct MarineTripCard: View {
     }
 
     @ViewBuilder private var warningNote: some View {
-        if let b = doc?.official, b.warningsVerified(at: now, cached: cached), !b.events.isEmpty {
+        if let b = doc?.official, b.warningsVerified(at: now), !b.events.isEmpty {
             Label {
                 Text("ECCC lists a marine warning. See the top of this tab.")
             } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color(AlertLevel.orange.fill)) }

@@ -220,8 +220,11 @@ nonisolated struct MarineForecast: Decodable, Sendable {
         let products: [Product]
         let events: [Event]
 
-        func warningsVerified(at now: Date, cached: Bool) -> Bool {
-            !cached && complete && checked.isRecent(at: now, hours: 1.5) && updated.isRecent(at: now, hours: 12)
+        /// A complete check at most 90 minutes old on the device's clock (one missed hourly check plus margin, as the
+        /// land alerts). A saved copy counts the same as a fresh download while its check is that recent (to-do #84):
+        /// the check's own time, not where the file came from, says how current it is.
+        func warningsVerified(at now: Date) -> Bool {
+            complete && checked.isRecent(at: now, hours: 1.5) && updated.isRecent(at: now, hours: 12)
         }
     }
 
@@ -301,8 +304,13 @@ actor MarineStore {
     let directory: URL
     let fetch: ForecastLoader.Fetch
 
-    init(directory: URL, fetch: @escaping ForecastLoader.Fetch = ForecastLoader.liveFetch()) {
+    /// Wait before the one retry of a failed download or unreadable answer (to-do #84).
+    let retryPause: Duration
+
+    init(directory: URL, retryPause: Duration = .seconds(3),
+         fetch: @escaping ForecastLoader.Fetch = ForecastLoader.liveFetch()) {
         self.directory = directory
+        self.retryPause = retryPause
         self.fetch = fetch
     }
 
@@ -313,9 +321,19 @@ actor MarineStore {
 
     func load(_ area: CoastalArea) async -> (MarineForecast?, cached: Bool) {
         let filename = area.rawValue + ".json"
+        let url = ForecastEndpoint.base.appending(path: "marine/" + filename)
+        func download() async throws -> (Data, MarineForecast) {
+            let bytes = try await fetch(url)
+            return (bytes, try MarineForecast.decode(bytes, for: area))
+        }
         do {
-            let bytes = try await fetch(ForecastEndpoint.base.appending(path: "marine/" + filename))
-            let fresh = try MarineForecast.decode(bytes, for: area)
+            let (bytes, fresh): (Data, MarineForecast)
+            do {
+                (bytes, fresh) = try await download()
+            } catch {
+                try await Task.sleep(for: retryPause)
+                (bytes, fresh) = try await download()
+            }
             if let old = saved(area), old.published > fresh.published { return (old, true) }
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

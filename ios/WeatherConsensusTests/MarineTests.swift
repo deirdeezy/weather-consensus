@@ -60,7 +60,9 @@ struct MarineTests {
         #expect(missing.official == nil && missing.buoy == nil && missing.hours(at: now).isEmpty)
     }
 
-    @Test func warningsExpireWithCheckOrSourceAndStayUnverifiedOffline() throws {
+    /// A saved copy counts the same as a fresh download while its check is recent (to-do #84): the check's own time
+    /// decides, so opening the tab or a brief network drop no longer flags at once.
+    @Test func warningsExpireWithCheckOrSourceSavedOrNot() throws {
         func bulletin(_ complete: Bool, age: Double) throws -> MarineForecast.Bulletin {
             let data = try MarineFixture.changed { root in
                 var o = root["official"] as! [String: Any]
@@ -72,12 +74,12 @@ struct MarineTests {
             return try #require(MarineForecast.decode(data, for: area).official)
         }
         let b = try bulletin(true, age: 1)
-        #expect(b.warningsVerified(at: b.checked, cached: false))
-        #expect(!b.warningsVerified(at: b.checked, cached: true))
-        #expect(!b.warningsVerified(at: b.checked.addingTimeInterval(5401), cached: false))
-        #expect(!b.warningsVerified(at: b.checked.addingTimeInterval(-1), cached: false))
-        #expect(try !bulletin(false, age: 1).warningsVerified(at: b.checked, cached: false))
-        #expect(try !bulletin(true, age: 13).warningsVerified(at: b.checked, cached: false))
+        #expect(b.warningsVerified(at: b.checked))
+        #expect(b.warningsVerified(at: b.checked.addingTimeInterval(5400)))
+        #expect(!b.warningsVerified(at: b.checked.addingTimeInterval(5401)))
+        #expect(!b.warningsVerified(at: b.checked.addingTimeInterval(-1)))
+        #expect(try !bulletin(false, age: 1).warningsVerified(at: b.checked))
+        #expect(try !bulletin(true, age: 13).warningsVerified(at: b.checked))
     }
 
     @Test func cachedFileSurvivesFailedWrongAndOlderDownloads() async throws {
@@ -93,11 +95,33 @@ struct MarineTests {
         let older = try MarineFixture.changed { $0["published"] = 1 }
         let wrong = try MarineFixture.changed { $0["area"] = "another" }
         for response in [older, wrong, Data()] {
-            let cached = await MarineStore(directory: dir) { _ in response }.load(area)
+            let cached = await MarineStore(directory: dir, retryPause: .zero) { _ in response }.load(area)
             #expect(cached.cached && cached.0?.published == live.0?.published)
         }
-        let offline = await MarineStore(directory: dir) { _ in throw URLError(.notConnectedToInternet) }.load(area)
+        let offline = await MarineStore(directory: dir, retryPause: .zero) { _ in
+            throw URLError(.notConnectedToInternet)
+        }.load(area)
         #expect(offline.cached && offline.0?.published == live.0?.published)
+    }
+
+    /// To-do #84: one failed download or unreadable answer is tried again before the saved copy is used.
+    @Test func failedDownloadIsRetriedOnce() async throws {
+        let dir = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let bytes = try MarineFixture.data()
+        actor Calls { var count = 0; func next() -> Int { count += 1; return count } }
+        for first in [Data(), nil] {
+            let calls = Calls()
+            let result = await MarineStore(directory: dir, retryPause: .zero) { _ in
+                if await calls.next() == 1 {
+                    if let first { return first }
+                    throw URLError(.timedOut)
+                }
+                return bytes
+            }.load(area)
+            #expect(result.0 != nil && !result.cached)
+            #expect(await calls.count == 2)
+        }
     }
 
     #if os(iOS)
@@ -293,34 +317,33 @@ struct MarineTests {
     @Test func notCheckedLineNamesTheProblem() throws {
         let d = try MarineForecast.decode(MarineFixture.data(), for: area)
         let b = try #require(d.official)
-        let line = MarineWarning.notCheckedLine(b, now: b.checked, cached: true, zone: area.zone)
+        let line = MarineWarning.notCheckedLine(b, now: b.checked.addingTimeInterval(5401), zone: area.zone)
         #expect(line.contains(String(localized: "not checked")) || line.hasPrefix("Marine warnings not checked"))
-        #expect(MarineWarning.notCheckedLine(nil, now: b.checked, cached: false, zone: area.zone) == String(localized: "Marine warnings not checked"))
-        for text in [line, MarineWarning.notCheckedLine(nil, now: b.checked, cached: false, zone: area.zone)] {
+        #expect(MarineWarning.notCheckedLine(nil, now: b.checked, zone: area.zone) == String(localized: "Marine warnings not checked"))
+        for text in [line, MarineWarning.notCheckedLine(nil, now: b.checked, zone: area.zone)] {
             #expect(!text.lowercased().contains("no warning") && !text.lowercased().contains("safe"))
         }
     }
 
     /// As on Weather (#68): a verified check with nothing listed shows no warning card;
-    /// a listed warning or a stale, cached, incomplete or missing check always shows it.
+    /// a listed warning or a stale, incomplete or missing check always shows it.
     @Test func emptyVerifiedWarningCheckIsHidden() throws {
         let d = try MarineForecast.decode(MarineFixture.data(), for: area)
         let b = try #require(d.official)
         #expect(b.events.isEmpty && b.complete)
-        #expect(!MarineWarning.isShown(b, now: b.checked, cached: false))
-        #expect(MarineWarning.isShown(b, now: b.checked, cached: true))
-        #expect(MarineWarning.isShown(b, now: b.checked.addingTimeInterval(5401), cached: false))
-        #expect(MarineWarning.isShown(nil, now: b.checked, cached: false))
+        #expect(!MarineWarning.isShown(b, now: b.checked))
+        #expect(MarineWarning.isShown(b, now: b.checked.addingTimeInterval(5401)))
+        #expect(MarineWarning.isShown(nil, now: b.checked))
         let incomplete = try MarineForecast.decode(MarineFixture.changed { root in
             var o = root["official"] as! [String: Any]; o["complete"] = false; root["official"] = o
         }, for: area)
-        #expect(MarineWarning.isShown(incomplete.official, now: b.checked, cached: false))
+        #expect(MarineWarning.isShown(incomplete.official, now: b.checked))
         let warned = try MarineForecast.decode(MarineFixture.changed { root in
             var o = root["official"] as! [String: Any]
             o["events"] = [["location": "Douglas Channel", "name": "SAMPLE gale warning", "status": "IN EFFECT"]]
             root["official"] = o
         }, for: area)
-        #expect(MarineWarning.isShown(warned.official, now: b.checked, cached: false))
+        #expect(MarineWarning.isShown(warned.official, now: b.checked))
     }
 
     /// Only public sources: no business links in the app or the published credits.

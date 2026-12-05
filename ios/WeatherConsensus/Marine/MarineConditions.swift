@@ -4,21 +4,20 @@ import SwiftUI
 
 /// ECCC marine warnings at the top, in the app's alert style.
 /// As on Weather (#68): a complete, recent, verified check with nothing listed shows nothing at all.
-/// Warnings show in orange with ECCC's words as sent. Any check that is stale, incomplete, cached or missing shows a
-/// grey "not checked" banner, so the screen never implies there are no warnings.
+/// Warnings show in orange with ECCC's words as sent. Any check that is over 90 minutes old, incomplete or missing
+/// shows a grey "not checked" banner, so the screen never implies there are no warnings.
 struct MarineWarning: View {
     let area: CoastalArea
     let bulletin: MarineForecast.Bulletin?
     let now: Date
-    let cached: Bool
 
-    static func isShown(_ bulletin: MarineForecast.Bulletin?, now: Date, cached: Bool) -> Bool {
-        guard let bulletin, bulletin.warningsVerified(at: now, cached: cached) else { return true }
+    static func isShown(_ bulletin: MarineForecast.Bulletin?, now: Date) -> Bool {
+        guard let bulletin, bulletin.warningsVerified(at: now) else { return true }
         return !bulletin.events.isEmpty
     }
 
     /// The grey banner's first line: why the warning status is not known.
-    static func notCheckedLine(_ bulletin: MarineForecast.Bulletin?, now: Date, cached: Bool, zone: TimeZone) -> String {
+    static func notCheckedLine(_ bulletin: MarineForecast.Bulletin?, now: Date, zone: TimeZone) -> String {
         guard let bulletin else { return String(localized: "Marine warnings not checked") }
         let since = MarineFormat.clock(bulletin.checked, now: now, zone)
         if !bulletin.complete { return String(localized: "Marine warning check incomplete at \(since)") }
@@ -26,9 +25,9 @@ struct MarineWarning: View {
     }
 
     var body: some View {
-        if Self.isShown(bulletin, now: now, cached: cached) {
+        if Self.isShown(bulletin, now: now) {
             VStack(spacing: 10) {
-                if let b = bulletin, b.warningsVerified(at: now, cached: cached) {
+                if let b = bulletin, b.warningsVerified(at: now) {
                     ForEach(Array(b.events.enumerated()), id: \.offset) { _, e in warning(e, checked: b.checked) }
                 } else {
                     notChecked
@@ -65,7 +64,7 @@ struct MarineWarning: View {
         let level = AlertLevel.other
         return VStack(alignment: .leading, spacing: 6) {
             Label {
-                Text(verbatim: Self.notCheckedLine(bulletin, now: now, cached: cached, zone: area.zone))
+                Text(verbatim: Self.notCheckedLine(bulletin, now: now, zone: area.zone))
                     .font(.inter(15, .extraBold, relativeTo: .headline))
                     .fixedSize(horizontal: false, vertical: true)
             } icon: { Image(systemName: "exclamationmark.circle.fill") }

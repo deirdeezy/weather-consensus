@@ -92,7 +92,7 @@ struct MarineScreen: View {
         VStack(spacing: 14) {
             header(style: style)
             banners
-            MarineWarningSection(area: area, bulletin: doc?.official, now: now, cached: cached)
+            MarineWarningSection(area: area, bulletin: doc?.official, now: now)
             layout {
                 VStack(spacing: 14) {
                     MarineNowCard(area: area, buoy: doc?.buoy, now: now).id("now")
@@ -101,7 +101,7 @@ struct MarineScreen: View {
                 }
                 VStack(spacing: 14) {
                     MarineDaysCard(area: area, hours: hours, now: now).id("days")
-                    MarineTripCard(area: area, doc: doc, now: now, cached: cached,
+                    MarineTripCard(area: area, doc: doc, now: now,
                                    launch: launchBinding, back: backBinding).id("trip")
                     MarineTideCard(area: area, launch: launchTime, back: backTime).id("tides")
                     MarineFishingCard(area: area, buoy: doc?.buoy, day: launchTime, now: now).id("fishing")

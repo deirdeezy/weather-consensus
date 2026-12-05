@@ -44,12 +44,13 @@ final class MarineRenderTests: XCTestCase {
             ("eccc-forecast", AnyView(MarineOfficialCard(area: area, bulletin: d.official, now: now))),
             ("next-hours", AnyView(MarineHoursCard(area: area, doc: d, hours: hours, now: now))),
             ("next-days", AnyView(MarineDaysCard(area: area, hours: hours, now: now))),
-            ("trip", AnyView(MarineTripCard(area: area, doc: d, now: now, cached: false,
+            ("trip", AnyView(MarineTripCard(area: area, doc: d, now: now,
                                             launch: .constant(launch), back: .constant(back)))),
             ("tides", AnyView(MarineTideCard(area: area, launch: launch, back: back))),
             ("fishing", AnyView(MarineFishingCard(area: area, buoy: d.buoy, day: launch, now: now))),
-            ("warning-sample", AnyView(MarineWarning(area: area, bulletin: warned.official, now: now, cached: false))),
-            ("warning-not-checked", AnyView(MarineWarning(area: area, bulletin: d.official, now: now, cached: true))),
+            ("warning-sample", AnyView(MarineWarning(area: area, bulletin: warned.official, now: now))),
+            ("warning-not-checked", AnyView(MarineWarning(area: area, bulletin: d.official,
+                                                           now: try XCTUnwrap(d.official).checked.addingTimeInterval(5401)))),
             ("buoy-stale", AnyView(MarineNowCard(area: area, buoy: d.buoy, now: now.addingTimeInterval(4 * 3600)))),
         ]
         for scheme in [UIUserInterfaceStyle.light, .dark] {
