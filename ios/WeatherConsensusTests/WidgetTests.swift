@@ -184,6 +184,24 @@ struct WidgetTests {
         #expect(entry(.small, full).leadDay == nil)
     }
 
+    /// No reading now but today's high and low known (a station gap): the Lock Screen names the place without a dash
+    /// in the temperature's place (Mac redesign review, 4 Dec 2026).
+    @Test func noReadingNowButTodayKnownShowsNoDash() throws {
+        var object = try #require(JSONSerialization.jsonObject(with: BlendFixture.data()) as? [String: Any])
+        for key in ["now", "hourly", "blocks"] { object.removeValue(forKey: key) }
+        let f = try ForecastDecoder.decode(JSONSerialization.data(withJSONObject: object))
+        for layout in ForecastLayout.allCases {
+            let e = entry(layout, f)
+            #expect(e.current == nil && e.hasNow, "\(layout)")
+            #expect(e.nameAndNow == e.name)
+            // The placeholder is the range's own en dash, so look for it where the temperature would be.
+            #expect(!e.inlineText.contains(e.name + " " + e.temp(nil)), "\(layout): \(e.inlineText)")
+            #expect(e.inlineText.hasSuffix("\(e.name) · \(e.temp(e.low))–\(e.temp(e.high))\(e.extremaSoFar ? " obs." : "")"))
+        }
+        let full = entry(.small, try BlendFixture.forecast())
+        #expect(full.nameAndNow == "\(full.name) \(full.temp(full.current))")
+    }
+
     /// Terrace (to-do #71): Certainty on the widgets only on the days the file scores.
     @Test func townBlendShowsCertaintyOnlyOnScoredDays() throws {
         let f = try ForecastDecoder.decode(Fixture.encode(Fixture.townBlendObject()))

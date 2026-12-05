@@ -139,6 +139,8 @@ nonisolated struct WidgetForecast: TimelineEntry {
     let wetCall: String?
     let days: [WidgetDay]
     let hours: [ForecastHour]
+    /// Hours (by start time) that fall at night at the place, so an hour's icon shows the moon, not the sun.
+    let nightHours: Set<Date>
     let todayCertainty: Int?
     let weights: [PlaceForecast.Weight]
     let modelCount: Int?
@@ -219,6 +221,7 @@ nonisolated struct WidgetForecast: TimelineEntry {
             $0.hours == 1 && $0.time >= date && $0.time < end
         }.prefix(layout.hours).map { $0 }
         hours = upcomingHours
+        nightHours = f.map { f in Set(upcomingHours.filter { Daylight.isNight($0.time.addingTimeInterval(1800), place: f.place) }.map(\.time)) } ?? []
         days = future.prefix(Self.dayCount(layout, nothingNow: current == nil && high == nil && low == nil,
                                            hours: upcomingHours.count)).map { day in
             WidgetDay(day: day, certainty: station ? day.certainty : nil,
@@ -286,12 +289,17 @@ nonisolated struct WidgetForecast: TimelineEntry {
 
     /// The Inline family's one line. WidgetKit accepts one text line, so age goes ahead of text it may truncate.
     var inlineText: String {
-        let range = "\(temp(low))–\(temp(high))"
+        let range = [low, high].compactMap { $0 }.map(temp).joined(separator: "–")
         let measured = extremaSoFar ? " obs." : ""
         let warning = alert?.description.map { text in checkNote.map { text + " · " + $0.short } ?? text }
-        let details = warning ?? leadDay.map { "\(name) · \(leadLine($0))" } ?? "\(name) \(temp(current)) · \(range)\(measured)"
+        let details = warning ?? leadDay.map { "\(name) · \(leadLine($0))" }
+            ?? ([nameAndNow, range.isEmpty ? nil : range + measured].compactMap { $0 }.joined(separator: " · "))
         return "\(age) · \(details)"
     }
+
+    /// "Kitimat 6°", or the name alone when there is no reading now (today's high and low can still be known): never
+    /// a dash in the temperature's place.
+    var nameAndNow: String { current.map { "\(name) \(temp($0))" } ?? name }
 
     var age: String {
         guard let freshness else { return "Age unavailable" }
