@@ -331,7 +331,7 @@ struct DayRow: View {
                 Image(systemName: "drop.fill").font(.system(size: 9)).foregroundStyle(Color(Palette.rain))
             }
             if let snow = amount.snowText {
-                Text(verbatim: amount.text).font(font).foregroundStyle(Color(Palette.rain))
+                Text(verbatim: amount.text).font(font).foregroundStyle(.white)
                 Image(systemName: "snowflake").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
                     .padding(.leading, 3)
                 Text(verbatim: snow).font(font).foregroundStyle(.white)
@@ -373,8 +373,8 @@ struct DayRow: View {
     /// 28 Nov 2026).
     @ViewBuilder
     private func highLow(stacked: Bool) -> some View {
-        let high = Text(verbatim: ValueText.shortTemperature(day.high, in: units.temperature)).foregroundStyle(Color(Palette.warm))
-        let low = Text(verbatim: ValueText.shortTemperature(day.low, in: units.temperature)).foregroundStyle(Color(Palette.link))
+        let high = Text(verbatim: ValueText.shortTemperature(day.high, in: units.temperature)).foregroundStyle(.white)
+        let low = Text(verbatim: ValueText.shortTemperature(day.low, in: units.temperature)).foregroundStyle(Color(Palette.textSecondary))
         Group {
             if stacked {
                 HStack(alignment: .firstTextBaseline, spacing: 8) { high; low }

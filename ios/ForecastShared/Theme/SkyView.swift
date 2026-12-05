@@ -300,8 +300,15 @@ extension CardFill {
         }
     }
 
-    /// Inner tiles: the shade over their card (solid or glass).
-    static var tileColor: Color { Color(tileShade).opacity(tileOpacity) }
+    /// Inner tiles: the dark shade on a solid card; on glass a light frost, so the sky shows through (to-do #86).
+    static var tileColor: TileGlass { TileGlass() }
+}
+
+struct TileGlass: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color {
+        environment.cardFill == .solid ? Color(CardFill.tileShade).opacity(CardFill.tileOpacity)
+            : Color.white.opacity(CardFill.glassTileWhite)
+    }
 }
 
 /// A card's navy, glass on a living sky (`cardFill` from the environment).
@@ -310,6 +317,15 @@ struct CardFillShape: View {
     @Environment(\.cardFill) private var fill
 
     var body: some View {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(fill.color)
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        if case .glass = fill {
+            // Frosted (to-do #86): the system material blurs the sky; the navy tint on it sets the contrast, which
+            // the tests check without counting the material.
+            shape.fill(.ultraThinMaterial)
+                .environment(\.colorScheme, .dark)
+                .overlay(shape.fill(fill.color))
+        } else {
+            shape.fill(fill.color)
+        }
     }
 }

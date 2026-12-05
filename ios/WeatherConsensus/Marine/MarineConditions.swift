@@ -550,7 +550,7 @@ struct MarineDayRow: View {
                     }
                     if let mm = day.rain, mm >= 0.1 {
                         Label { Text(verbatim: ValueText.precipitation(mm, in: units.rain)) } icon: { Image(systemName: "drop.fill") }
-                            .foregroundStyle(Color(Palette.rain))
+                            .foregroundStyle(.white)
                     }
                 }
                 .font(.inter(12.5, .semibold, relativeTo: .caption))

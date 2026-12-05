@@ -12,16 +12,19 @@ struct CardFillTests {
         return RGB(0xB9C6EE).over(RGB(0xB9C6EE).over(glow, alpha: 0.22), alpha: 0.18)
     }
 
+    /// Small text on glass is white or near-white (owner, option 1, 5 Dec 2026); the Certainty colour stays on the
+    /// ring, which sits on its own solid badge.
     static let text = [Palette.white, Palette.textSecondary, Palette.textBody, Palette.link]
-        + CertaintyTier.allCases.map(Palette.tierText)
-    static let graphics = [Palette.tierHigh, Palette.tierMedium, Palette.tierLow]
+    /// Icons and graphics drawn straight on glass: 3:1.
+    static let graphics = [Palette.rain, Palette.warm]
+
+    static func tile(_ card: RGB) -> RGB { Palette.white.over(card, alpha: CardFill.glassTileWhite) }
 
     @Test func textKeepsContrastOverTheBrightestSky() {
         for time in [SkyTime.dawn, .day, .dusk, .night] {
             let fill = CardFill.on(SkyStyle(time: time, weather: nil))
             let card = fill.seen(over: Self.brightest(time))
-            let tile = CardFill.tileShade.over(card, alpha: CardFill.tileOpacity)
-            for background in [card, tile] {
+            for background in [card, Self.tile(card)] {
                 for colour in Self.text {
                     #expect(colour.contrast(with: background) >= 4.5, "\(time): \(colour) on \(background)")
                 }
@@ -30,6 +33,8 @@ struct CardFillTests {
                 }
             }
         }
+        // The Certainty ring keeps its colour on its solid badge.
+        for tier in [Palette.tierHigh, Palette.tierMedium, Palette.tierLow] { #expect(tier.contrast(with: Palette.cardInner) >= 3) }
     }
 
     @Test func moreSkyShowsAtNightThanByDayAndSomeAlways() {
@@ -38,16 +43,14 @@ struct CardFillTests {
         #expect(day < 1 && night < day)
     }
 
-    /// Tiles stay darker than their card, so they read as separate on every sky: at least 90% of the solid card's
-    /// separation (1.25:1).
-    @Test func tilesStayDarkerThanTheirCard() {
-        let solid = Palette.card.contrast(with: Palette.heroPanel)
-        for background in [Palette.white, RGB(0x58A6F0), RGB(0x11245C), Self.brightest(.night)] {
-            for fill in [CardFill.glass(CardFill.brightSkyOpacity), .glass(CardFill.nightSkyOpacity), .solid] {
+    /// Frosted tiles stay lighter than their card on every sky, so they read as separate.
+    @Test func tilesReadApartFromTheirCard() {
+        let pairs: [(CardFill, RGB)] = [(.glass(CardFill.brightSkyOpacity), Palette.white), (.glass(CardFill.brightSkyOpacity), RGB(0x58A6F0)),
+                                        (.glass(CardFill.nightSkyOpacity), RGB(0x11245C)), (.glass(CardFill.nightSkyOpacity), Self.brightest(.night))]
+        for (fill, background) in pairs {
+            do {
                 let card = fill.seen(over: background)
-                let tile = CardFill.tileShade.over(card, alpha: CardFill.tileOpacity)
-                #expect(tile.luminance < card.luminance)
-                #expect(card.contrast(with: tile) >= 0.9 * solid, "\(fill) over \(background)")
+                #expect(card.contrast(with: Self.tile(card)) >= 1.1, "\(fill) over \(background)")
             }
         }
     }
@@ -68,7 +71,9 @@ struct CardFillTests {
                 #expect(colour.contrast(with: onSky) >= 4.5, "\(time): \(colour) on the scrim")
             }
             for background in [panel, dayTile] {
-                for colour in Self.text { #expect(colour.contrast(with: background) >= 4.5, "\(time): \(colour) on \(background)") }
+                for colour in Self.text + CertaintyTier.allCases.map(Palette.tierText) {
+                    #expect(colour.contrast(with: background) >= 4.5, "\(time): \(colour) on \(background)")
+                }
                 for colour in Self.graphics { #expect(colour.contrast(with: background) >= 3, "\(time): \(colour)") }
             }
             #expect(panel.luminance < onSky.luminance)

@@ -54,9 +54,10 @@ nonisolated enum Palette {
     static let detail = RGB(0x22497F)        // detail panel inside an open row
     static let ink = RGB(0x0F2A52)           // navy text on light skies
     static let white = RGB(0xFFFFFF)
-    static let textSecondary = RGB(0xC3D3EA) // labels on navy
-    static let textBody = RGB(0xDCE7F6)      // body copy on navy
-    static let link = RGB(0x8CC8FF)          // links, chance of precipitation
+    // White text on glass (owner, option 1, 5 Dec 2026): near-white so cards can let more sky through.
+    static let textSecondary = RGB(0xEEF2F8) // labels on navy (was 0xC3D3EA)
+    static let textBody = RGB(0xF2F6FB)      // body copy on navy (was 0xDCE7F6)
+    static let link = RGB(0xFFFFFF)          // links (underlined or with an icon), chance of precipitation (was 0x8CC8FF)
     static let rain = RGB(0x8CC8FF)
     /// Hour by hour: the stem that marks now (owner, 29 Nov 2026). Its own yellow, apart from the Certainty tiers.
     static let nowMarker = RGB(0xFFD166)
@@ -150,12 +151,14 @@ nonisolated enum CardFill: Equatable, Sendable {
     /// The glass tint: deeper than `Palette.card`, so over a mid-blue sky the card still reads as the canvas navy.
     static let tint = RGB(0x12305E)
     /// Day, dawn and dusk skies end near white (base 0xEAF3FC to 0xFFF3EA, white clouds): checked over white.
-    static let brightSkyOpacity = 0.88
+    static let brightSkyOpacity = 0.76
     /// Night skies: checked over the brightest night mix (glow and two cloud layers on the fog sky's middle).
-    static let nightSkyOpacity = 0.71
+    static let nightSkyOpacity = 0.5
     /// Inner tiles: the canvas shade (rgba(9,26,54,0.5)) over whatever card they sit on.
     static let tileShade = RGB(0x091A36)
     static let tileOpacity = 0.5
+    /// Inner tiles on glass: a light frost instead of a darker fill (to-do #86).
+    static let glassTileWhite = 0.05
 
     static func on(_ style: SkyStyle) -> CardFill {
         .glass(style.time == .night ? nightSkyOpacity : brightSkyOpacity)

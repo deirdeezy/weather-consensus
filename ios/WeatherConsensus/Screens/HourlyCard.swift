@@ -92,7 +92,7 @@ struct HourlyCard: View {
                                         .font(.inter(12, .bold, relativeTo: .caption))
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
-                                .foregroundStyle(Color(Palette.rain))
+                                .foregroundStyle(.white)
                             }
                             if anyWet { RibbonKey() }
                         }
@@ -148,14 +148,14 @@ struct HourTile: View {
                         .minimumScaleFactor(0.7)
                 }
             }
-            .foregroundStyle(amount?.kind == .snow ? Color.white : Color(Palette.rain))
+            .foregroundStyle(Color.white)
             .frame(minHeight: 13)
         }
         .monospacedDigit()
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
         .padding(.horizontal, 2)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(RGB(0x091A36)).opacity(0.32)))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CardFill.tileColor))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: [HourlyText.spoken(entry, night: night, unit: units.temperature,
                                                               timeZone: place.timeZone),

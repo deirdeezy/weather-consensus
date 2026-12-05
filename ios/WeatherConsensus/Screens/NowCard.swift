@@ -1312,6 +1312,9 @@ private struct PressureDial: View {
                 Circle().fill(.white).frame(width: 6, height: 6).position(x: g.size.width / 2, y: g.size.height)
             }
             if let clockwise = trend?.clockwise {
+                // A dark halo under the red keeps the arrow at 3:1 on glass over a bright sky.
+                TrendArrow(clockwise: clockwise)
+                    .stroke(Color(Palette.ink), style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
                 TrendArrow(clockwise: clockwise)
                     .stroke(Color(Palette.pressureArrow), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
             }

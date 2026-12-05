@@ -413,6 +413,7 @@ struct SourceLine: View {
         Button(action: openCredits) {
             Text(verbatim: FooterText.brand)
                 .foregroundStyle(Color(Palette.link))
+                .underline()   // white links read as links (to-do #86)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
@@ -425,6 +426,7 @@ struct SourceLine: View {
             Link(destination: AboutText.openMeteoURL) {
                 Text(verbatim: "Open-Meteo.com")
                     .foregroundStyle(Color(Palette.link))
+                    .underline()   // white links read as links (to-do #86)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }
