@@ -538,3 +538,4 @@
 {"time": "2026-12-05T05:11:09Z", "place": "terrace", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-west-2 (runner setup record)"}
 {"time": "2026-12-05T05:11:11Z", "place": "lakelse-lake", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-west-2 (runner setup record)"}
 {"time": "2026-12-05T05:11:13Z", "place": "mk-bay-marina", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-05T09:56:14Z", "place": "kitimat", "source": "jma_seamless", "kind": "single_run", "detail": "2026-12-02: open-meteo error: The requested model run is not available. Model: jma_msm, run: 2026-12-02T00:00Z", "runner": "AWS us-west-2 (runner setup record)"}
