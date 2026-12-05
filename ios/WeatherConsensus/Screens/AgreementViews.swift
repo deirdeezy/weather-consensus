@@ -78,13 +78,13 @@ struct AgreementPopup: View {
         }
         .foregroundStyle(.white)
         .padding(16)
-        .frame(idealWidth: 320, maxWidth: 360, alignment: .leading)
+        .frame(idealWidth: 340, maxWidth: 380, alignment: .leading)
         .presentationBackground(Color(Palette.card))
         .presentationCompactAdaptation(.popover)
     }
 
     private var list: some View {
-        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 6) {
+        Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 4) {
             GridRow {
                 Color.clear.frame(width: 10, height: 1)
                 Text("Model", comment: "Model agreement popup: column heading")
@@ -111,8 +111,8 @@ struct AgreementPopup: View {
                     Circle().fill(Color(Palette.source(model.id))).frame(width: 10, height: 10)
                         .accessibilityHidden(true)
                     Text(verbatim: model.label)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                     Text(verbatim: ValueText.temperature(model.temp, in: units.temperature))
                     Text(verbatim: ValueText.precipitation(model.precipMM, in: units.rain))
                     mark(model)

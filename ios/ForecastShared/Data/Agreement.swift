@@ -92,9 +92,14 @@ nonisolated enum Agreement {
             .map { id in
                 let v = values[id]
                 let within = v?.temp.flatMap { t in published.map { isWithin(t, of: $0) } }
-                return Model(id: id, label: sources.first { $0.id == id }?.label ?? id,
+                return Model(id: id, label: shortName(sources.first { $0.id == id }?.label ?? id),
                              temp: v?.temp, precipMM: v?.precipMM, within: within)
             }
+    }
+
+    /// The name without a bracketed note ("ECCC GEM (HRDPS near term)" is "ECCC GEM"), so it fits one line in the list.
+    static func shortName(_ label: String) -> String {
+        label.components(separatedBy: " (").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? label
     }
 
     /// Which plain line goes under the title: the tier decides how it reads.
