@@ -21,6 +21,7 @@ struct MarineScreen: View {
     @ForecastColumns private var wide
     @Environment(\.nowOverride) private var fixedNow
     @Environment(\.livingSky) private var livingSky
+    @Environment(\.drawsScreenSky) private var drawsScreenSky
 
     init(store: MarineStore = .shared, skyForecast: PlaceForecast? = nil, launch: Date? = nil) {
         self.skyForecast = skyForecast
@@ -57,7 +58,7 @@ struct MarineScreen: View {
                 }
                 #endif
             }
-            .background { SkyView(style: style) }
+            .background { if drawsScreenSky { SkyView(style: style) } }
             .refreshable { await refresh() }
         }
         .environment(\.timeZone, area.zone)

@@ -11,6 +11,7 @@ struct ConsensusScreen: View {
     @ForecastColumns private var wideLayout
     @Environment(\.nowOverride) private var nowOverride
     @Environment(\.livingSky) private var livingSky
+    @Environment(\.drawsScreenSky) private var drawsScreenSky
 
     /// Same rule as the Weather tab: size classes only, never device or orientation.
     private var twoColumns: Bool {
@@ -29,7 +30,7 @@ struct ConsensusScreen: View {
                     .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
-            .background { SkyView(style: style) }
+            .background { if drawsScreenSky { SkyView(style: style) } }
             .overlay {
                 if model.forecast == nil { NoForecastView(model: model, style: style) }
             }

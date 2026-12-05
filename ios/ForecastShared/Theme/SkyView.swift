@@ -6,6 +6,9 @@ import SwiftUI
 struct SkyView: View {
     let style: SkyStyle
     var staticSky = false
+    /// The largest the canvas's 390 pt frame may grow before it repeats side by side (`SkyTiling`). The phone keeps
+    /// one frame at its width; the Mac window caps it, so a wide window gets more clouds, not giant ones.
+    var maxScale: Double = .infinity
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -28,11 +31,11 @@ struct SkyView: View {
                 )
                 if let weather = style.weather {
                     if reduceMotion || staticSky {
-                        SkyLayer(time: style.time, weather: weather, phase: 0)
+                        SkyLayer(time: style.time, weather: weather, phase: 0, maxScale: maxScale)
                     } else {
                         TimelineView(.animation(minimumInterval: 1 / 30)) { context in
                             SkyLayer(time: style.time, weather: weather,
-                                     phase: context.date.timeIntervalSinceReferenceDate)
+                                     phase: context.date.timeIntervalSinceReferenceDate, maxScale: maxScale)
                         }
                     }
                 }
@@ -43,11 +46,37 @@ struct SkyView: View {
     }
 }
 
+extension EnvironmentValues {
+    /// False where a window already draws one sky behind every page (the Mac window, 4 Dec 2026), so a page does
+    /// not draw a second sky with a seam at its edge.
+    @Entry var drawsScreenSky = true
+}
+
+/// How the canvas's 390 pt frame lies across a sky of any width: scaled to the width up to `maxScale`, then
+/// repeated side by side. The sun or moon is drawn once, at the same fraction of the width as on the phone, where
+/// the glow is (`sunShift` moves it there from the first frame).
+nonisolated struct SkyTiling: Equatable {
+    static let frameWidth = 390.0
+    static let sunX = 262.0
+
+    let scale: Double
+    let tiles: Int
+    let sunShift: Double
+
+    init(width: Double, maxScale: Double = .infinity) {
+        let width = max(width, 1)
+        scale = min(width / Self.frameWidth, maxScale)
+        tiles = max(1, Int((width / (Self.frameWidth * scale) - 1e-9).rounded(.up)))
+        sunShift = width * Self.sunX / Self.frameWidth - Self.sunX * scale
+    }
+}
+
 /// Weather shapes for one moment. `phase` is seconds; rain, snow, clouds and fog drift with it.
 private struct SkyLayer: View {
     let time: SkyTime
     let weather: SkyWeather
     let phase: Double
+    var maxScale: Double = .infinity
 
     private struct Opacities {
         var sun = 0.0, moon = 0.0, stars = 0.0, fewStars = 0.0, clouds = 0.0, bigClouds = 0.0
@@ -99,77 +128,94 @@ private struct SkyLayer: View {
     }
 
     var body: some View {
-        Canvas { context, size in
-            let scale = size.width / 390
-            context.scaleBy(x: scale, y: scale)
+        Canvas { full, size in
+            let tiling = SkyTiling(width: size.width, maxScale: maxScale)
             let o = opacities
 
-            if o.sun > 0 {
-                var c = context
-                c.opacity = o.sun
-                let p = sunPosition
-                c.fill(circle(p, 48), with: .color(Color(RGB(0xFFF6D6)).opacity(0.3)))
-                c.fill(circle(p, 32), with: .color(Color(RGB(0xFFF3C8)).opacity(0.45)))
-                c.fill(circle(p, 20), with: .color(Color(sunFill)))
+            // Sun and moon once, where the glow is.
+            var lights = full
+            lights.translateBy(x: tiling.sunShift, y: 0)
+            lights.scaleBy(x: tiling.scale, y: tiling.scale)
+            drawLights(lights, o)
+
+            for tile in 0..<tiling.tiles {
+                var context = full
+                context.translateBy(x: Double(tile) * SkyTiling.frameWidth * tiling.scale, y: 0)
+                context.scaleBy(x: tiling.scale, y: tiling.scale)
+                drawWeather(context, o)
             }
-            if o.moon > 0 {
-                var c = context
-                c.opacity = o.moon
-                c.fill(circle(CGPoint(x: 256, y: 44), 42), with: .color(Color(RGB(0xC9D6FF)).opacity(0.12)))
-                var crescent = Path()
-                crescent.addEllipse(in: CGRect(x: 236, y: 26, width: 30, height: 30))
-                let bite = Path(ellipseIn: CGRect(x: 246, y: 18, width: 28, height: 28))
-                c.fill(crescent.subtracting(bite), with: .color(Color(RGB(0xFFF0C2))))
+        }
+    }
+
+    private func drawLights(_ context: GraphicsContext, _ o: Opacities) {
+        if o.sun > 0 {
+            var c = context
+            c.opacity = o.sun
+            let p = sunPosition
+            c.fill(circle(p, 48), with: .color(Color(RGB(0xFFF6D6)).opacity(0.3)))
+            c.fill(circle(p, 32), with: .color(Color(RGB(0xFFF3C8)).opacity(0.45)))
+            c.fill(circle(p, 20), with: .color(Color(sunFill)))
+        }
+        if o.moon > 0 {
+            var c = context
+            c.opacity = o.moon
+            c.fill(circle(CGPoint(x: 256, y: 44), 42), with: .color(Color(RGB(0xC9D6FF)).opacity(0.12)))
+            var crescent = Path()
+            crescent.addEllipse(in: CGRect(x: 236, y: 26, width: 30, height: 30))
+            let bite = Path(ellipseIn: CGRect(x: 246, y: 18, width: 28, height: 28))
+            c.fill(crescent.subtracting(bite), with: .color(Color(RGB(0xFFF0C2))))
+        }
+    }
+
+    private func drawWeather(_ context: GraphicsContext, _ o: Opacities) {
+        for (opacity, stars) in [(o.stars, Self.stars), (o.fewStars, Self.fewStars)] where opacity > 0 {
+            for (index, star) in stars.enumerated() {
+                let twinkle = index % 3 == 0 ? 0.65 + 0.35 * sin(phase * 2 + Double(index)) : 1
+                context.fill(circle(CGPoint(x: star.x, y: star.y), star.z),
+                             with: .color(.white.opacity(opacity * twinkle)))
             }
-            for (opacity, stars) in [(o.stars, Self.stars), (o.fewStars, Self.fewStars)] where opacity > 0 {
-                for (index, star) in stars.enumerated() {
-                    let twinkle = index % 3 == 0 ? 0.65 + 0.35 * sin(phase * 2 + Double(index)) : 1
-                    context.fill(circle(CGPoint(x: star.x, y: star.y), star.z),
-                                 with: .color(.white.opacity(opacity * twinkle)))
+        }
+        if o.clouds > 0 {
+            let dx = 7 * (1 - cos(phase * 2 * .pi / 40))
+            for cloud in Self.clouds {
+                context.fill(cloudPath(cloud).offsetBy(dx: dx, dy: 0), with: .color(cloudFill.opacity(o.clouds)))
+            }
+        }
+        if o.bigClouds > 0 {
+            let dx = -6 * (1 - cos(phase * 2 * .pi / 52))
+            for cloud in Self.bigClouds {
+                context.fill(cloudPath(cloud).offsetBy(dx: dx, dy: 0), with: .color(cloudFill.opacity(o.bigClouds)))
+            }
+        }
+        if o.rain > 0 {
+            let colour = night ? Color(RGB(0x9FE3EA)) : .white
+            for (period, shift) in [(1.1, CGSize.zero), (1.4, CGSize(width: 16, height: 26))] {
+                let t = phase.truncatingRemainder(dividingBy: period) / period
+                let offset = CGSize(width: 5 - 10 * t + shift.width, height: -34 + 68 * t + shift.height)
+                var streaks = Path()
+                for drop in Self.drops {
+                    streaks.move(to: CGPoint(x: drop.x + offset.width, y: drop.y + offset.height))
+                    streaks.addLine(to: CGPoint(x: drop.x - 3 + offset.width, y: drop.y + 10 + offset.height))
+                }
+                context.stroke(streaks, with: .color(colour.opacity(o.rain)),
+                               style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            }
+        }
+        if o.snow > 0 {
+            for (period, drift, shift) in [(7.0, 9.0, CGSize.zero), (9.0, -7.0, CGSize(width: 20, height: 34))] {
+                let t = phase.truncatingRemainder(dividingBy: period) / period
+                for flake in Self.flakes {
+                    let p = CGPoint(x: flake.x + drift * t + shift.width, y: flake.y - 30 + 60 * t + shift.height)
+                    context.fill(circle(p, flake.z), with: .color(.white.opacity(o.snow)))
                 }
             }
-            if o.clouds > 0 {
-                let dx = 7 * (1 - cos(phase * 2 * .pi / 40))
-                for cloud in Self.clouds {
-                    context.fill(cloudPath(cloud).offsetBy(dx: dx, dy: 0), with: .color(cloudFill.opacity(o.clouds)))
-                }
-            }
-            if o.bigClouds > 0 {
-                let dx = -6 * (1 - cos(phase * 2 * .pi / 52))
-                for cloud in Self.bigClouds {
-                    context.fill(cloudPath(cloud).offsetBy(dx: dx, dy: 0), with: .color(cloudFill.opacity(o.bigClouds)))
-                }
-            }
-            if o.rain > 0 {
-                let colour = night ? Color(RGB(0x9FE3EA)) : .white
-                for (period, shift) in [(1.1, CGSize.zero), (1.4, CGSize(width: 16, height: 26))] {
-                    let t = phase.truncatingRemainder(dividingBy: period) / period
-                    let offset = CGSize(width: 5 - 10 * t + shift.width, height: -34 + 68 * t + shift.height)
-                    var streaks = Path()
-                    for drop in Self.drops {
-                        streaks.move(to: CGPoint(x: drop.x + offset.width, y: drop.y + offset.height))
-                        streaks.addLine(to: CGPoint(x: drop.x - 3 + offset.width, y: drop.y + 10 + offset.height))
-                    }
-                    context.stroke(streaks, with: .color(colour.opacity(o.rain)),
-                                   style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                }
-            }
-            if o.snow > 0 {
-                for (period, drift, shift) in [(7.0, 9.0, CGSize.zero), (9.0, -7.0, CGSize(width: 20, height: 34))] {
-                    let t = phase.truncatingRemainder(dividingBy: period) / period
-                    for flake in Self.flakes {
-                        let p = CGPoint(x: flake.x + drift * t + shift.width, y: flake.y - 30 + 60 * t + shift.height)
-                        context.fill(circle(p, flake.z), with: .color(.white.opacity(o.snow)))
-                    }
-                }
-            }
-            if o.fog > 0 {
-                let dx = 11 * (1 - cos(phase * 2 * .pi / 30))
-                let fill = night ? Color(RGB(0xCDD4F0)).opacity(0.16) : Color.white.opacity(0.5)
-                for band in Self.fogBands {
-                    let rect = band.offsetBy(dx: dx, dy: 0)
-                    context.fill(Path(roundedRect: rect, cornerRadius: rect.height / 2), with: .color(fill.opacity(o.fog)))
-                }
+        }
+        if o.fog > 0 {
+            let dx = 11 * (1 - cos(phase * 2 * .pi / 30))
+            let fill = night ? Color(RGB(0xCDD4F0)).opacity(0.16) : Color.white.opacity(0.5)
+            for band in Self.fogBands {
+                let rect = band.offsetBy(dx: dx, dy: 0)
+                context.fill(Path(roundedRect: rect, cornerRadius: rect.height / 2), with: .color(fill.opacity(o.fog)))
             }
         }
     }
