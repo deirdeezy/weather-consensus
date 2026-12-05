@@ -37,23 +37,31 @@ struct MacForecastWindow: View {
     }
 }
 
+/// The window (Mac redesign, owner, 4 Dec 2026): one living sky runs behind everything, title bar included, with
+/// the places list and the page switcher as translucent navy panels in the cards' own language. No grey sidebar or
+/// bar. The sky is the selected place's, as on the phone; the pages draw none of their own here (`drawsScreenSky`).
 struct MacWindowContent: View {
     @Bindable var session: MacForecastSession
     @Binding var page: MacForecastPage
     @State private var query = ""
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.nowOverride) private var nowOverride
     private var places: PlaceSelection { session.places }
+
+    /// Room at the top of the places panel for the window's close, minimise and zoom buttons.
+    static let titleBarInset: CGFloat = 42
+    static let sidebarWidth: CGFloat = 248
 
     var body: some View {
         HStack(spacing: 0) {
-            sidebar.frame(width: 214)
-            Divider()
+            sidebar
+                .frame(width: Self.sidebarWidth)
+                // Inset so the close, minimise and zoom buttons sit inside the panel's rounded corner.
+                .padding(.leading, 6).padding(.vertical, 6)
             VStack(spacing: 0) {
-                Picker("Forecast view", selection: $page) {
-                    ForEach(MacForecastPage.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
-                }
-                .labelsHidden().pickerStyle(.segmented)
-                .frame(maxWidth: 360).padding(10)
+                MacPageSwitcher(page: $page)
+                    .padding(.top, 10).padding(.bottom, 6)
+                    .frame(maxWidth: .infinity)
                 GeometryReader { area in
                     Group {
                         switch page {
@@ -67,11 +75,20 @@ struct MacWindowContent: View {
                         }
                     }
                     .id(session.model.placeID)
-                    .environment(\.wideForecastDetail, area.size.width >= 860)
+                    .environment(\.wideForecastDetail, area.size.width >= 820)
                 }
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .ignoresSafeArea(.container, edges: .top)
+        .background {
+            TimelineView(.everyMinute) { context in
+                let style = SkyStyle.current(for: session.model.forecast, now: nowOverride ?? context.date,
+                                             living: session.settings.livingSky)
+                SkyView(style: style, maxScale: 1.6)
+            }
+            .ignoresSafeArea()
+        }
+        .environment(\.drawsScreenSky, false)
         .environment(\.unitChoice, session.settings.units)
         .environment(\.livingSky, session.settings.livingSky)
     }
@@ -84,56 +101,210 @@ struct MacWindowContent: View {
     @ViewBuilder
     private func placeRows(_ title: LocalizedStringKey, _ items: [ForecastChoice]) -> some View {
         if !items.isEmpty {
-            Text(title).font(.headline).padding(.top, 6)
+            Text(title)
+                .font(.inter(11.5, .extraBold, relativeTo: .caption))
+                .tracking(0.9)
+                .textCase(.uppercase)
+                .foregroundStyle(Color(Palette.textSecondary))
+                .padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 2)
+                .accessibilityAddTraits(.isHeader)
             ForEach(items, id: \.placeID) { item in
-                Button {
+                let id = item.placeID
+                MacPlaceRow(name: item.name, selected: session.model.placeID == id) {
                     places.select(item)
                     session.show(item)
-                } label: {
-                    HStack {
-                        Image(systemName: "mappin")
-                        Text(item.name)
-                        Spacer()
-                        if session.model.placeID == item.placeID { Image(systemName: "checkmark") }
-                    }
-                    .padding(8).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .contextMenu {
-                    if let id = item.placeID {
+                    if let id {
                         Button(session.savedIDs.contains(id) ? "Remove from saved places" : "Save place") {
                             session.toggleSaved(id)
                         }
                     }
                 }
-                .background(session.model.placeID == item.placeID ? Color.accentColor.opacity(0.18) : .clear,
-                            in: RoundedRectangle(cornerRadius: 7))
             }
         }
     }
 
+    private var searchField: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color(Palette.textSecondary))
+                .accessibilityHidden(true)
+            TextField(text: $query, prompt: Text("Search published places").foregroundStyle(Color(Palette.textSecondary))) {
+                Text("Search published places")
+            }
+            .textFieldStyle(.plain)
+            .font(.inter(14, .medium, relativeTo: .body))
+            .foregroundStyle(.white)
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 34)
+        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color(Palette.cardInner)))
+        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.white.opacity(0.1)))
+    }
+
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Places").font(.inter(22, .bold))
-            TextField("Search published places", text: $query)
-                .textFieldStyle(.roundedBorder)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Places")
+                .font(.inter(24, .extraBold, relativeTo: .title))
+                .tracking(-0.24)
+                .padding(.horizontal, 4)
+                .accessibilityAddTraits(.isHeader)
+            searchField
             let matches = places.matches(query)
             ScrollView {
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 2) {
                     placeRows("Saved places", matches.filter { session.savedIDs.contains($0.placeID ?? "") })
                     placeRows("Published places", matches.filter { !session.savedIDs.contains($0.placeID ?? "") })
-                    if matches.isEmpty { Text("No matching published place.").foregroundStyle(.secondary) }
-                }.frame(maxWidth: .infinity, alignment: .leading)
+                    if matches.isEmpty {
+                        Text("No matching published place.")
+                            .font(.inter(13, .medium, relativeTo: .footnote))
+                            .foregroundStyle(Color(Palette.textSecondary))
+                            .padding(10)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if let note = places.catalogueNote { Text(note).font(.caption) }
-            Divider()
-            Button { places.requestFix() } label: { Label("Use current location", systemImage: "location") }
-            Toggle("Follow me", isOn: Binding(get: { places.following }, set: { places.setFollowing($0) }))
+            .scrollIndicators(.never)
+            if let note = places.catalogueNote {
+                Text(note).font(.inter(12, .medium, relativeTo: .caption)).foregroundStyle(Color(Palette.textBody))
+            }
+            Rectangle().fill(Color.white.opacity(0.12)).frame(height: 1)
+            Button { places.requestFix() } label: {
+                Label("Use current location", systemImage: "location.fill")
+                    .font(.inter(14, .bold, relativeTo: .body))
+                    .foregroundStyle(Color(Palette.link))
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+                    .background(Capsule().fill(Color(Palette.cardInner)))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            Toggle(isOn: Binding(get: { places.following }, set: { places.setFollowing($0) })) {
+                Text("Follow me").font(.inter(14, .semibold, relativeTo: .body))
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .tint(Color(Palette.tierHigh))
+            .padding(.horizontal, 4)
             Text(places.locationNote ?? String(localized: "Find the nearest published place in your area."))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.inter(12, .medium, relativeTo: .caption))
+                .foregroundStyle(Color(Palette.textSecondary))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 4)
         }
-        .padding(14)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .padding(.horizontal, 10)
+        .padding(.top, Self.titleBarInset)
+        .padding(.bottom, 14)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .foregroundStyle(.white)
+        .background(MacPanelBackground(cornerRadius: 18))
+    }
+}
+
+/// A translucent navy panel over the sky: the cards' navy, letting a little of the sky's colour through.
+struct MacPanelBackground: View {
+    var cornerRadius: CGFloat = 24
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        shape.fill(Color(Palette.card).opacity(0.9))
+            .overlay(shape.strokeBorder(Color.white.opacity(0.12)))
+            .shadow(color: Color(Palette.ink).opacity(0.22), radius: 12, y: 8)
+    }
+}
+
+/// One place in the panel: the selected one on the open-row navy, others light up under the pointer.
+struct MacPlaceRow: View {
+    let name: String
+    let selected: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                Image(systemName: selected ? "mappin.circle.fill" : "mappin.circle")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(selected ? Color(Palette.nowMarker) : Color(Palette.textSecondary))
+                    .accessibilityHidden(true)
+                Text(verbatim: name)
+                    .font(.inter(15, selected ? .bold : .semibold, relativeTo: .body))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .frame(minHeight: 36)
+            .background {
+                let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+                if selected {
+                    shape.fill(Color(Palette.rowOpen)).overlay(shape.strokeBorder(Color.white.opacity(0.16)))
+                } else if hovering {
+                    shape.fill(Color.white.opacity(0.07))
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Weather, Consensus and Marine as one navy capsule at the top of the window; the open page on white.
+/// Command-1, 2 and 3 switch pages.
+struct MacPageSwitcher: View {
+    @Binding var page: MacForecastPage
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Array(MacForecastPage.allCases.enumerated()), id: \.element) { index, item in
+                let selected = page == item
+                Button { page = item } label: {
+                    HStack(spacing: 6) {
+                        icon(item).frame(width: 18, height: 16).accessibilityHidden(true)
+                        Text(LocalizedStringKey(item.rawValue))
+                            .font(.inter(14, .bold, relativeTo: .body))
+                    }
+                    .foregroundStyle(selected ? Color(Palette.ink) : .white)
+                    .padding(.horizontal, 14)
+                    .frame(height: 30)
+                    .background { if selected { Capsule().fill(.white) } }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(MacPanelBackground(cornerRadius: 19))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Forecast view"))
+        .animation(.snappy(duration: 0.2), value: page)
+    }
+
+    @ViewBuilder
+    private func icon(_ item: MacForecastPage) -> some View {
+        switch item {
+        case .weather: Image(systemName: "cloud.sun.fill").font(.system(size: 13, weight: .semibold))
+        case .consensus: ConsensusRings()
+        case .marine: Image(systemName: "water.waves").font(.system(size: 13, weight: .bold))
+        }
+    }
+}
+
+/// The Consensus tab's glyph from the phone (`ConsensusGlyph`): three overlapping rings.
+private struct ConsensusRings: View {
+    var body: some View {
+        Canvas { context, size in
+            let s = min(size.width / 28, size.height / 24)
+            for (x, y) in [(9.0, 9.0), (19.0, 9.0), (14.0, 16.0)] {
+                let rect = CGRect(x: (x - 6.2) * s, y: (y - 6.2) * s, width: 12.4 * s, height: 12.4 * s)
+                context.stroke(Path(ellipseIn: rect), with: .foreground, lineWidth: 1.9 * s)
+            }
+        }
     }
 }
 

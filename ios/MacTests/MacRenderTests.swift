@@ -56,9 +56,12 @@ final class MacRenderTests: XCTestCase {
     private func attachLoadedWindow(_ content: some View, scheme: ColorScheme, name: String) async throws {
         let host = NSHostingView(rootView: content)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 740),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
         window.title = "Weather Consensus"
+        // As `.windowStyle(.hiddenTitleBar)` sets up the app's window: the sky under a clear title bar.
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
         window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
         window.contentView = host
         window.orderFront(nil)
@@ -81,9 +84,12 @@ final class MacRenderTests: XCTestCase {
     private func attachWindow(_ content: some View, scheme: ColorScheme, name: String) throws {
         let host = NSHostingView(rootView: content)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 740),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
         window.title = "Weather Consensus"
+        // As `.windowStyle(.hiddenTitleBar)` sets up the app's window: the sky under a clear title bar.
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
         window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
         window.contentView = host
         let frame = try XCTUnwrap(host.superview)

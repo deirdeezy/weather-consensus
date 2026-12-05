@@ -12,6 +12,10 @@ struct WeatherConsensusMac: App {
         }
         .defaultSize(width: 1120, height: 740)
         .windowResizability(.contentMinSize)
+        // The sky runs under the title bar: no grey bar, and the window drags from any open patch of sky
+        // (owner, 4 Dec 2026).
+        .windowStyle(.hiddenTitleBar)
+        .windowBackgroundDragBehavior(.enabled)
         .commands {
             CommandGroup(replacing: .appInfo) {
                 Button("About Weather Consensus") {
