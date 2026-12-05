@@ -318,14 +318,9 @@ struct CardFillShape: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        if case .glass = fill {
-            // Frosted (to-do #86): the system material blurs the sky; the navy tint on it sets the contrast, which
-            // the tests check without counting the material.
-            shape.fill(.ultraThinMaterial)
-                .environment(\.colorScheme, .dark)
-                .overlay(shape.fill(fill.color))
-        } else {
-            shape.fill(fill.color)
-        }
+        // Clear glass (to-do #87, owner: "I want to see the sky and falling rain etc behind all the tiles"): no
+        // blur, so clouds, rain and snow stay sharp under the navy tint, which alone sets the contrast (the tests
+        // never counted the blur).
+        shape.fill(fill.color)
     }
 }
