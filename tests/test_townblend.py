@@ -16,7 +16,8 @@ from wxc import publish as pb  # noqa: E402
 from wxc import score as sc  # noqa: E402
 from wxc import townblend as tb  # noqa: E402
 
-import test_publish as fixture  # noqa: E402
+import test_publish as fixture
+from wxc import nowcast  # noqa: E402
 
 ISSUE = dt.date(2026, 11, 25)
 START = ISSUE - dt.timedelta(days=sc.HISTORY_DAYS)
@@ -225,8 +226,10 @@ def test_published_town_blend(tmp_path):
     names = dict(zip(POOL, fixture.POOL))
     s["leads"] = {L: {v: {**x, "sources": {names[m]: st for m, st in x["sources"].items()}}
                       for v, x in by.items()} for L, by in s["leads"].items()}
+    store = fixture.make_store(tmp_path / "hourly")
+    sources = nowcast.load_sources(store, fixture.PLACE["id"], fixture.POOL, fixture.NOW)
     doc = pb.build(place, cfg, s, fixture._pulls(), fixture.normal_table(), fixture.NOW,
-                   hourly_inputs={"sources": {"x": 1}, "hourly_scores": {}})
+                   hourly_inputs={"sources": sources, "hourly_scores": {"ignored": True}})
     fixture.validate(doc, fixture.strict(fixture.SCHEMA))
     days = doc["days"]
     assert [d["scored"] for d in days[:7]] == [{"high": True, "low": True, "precip": False}] * 7
@@ -237,7 +240,9 @@ def test_published_town_blend(tmp_path):
         ws = [w["weight"] for w in d["weights"]]
         assert len(set(ws)) == 1 and all(w["id"] != "normal" for w in d["weights"])
     assert "normals" not in doc and "normal" not in days[8]
-    assert "hourly" not in doc and "today" not in doc  # no hourly truth yet (to-do #75)
+    # No hourly truth yet: the hours are a plain average, unverified (to-do #75).
+    assert doc["hourly"]["method"] == doc["blocks"]["method"] == "plain_average_beta_v1"
+    assert doc["today"]["verified"] is False and "hourly" in doc["verification"]["unverified"]
     ts = doc["place"]["truth_station"]
     assert ts["name"] == "Terrace A (airport)" and ts["id"] == "1068134"
     assert ts["town_correction"] == {"network": "BC-ENV-AQ", "id": "E300350",

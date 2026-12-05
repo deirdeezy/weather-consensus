@@ -86,6 +86,15 @@ HABIT_MIN = 10        # fewest hours in a habit-fix cell
 HABIT_LEADS = range(1, 8)
 SCORES = "hourly_scores.json"
 METHOD = "beta_v1"
+# To-do #75: places without station scores (catalogue places, and Terrace's town
+# blend, scored on days only) get the same blocks as a plain average of the
+# sources: equal weights, no habit fix. Pass PLAIN as the scores.
+PLAIN_METHOD = "plain_average_beta_v1"
+PLAIN = {"plain": True}
+
+
+def is_plain(scores: dict) -> bool:
+    return bool(scores.get("plain"))
 CLASSES = ("clear", "partly", "cloudy", "rain", "snow", "mixed")
 
 
@@ -292,6 +301,8 @@ def temp_weights(scores: dict, L: int, present: list[str]) -> pd.Series:
 
 
 def _temp_weights(scores: dict, L: int, present: list[str]) -> pd.Series:
+    if is_plain(scores):
+        return _equal(present)
     hi, lo = _day_stats(scores, L, "tmax"), _day_stats(scores, L, "tmin")
     mse = {}
     for m in present:
@@ -326,6 +337,8 @@ def blend_temp(sources: dict, key: str, t: dt.datetime, L: int, scores: dict, hs
         b = hour_fix(hscores, m, L, t.hour)
         if b is None:
             b = daily_fix(scores, L, m)
+        if b is None and is_plain(scores):
+            b = 0.0
         if b is None:
             continue
         fc[m] = f - b
@@ -338,7 +351,13 @@ def blend_temp(sources: dict, key: str, t: dt.datetime, L: int, scores: dict, hs
     return float(sum(fc[m] * w[m] for m in w.index) / w.sum())
 
 
+def _equal(present: list[str]) -> pd.Series:
+    return pd.Series({m: 1.0 / len(present) for m in present}, dtype=float) if present else pd.Series(dtype=float)
+
+
 def precip_weights(scores: dict, L: int, present: list[str]) -> pd.Series:
+    if is_plain(scores):
+        return _equal(present)
     st = _day_stats(scores, L, "pcp")
     mae = pd.Series({m: st.get(m, {}).get("mae") for m in present}, dtype=float)
     w = (1.0 / mae).replace([np.inf, -np.inf], np.nan).dropna()
@@ -494,7 +513,10 @@ def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
 def today_block(sources, scores, hscores, now, issue, now_block, offset, obs_t) -> dict:
     start = dt.datetime.combine(issue, dt.time(0)) - dt.timedelta(hours=CLIMATE_DAY_OFFSET_H)
     end = start + dt.timedelta(hours=24)
-    t = dt.datetime.fromtimestamp(now - now % 3600, dt.timezone.utc).replace(tzinfo=None)
+    hour0 = dt.datetime.fromtimestamp(now - now % 3600, dt.timezone.utc).replace(tzinfo=None)
+    # No station, so no "so far": the high and low span the whole climate day from the forecast
+    # (to-do #75; publish fills the day's earlier hours from the day before's saved pulls).
+    t = start if is_plain(scores) else hour0
     rest, totals, snows = [], {}, {}
     while t < end:
         v = hour_values(sources, t, issue, scores, hscores)
@@ -507,6 +529,7 @@ def today_block(sources, scores, hscores, now, issue, now_block, offset, obs_t) 
                     snows[m] = snows.get(m, 0.0) + sn
         t += dt.timedelta(hours=1)
     temps = [x for _, x, _ in rest if x is not None]
+    rest = [r for r in rest if r[0] >= hour0]  # amounts, chance and cloud: the rest of the day only
     nb = now_block or {}
     same_day = nb.get("so_far_since") == start.strftime("%Y-%m-%dT%H:%M:%SZ")
     hs, ls = (nb.get("high_so_far"), nb.get("low_so_far")) if same_day else (None, None)

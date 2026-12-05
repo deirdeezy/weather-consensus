@@ -64,7 +64,8 @@ def test_scored_place_without_scores_publishes_a_plain_file(tmp_path, place):
         assert d["certainty"] is None and d["tier"] is None and "scored" not in d and "normal" not in d
         ws = [w["weight"] for w in d["weights"]]
         assert len(set(ws)) == 1 and all(w["id"] != "normal" for w in d["weights"])  # equal: a plain average
-    assert "track_record" not in doc and "normals" not in doc and "hourly" not in doc
+    assert "track_record" not in doc and "normals" not in doc
+    assert doc["hourly"]["method"] == "plain_average_beta_v1"  # to-do #75: plain hourly too
     on_disk = json.loads((tmp_path / "out" / f"{place['id']}.json").read_text())
     assert on_disk == json.loads(json.dumps(doc))
     r = refusals(store)[-1]

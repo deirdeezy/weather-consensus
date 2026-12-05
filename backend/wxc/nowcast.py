@@ -119,6 +119,28 @@ def load_sources(store: Path, place_id: str, pool: list[str], now: int) -> dict:
     return {m: s for m, s in out.items() if newest - s["run_unix"] <= LATE_RUN_H * 3600}
 
 
+def fill_earlier_hours(store: Path, place_id: str, sources: dict, now: int) -> dict:
+    """To-do #75: a place without a station has no "so far" for today, so its today block takes
+    the whole climate day from the forecast. A main pull starts at 00 UTC of its fetch day, so the
+    day's first hours (06 to 24 UTC the day before) come from each source's newest saved main
+    pull of the day before. Hours the newest pull already has are never replaced."""
+    prev = (dt.datetime.fromtimestamp(now, dt.timezone.utc) - dt.timedelta(days=1)).strftime("%Y-%m-%d")
+    for m, src in sources.items():
+        for f in reversed(pull_paths(store / place_id / prev, f"*Z_{m}.json")):
+            try:
+                rec = read_pull(f)
+            except Exception:
+                continue
+            if rec.get("fetched_at", "") > iso(now):
+                continue
+            h = _hourly(rec)
+            for key, var in (("temp", "temperature_2m"), ("precip", "precipitation"), *EXTRA_SERIES.items()):
+                for k, v in _series(h, var).items():
+                    src.setdefault(key, {}).setdefault(k, v)
+            break
+    return sources
+
+
 EXTRA_SERIES = {"cloud": "cloud_cover", "snowfall": "snowfall", "rh": "relative_humidity_2m",
                 "wind": "wind_speed_10m", "wind_dir": "wind_direction_10m"}
 

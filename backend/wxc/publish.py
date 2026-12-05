@@ -332,9 +332,14 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         doc["backtest_file"] = backtest_pointer(place["id"], backtest_bytes(backtest))
     if now_block:  # only for a place with an approved station (backend/wxc/obs.py)
         doc["now"] = now_block
-    # A town blend has no hourly truth yet (to-do #75): no beta blocks.
-    if not unverified and not town and hourly_inputs and hourly_inputs.get("sources"):
-        add_beta(doc, hourly_inputs, scores, now, issue, station_block if station_block is not None else now_block)
+    # To-do #75: a place without station scores for the hours (a catalogue place, or a
+    # town blend, scored on days only) gets the same beta blocks as a plain average.
+    if hourly_inputs and hourly_inputs.get("sources"):
+        hourly_scores = hr.PLAIN if unverified or town else scores
+        inputs = {**hourly_inputs, "hourly_scores": {}} if unverified or town else hourly_inputs
+        if (unverified or town) and hourly_inputs.get("store") is not None:
+            nowcast.fill_earlier_hours(hourly_inputs["store"], place["id"], inputs["sources"], now)
+        add_beta(doc, inputs, hourly_scores, now, issue, station_block if station_block is not None else now_block)
         if ((now_block or {}).get("blend") or {}).get("status") == "blended":
             doc["verification"]["unverified"].append("now.blend")
     if fog is not None:
@@ -359,7 +364,7 @@ def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, no
         d["condition"] = dc["class"]
         if dc.get("snow_share") is not None:
             d["snow_share"] = dc["snow_share"]
-    meta = {"method": hr.METHOD, "verified": False}
+    meta = {"method": hr.PLAIN_METHOD if hr.is_plain(scores) else hr.METHOD, "verified": False}
     doc["today"] = b["today"]
     doc["hourly"] = {"from": b["hourly"][0]["time"], "step_h": 1, **meta, **hr._columns(b["hourly"])}
     if b["blocks"]:
@@ -676,7 +681,7 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
     now_pub = nowblend.apply(now_station, blended) if blended else now_station
     doc = build(place, cfg, scores, pulls, load_normal(store, place), now,
                 now_pub, backtest, used_out=used,
-                hourly_inputs={"sources": sources, "hourly_scores": hscores,
+                hourly_inputs={"sources": sources, "hourly_scores": hscores, "store": store,
                                "wind_bias_kmh": hr.wind_bias(hourly_wind_fit, place, now)},
                 station_block=now_station, fog=citypage.load_fog(store, place, now),
                 alerts=citypage.load_alerts(store, place, now))
