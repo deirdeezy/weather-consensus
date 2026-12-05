@@ -313,10 +313,16 @@ struct NowCard: View {
                             value: ValueText.percent(observation.humidity.map { Int($0.rounded()) }),
                             note: NowText.dewNote(observation.dewPoint, unit: units.temperature),
                             graphic: observation.humidity.map { AnyView(HumidityBar(percent: $0)) })
+        // Rising or falling as a red arrow inside the dial (owner, 5 Dec 2026); "Steady" stays a word. VoiceOver
+        // still hears the tendency.
+        let trend = PressureTrend(observation.pressureTendency)
+        let pressureValue = ValueText.pressure(observation.pressureKPA, in: units.pressure)
         let pressure = Tile(title: String(localized: "Pressure"), icon: "gauge.with.dots.needle.50percent", tint: Palette.textBody,
-                            value: ValueText.pressure(observation.pressureKPA, in: units.pressure),
-                            note: NowText.tendency(observation.pressureTendency),
-                            graphic: observation.pressureKPA.map { AnyView(PressureDial(kPa: $0)) })
+                            value: pressureValue,
+                            note: trend?.clockwise == nil ? NowText.tendency(observation.pressureTendency) : nil,
+                            spoken: [String(localized: "Pressure"), pressureValue, NowText.tendency(observation.pressureTendency)]
+                                .compactMap { $0 }.joined(separator: ", "),
+                            graphic: observation.pressureKPA.map { AnyView(PressureDial(kPa: $0, trend: trend)) })
         let sunTile = SunTile(lines: NowText.sun(sun, timeZone: placeTimeZone), arc: SunArc.progress(sun, now: now))
         let moonTile = MoonTile(moon: MoonPhase(date: now))
         // Rain, wind and sun in one row; humidity, pressure and the moon open from "More" (owner, 28 Nov 2026).
@@ -1236,9 +1242,58 @@ private struct WindCompass: View {
     }
 }
 
+/// The 3-hour pressure tendency. Rising moves the needle clockwise (towards high, on the right), falling
+/// counter-clockwise; steady has no direction.
+enum PressureTrend: Equatable {
+    case rising, falling, steady
+
+    init?(_ value: String?) {
+        switch value {
+        case "rising": self = .rising
+        case "falling": self = .falling
+        case "steady": self = .steady
+        default: return nil
+        }
+    }
+
+    /// The arrow's direction on the dial: true clockwise, false counter-clockwise, nil no arrow.
+    var clockwise: Bool? {
+        switch self {
+        case .rising: true
+        case .falling: false
+        case .steady: nil
+        }
+    }
+}
+
+/// A red arrow on a smaller arc inside the dial, pointing the way the pressure is moving.
+private struct TrendArrow: Shape {
+    let clockwise: Bool
+
+    func path(in rect: CGRect) -> Path {
+        let centre = CGPoint(x: rect.midX, y: rect.maxY)
+        let r = min(rect.width / 2, rect.height) - 11
+        // From 140 to 40 degrees (screen angles, the top of the half circle), drawn in the trend's direction.
+        let (start, end) = clockwise ? (220.0, 320.0) : (320.0, 220.0)
+        var p = Path()
+        p.addArc(center: centre, radius: r, startAngle: .degrees(start), endAngle: .degrees(end), clockwise: !clockwise)
+        // Arrowhead at the end, along the arc's tangent.
+        let a = end * .pi / 180
+        let tip = CGPoint(x: centre.x + r * cos(a), y: centre.y + r * sin(a))
+        let along = clockwise ? a + .pi / 2 : a - .pi / 2
+        for side in [-1.0, 1.0] {
+            let back = along + .pi + side * 0.55
+            p.move(to: tip)
+            p.addLine(to: CGPoint(x: tip.x + 5 * cos(back), y: tip.y + 5 * sin(back)))
+        }
+        return p
+    }
+}
+
 /// A half dial with a needle, low on the left to high on the right (98 to 104 kPa, the usual sea-level range).
 private struct PressureDial: View {
     let kPa: Double
+    var trend: PressureTrend? = nil
 
     var body: some View {
         let frac = min(max((kPa - 98) / 6, 0), 1)
@@ -1255,6 +1310,10 @@ private struct PressureDial: View {
                 }
                 .stroke(.white, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 Circle().fill(.white).frame(width: 6, height: 6).position(x: g.size.width / 2, y: g.size.height)
+            }
+            if let clockwise = trend?.clockwise {
+                TrendArrow(clockwise: clockwise)
+                    .stroke(Color(Palette.pressureArrow), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
             }
         }
         .frame(width: 60, height: 30)

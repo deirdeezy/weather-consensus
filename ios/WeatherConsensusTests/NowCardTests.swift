@@ -205,6 +205,17 @@ struct NowCardTests {
         #expect(NowText.tendency("steady") == "Steady")
         #expect(NowText.tendency("wobbly") == nil)
         #expect(NowText.tendency(nil) == nil)
+        // The arrow (owner, 5 Dec 2026): rising clockwise, falling counter-clockwise, steady and unknown none.
+        #expect(PressureTrend("rising")?.clockwise == true)
+        #expect(PressureTrend("falling")?.clockwise == false)
+        #expect(PressureTrend("steady") == .steady && PressureTrend("steady")?.clockwise == nil)
+        #expect(PressureTrend("wobbly") == nil && PressureTrend(nil) == nil)
+        // A graphic: 3:1 on a tile over the brightest day and night sky.
+        for time in [SkyTime.day, .night] {
+            let card = CardFill.on(SkyStyle(time: time, weather: nil)).seen(over: CardFillTests.brightest(time))
+            let tile = CardFill.tileShade.over(card, alpha: CardFill.tileOpacity)
+            #expect(Palette.pressureArrow.contrast(with: tile) >= 3)
+        }
     }
 
     @Test func humidityAndDewPoint() {

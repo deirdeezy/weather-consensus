@@ -63,6 +63,8 @@ nonisolated enum Palette {
     /// Now card (canvas top card): feels-like chip and the high arrow, wind chip and arrow.
     static let warm = RGB(0xFFB37A)
     static let windTint = RGB(0xBFE3FF)
+    /// Pressure tile: the arrow for a rising or falling tendency (owner, 5 Dec 2026).
+    static let pressureArrow = RGB(0xFF5C5C)
     /// Consensus tab hero panel: canvas rgba(9,26,54,0.5) over the navy card.
     static let heroPanel = RGB(0x091A36).over(card, alpha: 0.5)
     /// Tested card, the one-model tile (canvas rgba(9,26,54,0.25) over the card).
