@@ -156,6 +156,34 @@ struct WidgetTests {
         }
     }
 
+    /// Terrace today (no station reading, today block or hourly data until to-do #75): no dashes anywhere. The small
+    /// and Lock Screen widgets lead with the next day; the large one fills its empty hour panel with all 14 days.
+    @Test func placeWithNothingNowShowsNoDashes() throws {
+        var object = try Fixture.townBlendObject()
+        for key in ["now", "today", "hourly", "blocks"] { object.removeValue(forKey: key) }
+        let f = try ForecastDecoder.decode(Fixture.encode(object))
+        var cases: [(ForecastLayout, Int)] = [(.small, 1), (.medium, 4), (.large, 14), (.portrait, 14)]
+        #if os(macOS)
+        cases.append((.extraLarge, 14))
+        #else
+        cases += [(.inline, 1), (.circular, 1), (.rectangular, 1)]
+        #endif
+        #expect(Set(cases.map { $0.0 }) == Set(ForecastLayout.allCases))
+        for (layout, days) in cases {
+            let e = entry(layout, f)
+            #expect(!e.hasNow)
+            #expect(e.hours.isEmpty)
+            #expect(e.days.count == days)
+            #expect(e.leadDay?.id == e.days.first?.id)
+            #expect(!e.inlineText.contains(e.temp(nil)))
+        }
+        // A place with right-now values keeps its usual layout.
+        let full = try BlendFixture.forecast()
+        #expect(entry(.large, full).days.count == 7)
+        #expect(entry(.small, full).days.isEmpty)
+        #expect(entry(.small, full).leadDay == nil)
+    }
+
     /// Terrace (to-do #71): Certainty on the widgets only on the days the file scores.
     @Test func townBlendShowsCertaintyOnlyOnScoredDays() throws {
         let f = try ForecastDecoder.decode(Fixture.encode(Fixture.townBlendObject()))

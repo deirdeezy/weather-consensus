@@ -70,12 +70,16 @@ struct WidgetFace: View {
         } else if entry.layout == .small {
             VStack(alignment: .leading, spacing: 3) {
                 label(entry.name, 17, .bold)
-                HStack(spacing: 5) {
-                    label(entry.temp(entry.current), 31, .extraBold).widgetAccentable()
-                    if entry.currentBeta { beta }
+                if let lead = entry.leadDay {
+                    leadDay(lead)
+                } else {
+                    HStack(spacing: 5) {
+                        label(entry.temp(entry.current), 31, .extraBold).widgetAccentable()
+                        if entry.currentBeta { beta }
+                    }
+                    // No room for H/L, a two-line warning and its note: the warning and note win.
+                    if entry.alert == nil || entry.checkNote == nil { label(extrema, 14) }
                 }
-                // No room for H/L, a two-line warning and its note: the warning and note win.
-                if entry.alert == nil || entry.checkNote == nil { label(extrema, 14) }
                 if let event = entry.alert { banner(event) }
                 if let note = entry.checkNote { notChecked(note) }
                 else if entry.alert == nil, let c = entry.condition { condition(c) }
@@ -92,14 +96,19 @@ struct WidgetFace: View {
                     if entry.alert != nil, let note = entry.checkNote { notChecked(note) }
                     label(entry.age, 11, .semibold).layoutPriority(1)
                 }
-                HStack(spacing: 6) {
-                    label(entry.temp(entry.current), tall ? 34 : 22, .extraBold).widgetAccentable()
-                    label(extrema, 12, .semibold)
-                    if entry.currentBeta { beta }
-                    Spacer(minLength: 2)
-                    if let event = entry.alert { banner(event) }
-                    else if let note = entry.checkNote { notChecked(note) }
-                    else if let c = entry.condition { condition(c) }
+                // No right-now values (to-do #75): no dashes; the row stays only for a warning, note or condition.
+                if entry.hasNow || entry.alert != nil || entry.checkNote != nil || entry.condition != nil {
+                    HStack(spacing: 6) {
+                        if entry.hasNow {
+                            label(entry.temp(entry.current), tall ? 34 : 22, .extraBold).widgetAccentable()
+                            label(extrema, 12, .semibold)
+                            if entry.currentBeta { beta }
+                        }
+                        Spacer(minLength: 2)
+                        if let event = entry.alert { banner(event) }
+                        else if let note = entry.checkNote { notChecked(note) }
+                        else if let c = entry.condition { condition(c) }
+                    }
                 }
                 if let certainty = entry.todayCertainty {
                     HStack(spacing: 3) {
@@ -113,7 +122,8 @@ struct WidgetFace: View {
                 }
                 if entry.layout.hours > 0 && !entry.hours.isEmpty { hourPanel }
                 if !entry.days.isEmpty { dayPanel }
-                Spacer(minLength: 0)
+                // A two-week panel (no hours) takes the spare height itself.
+                if !(entry.layout == .large && entry.days.count > 7) { Spacer(minLength: 0) }
                 if !entry.weights.isEmpty && fullColor {
                     HStack(spacing: 5) {
                         label("High blend", 9)
@@ -135,6 +145,20 @@ struct WidgetFace: View {
                 #endif
             }
         }
+    }
+
+    /// The small widget where there are no right-now values: the next day, as the daily panel shows it.
+    private func leadDay(_ item: WidgetDay) -> some View {
+        let d = item.day
+        return VStack(alignment: .leading, spacing: 1) {
+            label(ValueText.dayHeading(d.date, at: entry.date, in: entry.zone), 13, .bold)
+            HStack(spacing: 5) {
+                label("\(entry.temp(d.high)) / \(entry.temp(d.low))", 24, .extraBold).widgetAccentable()
+                if entry.modelAverageBeta || item.issueValuesBeta { beta }
+            }
+            label(DayRowText.amount(d, unit: entry.units.rain).text, 12)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func condition(_ c: WeatherCondition) -> some View {
@@ -217,6 +241,10 @@ struct WidgetFace: View {
         #else
         let columns = entry.layout == .medium ? 4 : 7
         #endif
+        // The large widget with no hours (to-do #75) shows two weeks: dates and room, like the tall widget.
+        let roomy = tall || (entry.layout == .large && entry.days.count > 7)
+        // Two weeks on the large widget: the weeks spread over the panel's height instead of leaving a gap.
+        let spread = roomy && !tall
         return VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 4) {
                 label("Daily", 12, .bold)
@@ -224,21 +252,22 @@ struct WidgetFace: View {
                 else if entry.skyAndPhaseBeta { label("Sky & phase", 10); beta }
             }
             ForEach(Array(stride(from: 0, to: entry.days.count, by: columns)), id: \.self) { start in
+                if spread { Spacer(minLength: 4) }
                 HStack(alignment: .top, spacing: 1) {
                     ForEach(entry.days[start..<min(start + columns, entry.days.count)]) { item in
                         let d = item.day
                         let heading = ValueText.dayHeading(d.date, at: entry.date, in: entry.zone)
                         VStack(spacing: 1) {
                             ViewThatFits(in: .horizontal) {
-                                label(heading, tall ? 13 : 11, .bold)
+                                label(heading, roomy ? 13 : 11, .bold)
                                     .fixedSize()
-                                label(ValueText.weekday(d.date), tall ? 13 : 11, .bold)
+                                label(ValueText.weekday(d.date), roomy ? 13 : 11, .bold)
                             }
                             .accessibilityLabel(Text(verbatim: heading))
-                            if tall { label(ValueText.dayMonth(d.date), 10) }
+                            if roomy { label(ValueText.dayMonth(d.date), 10) }
                             if item.issueValuesBeta { beta }
                             if let condition = d.condition {
-                                ConditionIcon(condition: condition, size: tall ? 19 : 15)
+                                ConditionIcon(condition: condition, size: roomy ? 19 : 15)
                                     .accessibilityHidden(false)
                                     .accessibilityLabel(Text(verbatim: ConditionText.day(condition) + " Beta"))
                             }
@@ -257,7 +286,10 @@ struct WidgetFace: View {
             if entry.layout.hours > 0 && entry.days.contains(where: { $0.certainty != nil }) {
                 label("% = Certainty of the high", 9)
             }
-        }.padding(entry.layout == .medium ? 3 : 6).background(panel, in: RoundedRectangle(cornerRadius: 8))
+            if spread { Spacer(minLength: 4) }
+        }
+        .frame(maxHeight: spread ? .infinity : nil, alignment: .top)
+        .padding(entry.layout == .medium ? 3 : 6).background(panel, in: RoundedRectangle(cornerRadius: 8))
     }
 
     private var inline: some View {
@@ -268,8 +300,10 @@ struct WidgetFace: View {
     private var rectangular: some View {
         VStack(alignment: .leading, spacing: 1) {
             if let e = entry.alert { banner(e) }
+            else if entry.leadDay != nil { label(entry.name, 15, .bold) }
             else { label(entry.name + " " + entry.temp(entry.current), 15, .bold) }
-            label(extrema + (entry.wetCall.map { " · " + $0 } ?? ""), 12)
+            if let lead = entry.leadDay { label(entry.leadLine(lead), 12) }
+            else { label(extrema + (entry.wetCall.map { " · " + $0 } ?? ""), 12) }
             if let note = entry.checkNote { noteAndAge(note.short, 11) }
             else { label(entry.age, 11, .semibold) }
         }.frame(maxWidth: .infinity, alignment: .leading)
@@ -293,6 +327,10 @@ struct WidgetFace: View {
                         label((headline.hasPrefix("SAMPLE") ? "SAMPLE " : "") + hazard, 8, .semibold)
                     }
                     if let note = entry.checkNote { label(note.short, 8, .bold) }
+                } else if let lead = entry.leadDay {
+                    label(ValueText.weekday(lead.day.date), 9, .bold)
+                    label(entry.temp(lead.day.high), 16, .bold)
+                    label(entry.temp(lead.day.low), 9)
                 } else {
                     label(entry.temp(entry.current), 18, .bold)
                     if entry.high != nil || entry.low != nil {
@@ -303,7 +341,8 @@ struct WidgetFace: View {
             }.padding(3)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(verbatim: [entry.name, entry.alert?.description ?? entry.temp(entry.current), entry.checkNote?.short,
-                                            extrema, entry.age].compactMap { $0 }.joined(separator: ", ")))
+        .accessibilityLabel(Text(verbatim: [entry.name, entry.alert?.description ?? entry.leadDay.map(entry.leadLine) ?? entry.temp(entry.current),
+                                            entry.checkNote?.short, entry.leadDay == nil ? extrema : nil, entry.age]
+                                            .compactMap { $0 }.joined(separator: ", ")))
     }
 }

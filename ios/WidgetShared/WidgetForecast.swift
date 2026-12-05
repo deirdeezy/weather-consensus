@@ -214,18 +214,36 @@ nonisolated struct WidgetForecast: TimelineEntry {
         }
         #endif
         let future = f?.upcomingDays(at: date) ?? []
-        days = future.prefix(layout.days).map { day in
+        let end = date.addingTimeInterval(Double(layout.hours) * 3600)
+        let upcomingHours = layout.hours == 0 ? [] : (f?.hourly?.entries ?? []).filter {
+            $0.hours == 1 && $0.time >= date && $0.time < end
+        }.prefix(layout.hours).map { $0 }
+        hours = upcomingHours
+        days = future.prefix(Self.dayCount(layout, nothingNow: current == nil && high == nil && low == nil,
+                                           hours: upcomingHours.count)).map { day in
             WidgetDay(day: day, certainty: station ? day.certainty : nil,
                       issueValuesBeta: day.day == 0 && day.hasDailyValues && f?.today?.verified != true)
         }
         todayCertainty = layout == .medium && station ? dated?.certainty : nil
         // The blend bar, like Certainty, only where a truth station sets the weights (the app hides it there too).
         weights = layout.hours > 0 && station ? (dated ?? future.first)?.weights ?? [] : []
-        let end = date.addingTimeInterval(Double(layout.hours) * 3600)
-        hours = layout.hours == 0 ? [] : (f?.hourly?.entries ?? []).filter {
-            $0.hours == 1 && $0.time >= date && $0.time < end
-        }.prefix(layout.hours).map { $0 }
     }
+
+    /// Days shown. A place with no right-now values (no station reading, today block or hourly data yet: to-do #75)
+    /// never shows dashes: the small and Lock Screen widgets lead with the next day instead, and the large one, with
+    /// no hours to show, fills the space with all 14 days.
+    static func dayCount(_ layout: ForecastLayout, nothingNow: Bool, hours: Int) -> Int {
+        guard nothingNow else { return layout.days }
+        if layout == .small || layout.accessory { return 1 }
+        if layout == .large && hours == 0 { return 14 }
+        return layout.days
+    }
+
+    /// Right-now values to show: the temperature now or today's high or low.
+    var hasNow: Bool { current != nil || high != nil || low != nil }
+
+    /// The first upcoming day, shown in place of right-now values where there are none.
+    var leadDay: WidgetDay? { hasNow ? nil : days.first }
 
     /// A complete, recent, verified check on the phone's clock with every event readable (to-do #56). Only then do
     /// the widgets show an event without a note.
@@ -261,12 +279,17 @@ nonisolated struct WidgetForecast: TimelineEntry {
 
     func temp(_ c: Double?) -> String { ValueText.shortTemperature(c, in: units.temperature) }
 
+    /// "Tomorrow 5° / 2°": the lead day's heading with its high and low, the way the daily panel writes them.
+    func leadLine(_ d: WidgetDay) -> String {
+        "\(ValueText.dayHeading(d.day.date, at: date, in: zone)) \(temp(d.day.high)) / \(temp(d.day.low))"
+    }
+
     /// The Inline family's one line. WidgetKit accepts one text line, so age goes ahead of text it may truncate.
     var inlineText: String {
         let range = "\(temp(low))–\(temp(high))"
         let measured = extremaSoFar ? " obs." : ""
         let warning = alert?.description.map { text in checkNote.map { text + " · " + $0.short } ?? text }
-        let details = warning ?? "\(name) \(temp(current)) · \(range)\(measured)"
+        let details = warning ?? leadDay.map { "\(name) · \(leadLine($0))" } ?? "\(name) \(temp(current)) · \(range)\(measured)"
         return "\(age) · \(details)"
     }
 
