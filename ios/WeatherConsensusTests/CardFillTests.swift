@@ -57,4 +57,22 @@ struct CardFillTests {
         #expect(CardFill.tileShade.over(Palette.card, alpha: CardFill.tileOpacity) == Palette.heroPanel)
     }
 
+    /// Widgets: text on the scrim, in a panel and in a day's tile keeps 4.5:1 over the brightest sky; the scrim is
+    /// clearer at night than by day; panels stay darker than the scrim around them.
+    @Test func widgetGlassKeepsContrast() {
+        for time in [SkyTime.dawn, .day, .dusk, .night] {
+            let onSky = WidgetGlass.scrim.over(Self.brightest(time), alpha: WidgetGlass.scrimOpacity(time))
+            let panel = Palette.cardInner.over(onSky, alpha: WidgetGlass.panelOpacity)
+            let dayTile = Palette.white.over(panel, alpha: WidgetGlass.dayTileWhite)
+            for colour in [Palette.white, Palette.textBody, Palette.link] {
+                #expect(colour.contrast(with: onSky) >= 4.5, "\(time): \(colour) on the scrim")
+            }
+            for background in [panel, dayTile] {
+                for colour in Self.text { #expect(colour.contrast(with: background) >= 4.5, "\(time): \(colour) on \(background)") }
+                for colour in Self.graphics { #expect(colour.contrast(with: background) >= 3, "\(time): \(colour)") }
+            }
+            #expect(panel.luminance < onSky.luminance)
+        }
+        #expect(WidgetGlass.nightSkyScrim < WidgetGlass.brightSkyScrim)
+    }
 }

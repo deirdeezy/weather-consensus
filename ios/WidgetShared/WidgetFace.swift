@@ -3,12 +3,12 @@ import WidgetKit
 
 struct WidgetSky: View {
     let entry: WidgetForecast
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         if !entry.layout.accessory {
+            // More sky through the scrim at night than by day, readable on both (to-do #85, `WidgetGlass`).
             SkyView(style: entry.sky, staticSky: true)
-                .overlay(Color(Palette.cardInner).opacity(scheme == .dark ? 0.84 : 0.71))
+                .overlay(Color(WidgetGlass.scrim).opacity(WidgetGlass.scrimOpacity(entry.sky.time)))
         }
     }
 }
@@ -347,7 +347,13 @@ struct WidgetFace: View {
 
     private var hourPanel: some View {
         VStack(alignment: .leading, spacing: tall ? 7 : 3) {
-            HStack(spacing: 5) { label("Hourly", tall ? 14 : 12, .bold); if entry.hourlyBeta { beta } }
+            // A clock on Hourly and a calendar on Daily, and each day in its own tile, so the two rows read as
+            // different lines at a glance (owner, 5 Dec 2026).
+            HStack(spacing: 5) {
+                Image(systemName: "clock").font(.system(size: tall ? 12 : 10, weight: .bold)).accessibilityHidden(true)
+                label("Hourly", tall ? 14 : 12, .bold)
+                if entry.hourlyBeta { beta }
+            }
             ForEach(Array(stride(from: 0, to: entry.hours.count, by: hoursPerRow)), id: \.self) { start in
                 HStack(spacing: 1) {
                     ForEach(entry.hours[start..<min(start + hoursPerRow, entry.hours.count)]) { h in
@@ -367,7 +373,7 @@ struct WidgetFace: View {
         }.padding(7).background(panelBackground)
     }
 
-    private var panel: Color { fullColor ? Color(Palette.cardInner).opacity(0.78) : .clear }
+    private var panel: Color { fullColor ? Color(Palette.cardInner).opacity(WidgetGlass.panelOpacity) : .clear }
     private var panelShape: RoundedRectangle { RoundedRectangle(cornerRadius: 12, style: .continuous) }
     /// The app's inset panel, with a hairline so it keeps its edge on a dark night sky.
     private var panelBackground: some View {
@@ -386,6 +392,7 @@ struct WidgetFace: View {
         let spread = roomy
         return VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 4) {
+                Image(systemName: "calendar").font(.system(size: 10, weight: .bold)).accessibilityHidden(true)
                 label("Daily", 12, .bold)
                 if entry.modelAverageBeta { label("Model average", 10); beta }
                 else if entry.skyAndPhaseBeta { label("Sky & phase", 10); beta }
@@ -397,7 +404,7 @@ struct WidgetFace: View {
             }
             ForEach(Array(stride(from: 0, to: entry.days.count, by: columns)), id: \.self) { start in
                 if spread { Spacer(minLength: 4) }
-                HStack(alignment: .top, spacing: 1) {
+                HStack(alignment: .top, spacing: entry.layout == .medium ? 2 : 3) {
                     ForEach(entry.days[start..<min(start + columns, entry.days.count)]) { item in
                         let d = item.day
                         let heading = ValueText.dayHeading(d.date, at: entry.date, in: entry.zone)
@@ -426,7 +433,11 @@ struct WidgetFace: View {
                                 label(ValueText.percent(c), 10, .bold)
                                     .foregroundStyle(fullColor ? Color(Palette.tierText(d.certaintyTier)) : .primary)
                             }
-                        }.frame(minWidth: 0, maxWidth: .infinity)
+                        }
+                        .frame(minWidth: 0, maxWidth: .infinity)
+                        .padding(.vertical, 3)
+                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(Color.white.opacity(fullColor ? WidgetGlass.dayTileWhite : 0)))
                     }
                 }
             }

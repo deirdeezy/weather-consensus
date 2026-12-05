@@ -167,3 +167,18 @@ nonisolated enum CardFill: Equatable, Sendable {
         }
     }
 }
+
+/// The widgets' glass (to-do #85, owner: "Same for the widgets"). A navy scrim over the widget's sky, set by how
+/// bright that sky can get (not by light or dark mode), and lighter panels on it, so more sky shows while body text
+/// keeps 4.5:1 over the brightest day, dawn and dusk sky (`CardFillTests`).
+nonisolated enum WidgetGlass {
+    static let scrim = Palette.cardInner
+    static let brightSkyScrim = 0.82
+    static let nightSkyScrim = 0.57
+    /// Hourly and daily panels on the scrim.
+    static let panelOpacity = 0.5
+    /// Each day's own tile in the daily panel, so days read apart from the hourly row (owner, 5 Dec 2026).
+    static let dayTileWhite = 0.06
+
+    static func scrimOpacity(_ time: SkyTime) -> Double { time == .night ? nightSkyScrim : brightSkyScrim }
+}
