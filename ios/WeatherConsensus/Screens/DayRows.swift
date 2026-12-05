@@ -12,7 +12,23 @@ struct ForecastCard: View {
     var openConsensus: (() -> Void)? = nil
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ForecastColumns private var wide
     @State private var showsCertaintyInfo = false
+    @State private var rowsWidth: CGFloat = 0
+
+    /// Wide (Mac redesign, owner, 4 Dec 2026): the days in two halves side by side under one header, first week on
+    /// the left, so the card fills the width and is half as tall. Days stay in reading order down each half.
+    static func halves(_ count: Int) -> (first: Range<Int>, second: Range<Int>) {
+        let split = (count + 1) / 2
+        return (0..<split, split..<count)
+    }
+
+    /// Halves only where each is at least as wide as the phone's single list (about 370 pt), so no row gets
+    /// tighter than on the phone: the Mac window, not a phone in landscape.
+    static let halvesMinWidth: CGFloat = 764
+    static func showsHalves(wide: Bool, accessibilitySize: Bool, days: Int, width: CGFloat) -> Bool {
+        wide && !accessibilitySize && days > 7 && width >= halvesMinWidth
+    }
 
     var body: some View {
         let clock = now ?? Date.now
@@ -108,27 +124,43 @@ struct ForecastCard: View {
                 }
                 .padding(.horizontal, 4)
                 .padding(.bottom, 12)
+                // The rows' width decides whether the days fit in two halves.
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowsWidth = $0 }
 
-                let timeZone = forecast.place.timeZone
-                ForEach(days, id: \.date) { day in
-                    let heading = ValueText.dayHeading(day.date, at: clock, in: timeZone)
-                    if day.day == 0 {
-                        DayRow(day: day, names: names, isExpanded: false, heading: heading,
-                               issueValuesBeta: day.hasDailyValues && forecast.today?.verified != true)
-                    } else {
-                        DayRow(day: day, names: names, isExpanded: expandedDay == day.day, heading: heading,
-                               hours: DayRowText.hours(for: day.date, in: forecast.hourlyStrip,
-                                                       timeZone: timeZone,
-                                                       now: now),
-                               place: forecast.place,
-                               fog: forecast.fog?.mentions(on: day.date, now: clock) ?? [],
-                               fogIssued: forecast.fog.map { FogText.issued($0, timeZone: timeZone) },
-                               fogCredit: forecast.fog?.credit,
-                               normalsSource: NormalText.source(forecast.normals)) {
-                            withAnimation(.snappy) {
-                                expandedDay = expandedDay == day.day ? nil : day.day
-                            }
-                        }
+                if Self.showsHalves(wide: wide, accessibilitySize: stacked, days: days.count, width: rowsWidth) {
+                    let halves = Self.halves(days.count)
+                    HStack(alignment: .top, spacing: 24) {
+                        VStack(spacing: 0) { rows(Array(days[halves.first]), clock: clock, names: names) }
+                        VStack(spacing: 0) { rows(Array(days[halves.second]), clock: clock, names: names) }
+                    }
+                } else {
+                    rows(days, clock: clock, names: names)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func rows(_ days: [PlaceForecast.Day], clock: Date, names: SourceNames) -> some View {
+        let timeZone = forecast.place.timeZone
+        ForEach(days, id: \.date) { day in
+            let heading = ValueText.dayHeading(day.date, at: clock, in: timeZone)
+            if day.day == 0 {
+                DayRow(day: day, names: names, isExpanded: false, heading: heading,
+                       issueValuesBeta: day.hasDailyValues && forecast.today?.verified != true)
+            } else {
+                DayRow(day: day, names: names, isExpanded: expandedDay == day.day, heading: heading,
+                       hours: DayRowText.hours(for: day.date, in: forecast.hourlyStrip,
+                                               timeZone: timeZone,
+                                               now: now),
+                       place: forecast.place,
+                       fog: forecast.fog?.mentions(on: day.date, now: clock) ?? [],
+                       fogIssued: forecast.fog.map { FogText.issued($0, timeZone: timeZone) },
+                       fogCredit: forecast.fog?.credit,
+                       normalsSource: NormalText.source(forecast.normals)) {
+                    withAnimation(.snappy) {
+                        expandedDay = expandedDay == day.day ? nil : day.day
                     }
                 }
             }

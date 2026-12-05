@@ -22,6 +22,7 @@ struct WeatherScreen: View {
     @ForecastColumns private var wideLayout
     @Environment(\.nowOverride) private var nowOverride
     @Environment(\.livingSky) private var livingSky
+    @Environment(\.drawsScreenSky) private var drawsScreenSky
 
     /// Two columns when there is width to spare (iPhone Duo inner display, large phones in landscape)
     /// or little height (any phone in landscape). Size classes only, never device or orientation.
@@ -43,7 +44,7 @@ struct WeatherScreen: View {
                     .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
-            .background { SkyView(style: style) }
+            .background { if drawsScreenSky { SkyView(style: style) } }
             .overlay {
                 if model.forecast == nil { NoForecastView(model: model, style: style) }
             }
@@ -60,56 +61,53 @@ struct WeatherScreen: View {
     @ViewBuilder
     private func content(now: Date, style: SkyStyle) -> some View {
         let regular = twoColumns
-        // AnyLayout keeps each column's identity when the size class changes (iPhone Duo fold and unfold),
-        // so expanded rows and scroll position survive.
-        let layout = regular
-            ? AnyLayout(HStackLayout(alignment: .top, spacing: 20))
-            : AnyLayout(VStackLayout(spacing: 14))
-        layout {
-            VStack(spacing: 14) {
-                header(style: style)
-                if let forecast = model.forecast {
-                    let timeZone = forecast.place.timeZone
-                    if let alerts = forecast.alerts {
-                        // Every ECCC alert, fog advisories included, so the fog card is not shown as well.
-                        // A good check with nothing in effect shows nothing, not even its spacing (to-do #68).
-                        if AlertsSection.isShown(alerts, now: now) {
-                            AlertsSection(alerts: alerts, now: now, timeZone: timeZone, widgetAlert: widgetAlert, placeID: model.placeID)
-                        }
-                    } else if let fog = forecast.fog {
-                        FogAlertCard(fog: fog, now: now, timeZone: timeZone)
-                    }
-                    if let observation = forecast.now {
-                        NowCard(observation: observation, place: forecast.place, now: now, today: forecast.localToday(at: now), fog: forecast.fog)
-                    } else if forecast.place.consensusOnly || forecast.place.isTownBlend {
-                        // No station reading here: the same top card from model data and astronomy (to-do #70;
-                        // a town blend's stations check the days, not the current reading, to-do #71).
-                        ModelNowCard(forecast: forecast, now: now)
-                    }
-                    if StatusCard.isNeeded(forecast: forecast, now: now, problemNote: model.problemNote) {
-                        StatusCard(forecast: forecast, now: now, problemNote: model.problemNote)
-                    }
-                }
-            }
-            .frame(maxWidth: regular ? 380 : .infinity)
-
+        // Wide (Mac redesign, owner, 4 Dec 2026): the place and the Now card run across the top, then the next
+        // 24 hours beside hour by hour, then the 14 days across the width in two halves, so no column runs on alone.
+        // Narrow, the order is the same as before. One layout type for both keeps each column's identity when the
+        // size class changes (iPhone Duo fold and unfold), so expanded rows and scroll position survive.
+        VStack(spacing: 14) {
+            header(style: style, now: now, large: regular)
             if let forecast = model.forecast {
+                let timeZone = forecast.place.timeZone
+                if let alerts = forecast.alerts {
+                    // Every ECCC alert, fog advisories included, so the fog card is not shown as well.
+                    // A good check with nothing in effect shows nothing, not even its spacing (to-do #68).
+                    if AlertsSection.isShown(alerts, now: now) {
+                        AlertsSection(alerts: alerts, now: now, timeZone: timeZone, widgetAlert: widgetAlert, placeID: model.placeID)
+                    }
+                } else if let fog = forecast.fog {
+                    FogAlertCard(fog: fog, now: now, timeZone: timeZone)
+                }
+                if let observation = forecast.now {
+                    NowCard(observation: observation, place: forecast.place, now: now, today: forecast.localToday(at: now), fog: forecast.fog)
+                } else if forecast.place.consensusOnly || forecast.place.isTownBlend {
+                    // No station reading here: the same top card from model data and astronomy (to-do #70;
+                    // a town blend's stations check the days, not the current reading, to-do #71).
+                    ModelNowCard(forecast: forecast, now: now)
+                }
+                if StatusCard.isNeeded(forecast: forecast, now: now, problemNote: model.problemNote) {
+                    StatusCard(forecast: forecast, now: now, problemNote: model.problemNote)
+                }
+
                 // The same cards in the same order at every place (to-do #70). A card with nothing in the file hides
                 // itself; at a place with no station the day rows show an empty ring that says so, never a number.
-                VStack(spacing: 14) {
-                    DaySummaryCard(forecast: forecast, now: now)
-                    NextDayCard(forecast: forecast, now: now)
+                CardColumns(wide: regular) {
+                    VStack(spacing: 14) {
+                        DaySummaryCard(forecast: forecast, now: now)
+                        NextDayCard(forecast: forecast, now: now)
+                    }
                     HourlyCard(forecast: forecast, now: now)
-                    ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus)
-                    SourceLine(forecast: forecast, openCredits: openCredits)
                 }
+                ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus)
+                SourceLine(forecast: forecast, openCredits: openCredits)
             }
         }
     }
 
-    private func header(style: SkyStyle) -> some View {
+    private func header(style: SkyStyle, now: Date, large: Bool) -> some View {
         HStack(spacing: 12) {
-            PlaceTitlePill(name: model.forecast?.place.name, style: style)
+            PlaceTitlePill(name: model.forecast?.place.name, style: style,
+                           localTime: large ? model.forecast.map { (now, $0.place.timeZone) } : nil)
             if let forecast = model.forecast, forecast.place.consensusOnly {
                 NoStationInfoButton(forecast: forecast, style: style)
             } else if let forecast = model.forecast, forecast.place.isTownBlend {
@@ -154,27 +152,39 @@ struct Card<Content: View>: View {
 }
 
 /// The place name on the sky, on a soft pill so it keeps 6:1 or more on every sky (owner approved, step 3b).
-/// Also the page title on Places (no pin).
+/// Also the page title on Places (no pin). With `localTime` (the wide layout, Mac redesign 4 Dec 2026) the name is
+/// larger and the day and time at the place sit under it, in the place's own time zone.
 struct PlaceTitlePill: View {
     let name: String?
     let style: SkyStyle
     var showsPin = true
+    var localTime: (Date, TimeZone)? = nil
 
     var body: some View {
-        HStack(spacing: 6) {
+        let large = localTime != nil
+        HStack(spacing: large ? 9 : 6) {
             if showsPin {
                 Image(systemName: "mappin")
-                    .font(.inter(17, .bold, relativeTo: .title2))
+                    .font(.inter(large ? 24 : 17, .bold, relativeTo: .title2))
                     .accessibilityHidden(true)
             }
-            Text(verbatim: name ?? "")
-                .font(.inter(24, .extraBold, relativeTo: .title))
-                .tracking(-0.24)
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: name ?? "")
+                    .font(.inter(large ? 34 : 24, .extraBold, relativeTo: .title))
+                    .tracking(large ? -0.5 : -0.24)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                if let (now, zone) = localTime {
+                    Text(now, format: Date.FormatStyle(timeZone: zone).weekday(.wide).hour().minute())
+                        .font(.inter(14, .semibold, relativeTo: .subheadline))
+                        .opacity(0.85)
+                }
+            }
         }
         .foregroundStyle(Color(style.headerInk))
-        .padding(.horizontal, 14)
+        .padding(.leading, large ? 18 : 14)
+        .padding(.trailing, large ? 22 : 14)
+        .padding(.vertical, large ? 8 : 0)
         .frame(minHeight: 44)
         .background(Capsule().fill(Color(style.headerBackdrop.color).opacity(style.headerBackdrop.opacity)))
         .accessibilityElement(children: .combine)

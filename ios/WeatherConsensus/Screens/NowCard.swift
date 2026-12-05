@@ -30,6 +30,7 @@ struct NowCard: View {
     @Environment(\.colorSchemeContrast) private var contrast
     // Kept per scene, so it survives folding and unfolding iPhone Duo.
     @SceneStorage("nowTilesExpanded") private var tilesExpanded = false
+    @ForecastColumns private var wide
     @State private var showsInfo = false
     @State private var showsFog = false
 
@@ -51,8 +52,16 @@ struct NowCard: View {
             header(age: age)
             if age.state != .hidden {
                 Group {
-                    temperatureBlock
-                    tiles
+                    if hero {
+                        // Wide (Mac redesign, 4 Dec 2026): the reading on the left, every tile beside it.
+                        HStack(alignment: .top, spacing: 18) {
+                            temperatureBlock.frame(width: NowHero.readingWidth)
+                            tiles
+                        }
+                    } else {
+                        temperatureBlock
+                        tiles
+                    }
                 }
                 .opacity(age.state == .dimmed && contrast != .increased ? NowText.dimOpacity : 1)
             }
@@ -195,18 +204,21 @@ struct NowCard: View {
 
     private var betaMarks: NowText.BetaMarks { NowText.betaMarks(observation, today: today) }
 
+    /// The wide layout's card: reading and tiles side by side, all six tiles shown, no "More".
+    private var hero: Bool { wide && !dynamicTypeSize.isAccessibilitySize }
+
     private var temperatureColumn: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 8) {
                 HStack(alignment: .top, spacing: 2) {
                     Text(verbatim: NowText.bigTemperature(observation.temp, unit: units.temperature))
-                        .font(.inter(84, .bold, relativeTo: .largeTitle))
-                        .tracking(-3.4)
+                        .font(.inter(hero ? NowHero.bigSize : 84, .bold, relativeTo: .largeTitle))
+                        .tracking(hero ? -4.4 : -3.4)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                     Text(verbatim: units.temperature == .celsius ? "°C" : "°F")
-                        .font(.inter(28, .semibold, relativeTo: .title))
-                        .padding(.top, 8)
+                        .font(.inter(hero ? 34 : 28, .semibold, relativeTo: .title))
+                        .padding(.top, hero ? 12 : 8)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: NowText.spokenTemperature(observation.temp, unit: units.temperature)))
@@ -323,7 +335,7 @@ struct NowCard: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .environment(\.tileCompact, true)
-                if tilesExpanded {
+                if tilesExpanded || hero {
                     Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                         GridRow { humidity; pressure; moonTile }
                     }
@@ -331,26 +343,34 @@ struct NowCard: View {
                     .environment(\.tileCompact, true)
                 }
             }
-            Button {
-                withAnimation(.snappy) { tilesExpanded.toggle() }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(tilesExpanded ? "Show less" : "More")
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 12, weight: .bold))
-                        .rotationEffect(.degrees(tilesExpanded ? 180 : 0))
-                        .accessibilityHidden(true)
+            if !hero {
+                Button {
+                    withAnimation(.snappy) { tilesExpanded.toggle() }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(tilesExpanded ? "Show less" : "More")
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 12, weight: .bold))
+                            .rotationEffect(.degrees(tilesExpanded ? 180 : 0))
+                            .accessibilityHidden(true)
+                    }
+                    .font(.inter(14, .bold, relativeTo: .subheadline))
+                    .foregroundStyle(Color(Palette.link))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
                 }
-                .font(.inter(14, .bold, relativeTo: .subheadline))
-                .foregroundStyle(Color(Palette.link))
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityHint(Text(tilesExpanded ? "Hides humidity, pressure and the moon"
+                                                      : "Shows humidity, pressure and the moon"))
             }
-            .buttonStyle(.plain)
-            .accessibilityHint(Text(tilesExpanded ? "Hides humidity, pressure and the moon"
-                                                  : "Shows humidity, pressure and the moon"))
         }
     }
+}
+
+/// Sizes of the wide layout's top card (Mac redesign, 4 Dec 2026), shared by the Now card and the model card.
+enum NowHero {
+    static let readingWidth: CGFloat = 320
+    static let bigSize: CGFloat = 108
 }
 
 /// The top card at a place with no station observation (to-do #70, lead audit): the same card, ridges and tiles as
@@ -366,8 +386,11 @@ struct ModelNowCard: View {
 
     @Environment(\.unitChoice) private var units
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ForecastColumns private var wide
 
     private var place: PlaceForecast.Place { forecast.place }
+    /// The wide layout's card: the reading on the left, the tiles beside it (Mac redesign, 4 Dec 2026).
+    private var hero: Bool { wide && !dynamicTypeSize.isAccessibilitySize }
 
     var body: some View {
         let current = ModelNowText.current(forecast.hourlyStrip, now: now)
@@ -376,11 +399,25 @@ struct ModelNowCard: View {
         VStack(alignment: .leading, spacing: 14) {
             header(estimate: current != nil, day: day)
             if let current {
-                estimate(current)
-                tiles(current: current)
+                if hero {
+                    HStack(alignment: .top, spacing: 18) {
+                        estimate(current).frame(width: NowHero.readingWidth)
+                        tiles(current: current)
+                    }
+                } else {
+                    estimate(current)
+                    tiles(current: current)
+                }
             } else if let day {
-                outlook(day)
-                tiles(day: day)
+                if hero {
+                    HStack(alignment: .top, spacing: 18) {
+                        outlook(day).frame(width: NowHero.readingWidth, alignment: .leading)
+                        tiles(day: day)
+                    }
+                } else {
+                    outlook(day)
+                    tiles(day: day)
+                }
             }
         }
         .padding(EdgeInsets(top: 18, leading: 16, bottom: 16, trailing: 16))
@@ -418,13 +455,13 @@ struct ModelNowCard: View {
     private func bigNumber(_ celsius: Double?, spoken: String) -> some View {
         HStack(alignment: .top, spacing: 2) {
             Text(verbatim: NowText.bigTemperature(celsius, unit: units.temperature))
-                .font(.inter(84, .bold, relativeTo: .largeTitle))
-                .tracking(-3.4)
+                .font(.inter(hero ? NowHero.bigSize : 84, .bold, relativeTo: .largeTitle))
+                .tracking(hero ? -4.4 : -3.4)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
             Text(verbatim: units.temperature == .celsius ? "°C" : "°F")
-                .font(.inter(28, .semibold, relativeTo: .title))
-                .padding(.top, 8)
+                .font(.inter(hero ? 34 : 28, .semibold, relativeTo: .title))
+                .padding(.top, hero ? 12 : 8)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: spoken))
