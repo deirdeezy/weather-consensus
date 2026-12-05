@@ -195,10 +195,34 @@ struct NowCard: View {
             temperatureColumn
             Spacer(minLength: 0)
             if let condition = observation.condition?.condition, !dynamicTypeSize.isAccessibilitySize {
-                ConditionIcon(condition: condition, night: Daylight.isNight(now, place: place), size: 72,
-                              cloudPct: observation.condition?.cloudPct, rate: observation.precip1hMM)
-                    .padding(.top, 6)
+                // The condition word sits under its icon (owner, 5 Dec 2026, to-do #87).
+                VStack(spacing: 6) {
+                    ConditionIcon(condition: condition, night: Daylight.isNight(now, place: place), size: 72,
+                                  cloudPct: observation.condition?.cloudPct, rate: observation.precip1hMM)
+                    conditionWord(condition)
+                }
+                .padding(.top, 6)
             }
+        }
+    }
+
+    /// "Rain" and its Beta mark; the word is one VoiceOver element, the Beta button another.
+    private func conditionWord(_ condition: WeatherCondition) -> some View {
+        let word = ConditionText.now(condition, night: Daylight.isNight(now, place: place))
+        return HStack(spacing: 8) {
+            HStack(spacing: 8) {
+                if dynamicTypeSize.isAccessibilitySize {
+                    ConditionIcon(condition: condition, night: Daylight.isNight(now, place: place),
+                                  cloudPct: observation.condition?.cloudPct, rate: observation.precip1hMM)
+                }
+                Text(verbatim: word).font(.inter(19, .extraBold, relativeTo: .title3))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: String(localized: "Now: \(word)",
+                                                     comment: "VoiceOver, Now card: the current condition (the Beta button follows)")))
+            // Its own element, so VoiceOver can reach the Beta button.
+            BetaPill()
         }
     }
 
@@ -236,22 +260,10 @@ struct NowCard: View {
                 if betaMarks.feelsLike { BetaPill() }
             }
             if let condition = observation.condition?.condition {
-                let word = ConditionText.now(condition, night: Daylight.isNight(now, place: place))
+                // Larger text has no room on the right: the word stays here with a small icon.
+                let fogNow = self.fogNow
                 HStack(spacing: 8) {
-                    HStack(spacing: 8) {
-                        if dynamicTypeSize.isAccessibilitySize {
-                            ConditionIcon(condition: condition, night: Daylight.isNight(now, place: place),
-                                          cloudPct: observation.condition?.cloudPct, rate: observation.precip1hMM)
-                        }
-                        Text(verbatim: word).font(.inter(19, .extraBold, relativeTo: .title3))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(verbatim: String(localized: "Now: \(word)",
-                                                             comment: "VoiceOver, Now card: the current condition (the Beta button follows)")))
-                    // Its own element, so VoiceOver can reach the Beta button.
-                    BetaPill()
-                    let fogNow = self.fogNow
+                    if dynamicTypeSize.isAccessibilitySize { conditionWord(condition) }
                     if !fogNow.isEmpty, let fog { fogChip(fogNow, fog: fog) }
                 }
             }
@@ -509,11 +521,9 @@ struct ModelNowCard: View {
                 if let feels = hour.feelsLike {
                     line(String(localized: "Feels like \(ValueText.shortTemperature(feels, in: units.temperature))"))
                 }
-                if let condition = hour.condition {
+                if let condition = hour.condition, dynamicTypeSize.isAccessibilitySize {
                     HStack(spacing: 8) {
-                        if dynamicTypeSize.isAccessibilitySize {
-                            ConditionIcon(condition: condition, night: night, cloudPct: hour.cloudPct, rate: HourlyText.rate(hour))
-                        }
+                        ConditionIcon(condition: condition, night: night, cloudPct: hour.cloudPct, rate: HourlyText.rate(hour))
                         Text(verbatim: ConditionText.now(condition, night: night))
                             .font(.inter(19, .extraBold, relativeTo: .title3))
                             .fixedSize(horizontal: false, vertical: true)
@@ -528,8 +538,15 @@ struct ModelNowCard: View {
             .padding(.horizontal, 4)
             Spacer(minLength: 0)
             if let condition = hour.condition, !dynamicTypeSize.isAccessibilitySize {
-                ConditionIcon(condition: condition, night: night, size: 72, cloudPct: hour.cloudPct, rate: HourlyText.rate(hour))
-                    .padding(.top, 6)
+                // The condition word under its icon (owner, 5 Dec 2026, to-do #87).
+                VStack(spacing: 6) {
+                    ConditionIcon(condition: condition, night: night, size: 72, cloudPct: hour.cloudPct, rate: HourlyText.rate(hour))
+                    Text(verbatim: ConditionText.now(condition, night: night))
+                        .font(.inter(19, .extraBold, relativeTo: .title3))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, 6)
             }
         }
     }
