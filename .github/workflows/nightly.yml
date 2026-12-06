@@ -34,6 +34,7 @@ jobs:
       contents: write  # push the data branch
     outputs:
       om_refused: ${{ steps.nightly.outputs.om_refused }}  # from backend/scripts/missing.py
+      skipped: ${{ steps.needed.outputs.skip }}
     steps:
       - name: Check out main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -67,8 +68,29 @@ jobs:
       - name: Install
         run: uv sync --frozen --no-dev
 
+      # Stop early on scheduled or non-forced runs when every place is already
+      # scored for today (to-do #64), so nothing is published, saved or deployed.
+      - name: Check if scoring is needed
+        id: needed
+        if: github.event_name == 'schedule' || !inputs.force
+        env:
+          FAST_NIGHTLY: ${{ vars.FAST_NIGHTLY }}
+          PLACE_CATALOGUE: ${{ vars.PLACE_CATALOGUE }}
+        run: |
+          set +e
+          uv run --no-sync python backend/scripts/score.py --check-needed --freshest-day
+          rc=$?
+          set -e
+          if [ "$rc" -eq 10 ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Nightly skipped: every place already scored" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Score, publish, save data
         id: nightly
+        if: steps.needed.outputs.skip != 'true'
         env:
           IF_NEEDED: ${{ github.event_name == 'schedule' || !inputs.force }}
           RETRY_ON_LIMIT: "1"  # a scoring failure caused by rate limits is left to the retry job
@@ -79,7 +101,7 @@ jobs:
           bash backend/ci/nightly.sh
 
       - name: Save the download cache
-        if: always()
+        if: always() && steps.needed.outputs.skip != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: |
@@ -88,6 +110,7 @@ jobs:
           key: score-downloads-${{ github.run_id }}
 
       - name: Upload the site
+        if: steps.needed.outputs.skip != 'true'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
         with:
           path: public
@@ -102,7 +125,7 @@ jobs:
   # Open-Meteo does not have) never count.
   retry:
     needs: score
-    if: needs.score.outputs.om_refused == 'true'
+    if: needs.score.outputs.om_refused == 'true' && needs.score.outputs.skipped != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -172,7 +195,7 @@ jobs:
   # Deploys the retry job's site if it uploaded one, else the first job's.
   deploy:
     needs: [score, retry]
-    if: ${{ !cancelled() && needs.score.result == 'success' }}
+    if: ${{ !cancelled() && needs.score.result == 'success' && needs.score.outputs.skipped != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

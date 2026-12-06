@@ -100,7 +100,7 @@ Owner decision after `docs/research/HOURLY_AND_CONDITIONS.md`: save now what hou
 Both workflows share one concurrency group (`data-branch`) with `queue: max`: a run waits for the one in progress; up to 100 can wait; none is cancelled. GitHub's default (`queue: single`) would cancel a waiting run when another queues. `save_data.sh` also rebases and retries a refused push (tested locally).
 
 ### Nightly scoring after ECCC posts
-ECCC does not document when a day's values appear in the climate-daily API. On 25 Nov 2026 at 03:51 UTC the row for 24 Nov existed but was empty. So scoring runs twice: 09:47 UTC (01:47 PST) and 15:47 UTC (07:47 PST). The second run rescores only if the first did not have yesterday's station values (`score.py --if-needed`). The shadow run will show which slot gets the data; move the times then. A run that had to use a saved copy for any download also does not count as scored (next section), so the second slot redoes it.
+ECCC does not document when a day's values appear in the climate-daily API. On 25 Nov 2026 at 03:51 UTC the row for 24 Nov existed but was empty. So scoring runs twice: 09:47 UTC (01:47 PST) and 15:47 UTC (07:47 PST). The second run rescores only if the first did not have yesterday's station values (`score.py --if-needed`). The shadow run will show which slot gets the data; move the times then. A run that had to use a saved copy for any download also does not count as scored (next section), so the second slot redoes it. The 07:47 PST backup run stops at the start when every place is already scored, so it publishes and deploys nothing (to-do #64, 6 Dec 2026).
 
 ### Refusals
 - Every failed call is a line in `refusals.jsonl` on the `data` branch (kinds in `backend/scripts/refusals.py`).
