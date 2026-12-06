@@ -201,6 +201,20 @@ nonisolated enum DayPartLook {
     /// much lower than before, so the temperature line, the marks and the water keep their spacing.
     static let wordBand: Double = 26
     static let windowHeight: Double = 210 + wordBand
+    /// The word's band starts about here, pt from the window's top (under the part name and the 32 pt icon).
+    static let wordTop: Double = 60
+    /// The word sits on a soft dark backing, as the fog pill does: the morning and afternoon skies are too light for
+    /// near-white text alone (tested 4.5:1).
+    static let wordBackingAlpha = 0.3
+
+    /// Worst contrast of the word's text over its backing, anywhere in the word band of this part's sky.
+    static func wordContrast(_ slot: Int) -> Double {
+        let s = sky(slot)
+        return stride(from: wordTop, through: wordTop + wordBand, by: 1).map { y in
+            let back = RGB(0x000000).over(s.top.mixed(with: s.bottom, y / windowHeight), alpha: wordBackingAlpha)
+            return Palette.textBody.contrast(with: back)
+        }.min() ?? 1
+    }
     static let pill = RGB(0x13264A)
     static let pillAlpha = 0.85
     static let chanceAlpha = 0.85
@@ -739,7 +753,9 @@ struct NextDayCard: View {
                     .foregroundStyle(Color(Palette.textBody))
                     .multilineTextAlignment(.center)
                     .lineLimit(2).minimumScaleFactor(0.75)
-                    .shadow(color: .black.opacity(0.35), radius: 1.5)
+                    .padding(.horizontal, 5).padding(.vertical, 1)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(Color.black.opacity(DayPartLook.wordBackingAlpha)))
+                    .opacity(p.word == nil ? 0 : 1)
                     .frame(maxWidth: .infinity)
                     .frame(height: DayPartLook.wordBand, alignment: .top)
                     .padding(.horizontal, 3)

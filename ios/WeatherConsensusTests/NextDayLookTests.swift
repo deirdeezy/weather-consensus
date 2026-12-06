@@ -121,6 +121,11 @@ struct NextDayLookTests {
         }
     }
 
+    /// The condition word (to-do #98) reads at 4.5:1 or better on its backing, on every part's sky.
+    @Test(arguments: 0..<4) func conditionWordReads(slot: Int) {
+        #expect(DayPartLook.wordContrast(slot) >= 4.5, "slot \(slot): \(DayPartLook.wordContrast(slot))")
+    }
+
     /// The pill shares the temperature pill's navy.
     @Test func pillIsTheTemperaturePillNavy() {
         #expect(DayPartLook.pill == RGB(0x13264A))
