@@ -10,7 +10,7 @@ nonisolated enum PercentCap {
         Swift.min(value, max)
     }
 
-    static func cap(_ value: Int?) -> Int? {
-        value.map { Swift.min($0, max) }
+    static func cap(optional value: Int?) -> Int? {
+        value.map(cap)
     }
 }

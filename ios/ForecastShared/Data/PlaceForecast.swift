@@ -433,7 +433,7 @@ extension PlaceForecast.Day {
                   low: try c.decodeIfPresent(Double.self, forKey: .low),
                   precipMM: try c.decodeIfPresent(Double.self, forKey: .precipMM),
                   precipChance: try c.decodeIfPresent(Int.self, forKey: .precipChance),
-                  certainty: PercentCap.cap(rawCertainty),
+                  certainty: PercentCap.cap(optional: rawCertainty),
                   tier: high == nil ? nil : try c.decodeIfPresent(String.self, forKey: .tier),
                   weights: try c.decode([PlaceForecast.Weight].self, forKey: .weights),
                   conditionRaw: c.lenient(String.self, .conditionRaw),
