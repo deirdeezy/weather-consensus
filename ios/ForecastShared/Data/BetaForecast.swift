@@ -185,7 +185,9 @@ nonisolated struct ForecastSeries: Codable, Equatable, Sendable {
         precipMM = c.lenient([Double?].self, .precipMM) ?? []
         windKMH = c.lenient([Double?].self, .windKMH) ?? []
         cloudPct = c.lenient([Double?].self, .cloudPct) ?? []
-        agreement = c.lenient([Int?].self, .agreement) ?? []
+        agreement = (c.lenient([Int?].self, .agreement) ?? []).map { value in
+            value.flatMap { (0...100).contains($0) ? PercentCap.cap($0) : nil }
+        }
         bySource = c.lenient([String: SourceSeries].self, .bySource) ?? [:]
     }
 
@@ -199,7 +201,7 @@ nonisolated struct ForecastSeries: Codable, Equatable, Sendable {
                          precipChance: at(precipChance, i), precipMM: at(precipMM, i),
                          windKMH: at(windKMH, i),
                          cloudPct: at(cloudPct, i).map { Int($0.rounded()) },
-                         agreement: at(agreement, i).flatMap { (0...100).contains($0) ? $0 : nil },
+                         agreement: at(agreement, i).flatMap { (0...100).contains($0) ? PercentCap.cap($0) : nil },
                          bySource: bySource.mapValues { SourceValue(temp: at($0.temp, i), precipMM: at($0.precipMM, i)) })
         }
     }

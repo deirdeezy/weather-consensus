@@ -106,6 +106,11 @@ def _pct(p):
     return None if p is None else int(round(100 * p))
 
 
+def _certainty_pct(p):
+    v = _pct(p)
+    return None if v is None else min(v, cert.MAX_PCT)
+
+
 # --- inputs from the store ----------------------------------------------------
 
 def load_pulls(store: Path, place_id: str, pool: list[str], log=None, *, hour_ending_rain: bool = False) -> dict:
@@ -249,7 +254,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             p = cert.certainty(pd.Series([st.get("consensus_mae")], dtype=float),
                                pd.Series([spread], dtype=float),
                                pd.Series([st.get("spread_ref")], dtype=float)).iloc[0]
-            c = _pct(p)
+            c = _certainty_pct(p)
         weights = sorted(((m, _r(x, 3)) for m, x in w.dropna().items()), key=lambda t: -t[1])
         shown.update(m for m, _ in weights)
         days.append({

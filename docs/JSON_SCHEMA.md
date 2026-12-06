@@ -54,7 +54,7 @@ The final forecast credit identifies the changes to Open-Meteo model data. Stati
 | `high`, `low` | number or null | Consensus high and low, deg C, 1 decimal. |
 | `precip_mm` | number or null | Consensus precipitation amount, mm, 1 decimal. |
 | `precip_chance` | integer or null | Chance of 1 mm or more, percent. |
-| `certainty` | integer or null | Chance the day's high lands within 2 deg C (3.6 deg F) of `high`, percent. Always null when `high` is null (since 27 Nov 2026; the formal schema refuses a file that breaks this). |
+| `certainty` | integer or null | Chance the day's high lands within 2 deg C (3.6 deg F) of `high`, percent. Shown and published at most 99% (owner decision 6 Dec 2026, to-do #100): no forecast is certain. Always null when `high` is null (since 27 Nov 2026; the formal schema refuses a file that breaks this). |
 | `tier` | string or null | `High` (75+), `Medium` (50 to 74), `Low` (under 50), from the rounded `certainty`. Null when `certainty` is null. |
 | `weights` | array | `{"id", "weight"}` for the high, largest first; weights are shares (0 to 1, 3 decimals) and add to about 1. Scale bar lengths by their sum. |
 | `source_counts` | object, optional | `{"high", "low", "precip"}`: how many sources (the normal included) went into each value that day. Added 27 Nov 2026 without a version change, for calibrating Certainty by source count later. 0 means no value (`high` null, and so no Certainty). |
@@ -298,7 +298,7 @@ Size: Kitimat's file was 19.5 to 20.0 KB with the beta blocks (28 Nov 2026), up 
 
 | Field | Type | Meaning |
 |---|---|---|
-| `agreement` | array of integer or null | As long as `time`. Share of the models present whose temperature is within 2 deg C of the published `temp`, whole percent (0 to 100). Null with fewer than 3 models. Tiers: High 75 and up, Medium 50 to 74, Low under 50. How closely the models match each other, not how right they are: never label it Certainty or an accuracy. |
+| `agreement` | array of integer or null | As long as `time`. Share of the models present whose temperature is within 2 deg C of the published `temp`, whole percent (0 to 99). Shown and published at most 99% (owner decision 6 Dec 2026, to-do #100): no forecast is certain. Null with fewer than 3 models. Tiers: High 75 and up, Medium 50 to 74, Low under 50. How closely the models match each other, not how right they are: never label it Certainty or an accuracy. |
 | `by_source` | object | Keyed by source id (the ids in `sources[]`). Each value `{"temp": [...], "precip_mm": [...]}`, arrays as long as `time`, null where that model has no value: temperature in deg C (a block: the mean of its 3 hours; as the blend used it, after the habit fix where the place has one and the same nudge), precipitation in mm (a block: its total). 1 decimal. A source with no value at all is left out. |
 
 Readers must accept files without either field (no badge). with 9 models `agreement` and `by_source` add about 5.8 KB to a place file (measured on a 9-model synthetic fixture, compact JSON: hourly 2,974 to 7,199 bytes, blocks 1,042 to 2,643).

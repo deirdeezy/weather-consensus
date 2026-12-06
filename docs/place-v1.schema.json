@@ -76,7 +76,10 @@
           "low": {"type": ["number", "null"]},
           "precip_mm": {"type": ["number", "null"], "minimum": 0},
           "precip_chance": {"$ref": "#/$defs/percent"},
-          "certainty": {"$ref": "#/$defs/percent"},
+          "certainty": {
+            "description": "Shown and published at most 99% (owner decision 6 Dec 2026, to-do #100): no forecast is certain.",
+            "$ref": "#/$defs/percent99"
+          },
           "tier": {"type": ["string", "null"], "description": "High, Medium or Low today; readers must accept other values."},
           "weights": {
             "type": "array",
@@ -481,8 +484,8 @@
         "wind_kmh": {"type": "array", "items": {"type": ["number", "null"], "minimum": 0}},
         "wind_dir_deg": {"type": "array", "items": {"type": ["integer", "null"], "minimum": 0, "maximum": 359}},
         "agreement": {
-          "description": "Optional (added 5 Dec 2026, to-do #93; widened to 2 deg C in to-do #94). Model agreement for each hour or block: the share (whole percent) of the models present whose temperature is within 2 deg C of the published temp. Null with fewer than 3 models. Measures how closely the models match each other, not accuracy; never call it Certainty.",
-          "type": "array", "items": {"type": ["integer", "null"], "minimum": 0, "maximum": 100}
+          "description": "Optional (added 5 Dec 2026, to-do #93; widened to 2 deg C in to-do #94; capped at 99% in to-do #100). Model agreement for each hour or block: the share (whole percent, at most 99) of the models present whose temperature is within 2 deg C of the published temp. Null with fewer than 3 models. Measures how closely the models match each other, not accuracy; never call it Certainty.",
+          "type": "array", "items": {"$ref": "#/$defs/percent99"}
         },
         "by_source": {
           "description": "Optional (added 5 Dec 2026, to-do #93). Each model's own values, keyed by source id, arrays aligned with time, null where the model has no value: temp (deg C, 1 decimal; a block's mean) and precip_mm (1 decimal; a block's total).",
@@ -514,6 +517,10 @@
     "utc": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"},
     "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
     "percent": {"type": ["integer", "null"], "minimum": 0, "maximum": 100},
+    "percent99": {
+      "description": "Whole percent capped at 99 (owner decision 6 Dec 2026, to-do #100): no forecast is certain.",
+      "type": ["integer", "null"], "minimum": 0, "maximum": 99
+    },
     "record": {"type": "string", "description": "minute, hourly or blend (from 28 Nov 2026: the value is the stations' blend, see now.blend); readers must accept other values."},
     "lead": {"type": "integer", "minimum": 1, "maximum": 14},
     "count": {"type": ["integer", "null"], "minimum": 0},

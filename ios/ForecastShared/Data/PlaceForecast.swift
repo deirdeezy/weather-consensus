@@ -210,7 +210,7 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         let precipMM: Double?
         /// Chance of 1 mm or more, percent.
         let precipChance: Int?
-        /// Chance the day's high lands within 2 deg C of `high`, percent.
+        /// Chance the day's high lands within 2 deg C of `high`, percent (capped at 99, to-do #100).
         let certainty: Int?
         /// As published: "High", "Medium" or "Low" today. Other values are allowed.
         let tier: String?
@@ -426,13 +426,14 @@ extension PlaceForecast.Day {
     nonisolated init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let high = try c.decodeIfPresent(Double.self, forKey: .high)
+        let rawCertainty = high == nil ? nil : try c.decodeIfPresent(Int.self, forKey: .certainty)
         self.init(day: try c.decode(Int.self, forKey: .day),
                   date: try c.decode(LocalDate.self, forKey: .date),
                   high: high,
                   low: try c.decodeIfPresent(Double.self, forKey: .low),
                   precipMM: try c.decodeIfPresent(Double.self, forKey: .precipMM),
                   precipChance: try c.decodeIfPresent(Int.self, forKey: .precipChance),
-                  certainty: high == nil ? nil : try c.decodeIfPresent(Int.self, forKey: .certainty),
+                  certainty: PercentCap.cap(rawCertainty),
                   tier: high == nil ? nil : try c.decodeIfPresent(String.self, forKey: .tier),
                   weights: try c.decode([PlaceForecast.Weight].self, forKey: .weights),
                   conditionRaw: c.lenient(String.self, .conditionRaw),

@@ -32,9 +32,9 @@ def test_share_within_two_degrees_as_a_whole_percent():
 
 
 def test_exactly_two_degrees_counts_as_within():
-    assert hr.agreement(5.0, {"a": 7.0, "b": 3.0, "c": 5.0}) == 100
-    assert hr.agreement(20.0, {"a": 22.0, "b": 18.0, "c": 20.0}) == 100  # float noise must not matter
-    assert hr.agreement(19.1, {"a": 21.1, "b": 17.1, "c": 19.1}) == 100
+    assert hr.agreement(5.0, {"a": 7.0, "b": 3.0, "c": 5.0}) == 99
+    assert hr.agreement(20.0, {"a": 22.0, "b": 18.0, "c": 20.0}) == 99  # float noise must not matter
+    assert hr.agreement(19.1, {"a": 21.1, "b": 17.1, "c": 19.1}) == 99
     assert hr.agreement(20.0, {"a": 22.1, "b": 17.9, "c": 20.0}) == 33   # 2.1 away does not count
 
 
@@ -47,7 +47,7 @@ def test_fewer_than_three_models_is_null():
     assert hr.agreement(5.0, {"a": 5.0}) is None
     assert hr.agreement(5.0, {}) is None
     assert hr.agreement(5.0, {"a": 5.0, "b": None, "c": 5.0}) is None  # a missing value is not a model
-    assert hr.agreement(5.0, {"a": 5.0, "b": 5.0, "c": 5.0}) == 100
+    assert hr.agreement(5.0, {"a": 5.0, "b": 5.0, "c": 5.0}) == 99
 
 
 def test_no_published_temperature_is_null():
@@ -62,7 +62,7 @@ def three_models(spread=0.0):
 def test_hours_and_blocks_carry_agreement_and_the_per_source_values():
     b = th.build(srcs=three_models(0.4))
     for e in b["hourly"] + b["blocks"]:
-        assert e["agreement"] == 100
+        assert e["agreement"] == 99
     h = hr.by_source(b["hourly"])
     assert set(h) == {"a", "b", "c"}
     assert len(h["a"]["temp"]) == 48 and len(h["a"]["precip_mm"]) == 48
@@ -90,8 +90,8 @@ def test_a_block_compares_each_models_mean_over_the_block():
     b = th.build(srcs={"a": th.source(temp=5.0), "b": th.source(temp=warm_first), "c": th.source(temp=5.0)})
     src = hr.by_source(b["blocks"])
     assert src["b"]["temp"][0] == pytest.approx(6.5, abs=0.05)  # one warm hour in any 3 consecutive hours
-    assert b["blocks"][0]["agreement"] == 100
-    assert any(e["agreement"] < 100 for e in b["hourly"])  # the hourly view sees the 3.0 deg difference
+    assert b["blocks"][0]["agreement"] == 99
+    assert any(e["agreement"] < 99 for e in b["hourly"])  # the hourly view sees the 3.0 deg difference
 
 
 def test_block_precipitation_per_source_is_its_block_total():
@@ -108,7 +108,7 @@ def test_the_nudge_does_not_change_agreement():
     plain = th.build(srcs=three_models(0.4))
     nudged = th.build(now_block=th.now_block(temp=9.0), srcs=three_models(0.4))
     assert nudged["hourly"][0]["temp"] > plain["hourly"][0]["temp"] + 1.0
-    assert nudged["hourly"][0]["agreement"] == plain["hourly"][0]["agreement"] == 100
+    assert nudged["hourly"][0]["agreement"] == plain["hourly"][0]["agreement"] == 99
     assert hr.by_source(nudged["hourly"])["a"]["temp"][0] == pytest.approx(nudged["hourly"][0]["temp"], abs=0.05)
 
 
@@ -127,7 +127,7 @@ def check_published(doc):
     for part, n in (("hourly", 48), ("blocks", 16)):
         s = doc[part]
         assert len(s["agreement"]) == n
-        assert all(a is None or (isinstance(a, int) and 0 <= a <= 100) for a in s["agreement"])
+        assert all(a is None or (isinstance(a, int) and 0 <= a <= 99) for a in s["agreement"])
         assert any(a is not None for a in s["agreement"])
         assert s["by_source"] and all(set(v) == {"temp", "precip_mm"} for v in s["by_source"].values())
         assert all(len(v["temp"]) == n and len(v["precip_mm"]) == n for v in s["by_source"].values())
@@ -135,7 +135,7 @@ def check_published(doc):
     i = next(k for k, a in enumerate(doc["hourly"]["agreement"]) if a is not None)
     temps = {m: v["temp"][i] for m, v in doc["hourly"]["by_source"].items() if v["temp"][i] is not None}
     within = sum(1 for x in temps.values() if round(abs(x - doc["hourly"]["temp"][i]), 6) <= 2.0)
-    assert doc["hourly"]["agreement"][i] == int(100 * within / len(temps) + 0.5)
+    assert doc["hourly"]["agreement"][i] == min(int(100 * within / len(temps) + 0.5), hr.AGREE_MAX_PCT)
 
 
 def test_scored_place_publishes_agreement(tmp_path):
