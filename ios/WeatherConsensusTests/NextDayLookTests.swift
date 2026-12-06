@@ -80,12 +80,13 @@ struct NextDayLookTests {
         let pillBottom = DayPartLook.tempBottom + DayPartLook.tempPillHalf
         let waterTop = DayPartLook.windowHeight - DayPartLook.waterHeight(1000) - DayPartLook.surfaceInset(snow: false)
         #expect(waterTop - pillBottom >= 4, "gap \(waterTop - pillBottom)")
-        #expect(DayPartLook.tempTop - DayPartLook.tempPillHalf > 62)   // below the condition icon
+        #expect(DayPartLook.tempTop - DayPartLook.tempPillHalf > 62 + DayPartLook.wordBand)   // below the icon and its word
     }
 
-    /// A real gauge (lead audit, 3 Dec 2026): the fullest water is 45 to 50% of the window.
+    /// A real gauge (lead audit, 3 Dec 2026): the fullest water is 45 to 50% of the window, not counting the band
+    /// added for the condition word (to-do #98), which grew the window without changing the gauge.
     @Test func gaugeIsTall() {
-        let full = DayPartLook.waterHeight(1000) / DayPartLook.windowHeight
+        let full = DayPartLook.waterHeight(1000) / (DayPartLook.windowHeight - DayPartLook.wordBand)
         #expect(full >= 0.45 && full <= 0.5, "\(full)")
     }
 
@@ -118,6 +119,11 @@ struct NextDayLookTests {
             #expect(c >= 3, "slot \(slot) y \(y): \(c)")
             y += 1
         }
+    }
+
+    /// The condition word (to-do #98) reads at 4.5:1 or better on its backing, on every part's sky.
+    @Test(arguments: 0..<4) func conditionWordReads(slot: Int) {
+        #expect(DayPartLook.wordContrast(slot) >= 4.5, "slot \(slot): \(DayPartLook.wordContrast(slot))")
     }
 
     /// The pill shares the temperature pill's navy.

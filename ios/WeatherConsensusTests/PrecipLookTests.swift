@@ -5,7 +5,7 @@ import Testing
 /// Falling rain and snow in the Next 24 hours windows (owner audit, 3 Dec 2026): spread over the whole width, no
 /// columns, down to the water, more and longer with more precipitation, the same on every draw.
 struct PrecipLookTests {
-    private let width = 84.0, height = 210.0
+    private let width = 84.0, height = DayPartLook.windowHeight
     private let amounts = [0.1, 0.8, 1.6, 3, 6.5, 12]
 
     private func marks(_ slot: Int, _ mm: Double, snow: Bool) -> (marks: [PrecipLook.Mark], surface: Double) {
