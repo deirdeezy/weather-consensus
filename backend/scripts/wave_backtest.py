@@ -15,6 +15,13 @@ Fixed evaluation plan:
 - Compare against Train baselines B0 (overall median VWH) and B1 (median VWH by
   sector and 1 m/s u10 bin, falling back to all-sector bin median when < 20
   Train rows, then to B0).
+
+Sensor check:
+Buoy C46181 carries two anemometers (WSPD and WSPD2, m/s). WSPD read 0 from
+April to September 2024 while WSPD2 read 4 to 5.5 m/s, and WSPD also read low
+through 2023. When WSPD2 is present and finite, load() keeps the row only if
+abs(WSPD - WSPD2) <= 2.0 m/s (sensor_check "agree") and drops it otherwise;
+when WSPD2 is missing, the row is kept (sensor_check "single").
 """
 from __future__ import annotations
 
@@ -38,6 +45,7 @@ DEFAULT_OUT = ROOT / "data" / "cache" / "marine" / "wave_backtest.json"
 
 ANEMOMETER_HEIGHT_M = 5.0
 MAX_WSPD_MS = 25.0
+SENSOR_AGREE_MS = 2.0
 TRAIN_START_YEAR = 2015
 TRAIN_END_YEAR = 2020
 TEST_START_YEAR = 2021
@@ -81,9 +89,10 @@ def _parse_year(raw: str | None) -> int | None:
         return None
 
 
-def load(path: str | Path) -> list[dict]:
+def load(path: str | Path, stats: dict[str, int] | None = None) -> list[dict]:
     """Load and clean ERDDAP buoy CSV rows (skipping the units row)."""
     rows: list[dict] = []
+    sensor_dropped = 0
     with Path(path).open(newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
         next(reader, None)  # skip ERDDAP units row
@@ -96,6 +105,14 @@ def load(path: str | Path) -> list[dict]:
                 continue
             if wspd > MAX_WSPD_MS:
                 continue
+            wspd2 = _parse_float(raw.get("WSPD2"))
+            if wspd2 is not None:
+                if abs(wspd - wspd2) > SENSOR_AGREE_MS:
+                    sensor_dropped += 1
+                    continue
+                sensor_check = "agree"
+            else:
+                sensor_check = "single"
             rows.append(
                 {
                     "time": raw["time"].strip(),
@@ -103,11 +120,15 @@ def load(path: str | Path) -> list[dict]:
                     "q_flag": _parse_q_flag(raw.get("Q_FLAG")),
                     "vwh": vwh,
                     "wspd": wspd,
+                    "wspd2": wspd2,
+                    "sensor_check": sensor_check,
                     "wdir": wdir,
                     "u10": to_10m(wspd, ANEMOMETER_HEIGHT_M),
                     "sector": sector(wdir),
                 }
             )
+    if stats is not None:
+        stats["sensor_dropped"] = sensor_dropped
     return rows
 
 
@@ -288,7 +309,10 @@ def _print_report(report: dict) -> None:
     print("Buoy C46181 wave backtest (DFO MEDS via CIOOS Pacific ERDDAP)")
     print("Anemometer height: 5 m (ASSUMED, not confirmed)")
     print(f"Split: train {TRAIN_START_YEAR} to {TRAIN_END_YEAR}, test {TEST_START_YEAR} onward")
-    print(f"Rows loaded after cleaning: {report['rows_loaded']}")
+    print(
+        f"Rows loaded after cleaning: {report['rows_loaded']} "
+        f"(dropped by sensor check: {report['rows_sensor_dropped']})"
+    )
     for variant in report["variants"].values():
         print()
         print(f"[{variant['label']}] train n={variant['train_n']}, test n={variant['test_n']}")
@@ -317,7 +341,8 @@ def main(argv: list[str] | None = None) -> dict:
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="Path to output JSON report.")
     args = parser.parse_args(argv)
 
-    rows = load(args.csv)
+    load_stats: dict[str, int] = {}
+    rows = load(args.csv, stats=load_stats)
     flag1_rows = [r for r in rows if r["q_flag"] == 1]
 
     report = {
@@ -326,10 +351,12 @@ def main(argv: list[str] | None = None) -> dict:
         "anemometer_height_m": ANEMOMETER_HEIGHT_M,
         "anemometer_height_assumed": True,
         "max_wspd_ms": MAX_WSPD_MS,
+        "sensor_agree_ms": SENSOR_AGREE_MS,
         "train_years": [TRAIN_START_YEAR, TRAIN_END_YEAR],
         "test_start_year": TEST_START_YEAR,
         "fetch_grid_km": list(FETCH_GRID_KM),
         "rows_loaded": len(rows),
+        "rows_sensor_dropped": load_stats["sensor_dropped"],
         "rows_flag1": len(flag1_rows),
         "variants": {
             "all_flags_5m": _run_variant(rows, "All Q_FLAG, 5 m to 10 m (ASSUMED)", height_corrected=True),

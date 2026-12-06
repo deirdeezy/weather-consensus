@@ -167,3 +167,71 @@ def test_b1_fallback_thresholds():
     assert predict_b1({"sector": "outflow", "u10": 6.2}) == 0.4
     # All-sector bin 2 has 3 rows (< 20) -> falls back to B0
     assert predict_b1({"sector": "cross", "u10": 2.5}) == b0
+
+
+def test_load_drops_failed_wind_sensor_rows(tmp_path):
+    assert wb.SENSOR_AGREE_MS == 2.0
+    csv_lines = [
+        "STN_ID,time,Q_FLAG,latitude,longitude,VCAR,VWH,VTPK,WDIR,WSPD,GSPD,WDIR2,WSPD2",
+        ",UTC,,degrees_north,degrees_east,m,m,s,degrees_true,m s-1,m s-1,degrees_true,m s-1",
+        # 1. WSPD 0.0, WSPD2 4.5: dropped
+        "C46181,2024-05-01T00:00:00Z,1,53.83,-128.83,0.4,0.4,2.8,200,0.0,0.5,200,4.5",
+        # 2. WSPD 5.0, WSPD2 6.9: kept, sensor_check "agree"
+        "C46181,2024-05-01T01:00:00Z,1,53.83,-128.83,0.4,0.4,2.8,200,5.0,6.0,200,6.9",
+        # 3. WSPD 5.0, WSPD2 7.1: dropped
+        "C46181,2024-05-01T02:00:00Z,1,53.83,-128.83,0.4,0.4,2.8,200,5.0,6.0,200,7.1",
+        # 4a. WSPD 5.0, WSPD2 empty: kept, sensor_check "single"
+        "C46181,2024-05-01T03:00:00Z,1,53.83,-128.83,0.4,0.4,2.8,200,5.0,6.0,NaN,",
+        # 4b. WSPD 5.0, WSPD2 NaN: kept, sensor_check "single"
+        "C46181,2024-05-01T04:00:00Z,1,53.83,-128.83,0.4,0.4,2.8,200,5.0,6.0,NaN,NaN",
+    ]
+    csv_path = tmp_path / "sensor_check.csv"
+    csv_path.write_text("\n".join(csv_lines) + "\n", encoding="utf-8")
+
+    rows = wb.load(csv_path)
+    assert [r["time"] for r in rows] == [
+        "2024-05-01T01:00:00Z",
+        "2024-05-01T03:00:00Z",
+        "2024-05-01T04:00:00Z",
+    ]
+    assert rows[0]["wspd2"] == pytest.approx(6.9)
+    assert rows[0]["sensor_check"] == "agree"
+    assert rows[1]["wspd2"] is None
+    assert rows[1]["sensor_check"] == "single"
+    assert rows[2]["wspd2"] is None
+    assert rows[2]["sensor_check"] == "single"
+
+
+def test_load_missing_wspd2_column_keeps_rows_as_single(tmp_path):
+    csv_lines = [
+        "STN_ID,time,Q_FLAG,latitude,longitude,VCAR,VWH,VTPK,WDIR,WSPD,GSPD",
+        ",UTC,,degrees_north,degrees_east,m,m,s,degrees_true,m s-1,m s-1",
+        "C46181,2024-05-01T00:00:00Z,1,53.83,-128.83,0.4,0.4,2.8,200,5.0,6.0",
+    ]
+    csv_path = tmp_path / "no_wspd2.csv"
+    csv_path.write_text("\n".join(csv_lines) + "\n", encoding="utf-8")
+
+    rows = wb.load(csv_path)
+    assert len(rows) == 1
+    assert rows[0]["wspd2"] is None
+    assert rows[0]["sensor_check"] == "single"
+
+
+def test_main_prints_sensor_dropped_count(tmp_path, capsys):
+    csv_lines = [
+        "STN_ID,time,Q_FLAG,latitude,longitude,VCAR,VWH,VTPK,WDIR,WSPD,GSPD,WDIR2,WSPD2",
+        ",UTC,,degrees_north,degrees_east,m,m,s,degrees_true,m s-1,m s-1,degrees_true,m s-1",
+        "C46181,2019-06-01T00:00:00Z,1,53.83,-128.83,0.6,0.6,3.0,200,8.0,10.0,200,8.5",
+        "C46181,2024-05-01T00:00:00Z,1,53.83,-128.83,0.4,0.4,2.8,200,0.0,0.5,200,4.5",
+        "C46181,2024-05-01T01:00:00Z,1,53.83,-128.83,0.4,0.4,2.8,200,5.0,6.0,200,7.1",
+        "C46181,2024-05-01T02:00:00Z,1,53.83,-128.83,0.4,0.4,2.8,200,5.0,6.0,NaN,NaN",
+    ]
+    csv_path = tmp_path / "c46181.csv"
+    out_path = tmp_path / "wave_backtest.json"
+    csv_path.write_text("\n".join(csv_lines) + "\n", encoding="utf-8")
+
+    wb.main(["--csv", str(csv_path), "--out", str(out_path)])
+    printed = capsys.readouterr().out
+    assert "Rows loaded after cleaning: 2" in printed
+    assert "2" in printed.split("Rows loaded after cleaning: 2", 1)[1].splitlines()[0]
+    assert "sensor" in printed.lower()
