@@ -77,17 +77,34 @@ struct NextDayLookTests {
     /// The tallest water stays clear of the lowest temperature pill (about 26 pt tall at the largest non-accessibility
     /// text size, so 13 from its centre), with 4 pt to spare.
     @Test func waterNeverReachesTheTemperaturePill() {
-        let pillBottom = DayPartLook.tempBottom + DayPartLook.tempPillHalf
-        let waterTop = DayPartLook.windowHeight - DayPartLook.waterHeight(1000) - DayPartLook.surfaceInset(snow: false)
-        #expect(waterTop - pillBottom >= 4, "gap \(waterTop - pillBottom)")
-        #expect(DayPartLook.tempTop - DayPartLook.tempPillHalf > 62 + DayPartLook.wordBand)   // below the icon and its word
+        for fog in [false, true] {
+            let pillBottom = DayPartLook.tempBottom(fog: fog) + DayPartLook.tempPillHalf
+            let waterTop = DayPartLook.windowHeight(fog: fog) - DayPartLook.waterHeight(1000) - DayPartLook.surfaceInset(snow: false)
+            #expect(waterTop - pillBottom >= 4, "fog \(fog) gap \(waterTop - pillBottom)")
+            #expect(DayPartLook.tempTop(fog: fog) - DayPartLook.tempPillHalf > 62 + DayPartLook.wordBand + (fog ? DayPartLook.fogBand : 0))   // below the icon, its word and any fog pill
+        }
     }
 
-    /// A real gauge (lead audit, 3 Dec 2026): the fullest water is 45 to 50% of the window, not counting the band
-    /// added for the condition word (to-do #98), which grew the window without changing the gauge.
+    /// Fog pill band (to-do #82): with fog, the warmest temperature pill starts at or below the fog band's bottom,
+    /// the window grows by `fogBand`, and without fog the layout keeps today's numbers.
+    @Test func fogBandClearsTheTemperaturePill() {
+        let fogBottom = DayPartLook.wordTop + DayPartLook.wordBand + DayPartLook.fogBand
+        let pillTopWithFog = DayPartLook.tempTop(fog: true) - DayPartLook.tempPillHalf
+        #expect(pillTopWithFog >= fogBottom, "pill top \(pillTopWithFog) vs fog bottom \(fogBottom)")
+        #expect(DayPartLook.tempTop(fog: false) == 76 + DayPartLook.wordBand)
+        #expect(DayPartLook.tempBottom(fog: true) - DayPartLook.tempBottom(fog: false) == DayPartLook.fogBand)
+        #expect(DayPartLook.windowHeight(fog: true) - DayPartLook.windowHeight(fog: false) == DayPartLook.fogBand)
+        #expect(PrecipLook.top(fog: true) - PrecipLook.top(fog: false) == DayPartLook.fogBand)
+    }
+
+    /// A real gauge (lead audit, 3 Dec 2026): the fullest water is 45 to 50% of the window, not counting the bands
+    /// added for the condition word (to-do #98) and any fog pill (to-do #82), which grew the window without changing the gauge.
     @Test func gaugeIsTall() {
-        let full = DayPartLook.waterHeight(1000) / (DayPartLook.windowHeight - DayPartLook.wordBand)
-        #expect(full >= 0.45 && full <= 0.5, "\(full)")
+        for fog in [false, true] {
+            let extra = DayPartLook.wordBand + (fog ? DayPartLook.fogBand : 0)
+            let full = DayPartLook.waterHeight(1000) / (DayPartLook.windowHeight(fog: fog) - extra)
+            #expect(full >= 0.45 && full <= 0.5, "fog \(fog): \(full)")
+        }
     }
 
     /// The water line is never under the amount pill, from a trace to a downpour, rain or snow.
@@ -100,23 +117,25 @@ struct NextDayLookTests {
             let bottom = DayPartLook.amountPillBottom(water: water), top = bottom + DayPartLook.amountPillHeight
             #expect(lineLow >= top + 2 || line <= bottom - 2, "\(mm) mm: line \(lineLow)...\(line), pill \(bottom)...\(top)")
             // ...and the amount pill stays clear of the temperature pills.
-            let fromTop = DayPartLook.windowHeight - top
-            #expect(fromTop >= DayPartLook.tempBottom + DayPartLook.tempPillHalf + 2, "\(mm) mm: pill top \(fromTop)")
+            for fog in [false, true] {
+                let fromTop = DayPartLook.windowHeight(fog: fog) - top
+                #expect(fromTop >= DayPartLook.tempBottom(fog: fog) + DayPartLook.tempPillHalf + 2, "\(mm) mm fog \(fog): pill top \(fromTop)")
+            }
         }
         #expect(DayPartLook.amountPillBottom(water: 0) == DayPartLook.amountPillInset)
     }
 
     /// Every temperature pill reads as a pill on its sky: its fill or its border at least 3:1 against the sky behind
     /// it, anywhere in the pill band (the Night pill used to read as an outline only).
-    @Test(arguments: 0..<4) func temperaturePillStandsApartFromTheSky(slot: Int) {
+    @Test(arguments: 0..<4, [false, true]) func temperaturePillStandsApartFromTheSky(slot: Int, fog: Bool) {
         let s = DayPartLook.sky(slot)
         let fill = DayPartLook.pill
         let border = Palette.white.over(fill, alpha: DayPartLook.tempBorderAlpha(slot))
-        var y = DayPartLook.tempTop - DayPartLook.tempPillHalf
-        while y <= DayPartLook.tempBottom + DayPartLook.tempPillHalf {
-            let sky = s.top.mixed(with: s.bottom, y / DayPartLook.windowHeight)
+        var y = DayPartLook.tempTop(fog: fog) - DayPartLook.tempPillHalf
+        while y <= DayPartLook.tempBottom(fog: fog) + DayPartLook.tempPillHalf {
+            let sky = s.top.mixed(with: s.bottom, y / DayPartLook.windowHeight(fog: fog))
             let c = max(fill.contrast(with: sky), border.contrast(with: sky))
-            #expect(c >= 3, "slot \(slot) y \(y): \(c)")
+            #expect(c >= 3, "slot \(slot) fog \(fog) y \(y): \(c)")
             y += 1
         }
     }
