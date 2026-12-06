@@ -19,12 +19,13 @@ Fixed evaluation plan:
 from __future__ import annotations
 
 import argparse
+from bisect import bisect_left
 import csv
 from datetime import datetime
 import json
 import math
 from pathlib import Path
-from statistics import median
+from statistics import fmean, median
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -42,7 +43,7 @@ TRAIN_END_YEAR = 2020
 TEST_START_YEAR = 2021
 FETCH_GRID_KM = (1, 2, 3, 5, 7, 10, 15, 20, 30, 40, 60)
 MIN_BIN_ROWS = 20
-METHODS = ("cerc", "jonswap", "B0", "B1")
+METHODS = ("cerc", "jonswap", "B0", "B1", "B1fix", "B1mean")
 SLICE_LABELS = (
     ("all", "all"),
     ("u10_ge_8", "u10>=8"),
@@ -172,6 +173,42 @@ def fit_baselines(train_rows: list[dict]):
     return b0, predict_b0, predict_b1
 
 
+def fit_lookup(train_rows: list[dict], stat: str = "median"):
+    """Fit sector + 1 m/s u10 bin lookup (median or mean) with nearest-lower-bin fallback."""
+    if stat == "median":
+        agg = median
+    elif stat == "mean":
+        agg = fmean
+    else:
+        raise ValueError(f"Unknown lookup stat: {stat}")
+
+    b0 = float(median(r["vwh"] for r in train_rows))
+    by_sec_bin: dict[tuple[str, int], list[float]] = {}
+    by_bin: dict[int, list[float]] = {}
+    for r in train_rows:
+        b = int(math.floor(r["u10"]))
+        by_sec_bin.setdefault((r["sector"], b), []).append(r["vwh"])
+        by_bin.setdefault(b, []).append(r["vwh"])
+
+    sec_bin_val = {k: float(agg(v)) for k, v in by_sec_bin.items() if len(v) >= MIN_BIN_ROWS}
+    bin_val = {k: float(agg(v)) for k, v in by_bin.items() if len(v) >= MIN_BIN_ROWS}
+    populated_bins = sorted(bin_val)
+
+    def predict(row: dict) -> float:
+        b = int(math.floor(row["u10"]))
+        key = (row["sector"], b)
+        if key in sec_bin_val:
+            return sec_bin_val[key]
+        if b in bin_val:
+            return bin_val[b]
+        idx = bisect_left(populated_bins, b)
+        if idx > 0:
+            return bin_val[populated_bins[idx - 1]]
+        return b0
+
+    return predict
+
+
 def evaluate(rows: list[dict], predict) -> dict:
     """Compute n, MAE, bias (estimate minus observed), RMSE, and share within 0.2 m."""
     n = len(rows)
@@ -211,11 +248,15 @@ def _run_variant(rows: list[dict], label: str, height_corrected: bool) -> dict:
         "jonswap": fit(train, "jonswap"),
     }
     b0, predict_b0, predict_b1 = fit_baselines(train)
+    predict_b1fix = fit_lookup(train, stat="median")
+    predict_b1mean = fit_lookup(train, stat="mean")
     predictors = {
         "cerc": lambda r: estimate(r["u10"], r["wdir"], fetches["cerc"], formula="cerc"),
         "jonswap": lambda r: estimate(r["u10"], r["wdir"], fetches["jonswap"], formula="jonswap"),
         "B0": predict_b0,
         "B1": predict_b1,
+        "B1fix": predict_b1fix,
+        "B1mean": predict_b1mean,
     }
     slices = {
         "all": test,
