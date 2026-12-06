@@ -81,9 +81,14 @@ struct AgreementTests {
         #expect(Agreement.percent(published: 0.0, temps: [3.0, -3.0, 5.0]) == 0)
     }
 
+    @Test func allModelsWithinTwoDegreesCapsAtNinetyNine() {
+        #expect(Agreement.percent(published: 5.0, temps: [5.0, 5.0, 5.0]) == 99)
+        #expect(Agreement.percent(published: 5.0, temps: [4.0, 5.0, 6.0, 5.5, 4.5]) == 99)
+    }
+
     @Test func exactlyTwoDegreesIsWithinDespiteDecimals() {
-        #expect(Agreement.percent(published: 19.1, temps: [21.1, 17.1, 19.1]) == 100)
-        #expect(Agreement.percent(published: 20.0, temps: [22.0, 18.0, 20.0]) == 100)
+        #expect(Agreement.percent(published: 19.1, temps: [21.1, 17.1, 19.1]) == 99)
+        #expect(Agreement.percent(published: 20.0, temps: [22.0, 18.0, 20.0]) == 99)
         #expect(Agreement.isWithin(22.0, of: 20.0))
         #expect(!Agreement.isWithin(22.1, of: 20.0))
         #expect(Agreement.isWithin(18.0, of: 20.0))
@@ -167,7 +172,7 @@ struct AgreementTests {
                      hour(1, temp: 5, models: ["a": 5, "b": 5, "c": 5]),
                      hour(2, temp: 5, models: ["a": 5, "b": 5, "c": 5])]
         let d = try #require(Agreement.detail(hours, title: "Afternoon", sources: []))
-        #expect(d.percent == 100)
+        #expect(d.percent == 99)
         #expect(d.models.first { $0.id == "b" }?.temp == 6.5)
         #expect(d.models.first { $0.id == "b" }?.precipMM == 0.3)
         #expect(d.publishedPrecipMM == 0.3)
