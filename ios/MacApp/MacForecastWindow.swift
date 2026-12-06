@@ -6,13 +6,12 @@ enum MacForecastPage: String, CaseIterable { case weather = "Weather", consensus
 
 struct MacForecastWindow: View {
     @Bindable var session: MacForecastSession
-    @State var page: MacForecastPage = .weather
     @State private var visible = false
     @Environment(\.scenePhase) private var phase
     private var places: PlaceSelection { session.places }
 
     var body: some View {
-        MacWindowContent(session: session, page: $page)
+        MacWindowContent(session: session, page: $session.page)
             .background { WindowVisibility { visible = $0 }.frame(width: 0, height: 0) }
             .task {
                 async let catalogue: Void = places.loadCatalogue()
@@ -31,7 +30,7 @@ struct MacForecastWindow: View {
             .onChange(of: places.choice) { _, choice in session.show(choice) }
             .onChange(of: session.widgetPreferences, initial: true) { _, prefs in prefs.publish() }
             .onOpenURL { url in
-                if let route = WidgetRoute(url), session.open(route) { page = .weather }
+                if let route = WidgetRoute(url), session.open(route) { session.page = .weather }
                 else if url == AboutText.openMeteoURL { NSWorkspace.shared.open(url) }
             }
     }

@@ -2,50 +2,45 @@ import SwiftUI
 
 struct MacSettings: View {
     @Bindable var session: MacForecastSession
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         @Bindable var settings = session.settings
-        NavigationStack(path: $session.settingsPath) {
-            Form {
-                Section("Units") {
-                    Picker("Temperature", selection: $settings.temperatureUnit) {
-                        Text("°C").tag(TemperatureUnit.celsius)
-                        Text("°F").tag(TemperatureUnit.fahrenheit)
-                    }
-                    Picker("Rain", selection: $settings.rainUnit) {
-                        Text("mm").tag(RainUnit.millimetres)
-                        Text("in").tag(RainUnit.inches)
-                    }
-                    Picker("Wind", selection: $settings.windUnit) {
-                        Text("km/h").tag(WindUnit.kilometresPerHour)
-                        Text("mph").tag(WindUnit.milesPerHour)
-                    }
-                    Picker("Pressure", selection: $settings.pressureUnit) {
-                        Text("kPa").tag(PressureUnit.kilopascals)
-                        Text("inHg").tag(PressureUnit.inchesOfMercury)
-                    }
+        GeometryReader { area in
+            NavigationStack(path: $session.settingsPath) {
+                SkyPage(model: session.model) {
+                    SettingsCards.Left(model: session.model, settings: settings, openPlaces: openPlaces)
+                } right: {
+                    SettingsCards.Right(model: session.model, openConsensus: openConsensus)
                 }
-                Section("Appearance") { Toggle("Living sky", isOn: $settings.livingSky) }
-                Section("Licences and credits") {
-                    NavigationLink("Data and credits", value: SettingsPage.credits)
-                    NavigationLink("Acknowledgements", value: SettingsPage.acknowledgements)
-                    NavigationLink("Privacy policy", value: SettingsPage.privacy)
+                .navigationTitle(Text("Settings"))
+                .modifier(NavyBar())
+                .navigationDestination(for: SettingsPage.self) { page in
+                    switch page {
+                    case .credits: CreditsScreen(model: session.model)
+                    case .acknowledgements: AcknowledgementsScreen(model: session.model)
+                    case .privacy: PrivacyScreen(model: session.model)
+                    case .interLicence: LicenceTextScreen(model: session.model)
+                    case .about: AboutScreen(model: session.model)
+                    }
                 }
             }
-            .formStyle(.grouped)
-            .navigationDestination(for: SettingsPage.self) { page in
-                switch page {
-                case .credits: CreditsScreen(model: session.model)
-                case .acknowledgements: AcknowledgementsScreen(model: session.model)
-                case .privacy: PrivacyScreen(model: session.model)
-                case .interLicence: LicenceTextScreen(model: session.model)
-                case .about: AboutScreen(model: session.model)
-                }
-            }
+            .toggleStyle(.switch)
+            .environment(\.wideForecastDetail, area.size.width >= 680)
         }
         .environment(\.unitChoice, settings.units)
         .environment(\.livingSky, settings.livingSky)
-        .frame(width: 580, height: 530)
+        .frame(minWidth: 640, idealWidth: 760, minHeight: 560, idealHeight: 680)
         .onChange(of: session.widgetPreferences, initial: true) { _, prefs in prefs.publish() }
+    }
+
+    private func openPlaces() {
+        session.page = .weather
+        openWindow(id: "forecast")
+    }
+
+    private func openConsensus() {
+        session.page = .consensus
+        openWindow(id: "forecast")
     }
 }

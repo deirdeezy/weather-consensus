@@ -266,6 +266,11 @@ struct NewScreenTests {
         #expect(SettingsText.placeName(try Fixture.forecast()) == "Kitimat")
     }
 
+    @Test func placesStayHereDiffersFromPhone() {
+        #expect(SettingsText.placesStayHere != SettingsText.placesStay)
+        #expect(SettingsText.placesStayHere.contains("Mac"))
+    }
+
     @Test func footerCountsModelsFromTheFile() throws {
         let kitimat = try Fixture.forecast()
         #expect(FooterText.modelCount(kitimat) == 9)
