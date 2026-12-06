@@ -491,6 +491,17 @@
         }
       }
     },
+    "%@, %@: %@, %@, chance %@." : {
+      "comment" : "VoiceOver, Next 24 hours: part of the day, condition word, temperature, amount, chance",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@: %3$@, %4$@, chance %5$@."
+          }
+        }
+      }
+    },
     "%@, in 3-hour steps" : {
       "comment" : "Hourly strip: day heading for 3-hour blocks"
     },

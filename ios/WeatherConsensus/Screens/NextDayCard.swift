@@ -38,11 +38,40 @@ nonisolated struct DayPart: Identifiable, Equatable {
     var chance: Int? { hours.compactMap(\.precipChance).max() }
     var wettest: ForecastHour? { hours.max { ($0.precipMM ?? 0) < ($1.precipMM ?? 0) } }
 
-    /// The part's condition: the wettest hour's when it has rain or snow, otherwise the most common one.
+    /// Hours with rain or snow of at least 0.1 mm: what makes the part wet.
+    var wetHours: [ForecastHour] {
+        hours.filter { $0.condition?.isPrecipitation == true && ($0.precipMM ?? 0) >= 0.1 }
+    }
+
+    /// The part's condition: when it is wet, the kind of its wet hours as the summary line classes them (all snow is
+    /// snow, any mix is rain and snow, otherwise rain); when dry, the most common one.
     var condition: WeatherCondition? {
-        if let w = wettest, w.condition?.isPrecipitation == true, (w.precipMM ?? 0) >= 0.1 { return w.condition }
+        let wet = wetHours
+        if !wet.isEmpty { return DaySummary.kind(wet) }
         let counts = Dictionary(grouping: hours.compactMap(\.condition), by: { $0 })
         return counts.max { $0.value.count < $1.value.count }?.key
+    }
+
+    /// The hours the word and the icon's rain band are read from: the wet hours, or, for a part whose most common
+    /// condition is rain or snow with under 0.1 mm in any hour, the hours of that condition.
+    private var kindHours: [ForecastHour] {
+        let wet = wetHours
+        guard wet.isEmpty, let c = condition, c.isPrecipitation else { return wet }
+        return hours.filter { $0.condition == c }
+    }
+
+    /// Peak hourly rate of those hours, mm/h: picks the icon's rain band, as `word` does.
+    var peakRate: Double? {
+        let k = kindHours
+        return k.isEmpty ? wettest.flatMap(HourlyText.rate) : k.compactMap(HourlyText.rate).max()
+    }
+
+    /// The tile's word (to-do #98): the summary line's kind when wet ("Light rain", "Heavy rain at times", "Snow"),
+    /// otherwise the app's sky word ("Clear", "Partly cloudy", "Cloudy"). Nil with no condition.
+    var word: String? {
+        guard let c = condition else { return nil }
+        guard c.isPrecipitation else { return ConditionText.day(c) }
+        return DaySummary.kindWords(kindHours)
     }
 
     var isSnow: Bool { condition == .snow }
@@ -106,15 +135,25 @@ nonisolated enum DaySummary {
     }
 
     /// "Light rain", "Rain", "Heavy rain at times", "Snow", "Rain and snow", by ECCC's rain rate bands (`SkyLook`).
+    /// Shared with the Next 24 hours tiles (`DayPart.word`), so the tile and the line never disagree.
     static func kindWords(_ wet: [ForecastHour]) -> String {
-        let snow = wet.filter { $0.condition == .snow }.count
-        let mixed = wet.contains { $0.condition == .mixed } || (snow > 0 && snow < wet.count)
-        if mixed { return String(localized: "Rain and snow", comment: "Condition: rain and snow mixed (the mixed condition)") }
-        if snow == wet.count { return String(localized: "Snow", comment: "Summary line: kind") }
+        switch kind(wet) {
+        case .mixed: return String(localized: "Rain and snow", comment: "Condition: rain and snow mixed (the mixed condition)")
+        case .snow: return String(localized: "Snow", comment: "Summary line: kind")
+        default: break
+        }
         let peak = wet.compactMap { HourlyText.rate($0) }.max() ?? 0
         if peak >= SkyLook.heavyRainMin { return String(localized: "Heavy rain at times", comment: "Summary line: kind") }
         if peak > SkyLook.lightRainMax { return String(localized: "Rain", comment: "Summary line: kind") }
         return String(localized: "Light rain", comment: "Summary line: kind")
+    }
+
+    /// The kind of a set of wet hours: snow when all are snow, rain and snow when any is mixed or snow and rain meet,
+    /// otherwise rain.
+    static func kind(_ wet: [ForecastHour]) -> WeatherCondition {
+        let snow = wet.filter { $0.condition == .snow }.count
+        if wet.contains(where: { $0.condition == .mixed }) || (snow > 0 && snow < wet.count) { return .mixed }
+        return !wet.isEmpty && snow == wet.count ? .snow : .rain
     }
 
     /// "under 1 mm", "about 4 mm", "about 0.16 in"; snow as a rough depth, "about 3 cm".
@@ -158,7 +197,10 @@ nonisolated enum DaySummary {
 /// Targets (tested in NextDayLookTests): the edge, the better of the line or the water against the sky right above
 /// it, at least 3:1 for every part and amount; pill text at least 4.5:1 on any background.
 nonisolated enum DayPartLook {
-    static let windowHeight: Double = 210
+    /// Room under the icon for the condition word, two short lines (to-do #98). Everything below the icon sits this
+    /// much lower than before, so the temperature line, the marks and the water keep their spacing.
+    static let wordBand: Double = 26
+    static let windowHeight: Double = 210 + wordBand
     static let pill = RGB(0x13264A)
     static let pillAlpha = 0.85
     static let chanceAlpha = 0.85
@@ -209,8 +251,8 @@ nonisolated enum DayPartLook {
     static let minFill: Double = 4
     /// Temperature pills: centre from `tempTop` (warmest) to `tempBottom` (coldest), pt from the window's top, between
     /// the condition icon and the fullest water. Half a pill is about 13 pt.
-    static let tempTop: Double = 76
-    static let tempBottom: Double = 95
+    static let tempTop: Double = 76 + wordBand
+    static let tempBottom: Double = 95 + wordBand
     static let tempPillHalf: Double = 13
     /// Temperature pill border, by part of the day: brighter where the navy fill alone does not stand apart from the
     /// sky (night, evening; morning for margin), so every pill reads as a pill, not an outline (tested 3:1).
@@ -352,7 +394,7 @@ nonisolated enum PrecipLook {
     /// Lean of the streaks: top right to bottom left, as the icon's drops.
     static let slantDegrees = 12.0
     /// Marks start under the condition icon.
-    static let top = 62.0
+    static let top = 62.0 + DayPartLook.wordBand
     /// Gap kept above the water's highest crest.
     static let clearance = 2.0
     /// Marks within this distance of the water fade toward `fadeFloor` of their opacity.
@@ -690,7 +732,18 @@ struct NextDayCard: View {
                 Text(verbatim: p.name).font(.inter(12, .bold, relativeTo: .caption))
                     .foregroundStyle(.white.opacity(0.9)).lineLimit(1).minimumScaleFactor(0.8)
                 ConditionIcon(condition: p.condition, night: Daylight.isNight(mid, place: forecast.place), size: 32,
-                              cloudPct: p.hours.compactMap(\.cloudPct).max(), rate: p.wettest.flatMap(HourlyText.rate))
+                              cloudPct: p.hours.compactMap(\.cloudPct).max(), rate: p.peakRate)
+                // The word for the icon's condition, in its own two-line band so every window keeps one height.
+                Text(verbatim: p.word ?? "")
+                    .font(.inter(10.5, .semibold, relativeTo: .caption2))
+                    .foregroundStyle(Color(Palette.textBody))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2).minimumScaleFactor(0.75)
+                    .shadow(color: .black.opacity(0.35), radius: 1.5)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: DayPartLook.wordBand, alignment: .top)
+                    .padding(.horizontal, 3)
+                    .padding(.top, -2)
                 let fog = self.fog(p)
                 if !fog.isEmpty {
                     HStack(spacing: 3) {
@@ -730,9 +783,15 @@ struct NextDayCard: View {
     private func listRow(_ p: DayPart) -> some View {
         HStack(spacing: 10) {
             HStack(spacing: 10) {
-                ConditionIcon(condition: p.condition, night: Daylight.isNight(p.hours[p.hours.count / 2].time, place: forecast.place))
+                ConditionIcon(condition: p.condition, night: Daylight.isNight(p.hours[p.hours.count / 2].time, place: forecast.place),
+                              rate: p.peakRate)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: p.name).font(.inter(15, .bold, relativeTo: .body))
+                    if let word = p.word {
+                        Text(verbatim: word).font(.inter(14, .semibold, relativeTo: .body))
+                            .foregroundStyle(Color(Palette.textBody))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     Text(verbatim: "\(ValueText.shortTemperature(p.temp, in: units.temperature)) · \(amountText(p)) · \(ValueText.percent(p.chance))")
                         .font(.inter(14, .regular, relativeTo: .body))
                         .foregroundStyle(Color(Palette.textBody))
@@ -755,9 +814,17 @@ struct NextDayCard: View {
     }
 
     private func spoken(_ p: DayPart) -> String {
-        let text = String(localized: "\(p.name): \(ValueText.shortTemperature(p.temp, in: units.temperature)), \(amountText(p)), chance \(ValueText.percent(p.chance)).",
-                          comment: "VoiceOver, Next 24 hours: part of the day, temperature, amount, chance")
-        let fog = self.fog(p)
+        Self.spoken(p, temperature: units.temperature, amount: amountText(p), fog: fog(p))
+    }
+
+    /// The tile's VoiceOver label: part, condition word (to-do #98), temperature, amount, chance, then any fog.
+    static func spoken(_ p: DayPart, temperature: TemperatureUnit, amount: String, fog: [FogForecast.Mention]) -> String {
+        let temp = ValueText.shortTemperature(p.temp, in: temperature)
+        let text = p.word.map {
+            String(localized: "\(p.name), \($0): \(temp), \(amount), chance \(ValueText.percent(p.chance)).",
+                   comment: "VoiceOver, Next 24 hours: part of the day, condition word, temperature, amount, chance")
+        } ?? String(localized: "\(p.name): \(temp), \(amount), chance \(ValueText.percent(p.chance)).",
+                    comment: "VoiceOver, Next 24 hours: part of the day, temperature, amount, chance")
         return fog.isEmpty ? text : text + " " + FogText.spoken(fog)
     }
 }
