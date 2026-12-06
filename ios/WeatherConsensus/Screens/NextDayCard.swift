@@ -200,7 +200,9 @@ nonisolated enum DayPartLook {
     /// Room under the icon for the condition word, two short lines (to-do #98). Everything below the icon sits this
     /// much lower than before, so the temperature line, the marks and the water keep their spacing.
     static let wordBand: Double = 26
-    static let windowHeight: Double = 210 + wordBand
+    /// Room under the condition word for the fog pill when any part in the card has fog (to-do #82).
+    static let fogBand: Double = 22
+    static func windowHeight(fog: Bool = false) -> Double { 210 + wordBand + (fog ? fogBand : 0) }
     /// The word's band starts about here, pt from the window's top (under the part name and the 32 pt icon).
     static let wordTop: Double = 60
     /// The word sits on a soft dark backing, as the fog pill does: the morning and afternoon skies are too light for
@@ -208,10 +210,11 @@ nonisolated enum DayPartLook {
     static let wordBackingAlpha = 0.3
 
     /// Worst contrast of the word's text over its backing, anywhere in the word band of this part's sky.
-    static func wordContrast(_ slot: Int) -> Double {
+    static func wordContrast(_ slot: Int, fog: Bool = false) -> Double {
         let s = sky(slot)
+        let h = windowHeight(fog: fog)
         return stride(from: wordTop, through: wordTop + wordBand, by: 1).map { y in
-            let back = RGB(0x000000).over(s.top.mixed(with: s.bottom, y / windowHeight), alpha: wordBackingAlpha)
+            let back = RGB(0x000000).over(s.top.mixed(with: s.bottom, y / h), alpha: wordBackingAlpha)
             return Palette.textBody.contrast(with: back)
         }.min() ?? 1
     }
@@ -264,13 +267,14 @@ nonisolated enum DayPartLook {
     static let maxFill: Double = 96
     static let minFill: Double = 4
     /// Temperature pills: centre from `tempTop` (warmest) to `tempBottom` (coldest), pt from the window's top, between
-    /// the condition icon and the fullest water. Half a pill is about 13 pt.
-    static let tempTop: Double = 76 + wordBand
-    static let tempBottom: Double = 95 + wordBand
+    /// the condition icon (plus word, and any fog pill) and the fullest water. Half a pill is about 13 pt.
+    static func tempTop(fog: Bool = false) -> Double { 76 + wordBand + (fog ? fogBand : 0) }
+    static func tempBottom(fog: Bool = false) -> Double { 95 + wordBand + (fog ? fogBand : 0) }
     static let tempPillHalf: Double = 13
     /// Temperature pill border, by part of the day: brighter where the navy fill alone does not stand apart from the
     /// sky (night, evening; morning for margin), so every pill reads as a pill, not an outline (tested 3:1).
-    static func tempBorderAlpha(_ slot: Int) -> Double { slot == 2 ? 0.25 : 0.7 }
+    /// Evening is brighter still (0.8): with a fog band the line sits lower, on the lighter part of its sky (to-do #82).
+    static func tempBorderAlpha(_ slot: Int) -> Double { slot == 2 ? 0.25 : slot == 3 ? 0.8 : 0.7 }
 
     /// The amount pill: fixed height, two short lines. It never covers the water line (tested): in the water at the
     /// bottom when the water is tall enough to clear it, otherwise resting just above the water line.
@@ -314,17 +318,18 @@ nonisolated enum DayPartLook {
     }
 
     /// The sky colour right above the water line, as the window's gradient draws it.
-    static func skyAtEdge(_ slot: Int, total: Double, lift: Double = 0) -> RGB {
+    static func skyAtEdge(_ slot: Int, total: Double, lift: Double = 0, fog: Bool = false) -> RGB {
         let s = sky(slot)
-        return s.top.mixed(with: s.bottom, (windowHeight - waterHeight(total) - lift) / windowHeight)
+        let h = windowHeight(fog: fog)
+        return s.top.mixed(with: s.bottom, (h - waterHeight(total) - lift) / h)
     }
 
     /// Contrast of the water edge against the sky above it: the better of the meniscus line and the water itself,
     /// at the wave's crest and trough. `increased`: Increase Contrast (solid line).
-    static func edgeContrast(_ slot: Int, total: Double, snow: Bool, increased: Bool = false) -> Double {
+    static func edgeContrast(_ slot: Int, total: Double, snow: Bool, increased: Bool = false, fog: Bool = false) -> Double {
         let a = snow ? 0 : waveAmplitude
         return [-a, a].map { lift in
-            let sky = skyAtEdge(slot, total: total, lift: lift)
+            let sky = skyAtEdge(slot, total: total, lift: lift, fog: fog)
             let m = meniscus(slot, snow: snow)
             let line = m.color.over(sky, alpha: increased ? 1 : m.alpha)
             let w = water(slot)
@@ -407,8 +412,8 @@ nonisolated enum PrecipLook {
 
     /// Lean of the streaks: top right to bottom left, as the icon's drops.
     static let slantDegrees = 12.0
-    /// Marks start under the condition icon.
-    static let top = 62.0 + DayPartLook.wordBand
+    /// Marks start under the condition icon, its word and any fog pill.
+    static func top(fog: Bool = false) -> Double { 62.0 + DayPartLook.wordBand + (fog ? DayPartLook.fogBand : 0) }
     /// Gap kept above the water's highest crest.
     static let clearance = 2.0
     /// Marks within this distance of the water fade toward `fadeFloor` of their opacity.
@@ -458,9 +463,10 @@ nonisolated enum PrecipLook {
 
     /// The marks for a window `width` wide whose water surface (mean level) sits at `surface` pt from the top.
     /// Seeded by slot, so a window looks the same on every draw.
-    static func marks(slot: Int, total: Double, snow: Bool, width: Double, surface: Double) -> [Mark] {
+    static func marks(slot: Int, total: Double, snow: Bool, width: Double, surface: Double, fog: Bool = false) -> [Mark] {
         let step = step(total)
         let n = count(step, snow: snow)
+        let top = Self.top(fog: fog)
         let bottom = surface - DayPartLook.waveAmplitude - DayPartLook.meniscusWidthIncreased / 2 - clearance
         let tan = Foundation.tan(slantDegrees * .pi / 180)
         let base = snow ? flake(step) : length(step)
@@ -495,12 +501,13 @@ struct PrecipMarks: View {
     let snow: Bool
     /// Increase Contrast: stronger, wider marks.
     let strong: Bool
+    let fog: Bool
 
     var body: some View {
         Canvas { ctx, size in
             let step = PrecipLook.step(total)
             let surface = size.height - DayPartLook.waterHeight(total)
-            let marks = PrecipLook.marks(slot: slot, total: total, snow: snow, width: size.width, surface: surface)
+            let marks = PrecipLook.marks(slot: slot, total: total, snow: snow, width: size.width, surface: surface, fog: fog)
             let alpha = PrecipLook.opacity(step, strong: strong)
             // A faint navy halo keeps white marks readable on the light day skies; barely visible on dark ones.
             ctx.addFilter(.shadow(color: Color(DayPartLook.pill).opacity(strong ? 0.6 : 0.35), radius: 0.8))
@@ -590,7 +597,7 @@ struct NextDayCard: View {
     @Environment(\.unitChoice) private var units
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorSchemeContrast) private var contrast
-    static let height = CGFloat(DayPartLook.windowHeight)
+    static func height(fog: Bool = false) -> CGFloat { CGFloat(DayPartLook.windowHeight(fog: fog)) }
     static let gap: CGFloat = 6
 
     private var timeZone: TimeZone { forecast.place.timeZone }
@@ -608,6 +615,7 @@ struct NextDayCard: View {
     var body: some View {
         let parts = self.parts
         if !parts.isEmpty {
+            let anyFog = parts.contains { !fog($0).isEmpty }
             Card(padding: EdgeInsets(top: 16, leading: 12, bottom: 14, trailing: 12), stretch: true) {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 8) {
@@ -619,10 +627,10 @@ struct NextDayCard: View {
                     if dynamicTypeSize.isAccessibilitySize {
                         VStack(spacing: 8) { ForEach(parts) { listRow($0) } }
                     } else {
-                        windows(parts).frame(minHeight: Self.height, maxHeight: .infinity)
+                        windows(parts, fog: anyFog).frame(minHeight: Self.height(fog: anyFog), maxHeight: .infinity)
                         agreementRow(parts)
                     }
-                    if let fog = forecast.fog, parts.contains(where: { !self.fog($0).isEmpty }) {
+                    if let fog = forecast.fog, anyFog {
                         Label {
                             Text(verbatim: FogText.issued(fog, timeZone: timeZone) + ". " + fog.credit)
                         } icon: {
@@ -638,19 +646,21 @@ struct NextDayCard: View {
         }
     }
 
-    private func windows(_ parts: [DayPart]) -> some View {
+    private func windows(_ parts: [DayPart], fog anyFog: Bool) -> some View {
         GeometryReader { g in
             let n = CGFloat(parts.count)
             let w = (g.size.width - Self.gap * (n - 1)) / n
             let temps = parts.compactMap(\.temp)
             let lo = (temps.min() ?? 0) - 1.5, hi = (temps.max() ?? 1) + 1.5
-            // Temperature height: 76 to 95 pt from the top, warmer higher, clear of the tallest water (to-do #69).
-            let band = DayPartLook.tempBottom - DayPartLook.tempTop
-            let y: (Double?) -> CGFloat = { t in DayPartLook.tempBottom - band * CGFloat(((t ?? lo) - lo) / max(hi - lo, 0.1)) }
+            // Temperature height: 76 to 95 pt from the top (plus wordBand, and fogBand when any part has fog),
+            // warmer higher, clear of the tallest water (to-do #69, #82).
+            let top = DayPartLook.tempTop(fog: anyFog), bottom = DayPartLook.tempBottom(fog: anyFog)
+            let band = bottom - top
+            let y: (Double?) -> CGFloat = { t in bottom - band * CGFloat(((t ?? lo) - lo) / max(hi - lo, 0.1)) }
             let pts = parts.enumerated().map { i, p in CGPoint(x: (w + Self.gap) * CGFloat(i) + w / 2, y: y(p.temp)) }
             ZStack(alignment: .topLeading) {
                 HStack(spacing: Self.gap) {
-                    ForEach(parts) { window($0).frame(width: w) }
+                    ForEach(parts) { window($0, fog: anyFog).frame(width: w) }
                 }
                 Path { path in
                     guard let f = pts.first else { return }
@@ -724,7 +734,7 @@ struct NextDayCard: View {
         return ValueText.precipitation(total, in: units.rain)
     }
 
-    private func window(_ p: DayPart) -> some View {
+    private func window(_ p: DayPart, fog anyFog: Bool) -> some View {
         let total = p.total ?? 0
         let wet = total >= 0.05
         let water = CGFloat(DayPartLook.waterHeight(total))
@@ -733,7 +743,7 @@ struct NextDayCard: View {
         return ZStack(alignment: .top) {
             LinearGradient(colors: sky(p.slot), startPoint: .top, endPoint: .bottom)
             if wet {
-                PrecipMarks(slot: p.slot, total: total, snow: snow, strong: contrast == .increased)
+                PrecipMarks(slot: p.slot, total: total, snow: snow, strong: contrast == .increased, fog: anyFog)
                     .accessibilityHidden(true)
             }
             if wet {
@@ -760,16 +770,21 @@ struct NextDayCard: View {
                     .frame(height: DayPartLook.wordBand, alignment: .top)
                     .padding(.horizontal, 3)
                     .padding(.top, -2)
-                let fog = self.fog(p)
-                if !fog.isEmpty {
-                    HStack(spacing: 3) {
-                        Image(systemName: "cloud.fog.fill").font(.system(size: 9, weight: .bold))
-                        Text(verbatim: FogText.short(fog)).font(.inter(10.5, .extraBold, relativeTo: .caption2))
+                if anyFog {
+                    let fog = self.fog(p)
+                    ZStack(alignment: .top) {
+                        if !fog.isEmpty {
+                            HStack(spacing: 3) {
+                                Image(systemName: "cloud.fog.fill").font(.system(size: 9, weight: .bold))
+                                Text(verbatim: FogText.short(fog)).font(.inter(10.5, .extraBold, relativeTo: .caption2))
+                            }
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Capsule().fill(Color.black.opacity(0.3)))
+                            .lineLimit(1)
+                        }
                     }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(Capsule().fill(Color.black.opacity(0.3)))
-                    .lineLimit(1)
+                    .frame(height: DayPartLook.fogBand, alignment: .top)
                 }
             }
             .padding(.top, 8)

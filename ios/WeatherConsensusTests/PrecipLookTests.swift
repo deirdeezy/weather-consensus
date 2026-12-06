@@ -5,12 +5,12 @@ import Testing
 /// Falling rain and snow in the Next 24 hours windows (owner audit, 3 Dec 2026): spread over the whole width, no
 /// columns, down to the water, more and longer with more precipitation, the same on every draw.
 struct PrecipLookTests {
-    private let width = 84.0, height = DayPartLook.windowHeight
+    private let width = 84.0
     private let amounts = [0.1, 0.8, 1.6, 3, 6.5, 12]
 
-    private func marks(_ slot: Int, _ mm: Double, snow: Bool) -> (marks: [PrecipLook.Mark], surface: Double) {
-        let surface = height - DayPartLook.waterHeight(mm)
-        return (PrecipLook.marks(slot: slot, total: mm, snow: snow, width: width, surface: surface), surface)
+    private func marks(_ slot: Int, _ mm: Double, snow: Bool, fog: Bool = false) -> (marks: [PrecipLook.Mark], surface: Double) {
+        let surface = DayPartLook.windowHeight(fog: fog) - DayPartLook.waterHeight(mm)
+        return (PrecipLook.marks(slot: slot, total: mm, snow: snow, width: width, surface: surface, fog: fog), surface)
     }
 
     @Test func stepsFollowTheAmount() {
@@ -27,16 +27,18 @@ struct PrecipLookTests {
 
     @Test(arguments: 0..<4) func marksStayInsideAndAboveTheWater(slot: Int) {
         let tan = Foundation.tan(PrecipLook.slantDegrees * .pi / 180)
-        for snow in [false, true] {
-            for mm in amounts {
-                let (ms, surface) = marks(slot, mm, snow: snow)
-                #expect(!ms.isEmpty)
-                let crest = surface - DayPartLook.waveAmplitude - DayPartLook.meniscusWidthIncreased / 2
-                for m in ms {
-                    let low = snow ? m.y + m.size / 2 : m.y + m.size
-                    let left = snow ? m.x - m.size / 2 : m.x - m.size * tan
-                    #expect(m.y >= PrecipLook.top && low <= crest - PrecipLook.clearance + 1e-9, "slot \(slot) \(mm) mm")
-                    #expect(left >= 2 && m.x <= width - 2, "slot \(slot) \(mm) mm x \(m.x)")
+        for fog in [false, true] {
+            for snow in [false, true] {
+                for mm in amounts {
+                    let (ms, surface) = marks(slot, mm, snow: snow, fog: fog)
+                    #expect(!ms.isEmpty)
+                    let crest = surface - DayPartLook.waveAmplitude - DayPartLook.meniscusWidthIncreased / 2
+                    for m in ms {
+                        let low = snow ? m.y + m.size / 2 : m.y + m.size
+                        let left = snow ? m.x - m.size / 2 : m.x - m.size * tan
+                        #expect(m.y >= PrecipLook.top(fog: fog) && low <= crest - PrecipLook.clearance + 1e-9, "slot \(slot) fog \(fog) \(mm) mm")
+                        #expect(left >= 2 && m.x <= width - 2, "slot \(slot) fog \(fog) \(mm) mm x \(m.x)")
+                    }
                 }
             }
         }
