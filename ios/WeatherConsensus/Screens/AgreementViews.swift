@@ -127,7 +127,7 @@ struct AgreementPopup: View {
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(Palette.cardInner)))
     }
 
-    /// A check for a model within 1 degree of our number; nothing for the others (the count above says the rest).
+    /// A check for a model within 2 degrees of our number; nothing for the others (the count above says the rest).
     @ViewBuilder private func mark(_ model: Agreement.Model) -> some View {
         if model.within == true {
             Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
@@ -153,7 +153,7 @@ struct AgreementPopup: View {
 #Preview("Agreement popup, SAMPLE values") {
     let models = [
         Agreement.Model(id: "ecmwf_ifs", label: "ECMWF IFS", temp: 5.2, precipMM: 0.4, within: true),
-        Agreement.Model(id: "gfs_seamless", label: "NOAA GFS", temp: 6.4, precipMM: 1.1, within: false),
+        Agreement.Model(id: "gfs_seamless", label: "NOAA GFS", temp: 7.8, precipMM: 1.1, within: false),
         Agreement.Model(id: "icon_seamless", label: "DWD ICON", temp: 4.9, precipMM: 0.0, within: true),
     ]
     AgreementPopup(detail: Agreement.Detail(title: "SAMPLE · Afternoon", percent: 67, published: 5.3, publishedPrecipMM: 0.5, models: models),

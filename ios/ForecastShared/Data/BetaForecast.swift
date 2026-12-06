@@ -89,7 +89,7 @@ nonisolated struct ForecastHour: Equatable, Sendable, Identifiable {
     let windKMH: Double?
     /// Cloud cover, percent (median of the sources). Hours only; blocks have none. Drives how cloudy the icon looks.
     var cloudPct: Int? = nil
-    /// Model agreement, percent (to-do #93): the share of the models within 1 deg C of `temp`. Nil in files from before
+    /// Model agreement, percent (to-do #93, #94): the share of the models within 2 deg C of `temp`. Nil in files from before
     /// 5 Dec 2026 and where fewer than 3 models are present. Never an accuracy.
     var agreement: Int? = nil
     /// Each model's own values for this hour or block, by source id. Empty in older files.

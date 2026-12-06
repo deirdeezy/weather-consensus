@@ -1,15 +1,15 @@
 import Foundation
 
-/// Model agreement for an hour, a 3-hour block or a part of the day (to-do #93, owner decision 5 Dec 2026).
+/// Model agreement for an hour, a 3-hour block or a part of the day (to-do #93, #94, owner decision 5 Dec 2026).
 ///
-/// Agreement is the share of the models present whose temperature is within 1 deg C of the published temperature, as a
+/// Agreement is the share of the models present whose temperature is within 2 deg C of the published temperature, as a
 /// whole percent. It says how closely the models match EACH OTHER, never how right they are: it is not Certainty, it is
 /// not scored against any station, and the app never writes it as an accuracy. Same rule as the backend
 /// (`agreement()` in `backend/wxc/hourly.py`, `docs/ALGORITHM.md`, "Agreement"): fewer than 3 models gives none.
 /// Hours and 3-hour blocks carry the backend's number; a part of the day (Next 24 hours) is counted here from the same
 /// hourly values by the same rule, each model's mean over the part's hours.
 nonisolated enum Agreement {
-    static let withinC = 1.0
+    static let withinC = 2.0
     static let minModels = 3
 
     /// Tiers reuse Certainty's thresholds (High 75% and up, Medium 50 to 74%, Low under 50%).
@@ -18,19 +18,19 @@ nonisolated enum Agreement {
     /// Rounded to 1 decimal like the published values, so the app recounts what the backend counted.
     static func tenth(_ x: Double) -> Double { (x * 10).rounded() / 10 }
 
-    /// Within 1 deg C, with the rounding noise of decimals taken out (20.0 and 19.0 are within; so are 19.1 and 20.1).
+    /// Within 2 deg C, with the rounding noise of decimals taken out (20.0 and 18.0 are within; so are 19.1 and 21.1).
     static func isWithin(_ temp: Double, of published: Double) -> Bool {
         ((abs(temp - published)) * 1_000_000).rounded() / 1_000_000 <= withinC
     }
 
-    /// Whole percent of the temperatures within 1 deg C of `published`; nil under 3 models or with no published value.
+    /// Whole percent of the temperatures within 2 deg C of `published`; nil under 3 models or with no published value.
     static func percent(published: Double?, temps: [Double]) -> Int? {
         guard let published, temps.count >= minModels else { return nil }
         let near = temps.filter { isWithin($0, of: published) }.count
         return Int((100 * Double(near) / Double(temps.count) + 0.5).rounded(.down))
     }
 
-    /// One model in the list: its values and whether it sits within 1 deg C of the published temperature.
+    /// One model in the list: its values and whether it sits within 2 deg C of the published temperature.
     struct Model: Equatable, Identifiable {
         let id: String
         let label: String
@@ -84,7 +84,7 @@ nonisolated enum Agreement {
                       publishedPrecipMM: rain.count == hours.count ? tenth(rain.reduce(0, +)) : nil, models: list)
     }
 
-    /// The listed models in the file's source order (then by id), with the within-1-degree mark.
+    /// The listed models in the file's source order (then by id), with the within-2-degree mark.
     static func models(_ values: [String: SourceValue], published: Double?, sources: [PlaceForecast.Source]) -> [Model] {
         let order = Dictionary(uniqueKeysWithValues: sources.enumerated().map { ($1.id, $0) })
         return values.keys
@@ -113,24 +113,23 @@ nonisolated enum Agreement {
         }
     }
 
-    /// "7 of 9 models within 1° of our number. Models agree closely." The count is left out when the list is empty.
+    /// "7 of 9 models within 2° of our number. Models agree closely." The count is left out when the list is empty.
     static func line(_ detail: Detail, unit: TemperatureUnit) -> String {
         let verdict: String = switch Agreement.verdict(detail.percent) {
-        case .close: String(localized: "Models agree closely.", comment: "Model agreement popup: 75% or more of the models are within 1 degree")
-        case .partly: String(localized: "Models agree in part, so some change is possible.", comment: "Model agreement popup: 50 to 74% of the models are within 1 degree")
-        case .disagree: String(localized: "Models disagree, so expect changes.", comment: "Model agreement popup: under 50% of the models are within 1 degree")
+        case .close: String(localized: "Models agree closely.", comment: "Model agreement popup: 75% or more of the models are within 2 degrees")
+        case .partly: String(localized: "Models agree in part, so some change is possible.", comment: "Model agreement popup: 50 to 74% of the models are within 2 degrees")
+        case .disagree: String(localized: "Models disagree, so expect changes.", comment: "Model agreement popup: under 50% of the models are within 2 degrees")
         }
         guard detail.counted >= minModels else { return verdict }
         return String(localized: "\(detail.within) of \(detail.counted) models within \(threshold(unit)) of our number. \(verdict)",
-                      comment: "Model agreement popup: how many models are within the distance, then a plain verdict. Values: count, total, '1°C' or '1.8°F', verdict sentence")
+                      comment: "Model agreement popup: how many models are within the distance, then a plain verdict. Values: count, total, '2°C' or '3.6°F', verdict sentence")
     }
 
-    /// 1 deg C, or 1.8 deg F (the same distance).
+    /// 2 deg C, or 3.6 deg F (the same distance), derived from `withinC`.
     static func threshold(_ unit: TemperatureUnit) -> String {
-        switch unit {
-        case .celsius: "1\(ValueText.nbsp)°C"
-        case .fahrenheit: "1.8\(ValueText.nbsp)°F"
-        }
+        let value = unit == .celsius ? withinC : tenth(withinC * 9 / 5)
+        let symbol = unit == .celsius ? "°C" : "°F"
+        return "\(value.formatted(.number.precision(.fractionLength(0...1))))\(ValueText.nbsp)\(symbol)"
     }
 
     /// VoiceOver for the badge: "Model agreement 78 percent, high".

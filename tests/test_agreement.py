@@ -1,7 +1,7 @@
-"""To-do #93: Agreement for the hourly beta blocks (backend/wxc/hourly.py).
+"""To-do #93, #94: Agreement for the hourly beta blocks (backend/wxc/hourly.py).
 
 Agreement = share of the models present for that hour whose temperature is within
-1 deg C of the published temperature, whole percent; null with fewer than 3
+2 deg C of the published temperature, whole percent; null with fewer than 3
 models. It measures how closely the models match each other, not how right they
 are (docs/ALGORITHM.md, "Agreement")."""
 import sys
@@ -25,16 +25,17 @@ def quiet(*a, **k):
 
 
 # --- the maths on a hand-made set -----------------------------------------------------
-def test_share_within_one_degree_as_a_whole_percent():
-    temps = {"a": 5.0, "b": 5.9, "c": 4.1, "d": 7.5}
+def test_share_within_two_degrees_as_a_whole_percent():
+    temps = {"a": 5.0, "b": 6.9, "c": 3.1, "d": 7.5}
     assert hr.agreement(5.0, temps) == 75           # d is 2.5 away
     assert hr.agreement(5.0, {"a": 5.0, "b": 5.0, "c": 9.0}) == 67  # 2 of 3, 66.67 rounds up
 
 
-def test_exactly_one_degree_counts_as_within():
-    assert hr.agreement(5.0, {"a": 6.0, "b": 4.0, "c": 5.0}) == 100
-    assert hr.agreement(20.0, {"a": 21.0, "b": 19.0, "c": 20.0}) == 100  # float noise must not matter
-    assert hr.agreement(19.1, {"a": 20.1, "b": 18.1, "c": 19.1}) == 100
+def test_exactly_two_degrees_counts_as_within():
+    assert hr.agreement(5.0, {"a": 7.0, "b": 3.0, "c": 5.0}) == 100
+    assert hr.agreement(20.0, {"a": 22.0, "b": 18.0, "c": 20.0}) == 100  # float noise must not matter
+    assert hr.agreement(19.1, {"a": 21.1, "b": 17.1, "c": 19.1}) == 100
+    assert hr.agreement(20.0, {"a": 22.1, "b": 17.9, "c": 20.0}) == 33   # 2.1 away does not count
 
 
 def test_all_apart_is_zero():
@@ -71,8 +72,8 @@ def test_hours_and_blocks_carry_agreement_and_the_per_source_values():
 
 
 def test_a_wide_spread_lowers_agreement():
-    b = th.build(srcs=three_models(2.0))
-    # the blend is the middle (5.0): a is within 1, b and c are 2 away
+    b = th.build(srcs=three_models(3.0))
+    # the blend is the middle (5.0): a is within 2, b and c are 3 away
     assert {e["agreement"] for e in b["hourly"]} == {33}
     assert {e["agreement"] for e in b["blocks"]} == {33}
 
@@ -83,14 +84,14 @@ def test_two_models_publish_no_agreement():
 
 
 def test_a_block_compares_each_models_mean_over_the_block():
-    # b runs 2 deg warm in the first hour of every block only: its 3-hour mean is 0.67 away
+    # b runs 4.5 deg warm in the first hour of every block only: its 3-hour mean is 1.0 away from the block blend
     def warm_first(t):
-        return 7.0 if t.hour % 3 == 1 else 5.0
+        return 9.5 if t.hour % 3 == 1 else 5.0
     b = th.build(srcs={"a": th.source(temp=5.0), "b": th.source(temp=warm_first), "c": th.source(temp=5.0)})
     src = hr.by_source(b["blocks"])
-    assert src["b"]["temp"][0] == pytest.approx(5.7, abs=0.05)  # one warm hour in any 3 consecutive hours
+    assert src["b"]["temp"][0] == pytest.approx(6.5, abs=0.05)  # one warm hour in any 3 consecutive hours
     assert b["blocks"][0]["agreement"] == 100
-    assert any(e["agreement"] < 100 for e in b["hourly"])  # the hourly view sees the 2 deg difference
+    assert any(e["agreement"] < 100 for e in b["hourly"])  # the hourly view sees the 3.0 deg difference
 
 
 def test_block_precipitation_per_source_is_its_block_total():
@@ -133,7 +134,7 @@ def check_published(doc):
     # the published hour is the blend of exactly the models listed
     i = next(k for k, a in enumerate(doc["hourly"]["agreement"]) if a is not None)
     temps = {m: v["temp"][i] for m, v in doc["hourly"]["by_source"].items() if v["temp"][i] is not None}
-    within = sum(1 for x in temps.values() if round(abs(x - doc["hourly"]["temp"][i]), 6) <= 1.0)
+    within = sum(1 for x in temps.values() if round(abs(x - doc["hourly"]["temp"][i]), 6) <= 2.0)
     assert doc["hourly"]["agreement"][i] == int(100 * within / len(temps) + 0.5)
 
 
