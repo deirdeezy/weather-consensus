@@ -20,16 +20,16 @@
       "comment" : "Model agreement popup: the published value the models are compared with"
     },
     "Models agree closely." : {
-      "comment" : "Model agreement popup: 75% or more of the models are within 1 degree"
+      "comment" : "Model agreement popup: 75% or more of the models are within 2 degrees"
     },
     "Models agree in part, so some change is possible." : {
-      "comment" : "Model agreement popup: 50 to 74% of the models are within 1 degree"
+      "comment" : "Model agreement popup: 50 to 74% of the models are within 2 degrees"
     },
     "Models disagree, so expect changes." : {
-      "comment" : "Model agreement popup: under 50% of the models are within 1 degree"
+      "comment" : "Model agreement popup: under 50% of the models are within 2 degrees"
     },
     "%lld of %lld models within %@ of our number. %@" : {
-      "comment" : "Model agreement popup: how many models are within the distance, then a plain verdict. Values: count, total, '1°C' or '1.8°F', verdict sentence"
+      "comment" : "Model agreement popup: how many models are within the distance, then a plain verdict. Values: count, total, '2°C' or '3.6°F', verdict sentence"
     },
     "Model agreement %lld percent, %@" : {
       "comment" : "VoiceOver, hour or day-part badge: model agreement percent and its tier (high, medium, low)"

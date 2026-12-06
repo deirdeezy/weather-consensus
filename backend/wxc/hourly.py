@@ -440,15 +440,15 @@ def nudged(temp, t: dt.datetime, offset, obs_t):
     return temp + offset * math.exp(-h / NUDGE_FADE_H)
 
 
-# --- Agreement (to-do #93) ---------------------------------------------------------------------
+# --- Agreement (to-do #93, #94) ----------------------------------------------------------------
 
-AGREE_WITHIN_C = 1.0   # a model counts as agreeing within this many deg C of the published temperature
+AGREE_WITHIN_C = 2.0   # a model counts as agreeing within 2 deg C of the published temperature
 AGREE_MIN_MODELS = 3   # fewer models than this: no Agreement is published
 
 
 def agreement(published, temps: dict) -> int | None:
-    """Share (whole percent) of the models whose temperature is within AGREE_WITHIN_C of the
-    published temperature; None with fewer than AGREE_MIN_MODELS models or no published
+    """Share (whole percent) of the models whose temperature is within 2 deg C (AGREE_WITHIN_C)
+    of the published temperature; None with fewer than AGREE_MIN_MODELS models or no published
     temperature. Both sides are the published 1-decimal values, so the app can recount it.
     It measures how closely the models match each other, never how right they are."""
     vals = [x for x in temps.values() if x is not None]

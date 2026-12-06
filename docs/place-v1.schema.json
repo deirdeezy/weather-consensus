@@ -481,7 +481,7 @@
         "wind_kmh": {"type": "array", "items": {"type": ["number", "null"], "minimum": 0}},
         "wind_dir_deg": {"type": "array", "items": {"type": ["integer", "null"], "minimum": 0, "maximum": 359}},
         "agreement": {
-          "description": "Optional (added 5 Dec 2026, to-do #93). Model agreement for each hour or block: the share (whole percent) of the models present whose temperature is within 1 deg C of the published temp. Null with fewer than 3 models. Measures how closely the models match each other, not accuracy; never call it Certainty.",
+          "description": "Optional (added 5 Dec 2026, to-do #93; widened to 2 deg C in to-do #94). Model agreement for each hour or block: the share (whole percent) of the models present whose temperature is within 2 deg C of the published temp. Null with fewer than 3 models. Measures how closely the models match each other, not accuracy; never call it Certainty.",
           "type": "array", "items": {"type": ["integer", "null"], "minimum": 0, "maximum": 100}
         },
         "by_source": {

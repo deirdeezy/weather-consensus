@@ -298,7 +298,7 @@ Size: Kitimat's file was 19.5 to 20.0 KB with the beta blocks (28 Nov 2026), up 
 
 | Field | Type | Meaning |
 |---|---|---|
-| `agreement` | array of integer or null | As long as `time`. Share of the models present whose temperature is within 1 deg C of the published `temp`, whole percent (0 to 100). Null with fewer than 3 models. Tiers: High 75 and up, Medium 50 to 74, Low under 50. How closely the models match each other, not how right they are: never label it Certainty or an accuracy. |
+| `agreement` | array of integer or null | As long as `time`. Share of the models present whose temperature is within 2 deg C of the published `temp`, whole percent (0 to 100). Null with fewer than 3 models. Tiers: High 75 and up, Medium 50 to 74, Low under 50. How closely the models match each other, not how right they are: never label it Certainty or an accuracy. |
 | `by_source` | object | Keyed by source id (the ids in `sources[]`). Each value `{"temp": [...], "precip_mm": [...]}`, arrays as long as `time`, null where that model has no value: temperature in deg C (a block: the mean of its 3 hours; as the blend used it, after the habit fix where the place has one and the same nudge), precipitation in mm (a block: its total). 1 decimal. A source with no value at all is left out. |
 
 Readers must accept files without either field (no badge). with 9 models `agreement` and `by_source` add about 5.8 KB to a place file (measured on a 9-model synthetic fixture, compact JSON: hourly 2,974 to 7,199 bytes, blocks 1,042 to 2,643).

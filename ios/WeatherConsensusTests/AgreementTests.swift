@@ -75,16 +75,19 @@ struct AgreementTests {
         #expect(Agreement.tier(percent) == expected)
     }
 
-    @Test func shareWithinOneDegreeAsAWholePercent() {
-        #expect(Agreement.percent(published: 5.0, temps: [5.0, 5.9, 4.1, 7.5]) == 75)
+    @Test func shareWithinTwoDegreesAsAWholePercent() {
+        #expect(Agreement.percent(published: 5.0, temps: [5.0, 6.9, 3.1, 7.5]) == 75)
         #expect(Agreement.percent(published: 5.0, temps: [5.0, 5.0, 9.0]) == 67)
         #expect(Agreement.percent(published: 0.0, temps: [3.0, -3.0, 5.0]) == 0)
     }
 
-    @Test func exactlyOneDegreeIsWithinDespiteDecimals() {
-        #expect(Agreement.percent(published: 19.1, temps: [20.1, 18.1, 19.1]) == 100)
-        #expect(Agreement.percent(published: 20.0, temps: [21.0, 19.0, 20.0]) == 100)
-        #expect(!Agreement.isWithin(21.1, of: 20.0))
+    @Test func exactlyTwoDegreesIsWithinDespiteDecimals() {
+        #expect(Agreement.percent(published: 19.1, temps: [21.1, 17.1, 19.1]) == 100)
+        #expect(Agreement.percent(published: 20.0, temps: [22.0, 18.0, 20.0]) == 100)
+        #expect(Agreement.isWithin(22.0, of: 20.0))
+        #expect(!Agreement.isWithin(22.1, of: 20.0))
+        #expect(Agreement.isWithin(18.0, of: 20.0))
+        #expect(!Agreement.isWithin(17.9, of: 20.0))
     }
 
     @Test func fewerThanThreeModelsGivesNone() {
@@ -112,11 +115,11 @@ struct AgreementTests {
             return Agreement.line(.init(title: "t", percent: percent, published: 5, publishedPrecipMM: 0, models: models), unit: unit)
         }
         let high = line(78, within: 7, of: 9)
-        #expect(high.contains("7 of 9 models within 1\u{00A0}°C of our number."))
+        #expect(high.contains("7 of 9 models within 2\u{00A0}°C of our number."))
         #expect(high.hasSuffix("Models agree closely."))
         #expect(line(56, within: 5, of: 9).hasSuffix("Models agree in part, so some change is possible."))
         #expect(line(33, within: 3, of: 9).hasSuffix("Models disagree, so expect changes."))
-        #expect(line(78, within: 7, of: 9, unit: .fahrenheit).contains("within 1.8\u{00A0}°F"))
+        #expect(line(78, within: 7, of: 9, unit: .fahrenheit).contains("within 3.6\u{00A0}°F"))
     }
 
     @Test func noListMeansNoCount() {
@@ -137,7 +140,7 @@ struct AgreementTests {
 
     // MARK: the list
 
-    @Test func modelsKeepTheFilesOrderAndMarkTheOnesWithinOneDegree() throws {
+    @Test func modelsKeepTheFilesOrderAndMarkTheOnesWithinTwoDegrees() throws {
         let f = try AgreementFixture.forecast()
         let hourly = try #require(f.hourly)
         let entry = try #require(hourly.entries.first)
@@ -145,7 +148,7 @@ struct AgreementTests {
         #expect(detail.models.map(\.id) == f.sources.map(\.id).filter { $0 != "normal" })
         #expect(detail.models.first?.label == "ECMWF IFS")
         for m in detail.models {
-            #expect(m.within == m.temp.map { abs($0 - (detail.published ?? 0)) <= 1.000001 })
+            #expect(m.within == m.temp.map { abs($0 - (detail.published ?? 0)) <= 2.000001 })
         }
         #expect(detail.within == detail.models.filter { $0.within == true }.count)
     }
@@ -159,13 +162,13 @@ struct AgreementTests {
     }
 
     @Test func aPartCountsEachModelsMeanOverItsHours() throws {
-        // b is 2 degrees warm in one of three hours: its mean is 0.67 away, so it still counts as within 1.
-        let hours = [hour(0, temp: 5, models: ["a": 5, "b": 7, "c": 5]),
+        // b is 4.5 degrees warm in one of three hours: its mean is 1.5 away, so it still counts as within 2.
+        let hours = [hour(0, temp: 5, models: ["a": 5, "b": 9.5, "c": 5]),
                      hour(1, temp: 5, models: ["a": 5, "b": 5, "c": 5]),
                      hour(2, temp: 5, models: ["a": 5, "b": 5, "c": 5])]
         let d = try #require(Agreement.detail(hours, title: "Afternoon", sources: []))
         #expect(d.percent == 100)
-        #expect(d.models.first { $0.id == "b" }?.temp == 5.7)
+        #expect(d.models.first { $0.id == "b" }?.temp == 6.5)
         #expect(d.models.first { $0.id == "b" }?.precipMM == 0.3)
         #expect(d.publishedPrecipMM == 0.3)
     }
