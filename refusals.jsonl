@@ -917,3 +917,5 @@
 {"time": "2026-12-08T15:11:03Z", "place": "lakelse-lake", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-west-2 (runner setup record)"}
 {"time": "2026-12-08T15:11:04Z", "place": "mk-bay-marina", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-west-2 (runner setup record)"}
 {"time": "2026-12-08T15:12:47Z", "place": "kitimat", "source": "eccc_swob", "kind": "network", "detail": "minute record: try 1/4: The read operation timed out", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-08T15:58:04Z", "place": "terrace", "source": "meteofrance_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westcentralus (runner setup record)"}
+{"time": "2026-12-08T16:00:14Z", "place": "terrace", "source": "meteofrance_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westcentralus (runner setup record)"}
