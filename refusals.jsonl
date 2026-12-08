@@ -865,3 +865,4 @@
 {"time": "2026-12-08T05:13:01Z", "place": "terrace", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus (runner setup record)"}
 {"time": "2026-12-08T05:13:03Z", "place": "lakelse-lake", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus (runner setup record)"}
 {"time": "2026-12-08T05:13:06Z", "place": "mk-bay-marina", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus (runner setup record)"}
+{"time": "2026-12-08T06:12:55Z", "place": "kitimat", "source": "gfs_seamless", "kind": "extra", "detail": "network: try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure centralus (runner setup record)"}
