@@ -999,3 +999,4 @@
 {"time": "2026-12-09T11:15:06Z", "place": "lakelse-lake", "source": "gem_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure southcentralus (runner setup record)"}
 {"time": "2026-12-09T11:15:13Z", "place": "mk-bay-marina", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure southcentralus (runner setup record)"}
 {"time": "2026-12-09T13:12:58Z", "place": "terrace", "source": "ecmwf_aifs025_single", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus3 (runner setup record)"}
+{"time": "2026-12-09T15:58:03Z", "place": "terrace", "source": "gem_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus (runner setup record)"}
