@@ -1096,3 +1096,4 @@
 {"time": "2026-12-10T17:10:54Z", "place": "kitimat", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure centralus (runner setup record)"}
 {"time": "2026-12-10T17:12:56Z", "place": "kitimat", "source": "meteofrance_seamless", "kind": "extra", "detail": "network: try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure centralus (runner setup record)"}
 {"time": "2026-12-10T17:13:01Z", "place": "terrace", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure centralus (runner setup record)"}
+{"time": "2026-12-10T18:12:58Z", "place": "kitimat", "source": "gem_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure centralus (runner setup record)"}
