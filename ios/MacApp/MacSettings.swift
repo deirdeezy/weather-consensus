@@ -11,6 +11,9 @@ struct MacSettings: View {
                 SkyPage(model: session.model) {
                     SettingsCards.Left(model: session.model, settings: settings, openPlaces: openPlaces)
                 } right: {
+                    #if DEBUG
+                    WarningSettingsCard(saved: session.places.catalogue.filter { session.savedIDs.contains($0.placeID ?? "") })
+                    #endif
                     SettingsCards.Right(model: session.model, openConsensus: openConsensus)
                 }
                 .navigationTitle(Text("Settings"))

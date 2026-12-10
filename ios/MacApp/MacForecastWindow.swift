@@ -23,6 +23,9 @@ struct MacForecastWindow: View {
             }
             .onChange(of: phase, initial: true) { _, phase in
                 if phase == .active {
+                    #if DEBUG
+                    Task { await WarningSubscriptions.shared.refresh() }
+                    #endif
                     places.enteredForeground()
                     Task { await session.model.refreshIfDue() }
                 } else if phase == .background { places.cancelFix() }
@@ -35,6 +38,12 @@ struct MacForecastWindow: View {
             }
             .onChange(of: session.widgetPreferences, initial: true) { _, prefs in prefs.publish() }
             .onOpenURL { url in
+                if let choice = WarningRoute.choice(url: url) {
+                    session.show(choice)
+                    session.page = .weather
+                    Task { await session.model.refreshIfDue() }
+                    return
+                }
                 if let route = WidgetRoute(url), session.open(route) { session.page = .weather }
                 else if url == AboutText.openMeteoURL { NSWorkspace.shared.open(url) }
             }

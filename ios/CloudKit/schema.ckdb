@@ -1,0 +1,28 @@
+DEFINE SCHEMA
+
+    // Create WarningPublisher in Development > Security Roles before import.
+    // Validate custom role grants and system index syntax with the installed cktool.
+    RECORD TYPE WarningTransition (
+        "___createTime" TIMESTAMP QUERYABLE,
+        "___createdBy" REFERENCE,
+        "___modTime" TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID" REFERENCE QUERYABLE,
+        placeID STRING QUERYABLE,
+        placeName STRING,
+        kind STRING QUERYABLE,
+        level STRING QUERYABLE,
+        deliveryLevel STRING QUERYABLE,
+        bodyPrefix STRING,
+        headline STRING,
+        area STRING,
+        issuedAt STRING,
+        expiresAt STRING,
+        sourceURL STRING,
+        test INT64 QUERYABLE,
+        GRANT READ TO "_world",
+        GRANT READ TO "_icloud",
+        GRANT CREATE TO "WarningPublisher",
+        GRANT WRITE TO "WarningPublisher",
+        GRANT READ TO "WarningPublisher"
+    );

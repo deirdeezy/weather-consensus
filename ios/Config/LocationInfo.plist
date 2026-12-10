@@ -9,6 +9,8 @@
             <array><string>weatherconsensus</string></array>
         </dict>
     </array>
+    <key>CloudKitContainer</key>
+    <string>$(CLOUDKIT_CONTAINER)</string>
     <key>WeatherAppGroup</key>
     <string>$(WEATHER_APP_GROUP)</string>
     <key>NSLocationDefaultAccuracyReduced</key>

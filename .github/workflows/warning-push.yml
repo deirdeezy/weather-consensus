@@ -1,0 +1,75 @@
+# Both publishers call this after saving data. Pages deploys independently.
+name: Development warning push
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Synthetic Kitimat warning
+        type: choice
+        required: true
+        options: [one, two, upgrade, ended]
+  workflow_call:
+    inputs:
+      publisher:
+        type: string
+        required: true
+permissions: {}
+jobs:
+  warnings:
+    if: inputs.publisher != '' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    environment: cloudkit-development
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: write
+    steps:
+      - name: Check out trusted publisher
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check out published state
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: data
+          path: data/store
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --no-dev
+      - name: Process warning outbox
+        env:
+          PUBLISHER: ${{ inputs.publisher }}
+          PLACE_CATALOGUE: ${{ vars.PLACE_CATALOGUE }}
+          CLOUDKIT_CONTAINER: ${{ vars.CLOUDKIT_CONTAINER }}
+          CLOUDKIT_ENVIRONMENT: ${{ vars.CLOUDKIT_ENVIRONMENT }}
+          CLOUDKIT_PRIVATE_KEY: ${{ secrets.CLOUDKIT_PRIVATE_KEY }}
+          CLOUDKIT_KEY_ID: ${{ secrets.CLOUDKIT_KEY_ID }}
+        run: |
+          case "$PUBLISHER" in
+            hourly|now) bash "backend/ci/$PUBLISHER.sh" --push-only ;;
+            *) echo "::warning::Unknown warning publisher" ;;
+          esac
+      - if: failure()
+        run: echo "::warning::Development warning job did not finish"
+
+  device-test:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publisher == '' && inputs.scenario != ''
+    runs-on: ubuntu-24.04
+    environment: cloudkit-development
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Create synthetic development warnings
+        env:
+          SCENARIO: ${{ inputs.scenario }}
+          CLOUDKIT_CONTAINER: ${{ vars.CLOUDKIT_CONTAINER }}
+          CLOUDKIT_ENVIRONMENT: ${{ vars.CLOUDKIT_ENVIRONMENT }}
+          CLOUDKIT_PRIVATE_KEY: ${{ secrets.CLOUDKIT_PRIVATE_KEY }}
+          CLOUDKIT_KEY_ID: ${{ secrets.CLOUDKIT_KEY_ID }}
+        run: python3.12 backend/scripts/push_test.py "$SCENARIO"

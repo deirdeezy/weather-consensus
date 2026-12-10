@@ -15,6 +15,11 @@
 # A station or file that could not be read is a warning, not a failure. The
 # job fails only if publishing or saving fails.
 set -uo pipefail
+# Actions isolates credentials in a separate step after the publish succeeds.
+if [[ "${1:-}" == --push-only ]]; then
+  uv run --no-sync python backend/scripts/push.py --from-store --save-data || echo "::warning::Warning push unavailable"
+  exit 0
+fi
 start="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 summary="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 py() { uv run --no-sync python "$@"; }
@@ -39,4 +44,7 @@ bash backend/ci/save_data.sh "Now $start" || exit 1
 
 { echo "## Now only $start"; py backend/scripts/refusals.py --since "$start"; } >> "$summary"
 [ $marine -eq 0 ] || exit 1
+if [[ $published == 0 && "${1:-}" != --separate-push ]]; then
+  py backend/scripts/push.py --save-data || echo "::warning::Warning push unavailable"
+fi
 exit $published
