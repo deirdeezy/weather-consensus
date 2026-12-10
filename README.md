@@ -25,6 +25,7 @@ Downloads the nightly job fetches again every night (Previous Runs, station obse
 
 ## Credits and licences
 - Weather data by Open-Meteo.com, licensed CC BY 4.0: https://open-meteo.com/ and https://creativecommons.org/licenses/by/4.0/
+- UK Met Office forecast data (served by Open-Meteo) are licensed CC BY-SA 4.0: https://open-meteo.com/en/docs/ukmo-api and https://creativecommons.org/licenses/by-sa/4.0/. Raw pulls in this branch that include UK Met Office values are shared under the same licence.
 - Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada: https://eccc-msc.github.io/open-data/licence/readme_en/ (Data Source: Environment and Climate Change Canada; includes the city forecast text in `eccc_forecast.json` and the city forecasts in `eccc_forecast_log/`)
 - Contains information licensed under the Open Government Licence – British Columbia: https://www2.gov.bc.ca/gov/content/data/policy-standards/open-data/open-government-licence-bc (the `bc_air/` station readings, from the BC Data Catalogue record "Air Quality and Climate Monitoring: Unverified Hourly Air Quality and Meteorological Data")
 
