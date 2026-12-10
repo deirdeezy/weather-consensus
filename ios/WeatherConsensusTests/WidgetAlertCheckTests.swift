@@ -186,4 +186,65 @@ struct WidgetAlertCheckTests {
             expectNoAllClear(e)
         }
     }
+
+    // MARK: to-do #99 widget skew, file freshness and colour priority (R1.1, R1.4, R1.6)
+
+    @Test func widgetAllowsClockSkewUpToLimitAndRejectsBeyond() throws {
+        let f = try BlendFixture.forecast()
+        let date = f.issuedAt
+        let withinSkew = alerts([], checked: date.addingTimeInterval(EcccAlerts.futureSkewSeconds))
+        #expect(WidgetForecast.isCheckGood(withinSkew, at: date))
+        let pastSkew = alerts([], checked: date.addingTimeInterval(EcccAlerts.futureSkewSeconds + 1))
+        #expect(!WidgetForecast.isCheckGood(pastSkew, at: date))
+
+        let skewedEvent = EcccAlerts.Event(
+            type: "warning", priority: "high", colour: "orange", description: "SAMPLE - ORANGE WARNING - SNOWFALL",
+            issuedAt: date.addingTimeInterval(EcccAlerts.futureSkewSeconds),
+            expiresAt: date.addingTimeInterval(3600), url: nil
+        )
+        let skewedBlock = alerts([skewedEvent], checked: date)
+        #expect(WidgetForecast.warning(skewedBlock, at: date) == skewedEvent)
+
+        let tooFutureEvent = EcccAlerts.Event(
+            type: "warning", priority: "high", colour: "orange", description: "SAMPLE - ORANGE WARNING - SNOWFALL",
+            issuedAt: date.addingTimeInterval(EcccAlerts.futureSkewSeconds + 1),
+            expiresAt: date.addingTimeInterval(3600), url: nil
+        )
+        #expect(WidgetForecast.warning(alerts([tooFutureEvent], checked: date), at: date) == nil)
+
+        // Missing or stale file_sent_at makes the widget check not good.
+        let missingFileSent = EcccAlerts(
+            source: EcccAlerts.eccc, credit: EcccAlerts.ecccCredit, licenceURL: nil, siteName: "Kitimat",
+            pageURL: nil, checkedAt: date, fileSentAt: nil, staleAfterMinutes: 90, events: []
+        )
+        #expect(!WidgetForecast.isCheckGood(missingFileSent, at: date))
+        let oldFileSent = EcccAlerts(
+            source: EcccAlerts.eccc, credit: EcccAlerts.ecccCredit, licenceURL: nil, siteName: "Kitimat",
+            pageURL: nil, checkedAt: date,
+            fileSentAt: date.addingTimeInterval(-TimeInterval(EcccAlerts.fileMaxAgeMinutes * 60 + 1)),
+            staleAfterMinutes: 90, events: []
+        )
+        #expect(!WidgetForecast.isCheckGood(oldFileSent, at: date))
+    }
+
+    @Test func widgetRanksNonWarningAlertsByColourSeverity() throws {
+        let f = try BlendFixture.forecast()
+        let t = f.issuedAt
+        func make(_ type: String, _ colour: String?, _ desc: String) -> EcccAlerts.Event {
+            EcccAlerts.Event(type: type, priority: "medium", colour: colour, description: desc,
+                             issuedAt: t.addingTimeInterval(-600), expiresAt: t.addingTimeInterval(3600), url: nil)
+        }
+        let otherStatement = make("statement", nil, "SAMPLE - SPECIAL WEATHER STATEMENT")
+        let yellowStatement = make("statement", "yellow", "SAMPLE - YELLOW STATEMENT - WEATHER")
+        let orangeAdvisory = make("advisory", "orange", "SAMPLE - ORANGE ADVISORY - FOG")
+        let redWatch = make("watch", "red", "SAMPLE - RED WATCH - STORM")
+        let yellowWarning = make("warning", "yellow", "SAMPLE - YELLOW WARNING - WIND")
+        let redWarning = make("warning", "red", "SAMPLE - RED WARNING - WIND")
+
+        #expect(WidgetForecast.warning(alerts([otherStatement, yellowStatement, orangeAdvisory, redWatch], checked: t), at: t) == redWatch)
+        #expect(WidgetForecast.warning(alerts([otherStatement, yellowStatement, orangeAdvisory], checked: t), at: t) == orangeAdvisory)
+        #expect(WidgetForecast.warning(alerts([otherStatement, yellowStatement], checked: t), at: t) == yellowStatement)
+        #expect(WidgetForecast.warning(alerts([redWatch, yellowWarning], checked: t), at: t) == yellowWarning)
+        #expect(WidgetForecast.warning(alerts([yellowWarning, redWarning], checked: t), at: t) == redWarning)
+    }
 }

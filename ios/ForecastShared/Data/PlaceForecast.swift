@@ -119,8 +119,8 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         if !place.hasStation { days = days.map(\.withoutCertainty) }
         // A town blend (to-do #71) scores only some days: Certainty only where the file marks the high as scored.
         days = days.map { $0.highScored ? $0 : $0.withoutCertainty }
-        // A block that is there but cannot be read at all says "not checked", never nothing (to-do #56).
-        if alerts == nil, c.contains(.alerts), (try? c.decodeNil(forKey: .alerts)) != true {
+        // A block that is present (even null) but cannot be read says "not checked", never nothing (to-do #56, #99).
+        if alerts == nil, c.contains(.alerts) {
             alerts = .unreadable
         }
     }

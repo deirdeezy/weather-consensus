@@ -180,6 +180,162 @@ struct AlertSafetyTests {
         // on appear (nothing on screen yet), then after each of three 10-minute waits
         #expect(await server.calls == 4)
     }
+
+    // MARK: to-do #99 safety checks (R1.1, R1.3, R1.4, R1.5)
+
+    @Test func fileSentAtMissingOldFutureAndPublishedStaleAreNotGood() throws {
+        // Missing or null file_sent_at is stale.
+        var omitted = block(events: [])
+        omitted.removeValue(forKey: "file_sent_at")
+        let fromOmitted = try decode(omitted)
+        #expect(fromOmitted.fileSentAt == nil)
+        #expect(fromOmitted.isStale(now: now))
+        #expect(AlertsSection.showsNotChecked(fromOmitted, now: now))
+
+        var nullSent = block(events: [])
+        nullSent["file_sent_at"] = NSNull()
+        let fromNull = try decode(nullSent)
+        #expect(fromNull.isStale(now: now))
+        #expect(AlertsSection.showsNotChecked(fromNull, now: now))
+
+        // Unparseable file_sent_at is both stale and incomplete.
+        var badSent = block(events: [])
+        badSent["file_sent_at"] = "not-a-timestamp"
+        let fromBad = try decode(badSent)
+        #expect(fromBad.fileSentAt == nil && fromBad.isStale(now: now) && !fromBad.isComplete)
+
+        // Exact 120-minute boundary on file_sent_at (now is 2026-11-30T18:20:00Z).
+        var atLimit = block(events: [])
+        atLimit["file_sent_at"] = "2026-11-30T16:20:00Z"
+        let onLimit = try decode(atLimit)
+        #expect(!onLimit.isStale(now: now))
+        #expect(!AlertsSection.showsNotChecked(onLimit, now: now))
+
+        var pastLimit = block(events: [])
+        pastLimit["file_sent_at"] = "2026-11-30T16:19:59Z"
+        let overLimit = try decode(pastLimit)
+        #expect(overLimit.isStale(now: now))
+        #expect(AlertsSection.showsNotChecked(overLimit, now: now))
+
+        // Future skew boundary on file_sent_at (+300 s ok, +301 s stale).
+        var atSkew = block(events: [])
+        atSkew["file_sent_at"] = "2026-11-30T18:25:00Z"
+        let withinSkew = try decode(atSkew)
+        #expect(!withinSkew.isStale(now: now))
+        #expect(!AlertsSection.showsNotChecked(withinSkew, now: now))
+
+        var pastSkew = block(events: [])
+        pastSkew["file_sent_at"] = "2026-11-30T18:25:01Z"
+        let overSkew = try decode(pastSkew)
+        #expect(overSkew.isStale(now: now))
+        #expect(AlertsSection.showsNotChecked(overSkew, now: now))
+
+        // Published stale: true is honoured even if check_verified is true and timestamps are recent.
+        let publishedStale = try decode(block(events: [], stale: true, verified: true))
+        #expect(publishedStale.isStale(now: now))
+        #expect(!publishedStale.isComplete)
+        #expect(AlertsSection.showsNotChecked(publishedStale, now: now))
+    }
+
+    @Test func explicitNullAlertsDecodesAsNotChecked() throws {
+        let withNull = try forecast(alerts: NSNull())
+        let alerts = try #require(withNull.alerts)
+        #expect(alerts == .unreadable)
+        #expect(alerts.isStale(now: now))
+        #expect(AlertsSection.isShown(alerts, now: now))
+        #expect(AlertsSection.showsNotChecked(alerts, now: now))
+    }
+
+    @Test func futureCheckedAtBadThresholdAndProblemAreRejected() throws {
+        // checked_at within 300 s skew is accepted; 301 s ahead is stale.
+        var atSkew = block(events: [])
+        atSkew["checked_at"] = "2026-11-30T18:25:00Z"
+        let withinSkew = try decode(atSkew)
+        #expect(!withinSkew.isStale(now: now))
+        #expect(withinSkew.isCheckGood(now: now))
+
+        var pastSkew = block(events: [])
+        pastSkew["checked_at"] = "2026-11-30T18:25:01Z"
+        let overSkew = try decode(pastSkew)
+        #expect(overSkew.isStale(now: now))
+        #expect(!overSkew.isCheckGood(now: now))
+
+        // Non-positive stale_after_minutes is stale.
+        for minutes in [0, -15] {
+            var badThreshold = block(events: [])
+            badThreshold["stale_after_minutes"] = minutes
+            let alerts = try decode(badThreshold)
+            #expect(alerts.isStale(now: now))
+            #expect(!alerts.isCheckGood(now: now))
+        }
+
+        // Non-nil check_problem marks the check incomplete even when verified is true.
+        var withProblem = block(events: [])
+        withProblem["check_problem"] = "clock_skew"
+        let problemAlerts = try decode(withProblem)
+        #expect(!problemAlerts.isComplete)
+        #expect(!problemAlerts.isCheckGood(now: now))
+        #expect(AlertsSection.showsNotChecked(problemAlerts, now: now))
+    }
+
+    @Test func blankDescriptionOrTypeIsIncompleteNeverEmptyBannerOrDropped() throws {
+        for badDescription: Any in ["   \t\n ", "", NSNull()] {
+            var blank = warning
+            blank["description"] = badDescription
+            let alerts = try decode(block(events: [blank]))
+            #expect(alerts.events.count == 1)
+            #expect(alerts.active(now: now).isEmpty)
+            #expect(!alerts.isComplete)
+            #expect(!alerts.isCheckGood(now: now))
+            #expect(AlertsSection.showsNotChecked(alerts, now: now))
+        }
+
+        for badType: Any in ["   ", "", NSNull()] {
+            var blankType = warning
+            blankType["type"] = badType
+            let alerts = try decode(block(events: [blankType]))
+            #expect(alerts.events.count == 1)
+            #expect(alerts.active(now: now).map(\.description) == ["SAMPLE - ORANGE WARNING - SNOWFALL"])
+            #expect(!alerts.isComplete)
+            #expect(!alerts.isCheckGood(now: now))
+            #expect(AlertsSection.showsNotChecked(alerts, now: now))
+        }
+    }
+
+    @Test func malformedEventFieldsKeepWarningAndMarkIncomplete() throws {
+        var fractionalIssued = warning
+        fractionalIssued["description"] = "SAMPLE - RED WARNING - WIND"
+        fractionalIssued["colour"] = "red"
+        fractionalIssued["issued_at"] = "2026-11-30T15:15:00.123Z"
+        let a1 = try decode(block(events: [fractionalIssued]))
+        let kept1 = try #require(a1.active(now: now).first)
+        #expect(kept1.description == "SAMPLE - RED WARNING - WIND")
+        #expect(kept1.colour == "red")
+        #expect(kept1.issuedAt == nil)
+        #expect(kept1.expiresAt == utc("2026-12-01T06:00:00Z"))
+        #expect(!a1.isComplete && AlertsSection.showsNotChecked(a1, now: now))
+
+        var numericPriority = warning
+        numericPriority["priority"] = 1
+        let a2 = try decode(block(events: [numericPriority]))
+        let kept2 = try #require(a2.active(now: now).first)
+        #expect(kept2.description == "SAMPLE - ORANGE WARNING - SNOWFALL")
+        #expect(kept2.priority == nil)
+        #expect(!a2.isComplete && AlertsSection.showsNotChecked(a2, now: now))
+
+        var badExpiry = warning
+        badExpiry["expires_at"] = "not-a-time"
+        let a3 = try decode(block(events: [badExpiry]))
+        let kept3 = try #require(a3.active(now: now).first)
+        #expect(kept3.description == "SAMPLE - ORANGE WARNING - SNOWFALL")
+        #expect(kept3.expiresAt == nil)
+        #expect(!a3.isComplete && AlertsSection.showsNotChecked(a3, now: now))
+
+        // Non-object or null elements in events do not drop following valid warnings.
+        let a4 = try decode(block(events: [NSNull(), "nonsense", warning]))
+        #expect(a4.active(now: now).map(\.description) == ["SAMPLE - ORANGE WARNING - SNOWFALL"])
+        #expect(!a4.isComplete && AlertsSection.showsNotChecked(a4, now: now))
+    }
 }
 
 /// A Lakelse Lake place file written by the new backend code from the `data` branch of 1 Dec 2026 (commit 014d515) at a

@@ -26,14 +26,16 @@ struct AlertsTests {
     private func utc(_ s: String) -> Date { ISO8601DateFormatter().date(from: s)! }
 
     /// SAMPLE events in the backend's format (descriptions as ECCC writes them; not real alerts for any place).
-    private func sampleBlock(checkedAt: String? = "2026-11-30T17:56:00Z", events: [[String: Any]]) -> [String: Any] {
+    private func sampleBlock(checkedAt: String? = "2026-11-30T17:56:00Z",
+                             fileSentAt: String? = "2026-11-30T17:41:12Z",
+                             events: [[String: Any]]) -> [String: Any] {
         var block: [String: Any] = [
             "source": "Environment and Climate Change Canada",
             "credit": "Data Source: Environment and Climate Change Canada",
             "licence_url": "https://eccc-msc.github.io/open-data/licence/readme_en/",
             "product": "public city page alerts", "site": "s0000756", "site_name": "Kitimat",
             "page_url": "https://weather.gc.ca/en/location/index.html?coords=54.054,-128.634",
-            "file_sent_at": NSNull(), "stale_after_minutes": 90, "stale": false, "note": "SAMPLE",
+            "file_sent_at": fileSentAt ?? NSNull(), "stale_after_minutes": 90, "stale": false, "note": "SAMPLE",
             "events": events, "ended": [] as [Any]]
         block["checked_at"] = checkedAt ?? NSNull()
         return block
