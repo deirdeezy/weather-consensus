@@ -2351,6 +2351,12 @@
     "Next hours, Next days and the trip planner average two ECCC models, served by Open-Meteo, hour by hour at the grid point nearest the %@ buoy. Shore terrain can change the real wind." : {
       "comment" : "Marine tab"
     },
+    "Model winds are adjusted to what buoy 46181 at Nanakwa Shoal has measured, because the raw HRDPS and RDPS winds read low in this channel, most of all in strong wind." : {
+      "comment" : "Marine tab"
+    },
+    "Model winds are not adjusted in this file and may read low in strong wind." : {
+      "comment" : "Marine tab"
+    },
     "No marine file yet." : {
       "comment" : "Marine tab"
     },
