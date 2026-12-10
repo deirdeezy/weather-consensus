@@ -169,6 +169,29 @@
         "hours"
       ],
       "properties": {
+        "wind_fix": {
+          "type": "object",
+          "required": [
+            "adjusted"
+          ],
+          "properties": {
+            "adjusted": {
+              "type": "boolean"
+            },
+            "buoy": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "fit_end": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
         "grids": {
           "type": "array",
           "items": {
@@ -191,6 +214,9 @@
               },
               "lon": {
                 "type": "number"
+              },
+              "wind_adjusted": {
+                "type": "boolean"
               }
             }
           }
@@ -230,7 +256,19 @@
                   "null"
                 ]
               },
+              "wind_model": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
               "gust": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "gust_model": {
                 "type": [
                   "number",
                   "null"

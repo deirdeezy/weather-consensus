@@ -260,9 +260,15 @@ nonisolated struct MarineForecast: Decodable, Sendable {
         let models: [String]
         var id: Date { time }
     }
+    struct WindFix: Decodable, Sendable, Equatable {
+        let adjusted: Bool
+        let buoy: String?
+        let fit_end: String?
+    }
     struct Model: Decodable, Sendable {
         let grids: [Grid]
         let hours: [Hour]
+        let wind_fix: WindFix?
     }
 
     func hours(at now: Date) -> [Hour] {

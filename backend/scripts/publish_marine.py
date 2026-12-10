@@ -14,7 +14,10 @@ sys.path.insert(0, str(ROOT / "backend"))
 from wxc import openmeteo as om
 from wxc.obs import USER_AGENT
 from wxc.marine.channel import AREA, CREDITS, FIELDS, MODELS, blend, model_grid, parse_buoy, parse_official
+from wxc.marine import wind_adjust
 from wxc.refresh import AVAILABLE_WAIT_S
+
+WIND_FIX = ROOT / "config/marine/douglas-channel-wind-fix.json"
 
 
 def write(path, data):
@@ -124,9 +127,18 @@ def publish(state_dir, output, *, area=AREA, now=None, read_url=read, get=om.get
         return model_grid(get(f"{om.FORECAST}?{query}", tries=1), model, run, area)
 
     grids = [update(model, lambda old: grid(model, old))[0] for model in MODELS]
+    fix = wind_adjust.load(WIND_FIX)
+    adjusted_grids = [wind_adjust.adjust_grid(g, fix) for g in grids if g]
     published_at = current()
+    model_block = blend(adjusted_grids, published_at)
+    active_grids = model_block["grids"]
+    model_block["wind_fix"] = {
+        "adjusted": bool(active_grids) and all(bool(g.get("wind_adjusted")) for g in active_grids),
+        "buoy": area["buoy"],
+        "fit_end": fix.get("fit_end") if isinstance(fix, dict) and isinstance(fix.get("fit_end"), str) else None,
+    }
     doc = {"version": 1, "area": area["id"], "published": published_at, "official": bulletin, "buoy": buoy,
-           "model": blend([g for g in grids if g], published_at),
+           "model": model_block,
            "tides": {"station": area["tide_station"], "mode": "linkOnly", "datum": "Chart Datum"},
            "credits": [{"text": t, "url": u, "licence": lic} for t, u, lic in CREDITS]}
     write(state / "published.json", doc)
