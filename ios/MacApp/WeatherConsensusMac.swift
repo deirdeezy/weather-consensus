@@ -34,6 +34,7 @@ final class MacForecastSession {
     private(set) var model: ForecastScreenModel
     @ObservationIgnored private let defaults: UserDefaults
     private(set) var savedIDs: Set<String>
+    var page: MacForecastPage = .weather
     var settingsPath: [SettingsPage] = []
     var widgetAlert: WidgetRoute?
     /// The Marine page's file store; a test passes its own.

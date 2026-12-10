@@ -31,14 +31,9 @@ struct SettingsScreen: View {
     var body: some View {
         NavigationStack(path: $path) {
             SkyPage(model: model) {
-                placesCard
-                unitsCard
-                lookCard
+                SettingsCards.Left(model: model, settings: settings, openPlaces: { openTab(.places) })
             } right: {
-                consensusCard
-                aboutCard
-                licencesCard
-                SkyNote { Text(verbatim: SettingsText.footer(version: AppVersion.current)) }
+                SettingsCards.Right(model: model, openConsensus: { openTab(.consensus) })
             }
             .navigationTitle(Text("Settings"))
             .modifier(NavyBar())
@@ -58,138 +53,6 @@ struct SettingsScreen: View {
             }
         }
     }
-
-    // MARK: Cards
-
-    @AppStorage("expandedPlaces") private var expandedPlaces = true
-
-    private var placesCard: some View {
-        SectionCard(title: String(localized: "Places")) {
-            Button { openTab(.places) } label: {
-                SettingsRowLabel(title: SettingsText.placeName(model.forecast),
-                                 subtitle: model.forecast.map { PlacesText.checkPill($0.place) }) {
-                    ChipIcon(systemImage: "mappin.and.ellipse", colours: ChipColours.blue)
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint(Text("Opens the Places tab"))
-            Toggle(isOn: $expandedPlaces) {
-                HStack(spacing: 8) {
-                    Text("Place search and location")
-                    BetaPill()
-                }
-            }
-                .frame(minHeight: 44)
-        }
-    }
-
-    private var unitsCard: some View {
-        SectionCard(title: String(localized: "Units")) {
-            UnitSegments(title: String(localized: "Temperature"),
-                         options: [(.celsius, "°C", String(localized: "Celsius")),
-                                   (.fahrenheit, "°F", String(localized: "Fahrenheit"))],
-                         selection: $settings.temperatureUnit)
-            RowDivider()
-            UnitSegments(title: String(localized: "Rain"),
-                         options: [(.millimetres, "mm", String(localized: "millimetres")),
-                                   (.inches, "in", String(localized: "inches"))],
-                         selection: $settings.rainUnit)
-            RowDivider()
-            UnitSegments(title: String(localized: "Wind"),
-                         options: [(.kilometresPerHour, "km/h", String(localized: "kilometres per hour")),
-                                   (.milesPerHour, "mph", String(localized: "miles per hour"))],
-                         selection: $settings.windUnit)
-            RowDivider()
-            UnitSegments(title: String(localized: "Pressure"),
-                         options: [(.kilopascals, "kPa", String(localized: "kilopascals")),
-                                   (.inchesOfMercury, "inHg", String(localized: "inches of mercury"))],
-                         selection: $settings.pressureUnit)
-            RowDivider()
-            Text(verbatim: SettingsText.certaintyNote(settings.temperatureUnit))
-                .font(.inter(13, .regular, relativeTo: .footnote))
-                .foregroundStyle(Color(Palette.textSecondary))
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.vertical, 10)
-        }
-    }
-
-    private var lookCard: some View {
-        SectionCard(title: String(localized: "Look and feel")) {
-            Toggle(isOn: $settings.livingSky) {
-                SettingsRowLabel(title: String(localized: "Living sky"), subtitle: SettingsText.livingSkyDetail,
-                                 showsChevron: false) {
-                    ChipIcon(systemImage: "cloud.sun", colours: ChipColours.sky)
-                }
-            }
-            .tint(Color(Palette.tierHigh))
-            .frame(minHeight: 72)
-        }
-    }
-
-    private var consensusCard: some View {
-        SectionCard(title: String(localized: "Consensus")) {
-            Button { openTab(.consensus) } label: {
-                SettingsRowLabel(title: String(localized: "How Consensus works")) {
-                    ChipIcon(fill: ChipColours.grey.fill) { ThreeCircles() }
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint(Text("Opens the Consensus tab"))
-            RowDivider()
-            Button { openTab(.consensus) } label: {
-                SettingsRowLabel(title: String(localized: "Sources"),
-                                 subtitle: model.forecast.map(SettingsText.sourcesValue) ?? ValueText.missing) {
-                    ChipIcon(systemImage: "chart.bar", colours: ChipColours.green)
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint(Text("Opens the Consensus tab"))
-        }
-    }
-
-    /// Below the settings (owner, 29 Nov 2026): where the sources, licences and privacy policy live, instead of
-    /// a card on every forecast screen.
-    private var licencesCard: some View {
-        SectionCard(title: String(localized: "Licences and credits")) {
-            NavigationLink(value: SettingsPage.credits) {
-                SettingsRowLabel(title: String(localized: "Data and credits"),
-                                 subtitle: String(localized: "Forecast sources, stations and their licences")) {
-                    ChipIcon(systemImage: "cloud.sun", colours: ChipColours.blue)
-                }
-            }
-            .buttonStyle(.plain)
-            RowDivider()
-            NavigationLink(value: SettingsPage.acknowledgements) {
-                SettingsRowLabel(title: String(localized: "Acknowledgements")) {
-                    ChipIcon(systemImage: "text.book.closed", colours: ChipColours.violet)
-                }
-            }
-            .buttonStyle(.plain)
-            RowDivider()
-            NavigationLink(value: SettingsPage.privacy) {
-                SettingsRowLabel(title: String(localized: "Privacy policy")) {
-                    ChipIcon(systemImage: "hand.raised", colours: ChipColours.green)
-                }
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    private var aboutCard: some View {
-        SectionCard(title: String(localized: "About")) {
-            NavigationLink(value: SettingsPage.about) {
-                SettingsRowLabel(title: String(localized: "About Weather Consensus")) {
-                    ChipIcon(systemImage: "info.circle", colours: ChipColours.blue)
-                }
-            }
-            .buttonStyle(.plain)
-            RowDivider()
-            SettingsRowLabel(title: SettingsText.noAds, subtitle: SettingsText.placesStay, showsChevron: false) {
-                ChipIcon(systemImage: "checkmark.shield", colours: ChipColours.green)
-            }
-            .accessibilityElement(children: .combine)
-        }
-    }
 }
 
 #endif
@@ -198,6 +61,7 @@ struct SettingsScreen: View {
 nonisolated enum SettingsText {
     static let noAds = String(localized: "No ads, no tracking, no account")
     static let placesStay = String(localized: "Your places stay on your phone")
+    static let placesStayHere = String(localized: "Your places stay on this Mac")
     static let livingSkyDetail = String(localized: "On: the background follows the time of day at the place. Off: a calm, fixed sky.",
                                         comment: "Settings, under the Living sky switch")
     /// "Certainty means the chance the high lands within 2 °C of our number." In the chosen unit only.
