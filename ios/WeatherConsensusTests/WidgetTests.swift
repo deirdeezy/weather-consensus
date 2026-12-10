@@ -101,33 +101,41 @@ struct WidgetTests {
         }
     }
 
-    @Test func everyFamilyRoutesOnlyActiveVerifiedAlerts() throws {
+    @Test func everyFamilyShowsActiveAlertsAndRoutesOnlyToPlace() throws {
         var f = try BlendFixture.forecast()
         let t = f.issuedAt
         let end = t.addingTimeInterval(15 * 60)
         let event = EcccAlerts.Event(type: "warning", priority: "high", colour: "orange",
                                      description: "SAMPLE - ORANGE WARNING - SNOWFALL", issuedAt: t, expiresAt: end, url: nil)
+        let advisory = EcccAlerts.Event(type: "advisory", priority: "medium", colour: "yellow",
+                                        description: "SAMPLE - YELLOW ADVISORY - FOG", issuedAt: t, expiresAt: end, url: nil)
         func alerts(_ events: [EcccAlerts.Event], verified: Bool = true, stale: Bool = false, bad: Int = 0) -> EcccAlerts {
             EcccAlerts(source: EcccAlerts.eccc, credit: EcccAlerts.ecccCredit, licenceURL: nil, siteName: "Kitimat",
                        pageURL: nil, checkedAt: t, staleAfterMinutes: 10, events: events, fileStale: stale,
                        checkVerified: verified, unreadableEvents: bad)
         }
         for layout in ForecastLayout.allCases {
-            f.alerts = alerts([event])
+            f.alerts = alerts([advisory, event])
             let e = entry(layout, f)
             #expect(e.alert == event)
+            #expect(e.alerts == [event, advisory])
             #expect(e.alert?.level == .orange)
             #expect(e.condition == nil)
-            #expect(WidgetRoute(try #require(e.route?.url)) == WidgetRoute(placeID: "kitimat", eventID: event.id))
+            let url = try #require(e.route?.url)
+            #expect(url.query == nil)
+            #expect(WidgetRoute(url) == WidgetRoute(placeID: "kitimat"))
             #expect(entry(layout, f, at: end).alert == nil)
+            #expect(entry(layout, f, at: end).alerts.isEmpty)
             #expect(entry(layout, f, at: t.addingTimeInterval(-1)).alert == nil)
             // An unverified or stale check keeps an active warning with a marker since 3 Dec 2026
-            // (WidgetAlertCheckTests); with nothing readable in effect there is still no event to route.
+            // (WidgetAlertCheckTests); with nothing readable in effect no alert is shown.
             for block in [nil, alerts([]), alerts([], verified: false), EcccAlerts.unreadable] {
                 f.alerts = block
                 let hidden = entry(layout, f)
                 #expect(hidden.alert == nil)
-                #expect(hidden.route?.eventID == nil)
+                #expect(hidden.alerts.isEmpty)
+                #expect(hidden.route == WidgetRoute(placeID: "kitimat"))
+                #expect(hidden.route?.url?.query == nil)
             }
         }
         f.alerts = alerts([event])
@@ -135,6 +143,9 @@ struct WidgetTests {
         #expect(dates.contains(end))
         #expect(dates.contains(t.addingTimeInterval(601)))
         #expect(WidgetRoute(URL(string: "weatherconsensus://forecast/a/b")!) == nil)
+        let legacy = try #require(URL(string: "weatherconsensus://forecast/kitimat?alert=SAMPLE-WARNING"))
+        #expect(WidgetRoute(legacy) == WidgetRoute(placeID: "kitimat"))
+        #expect(AlertsSection.isShown(try #require(f.alerts), now: t))
     }
 
     @Test func noStationPlacesSuppressEvenAccidentalCertainty() throws {

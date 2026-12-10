@@ -1,6 +1,16 @@
 import SwiftUI
 import WidgetKit
 
+/// Test-only hook for measuring element frames inside `WidgetFace.boundsSpace`. Nil in production widgets.
+@MainActor
+final class WidgetBoundsCollector {
+    var frames: [String: CGRect] = [:]
+}
+
+extension EnvironmentValues {
+    @Entry var widgetBoundsCollector: WidgetBoundsCollector? = nil
+}
+
 struct WidgetSky: View {
     let entry: WidgetForecast
 
@@ -17,6 +27,9 @@ struct WidgetFace: View {
     let entry: WidgetForecast
     @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.showsWidgetContainerBackground) private var showsBackground
+    @Environment(\.widgetBoundsCollector) private var boundsCollector
+
+    nonisolated static let boundsSpace = "widgetFaceBounds"
 
     private var fullColor: Bool { mode == .fullColor && showsBackground }
     private var primaryInk: Color { fullColor ? .white : .primary }
@@ -68,6 +81,18 @@ struct WidgetFace: View {
     // big, the condition with its icon. Every Beta mark, the Certainty-only-where-scored rule and the no-dash
     // rule (to-do #75, #81) are unchanged; only the arrangement and type sizes are new.
 
+    @ViewBuilder
+    private func measureBounds(_ key: String) -> some View {
+        if let collector = boundsCollector {
+            let space = Self.boundsSpace
+            Color.clear.onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(space)) }, action: { rect in
+                if rect.width > 0 && rect.height > 0 {
+                    collector.frames[key] = rect
+                }
+            })
+        }
+    }
+
     /// The pin and the place name, as on the app's place pill.
     private func placeLine(_ size: CGFloat) -> some View {
         HStack(spacing: 3) {
@@ -76,11 +101,13 @@ struct WidgetFace: View {
                 .accessibilityHidden(true)
             label(entry.name, size, .extraBold)
         }
+        .background { measureBounds("place") }
     }
 
     /// "Updated <1 h ago": smaller and dimmer than the place (to-do #87), still 4.5:1 on the scrim (`CardFillTests`).
     private var ageLabel: some View {
         label(entry.age, 10.5, .medium).foregroundStyle(fullColor ? Color(Palette.textSecondary) : .secondary)
+            .background { measureBounds("updated") }
     }
 
     /// Line 1: the place on the left, the age right-aligned on the same line, or under the place where it will not fit.
@@ -159,6 +186,8 @@ struct WidgetFace: View {
             small
         } else if entry.layout == .medium && (entry.hasNow || entry.alert != nil || entry.checkNote != nil) {
             medium
+        } else if entry.layout == .large && (!entry.alerts.isEmpty || entry.checkNote != nil) {
+            largeAlertLayout
         } else {
             tallLayout
         }
@@ -227,20 +256,96 @@ struct WidgetFace: View {
             if !entry.days.isEmpty { dayPanel }
             // A two-week panel takes the spare height itself.
             if !(tall || entry.layout == .large && entry.days.count > 7) { Spacer(minLength: 0) }
-            if !entry.weights.isEmpty && fullColor {
-                HStack(spacing: 5) {
-                    label("High blend", 9)
-                    GeometryReader { proxy in
-                        let total = entry.weights.reduce(0) { $0 + max(0, $1.weight) }
-                        HStack(spacing: 0) {
-                            ForEach(entry.weights, id: \.id) { w in
-                                Color(Palette.source(w.id)).frame(width: total > 0 ? proxy.size.width * max(0, w.weight) / total : 0)
-                            }
-                        }.clipShape(Capsule())
-                    }.frame(height: 4)
+            if !entry.weights.isEmpty && fullColor { blendBar }
+            creditLink
+        }
+    }
+
+    private var blendBar: some View {
+        HStack(spacing: 5) {
+            label("High blend", 9)
+            GeometryReader { proxy in
+                let total = entry.weights.reduce(0) { $0 + max(0, $1.weight) }
+                HStack(spacing: 0) {
+                    ForEach(entry.weights, id: \.id) { w in
+                        Color(Palette.source(w.id)).frame(width: total > 0 ? proxy.size.width * max(0, w.weight) / total : 0)
+                    }
+                }.clipShape(Capsule())
+            }.frame(height: 4)
+        }
+    }
+
+    private struct LargeAlertSpec {
+        let maxHours: Int
+        let maxDays: Int
+        let compactDays: Bool
+        let tempSize: CGFloat
+        let spacing: CGFloat
+        let headerSpacing: CGFloat
+        let hourPadV: CGFloat
+        let dayPadV: CGFloat
+        let tilePadV: CGFloat
+        let dayIcon: CGFloat
+        let compactWarnings: Bool
+        let showWeights: Bool
+    }
+
+    /// Large widget when a warning and/or not-checked row is present. Picks the first layout that fits the widget's
+    /// height without clipping the header or any warning: full first, then 1 row of 6 hours (7 days), then 5 days,
+    /// then the smaller warning text style, and finally without Hourly if even that does not fit.
+    private static let largeAlertSpecs: [LargeAlertSpec] = [
+        LargeAlertSpec(maxHours: 12, maxDays: 7, compactDays: false, tempSize: 44, spacing: 6, headerSpacing: 4,
+                       hourPadV: 7, dayPadV: 7, tilePadV: 3, dayIcon: 15, compactWarnings: false, showWeights: true),
+        LargeAlertSpec(maxHours: 6, maxDays: 7, compactDays: false, tempSize: 34, spacing: 5, headerSpacing: 3,
+                       hourPadV: 6, dayPadV: 6, tilePadV: 2, dayIcon: 15, compactWarnings: false, showWeights: true),
+        LargeAlertSpec(maxHours: 6, maxDays: 5, compactDays: true, tempSize: 30, spacing: 4, headerSpacing: 3,
+                       hourPadV: 5, dayPadV: 5, tilePadV: 2, dayIcon: 13, compactWarnings: false, showWeights: true),
+        LargeAlertSpec(maxHours: 6, maxDays: 5, compactDays: true, tempSize: 24, spacing: 3, headerSpacing: 2,
+                       hourPadV: 3.5, dayPadV: 3.5, tilePadV: 1, dayIcon: 12, compactWarnings: true, showWeights: false),
+        LargeAlertSpec(maxHours: 0, maxDays: 5, compactDays: true, tempSize: 24, spacing: 3, headerSpacing: 2,
+                       hourPadV: 3.5, dayPadV: 3.5, tilePadV: 1, dayIcon: 12, compactWarnings: true, showWeights: false),
+    ]
+
+    private var largeAlertLayout: some View {
+        ViewThatFits(in: .vertical) {
+            ForEach(Array(Self.largeAlertSpecs.enumerated()), id: \.offset) { _, spec in
+                largeAlertBody(spec)
+            }
+        }
+    }
+
+    private func largeAlertBody(_ spec: LargeAlertSpec) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: spec.spacing) {
+                VStack(alignment: .leading, spacing: spec.headerSpacing) {
+                    topLine(19)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if entry.hasNow {
+                        readingRow(temp: spec.tempSize, art: 34, word: 14, range: 12)
+                    }
+                    ForEach(Array(entry.alerts.enumerated()), id: \.offset) { index, event in
+                        largeBanner(event, compact: spec.compactWarnings)
+                            .background { measureBounds("warning-\(index)") }
+                    }
+                    if let note = entry.checkNote {
+                        notChecked(note)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .background { measureBounds("not-checked") }
+                    }
+                }
+                if spec.maxHours > 0 && entry.layout.hours > 0 && !entry.hours.isEmpty {
+                    hourPanel(maxHours: spec.maxHours, padV: spec.hourPadV)
+                }
+                if !entry.days.isEmpty {
+                    dayPanel(maxDays: spec.maxDays, compact: spec.compactDays, padV: spec.dayPadV,
+                             tilePadV: spec.tilePadV, iconSize: spec.dayIcon)
                 }
             }
-            creditLink
+            Spacer(minLength: spec.spacing)
+            VStack(alignment: .leading, spacing: 3) {
+                if spec.showWeights && !entry.weights.isEmpty && fullColor { blendBar }
+                creditLink
+            }
         }
     }
 
@@ -274,6 +379,7 @@ struct WidgetFace: View {
         #if os(macOS)
         .buttonStyle(.plain)
         #endif
+        .background { measureBounds("credit") }
     }
 
     /// The small widget where there are no right-now values: the next day, as the daily panel shows it.
@@ -308,6 +414,28 @@ struct WidgetFace: View {
         .foregroundStyle(mode == .fullColor ? Color(e.level.text) : .primary)
         .background(mode == .fullColor ? Color(e.level.fill) : .primary.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
         .accessibilityLabel(Text(verbatim: "Environment Canada · " + (e.description ?? "")))
+    }
+
+    /// Warning banner for the large layout: wraps up to 2 lines and never truncates. Switches to the widget's smaller
+    /// 9 pt warning text style when a long headline or multiple warnings need more room.
+    private func largeBanner(_ e: EcccAlerts.Event, compact: Bool) -> some View {
+        let text = e.description ?? ""
+        let small = compact || text.count > 80
+        return HStack(alignment: .top, spacing: 3) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(small ? .system(size: 9, weight: .bold) : .caption2)
+                .padding(.top, small ? 1 : 1.5)
+            Text(verbatim: text)
+                .font(.inter(small ? 9 : 11, .bold))
+                .multilineTextAlignment(.leading)
+                .lineLimit(small ? 3 : 2)
+                .minimumScaleFactor(0.8)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 5).padding(.vertical, 2)
+        .foregroundStyle(mode == .fullColor ? Color(e.level.text) : .primary)
+        .background(mode == .fullColor ? Color(e.level.fill) : .primary.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
+        .accessibilityLabel(Text(verbatim: "Environment Canada · " + text))
     }
 
     /// The app's grey "not checked" state (`NotCheckedBanner`), one line, the longest wording that fits: after any
@@ -346,8 +474,11 @@ struct WidgetFace: View {
         return 6
     }
 
-    private var hourPanel: some View {
-        VStack(alignment: .leading, spacing: tall ? 7 : 3) {
+    private var hourPanel: some View { hourPanel(maxHours: nil, padV: 7) }
+
+    private func hourPanel(maxHours: Int?, padV: CGFloat) -> some View {
+        let shownHours = maxHours.map { Array(entry.hours.prefix($0)) } ?? entry.hours
+        return VStack(alignment: .leading, spacing: tall ? 7 : 3) {
             // A clock on Hourly and a calendar on Daily, and each day in its own tile, so the two rows read as
             // different lines at a glance (owner, 5 Dec 2026).
             HStack(spacing: 5) {
@@ -356,9 +487,9 @@ struct WidgetFace: View {
                 label("Hourly", tall ? 14 : 12, .bold).foregroundStyle(accentInk)
                 if entry.hourlyBeta { beta }
             }
-            ForEach(Array(stride(from: 0, to: entry.hours.count, by: hoursPerRow)), id: \.self) { start in
+            ForEach(Array(stride(from: 0, to: shownHours.count, by: hoursPerRow)), id: \.self) { start in
                 HStack(spacing: 1) {
-                    ForEach(entry.hours[start..<min(start + hoursPerRow, entry.hours.count)]) { h in
+                    ForEach(shownHours[start..<min(start + hoursPerRow, shownHours.count)]) { h in
                         VStack(spacing: 1) {
                             label(h.time.formatted(Date.FormatStyle(timeZone: entry.zone).hour()), tall ? 12 : 10)
                                 .foregroundStyle(secondaryInk)
@@ -372,7 +503,9 @@ struct WidgetFace: View {
                     }
                 }
             }
-        }.padding(7).background(panelBackground)
+        }
+        .padding(.horizontal, 7).padding(.vertical, padV)
+        .background(panelBackground)
     }
 
     private var panel: Color { fullColor ? Color(Palette.cardInner).opacity(WidgetGlass.panelOpacity) : .clear }
@@ -383,62 +516,74 @@ struct WidgetFace: View {
     }
 
     private var dayPanel: some View {
+        dayPanel(maxDays: nil, compact: false, padV: nil, tilePadV: 3, iconSize: nil)
+    }
+
+    private func dayPanel(maxDays: Int?, compact: Bool, padV: CGFloat?, tilePadV: CGFloat, iconSize: CGFloat?) -> some View {
+        let shownDays = maxDays.map { Array(entry.days.prefix($0)) } ?? entry.days
         #if os(macOS)
-        let columns = entry.layout == .extraLarge ? 14 : entry.layout == .medium ? 4 : 7
+        let defaultColumns = entry.layout == .extraLarge ? 14 : entry.layout == .medium ? 4 : 7
         #else
-        let columns = entry.layout == .medium ? 4 : 7
+        let defaultColumns = entry.layout == .medium ? 4 : 7
         #endif
+        let columns = maxDays.map { min($0, defaultColumns) } ?? defaultColumns
         // The large widget with no hours (to-do #75) shows two weeks: dates and room, like the tall widget.
-        let roomy = tall || (entry.layout == .large && entry.days.count > 7)
+        let roomy = tall || (entry.layout == .large && shownDays.count > 7)
         // Two weeks: the weeks spread over the panel's height instead of leaving a gap.
         let spread = roomy
-        return VStack(alignment: .leading, spacing: 3) {
+        let verticalPad = padV ?? (entry.layout == .medium ? 5 : 7)
+        let dayIcon = iconSize ?? (roomy ? 19 : 15)
+        return VStack(alignment: .leading, spacing: compact ? 2 : 3) {
             HStack(spacing: 4) {
                 Image(systemName: "calendar").font(.system(size: 10, weight: .bold)).accessibilityHidden(true)
                     .foregroundStyle(accentInk)
-                label("Daily", 12, .bold).foregroundStyle(accentInk)
+                label("Daily", compact ? 11.5 : 12, .bold).foregroundStyle(accentInk)
                 if entry.modelAverageBeta { label("Model average", 10); beta }
                 else if entry.skyAndPhaseBeta { label("Sky & phase", 10); beta }
                 // What the coloured % means, on the heading line so the days keep the height.
-                if entry.layout.hours > 0 && entry.days.contains(where: { $0.certainty != nil }) {
+                if entry.layout.hours > 0 && shownDays.contains(where: { $0.certainty != nil }) {
                     Spacer(minLength: 4)
                     label("% = Certainty of the high", 9).foregroundStyle(secondaryInk)
                 }
             }
-            ForEach(Array(stride(from: 0, to: entry.days.count, by: columns)), id: \.self) { start in
+            ForEach(Array(stride(from: 0, to: shownDays.count, by: columns)), id: \.self) { start in
                 if spread { Spacer(minLength: 4) }
                 HStack(alignment: .top, spacing: entry.layout == .medium ? 2 : 3) {
-                    ForEach(entry.days[start..<min(start + columns, entry.days.count)]) { item in
+                    ForEach(shownDays[start..<min(start + columns, shownDays.count)]) { item in
                         let d = item.day
                         let heading = ValueText.dayHeading(d.date, at: entry.date, in: entry.zone)
                         VStack(spacing: 1) {
                             // The weekday fits every column; VoiceOver hears "Tomorrow" where it applies.
-                            label(ValueText.weekday(d.date), roomy ? 13 : 12, .bold)
+                            label(ValueText.weekday(d.date), roomy ? 13 : (compact ? 11.5 : 12), .bold)
                                 .accessibilityLabel(Text(verbatim: heading))
                             if roomy { label(ValueText.dayMonth(d.date), 10) }
                             if item.issueValuesBeta { beta }
                             if let condition = d.condition {
-                                ConditionIcon(condition: condition, size: roomy ? 19 : 15)
+                                ConditionIcon(condition: condition, size: dayIcon)
                                     .accessibilityHidden(false)
                                     .accessibilityLabel(Text(verbatim: ConditionText.day(condition) + " Beta"))
                             }
-                            // High over low, so any pair of values fits a narrow column at one size.
-                            VStack(spacing: 0) {
-                                label(entry.temp(d.high), 12.5, .bold)
-                                label(entry.temp(d.low), 11, .medium).foregroundStyle(secondaryInk)
+                            if compact {
+                                label("\(entry.temp(d.high)) / \(entry.temp(d.low))", 11.5, .bold)
+                            } else {
+                                // High over low, so any pair of values fits a narrow column at one size.
+                                VStack(spacing: 0) {
+                                    label(entry.temp(d.high), 12.5, .bold)
+                                    label(entry.temp(d.low), 11, .medium).foregroundStyle(secondaryInk)
+                                }
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel(Text(verbatim: "\(entry.temp(d.high)) / \(entry.temp(d.low))"))
                             }
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(Text(verbatim: "\(entry.temp(d.high)) / \(entry.temp(d.low))"))
                             let amount = DayRowText.amount(d, unit: entry.units.rain)
-                            label(amount.text, 10)
-                            if let snow = amount.snowText { label(snow, 10) }
+                            label(amount.text, compact ? 9.5 : 10)
+                            if let snow = amount.snowText { label(snow, compact ? 9.5 : 10) }
                             if entry.layout.hours > 0, let c = item.certainty {
-                                label(ValueText.percent(c), 10, .bold)
+                                label(ValueText.percent(c), compact ? 9.5 : 10, .bold)
                                     .foregroundStyle(fullColor ? Color(Palette.tierText(d.certaintyTier)) : .primary)
                             }
                         }
                         .frame(minWidth: 0, maxWidth: .infinity)
-                        .padding(.vertical, 3)
+                        .padding(.vertical, tilePadV)
                         .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
                             .fill(Color.white.opacity(fullColor ? WidgetGlass.dayTileWhite : 0)))
                     }
@@ -448,7 +593,7 @@ struct WidgetFace: View {
         }
         // The medium widget's panel fills the height beside the reading, its days centred in it.
         .frame(maxHeight: spread || entry.layout == .medium ? .infinity : nil, alignment: spread ? .top : .center)
-        .padding(.horizontal, entry.layout == .medium ? 4 : 6).padding(.vertical, entry.layout == .medium ? 5 : 7)
+        .padding(.horizontal, entry.layout == .medium ? 4 : 6).padding(.vertical, verticalPad)
         .background(panelBackground)
     }
 

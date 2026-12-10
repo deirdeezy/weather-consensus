@@ -16,8 +16,6 @@ struct WeatherScreen: View {
     var openConsensus: () -> Void = {}
     var openCredits: () -> Void = {}
 
-    var widgetAlert: Binding<WidgetRoute?> = .constant(nil)
-
     @State private var expandedDay: Int?
     @ForecastColumns private var wideLayout
     @Environment(\.nowOverride) private var nowOverride
@@ -74,7 +72,7 @@ struct WeatherScreen: View {
                     // Every ECCC alert, fog advisories included, so the fog card is not shown as well.
                     // A good check with nothing in effect shows nothing, not even its spacing (to-do #68).
                     if AlertsSection.isShown(alerts, now: now) {
-                        AlertsSection(alerts: alerts, now: now, timeZone: timeZone, widgetAlert: widgetAlert, placeID: model.placeID)
+                        AlertsSection(alerts: alerts, now: now, timeZone: timeZone)
                     }
                 } else if let fog = forecast.fog {
                     FogAlertCard(fog: fog, now: now, timeZone: timeZone)

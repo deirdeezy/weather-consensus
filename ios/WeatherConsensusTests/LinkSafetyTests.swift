@@ -77,11 +77,17 @@ struct LinkSafetyTests {
 
     // MARK: Widget URLs (weatherconsensus://) and widget settings
 
-    @Test func widgetRoutesRoundTrip() throws {
-        for route in [WidgetRoute(placeID: "kitimat", eventID: nil),
-                      WidgetRoute(placeID: "mk-bay-marina", eventID: "SAMPLE - ORANGE WARNING - SNOWFALL-1796000000.0-https://weather.gc.ca/warnings/report_e.html?bcrm30")] {
-            #expect(WidgetRoute(try #require(route.url)) == route)
-        }
+    @Test func widgetRoutesRoundTripAndAcceptLegacyAlertQuery() throws {
+        let route = WidgetRoute(placeID: "kitimat")
+        let url = try #require(route.url)
+        #expect(url.absoluteString == "weatherconsensus://forecast/kitimat")
+        #expect(WidgetRoute(url) == route)
+
+        // Legacy widget URLs carrying `?alert=` still open the right place and omit `?alert=` when re-emitted.
+        let legacy = try #require(URL(string: "weatherconsensus://forecast/mk-bay-marina?alert=SAMPLE%20-%20ORANGE%20WARNING%20-%20SNOWFALL-1796000000.0-https://weather.gc.ca/warnings/report_e.html?bcrm30"))
+        let parsed = try #require(WidgetRoute(legacy))
+        #expect(parsed == WidgetRoute(placeID: "mk-bay-marina"))
+        #expect(parsed.url?.absoluteString == "weatherconsensus://forecast/mk-bay-marina")
     }
 
     @Test(arguments: [
