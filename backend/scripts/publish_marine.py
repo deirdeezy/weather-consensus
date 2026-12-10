@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 from wxc import openmeteo as om
 from wxc.obs import USER_AGENT
 from wxc.marine.channel import AREA, CREDITS, FIELDS, MODELS, blend, model_grid, parse_buoy, parse_official
+from wxc.refresh import AVAILABLE_WAIT_S
 
 
 def write(path, data):
@@ -54,7 +55,7 @@ def same_bulletin(new, old):
 
 
 def publish(state_dir, output, *, area=AREA, now=None, read_url=read, get=om.get_json, sleep=time.sleep):
-    now = int(time.time()) if now is None else now
+    current = (lambda: int(time.time())) if now is None else (lambda: now)
     state = state_dir / area["id"]
 
     def update(name, obtain, clock=None):
@@ -66,8 +67,10 @@ def publish(state_dir, output, *, area=AREA, now=None, read_url=read, get=om.get
             pass
         try:
             value = obtain(old)
-            if clock and (value[clock] > now or old and value[clock] < old[clock]):
-                raise ValueError("Source clock regressed or is in the future")
+            if clock:
+                fetched = current()
+                if value[clock] > fetched + MIRROR_SKEW_S or old and value[clock] < old[clock]:
+                    raise ValueError("Source clock regressed or is in the future")
         except FAILURES as exc:
             print(f"Marine {name} unavailable ({type(exc).__name__})", file=sys.stderr)
             return old, False
@@ -79,8 +82,10 @@ def publish(state_dir, output, *, area=AREA, now=None, read_url=read, get=om.get
         url = "https://api.weather.gc.ca/collections/marineweather-realtime/items/" + area["site"] + "?f=json"
         for attempt in range(1, OFFICIAL_TRIES + 1):
             try:
-                value = parse_official(json.loads(read_url(url)), area, now)
-                if value["updated"] > now:
+                raw = read_url(url)
+                fetched = current()
+                value = parse_official(json.loads(raw), area, fetched)
+                if value["updated"] > fetched + MIRROR_SKEW_S:
                     raise ValueError("Source clock is in the future")
                 if old and value["updated"] < old["updated"]:
                     if old["updated"] - value["updated"] > MIRROR_SKEW_S or not same_bulletin(value, old):
@@ -103,10 +108,15 @@ def publish(state_dir, output, *, area=AREA, now=None, read_url=read, get=om.get
 
     def grid(model, old):
         meta = get(om.meta_url(MODELS[model]), tries=1)
+        checked = current()
         run = int(meta["last_run_initialisation_time"])
         if old and old["run"] >= run:
             return old
-        if not 0 <= now - run <= 18 * 3600 or meta["last_run_availability_time"] > now:
+        if checked - meta["last_run_availability_time"] < AVAILABLE_WAIT_S:
+            if old and 0 <= checked - old["run"] <= 18 * 3600:
+                return old
+            raise ValueError("No fresh, available run")
+        if not 0 <= checked - run <= 18 * 3600:
             raise ValueError("No fresh, available run")
         query = urlencode({"latitude": area["lat"], "longitude": area["lon"], "hourly": ",".join(FIELDS),
                            "models": model, "forecast_days": 4, "cell_selection": "nearest",
@@ -114,8 +124,9 @@ def publish(state_dir, output, *, area=AREA, now=None, read_url=read, get=om.get
         return model_grid(get(f"{om.FORECAST}?{query}", tries=1), model, run, area)
 
     grids = [update(model, lambda old: grid(model, old))[0] for model in MODELS]
-    doc = {"version": 1, "area": area["id"], "published": now, "official": bulletin, "buoy": buoy,
-           "model": blend([g for g in grids if g], now),
+    published_at = current()
+    doc = {"version": 1, "area": area["id"], "published": published_at, "official": bulletin, "buoy": buoy,
+           "model": blend([g for g in grids if g], published_at),
            "tides": {"station": area["tide_station"], "mode": "linkOnly", "datum": "Chart Datum"},
            "credits": [{"text": t, "url": u, "licence": lic} for t, u, lic in CREDITS]}
     write(state / "published.json", doc)
