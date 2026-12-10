@@ -4,32 +4,52 @@ import SwiftUI
 
 /// ECCC marine warnings at the top, in the app's alert style.
 /// As on Weather (#68): a complete, recent, verified check with nothing listed shows nothing at all.
-/// Warnings show in orange with ECCC's words as sent. Any check that is over 90 minutes old, incomplete or missing
-/// shows a grey "not checked" banner, so the screen never implies there are no warnings.
+/// Known warnings always show in orange with ECCC's words as sent. Any check that is over 90 minutes old,
+/// incomplete, missing, or whose source update is over 12 hours old also shows a grey banner alongside any
+/// listed warnings, so an active warning is never hidden and the screen never implies there are no warnings.
 struct MarineWarning: View {
     let area: CoastalArea
     let bulletin: MarineForecast.Bulletin?
     let now: Date
 
     static func isShown(_ bulletin: MarineForecast.Bulletin?, now: Date) -> Bool {
-        guard let bulletin, bulletin.warningsVerified(at: now) else { return true }
-        return !bulletin.events.isEmpty
+        !shownEvents(bulletin).isEmpty || showsNotChecked(bulletin, now: now)
+    }
+
+    /// Active warnings from the bulletin are never hidden, even when the check is stale or incomplete.
+    static func shownEvents(_ bulletin: MarineForecast.Bulletin?) -> [MarineForecast.Event] {
+        bulletin?.events ?? []
+    }
+
+    /// Whether the grey banner is shown alongside any listed warnings.
+    static func showsNotChecked(_ bulletin: MarineForecast.Bulletin?, now: Date) -> Bool {
+        !(bulletin?.warningsVerified(at: now) ?? false)
     }
 
     /// The grey banner's first line: why the warning status is not known.
     static func notCheckedLine(_ bulletin: MarineForecast.Bulletin?, now: Date, zone: TimeZone) -> String {
         guard let bulletin else { return String(localized: "Marine warnings not checked") }
         let since = MarineFormat.clock(bulletin.checked, now: now, zone)
+        if !bulletin.checked.isRecent(at: now, hours: 1.5) {
+            if now < bulletin.checked { return String(localized: "Marine warnings not checked") }
+            return String(localized: "Marine warnings not checked since \(since)")
+        }
         if !bulletin.complete { return String(localized: "Marine warning check incomplete at \(since)") }
+        if !bulletin.updated.isRecent(at: now, hours: 12) {
+            if now < bulletin.updated { return String(localized: "Marine warnings not checked") }
+            let updated = MarineFormat.clock(bulletin.updated, now: now, zone)
+            return String(localized: "ECCC marine warnings not updated since \(updated)")
+        }
         return String(localized: "Marine warnings not checked since \(since)")
     }
 
     var body: some View {
         if Self.isShown(bulletin, now: now) {
             VStack(spacing: 10) {
-                if let b = bulletin, b.warningsVerified(at: now) {
-                    ForEach(Array(b.events.enumerated()), id: \.offset) { _, e in warning(e, checked: b.checked) }
-                } else {
+                if let b = bulletin {
+                    ForEach(Array(Self.shownEvents(b).enumerated()), id: \.offset) { _, e in warning(e, checked: b.checked) }
+                }
+                if Self.showsNotChecked(bulletin, now: now) {
                     notChecked
                 }
             }
@@ -328,7 +348,7 @@ struct MarineOfficialCard: View {
             if let title {
                 Text(verbatim: title).font(.inter(15, .extraBold, relativeTo: .subheadline))
             }
-            if fresh, let peak = MarineWind.peakKnots(in: p.lines) {
+            if fresh, let peak = MarineWind.peakKnots(for: p) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("Wind up to \(peak)\u{00A0}kt").font(.inter(title == nil ? 22 : 16, .extraBold, relativeTo: .title3))
                     StrengthPill(strength: MarineStrength(knots: peak), small: title != nil)

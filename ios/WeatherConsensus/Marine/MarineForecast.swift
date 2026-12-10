@@ -164,14 +164,76 @@ nonisolated enum MarineWind {
         return (degrees + 180).truncatingRemainder(dividingBy: 360)
     }
 
-    /// The highest wind number in ECCC's forecast sentences that talk about wind ("15 to 25 knots" gives 25).
-    /// nil when no sentence names a wind speed. ECCC's "Wind light." has no number and gives nil.
+    /// The highest wind speed in knots for an ECCC marine forecast product.
+    /// Wave forecasts never produce a wind speed.
+    static func peakKnots(for product: MarineForecast.Product) -> Int? {
+        guard product.kind != "waveForecast" else { return nil }
+        return peakKnots(in: product.lines)
+    }
+
+    /// The highest wind number in knots across every wind sentence in an ECCC forecast
+    /// ("Wind southeast 15 knots increasing to gales 35 to 45 this evening" gives 45).
+    /// Wave heights in metres and non-wind measurements (visibility, temperature, times) are ignored.
+    /// nil when no wind speed is stated. ECCC's "Wind light." has no number and gives nil.
     static func peakKnots(in lines: [String]) -> Int? {
-        let sentences = lines.flatMap { $0.split(separator: ".") }.filter { $0.localizedCaseInsensitiveContains("wind") }
-        let numbers = sentences.flatMap { sentence in
-            sentence.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
-        }.filter { (0...200).contains($0) }
-        return numbers.max()
+        let windWaves = try! Regex(#"(?i)\bwind\s+waves?\b"#)
+        let windCue = try! Regex(#"(?i)\b(?:winds?|knots?|kts?|gales?|gusts?|gusting|storm\s+force|hurricane\s+force)\b"#)
+        let nonWindTopic = try! Regex(#"(?i)\b(?:waves?|seas|swells?|visibility|temperatures?|freezing\s+spray|issued)\b|^\s*(?:highs?|lows?)\b"#)
+        let clockTime = try! Regex(#"\b\d{1,2}:\d{2}\b"#)
+        let nonKnotQuantity = try! Regex(#"(?i)\b\d+(?:[./]\d+)?(?:\s*(?:to|or|-)\s*\d+(?:[./]\d+)?)*\s*(?:(?:metres?|meters?|centimetres?|centimeters?|millimetres?|millimeters?|kilometres?|kilometers?|nautical\s+miles?|miles?|feet|foot|degrees?|hours?|hrs?|minutes?|mins?|days?|seconds?|secs?|percent|cm|mm|km|nm|mi|ft|m|a\.?m|p\.?m|utc|pst|pdt|est|edt|mst|mdt|cst|cdt|ast|adt|nst|ndt)(?![a-zA-Z])|°[cf]?|%)"#)
+
+        var highest: Int?
+        var inWindContext = false
+
+        for line in lines {
+            let stripped = line
+                .replacing(clockTime, with: " ")
+                .replacing(nonKnotQuantity, with: " ")
+            for raw in sentences(in: stripped) {
+                let normalized = String(raw).replacing(windWaves, with: " waves ")
+                let hasWindCue = normalized.firstMatch(of: windCue) != nil
+                let hasNonWindTopic = normalized.firstMatch(of: nonWindTopic) != nil
+
+                if hasWindCue {
+                    inWindContext = true
+                } else if hasNonWindTopic {
+                    inWindContext = false
+                    continue
+                } else if !inWindContext {
+                    continue
+                }
+
+                let numbers = normalized
+                    .split(whereSeparator: { !$0.isNumber })
+                    .compactMap { Int($0) }
+                    .filter { (0...200).contains($0) }
+                if let maxInSentence = numbers.max() {
+                    highest = max(highest ?? maxInSentence, maxInSentence)
+                }
+            }
+        }
+        return highest
+    }
+
+    /// Split on sentence-ending periods and newlines without splitting decimal numbers such as "1.5".
+    private static func sentences(in line: String) -> [Substring] {
+        var result: [Substring] = []
+        var start = line.startIndex
+        var index = start
+        while index < line.endIndex {
+            let char = line[index]
+            let next = line.index(after: index)
+            let isDecimal = char == "."
+                && index > line.startIndex && line[line.index(before: index)].isNumber
+                && next < line.endIndex && line[next].isNumber
+            if (char == "." && !isDecimal) || char == "\n" {
+                if start < index { result.append(line[start..<index]) }
+                start = next
+            }
+            index = next
+        }
+        if start < line.endIndex { result.append(line[start..<line.endIndex]) }
+        return result
     }
 }
 

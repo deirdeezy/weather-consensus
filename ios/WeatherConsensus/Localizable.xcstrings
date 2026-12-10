@@ -2399,6 +2399,9 @@
     "Marine warnings not checked" : {
       "comment" : "Marine tab"
     },
+    "ECCC marine warnings not updated since %@" : {
+      "comment" : "Marine tab"
+    },
     "ECCC, checked %@" : {
       "comment" : "Marine tab"
     },
