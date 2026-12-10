@@ -1086,3 +1086,5 @@
 {"time": "2026-12-10T11:11:12Z", "place": "mk-bay-marina", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-west-2 (runner setup record)"}
 {"time": "2026-12-10T13:11:07Z", "place": "kitimat", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-west-2 (runner setup record)"}
 {"time": "2026-12-10T13:11:10Z", "place": "terrace", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-10T14:10:54Z", "place": "kitimat", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure northcentralus (runner setup record)"}
+{"time": "2026-12-10T14:13:01Z", "place": "terrace", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure northcentralus (runner setup record)"}
