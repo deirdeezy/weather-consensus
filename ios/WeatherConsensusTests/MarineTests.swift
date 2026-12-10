@@ -124,6 +124,64 @@ struct MarineTests {
         }
     }
 
+    /// R2.4 & R2.5: peakKnots reads every wind sentence and ignores wave heights and waveForecast products.
+    @Test func peakKnotsReadsAllWindSentencesAndIgnoresWaves() throws {
+        // Two sentences where the second has the higher wind (with or without repeating "wind" or "knots").
+        #expect(MarineWind.peakKnots(in: ["Wind southwest 10 to 15 knots. Increasing to 25 to 35 overnight."]) == 35)
+        #expect(MarineWind.peakKnots(in: ["Wind southeast 15 knots increasing to gales 35 to 45 this evening"]) == 45)
+        #expect(MarineWind.peakKnots(in: ["gales 35 to 45"]) == 45)
+        #expect(MarineWind.peakKnots(in: ["waves 2 to 3 metres"]) == nil)
+        #expect(MarineWind.peakKnots(in: ["Waves 1 metre building to 2 to 3 m tonight."]) == nil)
+        #expect(MarineWind.peakKnots(in: ["wind northwest 10 knots"]) == 10)
+
+        let waveProduct = MarineForecast.Product(
+            kind: "waveForecast", location: "Douglas Channel", issued: Date(timeIntervalSince1970: 0),
+            lines: ["Wind waves 2 to 3 metres.", "Wind 20 knots."]
+        )
+        #expect(MarineWind.peakKnots(for: waveProduct) == nil)
+        let d = try MarineForecast.decode(MarineFixture.data(), for: area)
+        let regular = try #require(d.official?.products.first)
+        #expect(MarineWind.peakKnots(for: regular) == 25)
+    }
+
+    /// R2.1: Active warnings are never hidden when a check is stale, incomplete, or its source update is old,
+    /// and a stale feature update is not mislabelled as "not checked since" a recent check time.
+    @Test func activeWarningsRemainShownAndStaleUpdateIsLabelledClearly() throws {
+        let staleUpdateData = try MarineFixture.changed { root in
+            var o = root["official"] as! [String: Any]
+            let checked = o["checked"] as! Double
+            o["complete"] = true
+            o["updated"] = checked - 13 * 3600
+            o["events"] = [["location": "Douglas Channel", "name": "SAMPLE gale warning", "status": "IN EFFECT"]]
+            root["official"] = o
+        }
+        let staleUpdate = try #require(MarineForecast.decode(staleUpdateData, for: area).official)
+        let recentNow = staleUpdate.checked.addingTimeInterval(300)
+        #expect(MarineWarning.shownEvents(staleUpdate).count == 1)
+        #expect(MarineWarning.showsNotChecked(staleUpdate, now: recentNow))
+        let updateLine = MarineWarning.notCheckedLine(staleUpdate, now: recentNow, zone: area.zone)
+        #expect(!updateLine.hasPrefix("Marine warnings not checked since"))
+        #expect(updateLine == String(localized: "ECCC marine warnings not updated since \(MarineFormat.clock(staleUpdate.updated, now: recentNow, area.zone))"))
+
+        // Stale check (> 90 min) still keeps the active warning visible alongside the not-checked banner.
+        let staleNow = staleUpdate.checked.addingTimeInterval(5401)
+        #expect(MarineWarning.shownEvents(staleUpdate).count == 1)
+        #expect(MarineWarning.showsNotChecked(staleUpdate, now: staleNow))
+        #expect(MarineWarning.notCheckedLine(staleUpdate, now: staleNow, zone: area.zone).hasPrefix("Marine warnings not checked since"))
+
+        // Incomplete check still keeps the active warning visible alongside the incomplete banner.
+        let incompleteData = try MarineFixture.changed { root in
+            var o = root["official"] as! [String: Any]
+            o["complete"] = false
+            o["events"] = [["location": "Douglas Channel", "name": "SAMPLE gale warning", "status": "IN EFFECT"]]
+            root["official"] = o
+        }
+        let incomplete = try #require(MarineForecast.decode(incompleteData, for: area).official)
+        #expect(MarineWarning.shownEvents(incomplete).count == 1)
+        #expect(MarineWarning.showsNotChecked(incomplete, now: incomplete.checked))
+        #expect(MarineWarning.notCheckedLine(incomplete, now: incomplete.checked, zone: area.zone).hasPrefix("Marine warning check incomplete at"))
+    }
+
     #if os(iOS)
     @Test func overnightAndClockChangesUseAbsoluteInstants() throws {
         let iso = ISO8601DateFormatter()
