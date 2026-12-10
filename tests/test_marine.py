@@ -100,7 +100,7 @@ def test_publish_reuses_runs_and_keeps_last_success_with_original_clock(tmp_path
 
     def get(url, tries):
         if "static/meta" in url:
-            return {"last_run_initialisation_time": NOW, "last_run_availability_time": NOW}
+            return {"last_run_initialisation_time": NOW - 600, "last_run_availability_time": NOW - 600}  # R2.3: 10 min wait
         calls.append(url)
         return grid()
 
