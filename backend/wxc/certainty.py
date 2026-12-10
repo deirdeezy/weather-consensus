@@ -24,6 +24,7 @@ import pandas as pd
 TOLERANCE_C = 2.0
 SIGMA_PER_MAE = 1.25
 SPREAD_EXP = 0.25
+MAX_PCT = 99  # owner decision 6 Dec 2026, to-do #100: never claim 100%
 TIERS = ((0.75, "High"), (0.50, "Medium"), (0.0, "Low"))
 
 

@@ -23,11 +23,11 @@ nonisolated enum Agreement {
         ((abs(temp - published)) * 1_000_000).rounded() / 1_000_000 <= withinC
     }
 
-    /// Whole percent of the temperatures within 2 deg C of `published`; nil under 3 models or with no published value.
+    /// Whole percent of the temperatures within 2 deg C of `published`, capped at 99; nil under 3 models or with no published value.
     static func percent(published: Double?, temps: [Double]) -> Int? {
         guard let published, temps.count >= minModels else { return nil }
         let near = temps.filter { isWithin($0, of: published) }.count
-        return Int((100 * Double(near) / Double(temps.count) + 0.5).rounded(.down))
+        return PercentCap.cap(Int((100 * Double(near) / Double(temps.count) + 0.5).rounded(.down)))
     }
 
     /// One model in the list: its values and whether it sits within 2 deg C of the published temperature.
@@ -58,7 +58,7 @@ nonisolated enum Agreement {
     static func detail(_ entry: ForecastHour, title: String, sources: [PlaceForecast.Source]) -> Detail? {
         guard let percent = entry.agreement else { return nil }
         let published = entry.temp.map(tenth)
-        return Detail(title: title, percent: percent, published: published, publishedPrecipMM: entry.precipMM,
+        return Detail(title: title, percent: PercentCap.cap(percent), published: published, publishedPrecipMM: entry.precipMM,
                       models: models(entry.bySource, published: published, sources: sources))
     }
 

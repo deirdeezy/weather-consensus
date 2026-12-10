@@ -447,18 +447,20 @@ def nudged(temp, t: dt.datetime, offset, obs_t):
 
 AGREE_WITHIN_C = 2.0   # a model counts as agreeing within 2 deg C of the published temperature
 AGREE_MIN_MODELS = 3   # fewer models than this: no Agreement is published
+AGREE_MAX_PCT = 99     # owner decision 6 Dec 2026, to-do #100: never claim 100%
 
 
 def agreement(published, temps: dict) -> int | None:
     """Share (whole percent) of the models whose temperature is within 2 deg C (AGREE_WITHIN_C)
     of the published temperature; None with fewer than AGREE_MIN_MODELS models or no published
-    temperature. Both sides are the published 1-decimal values, so the app can recount it.
-    It measures how closely the models match each other, never how right they are."""
+    temperature. Capped at AGREE_MAX_PCT (99). Both sides are the published 1-decimal values,
+    so the app can recount it. It measures how closely the models match each other, never how
+    right they are."""
     vals = [x for x in temps.values() if x is not None]
     if published is None or len(vals) < AGREE_MIN_MODELS:
         return None
     near = sum(1 for x in vals if round(abs(x - published), 6) <= AGREE_WITHIN_C)
-    return int(100 * near / len(vals) + 0.5)
+    return min(int(100 * near / len(vals) + 0.5), AGREE_MAX_PCT)
 
 
 def by_source(entries: list[dict]) -> dict:
