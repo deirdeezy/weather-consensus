@@ -115,8 +115,34 @@ nonisolated enum PointForecast {
                              issuedAt: now, issueDate: first, newestRunAt: nil, freshDataAt: nil, stale: false,
                              staleAfterHours: 6, weightsAsOf: nil, units: .init(temperature: "degC", precipitation: "mm", chance: "percent"),
                              sources: models.filter(used.contains).map { .init(id: $0, label: $0) }, days: days,
-                             credits: [.init(text: "Weather data by Open-Meteo.com", licence: "CC BY 4.0",
-                                             url: "https://open-meteo.com/", licenceURL: "https://creativecommons.org/licenses/by/4.0/")])
+                             credits: credits(for: used))
+    }
+
+    static func credits(for usedModels: Set<String>) -> [PlaceForecast.Credit] {
+        let openMeteo = PlaceForecast.Credit(
+            text: "Weather data by Open-Meteo.com",
+            licence: "CC BY 4.0",
+            url: "https://open-meteo.com/",
+            licenceURL: "https://creativecommons.org/licenses/by/4.0/"
+        )
+        let summary = "Point forecasts average Open-Meteo model data in this app."
+        let derived: PlaceForecast.Credit
+        if usedModels.contains("ukmo_seamless") {
+            derived = PlaceForecast.Credit(
+                text: "\(summary) Forecast data including UK Met Office inputs are shared under CC BY-SA 4.0.",
+                licence: "CC BY-SA 4.0",
+                url: "https://open-meteo.com/en/docs/ukmo-api",
+                licenceURL: "https://creativecommons.org/licenses/by-sa/4.0/"
+            )
+        } else {
+            derived = PlaceForecast.Credit(
+                text: summary,
+                licence: "CC BY 4.0",
+                url: "https://open-meteo.com/",
+                licenceURL: "https://creativecommons.org/licenses/by/4.0/"
+            )
+        }
+        return [openMeteo, derived]
     }
 
     static func load(_ point: ForecastChoice) async throws -> PlaceForecast {
