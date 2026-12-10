@@ -176,9 +176,10 @@ def same_answer(store: Path, seen: dict, payload: dict) -> bool:
 
 
 def _write_json(path: Path, obj) -> None:
+    text = json.dumps(obj, separators=(",", ":"), allow_nan=False)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(obj, separators=(",", ":")))
+    tmp.write_text(text)
     os.replace(tmp, path)  # never leave a half-written file
 
 

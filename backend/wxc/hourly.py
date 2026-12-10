@@ -101,7 +101,10 @@ CLASSES = ("clear", "partly", "cloudy", "rain", "snow", "mixed")
 # --- small helpers ---------------------------------------------------------------
 
 def _r(x, nd=1):
-    return None if x is None or (isinstance(x, float) and math.isnan(x)) else round(float(x), nd)
+    if x is None:
+        return None
+    v = float(x)
+    return None if not math.isfinite(v) else round(v, nd)
 
 
 def _median(xs):
