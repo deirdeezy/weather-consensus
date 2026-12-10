@@ -176,13 +176,14 @@ private struct DevelopmentWarnings: WarningClient {
                 return
             }
             let status = try await permission(false)
+            // Register before talking to CloudKit so it holds this device's current push address.
+            if status == .authorized { register() }
             let rows = try await client.fetch()
             guard generation == request else { return }
             confirmed = rows
             denied = status == .denied
             needsPermission = status == .notDetermined && !rows.isEmpty
             message = nil
-            if !rows.isEmpty && status == .authorized { register() }
         } catch {
             guard generation == request else { return }
             confirmed = [:]
