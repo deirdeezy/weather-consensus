@@ -161,7 +161,9 @@ def test_malformed_event_is_kept_and_named_as_the_problem(tmp_path):
     assert b["check_problem"] == "malformed_event" and b["stale"] is True
 
 
-def test_older_issue_in_a_newer_file_is_refused_before_saving(tmp_path):
+def test_older_issue_in_a_newer_file_is_accepted_by_send_time(tmp_path):
+    # R1.7 (#99, 10 Dec 2026): ECCC's send time decides which file is newer, not forecastIssue,
+    # so a newer file that drops or adds a warning is never refused for an older forecast block.
     accept_warning(tmp_path)
     older_issue = plain_file().replace(b"<timeStamp>20261129120000</timeStamp>",
                                        b"<timeStamp>20261128230000</timeStamp>", 1)
@@ -170,9 +172,9 @@ def test_older_issue_in_a_newer_file_is_refused_before_saving(tmp_path):
     cp.fetch(KITIMAT, tmp_path, now=utc(2026, 11, 29, 15, 31), get=server([later], {later: older_issue}),
              echo=quiet)
     saved = json.loads((tmp_path / "kitimat" / cp.SAVED).read_text())
-    assert saved["file"] == NEWER
+    assert saved["file"] == later
     b = cp.load_alerts(tmp_path, KITIMAT, utc(2026, 11, 29, 15, 31))
-    assert [e["description"] for e in b["events"]] == ["SAMPLE - ORANGE WARNING - SNOWFALL"]
+    assert b["events"] == [] and b["check_verified"] is True
 
 
 def test_files_saved_before_this_change_are_read_again_once(tmp_path):
