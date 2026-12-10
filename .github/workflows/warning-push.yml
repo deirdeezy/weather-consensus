@@ -42,6 +42,7 @@ jobs:
         env:
           PUBLISHER: ${{ inputs.publisher }}
           PLACE_CATALOGUE: ${{ vars.PLACE_CATALOGUE }}
+          PUSH_SEND: ${{ vars.PUSH_SEND }}
           CLOUDKIT_CONTAINER: ${{ vars.CLOUDKIT_CONTAINER }}
           CLOUDKIT_ENVIRONMENT: ${{ vars.CLOUDKIT_ENVIRONMENT }}
           CLOUDKIT_PRIVATE_KEY: ${{ secrets.CLOUDKIT_PRIVATE_KEY }}
