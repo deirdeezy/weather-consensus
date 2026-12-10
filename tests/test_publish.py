@@ -429,7 +429,8 @@ def test_alerts_block_is_added_as_is_and_changes_nothing_else(tmp_path):
     rec = citypage.parse((ROOT / "tests/fixtures/eccc_citypage/sault-ste-marie-fog-advisory-2026-11-29T15Z_en.xml").read_bytes())
     rec["site"] = "s0000756"
     advisory = {**rec["warnings"][0], "expires_at": "2026-11-25T18:00:00Z"}
-    saved = {"format": citypage.SAVED_FORMAT, "file": "f", "fetched_at": "2026-11-25T11:10:00Z", **rec,
+    sent = dt.datetime.fromtimestamp(NOW - 15 * 60, dt.timezone.utc).strftime("%Y%m%dT%H%M%S.000Z")  # R1.1: file age counts
+    saved = {"format": citypage.SAVED_FORMAT, "file": f"{sent}_MSC_CitypageWeather_s0000756_en.xml", "fetched_at": "2026-11-25T11:10:00Z", **rec,
              "warnings": [advisory]}
     _write_json(store / PLACE["id"] / citypage.SAVED, saved)
     _write_json(store / PLACE["id"] / citypage.CHECKED, citypage.receipt(saved, NOW - 10 * 60))
