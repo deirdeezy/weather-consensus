@@ -270,7 +270,9 @@ nonisolated struct WidgetForecast: TimelineEntry {
             WidgetDay(day: day, certainty: station ? day.certainty : nil,
                       issueValuesBeta: day.day == 0 && day.hasDailyValues && f?.today?.verified != true)
         }
-        let certaintyDay: PlaceForecast.Day? = station ? (dated ?? future.first) : nil
+        // The hero ring sits beside today's weather, so it shows today's Certainty only (lead, 10 Dec 2026).
+        // When the file's days start tomorrow the ring is hidden; tomorrow's Certainty is in the first day row.
+        let certaintyDay: PlaceForecast.Day? = station ? dated : nil
         todayCertainty = certaintyDay?.certainty
         todayCertaintyTier = certaintyDay?.certainty != nil ? certaintyDay?.certaintyTier : nil
         todayCertaintyDate = certaintyDay?.certainty != nil ? certaintyDay?.date : nil
@@ -404,9 +406,9 @@ nonisolated struct WidgetForecast: TimelineEntry {
 
     var rain24hText: String? {
         guard let total = rain24hMM else { return nil }
-        if total < 0.05 { return String(localized: "Dry", comment: "Next 24 hours: no precipitation in this part") }
-        if rain24hSnow { return DayRowText.snowDepth(waterMM: total, unit: units.rain) }
-        return ValueText.rowPrecipitation(total, in: units.rain)
+        if total < 0.05 { return String(localized: "Dry for 24 h", comment: "Widget stats row: no precipitation in the next 24 hours") }
+        let amount = rain24hSnow ? DayRowText.snowDepth(waterMM: total, unit: units.rain) : ValueText.rowPrecipitation(total, in: units.rain)
+        return String(localized: "\(amount) in 24 h", comment: "Widget stats row: precipitation in the next 24 hours, e.g. 2 mm in 24 h")
     }
 
     var rain24hSpoken: String? {

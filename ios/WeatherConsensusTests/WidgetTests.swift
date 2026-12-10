@@ -96,8 +96,9 @@ struct WidgetTests {
             #expect(e.high == (layout.accessory ? f.now?.highSoFar : f.today?.high))
             #expect(e.extremaSoFar == layout.accessory)
             #expect(e.wetCall == nil)
-            #expect(e.todayCertainty == f.days.first?.certainty)
-            #expect(e.todayCertaintyTier == f.days.first?.certaintyTier)
+            // the file's days start after today, so the hero ring (today's Certainty only) is hidden
+            #expect(e.todayCertainty == nil)
+            #expect(e.todayCertaintyTier == nil)
             #expect(e.modelCount == FooterText.modelCount(f))
         }
     }

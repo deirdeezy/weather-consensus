@@ -120,7 +120,7 @@ struct WidgetFace: View {
     /// The pin and the place name, as on the app's place pill.
     private func placeLine(_ size: CGFloat) -> some View {
         HStack(spacing: 3) {
-            Image(systemName: "mappin")
+            Image(systemName: "location.fill")
                 .font(.system(size: size * 0.72, weight: .bold))
                 .accessibilityHidden(true)
             label(entry.name, size, .extraBold)
@@ -213,7 +213,7 @@ struct WidgetFace: View {
             .background { measureBounds("certainty-ring") }
 
             if showLabel {
-                Text("Certainty", comment: "Widget hero line: label centred under the Certainty ring")
+                Text("Certainty", comment: "Widget hero line: label centred under today's Certainty ring")
                     .font(.inter(labelSize, .semibold))
                     .foregroundStyle(secondaryInk)
                     .lineLimit(1)
