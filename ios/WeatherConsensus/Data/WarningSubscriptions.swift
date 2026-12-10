@@ -79,7 +79,7 @@ private struct DevelopmentWarnings: WarningClient {
             let env = ProcessInfo.processInfo.environment
             guard env["XCTestConfigurationFilePath"] == nil, env["XCODE_RUNNING_FOR_PREVIEWS"] != "1",
                   let id = Bundle.main.object(forInfoDictionaryKey: "CloudKitContainer") as? String,
-                  id.hasPrefix("iCloud."), !id.hasPrefix("iCloud.com.example."), !id.contains("$") else { throw Problem.unavailable }
+                  id.hasPrefix("iCloud."), !id.contains("$") else { throw Problem.unavailable }
             return CKContainer(identifier: id)
             #else
             throw Problem.unavailable
