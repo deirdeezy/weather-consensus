@@ -49,10 +49,14 @@ struct NextDayLookTests {
         }
     }
 
+    /// Owner, 10 Dec 2026: square-root scale, full at 40 mm, so 16 and 30 mm look clearly different.
     @Test func scaleHitsTheOwnersPoints() {
-        let points: [(Double, Double)] = [(0.2, 0.05), (1, 0.13), (2.5, 0.25), (5, 0.5), (10, 0.75), (20, 0.92), (40, 1), (80, 1)]
+        let points: [(Double, Double)] = [(1, (1.0 / 40).squareRoot()), (10, 0.5), (40, 1), (80, 1)]
         for (mm, f) in points { #expect(abs(DayPartLook.fillFraction(mm) - f) < 1e-9, "\(mm) mm") }
         #expect(DayPartLook.fillFraction(0) == 0)
+        // the owner's screenshot amounts: each heavier block clearly taller (at least 10 pt apart from 13 to 30 mm)
+        let h = [13.0, 16.1, 30.1].map { DayPartLook.waterHeight($0) }
+        #expect(h[1] > h[0] && h[2] - h[1] >= 10)
     }
 
     @Test func scaleRisesSteadily() {
@@ -70,8 +74,9 @@ struct NextDayLookTests {
         let h = [5.3, 6.5, 8.2].map(DayPartLook.waterHeight)
         #expect(h[1] - h[0] >= 3 && h[2] - h[1] >= 3, "\(h)")
         let steps = [1.0, 5, 20].map(DayPartLook.waterHeight)
-        #expect(steps[1] - steps[0] >= 20 && steps[2] - steps[1] >= 20, "\(steps)")
-        #expect(DayPartLook.waterHeight(0.2) > 0 && DayPartLook.waterHeight(0.2) <= 5)   // barely visible
+        // square-root scale (owner, 10 Dec 2026): 1 to 5 mm about 19 pt, 5 to 20 mm about 34 pt
+        #expect(steps[1] - steps[0] >= 15 && steps[2] - steps[1] >= 20, "\(steps)")
+        #expect(DayPartLook.waterHeight(0.2) > 0 && DayPartLook.waterHeight(0.2) <= 8)   // a thin line
     }
 
     /// The tallest water stays clear of the lowest temperature pill (about 26 pt tall at the largest non-accessibility
