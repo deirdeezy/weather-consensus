@@ -60,7 +60,7 @@ struct SettingsScreen: View {
 /// Every Settings string that is built, not fixed.
 nonisolated enum SettingsText {
     static let noAds = String(localized: "No ads, no tracking, no account")
-    static let placesStay = String(localized: "Your places stay on your phone")
+    static let placesStay = String(localized: "Your places are saved on this device")
     static let placesStayHere = String(localized: "Your places stay on this Mac")
     static let livingSkyDetail = String(localized: "On: the background follows the time of day at the place. Off: a calm, fixed sky.",
                                         comment: "Settings, under the Living sky switch")

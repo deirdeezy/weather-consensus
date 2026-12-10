@@ -17,7 +17,7 @@
       "membership-exceptions": [
         { "target": "WeatherWidget", "inclusions": ["Fonts/Inter-Bold.ttf", "Fonts/Inter-ExtraBold.ttf", "Fonts/Inter-Medium.ttf", "Fonts/Inter-OFL.txt", "Fonts/Inter-Regular.ttf", "Fonts/Inter-SemiBold.ttf"] },
         { "target": "MacWeatherWidget", "inclusions": ["Fonts/Inter-Bold.ttf", "Fonts/Inter-ExtraBold.ttf", "Fonts/Inter-Medium.ttf", "Fonts/Inter-OFL.txt", "Fonts/Inter-Regular.ttf", "Fonts/Inter-SemiBold.ttf"] },
-        { "target": "WeatherConsensusMac", "exclusions": ["ContentView.swift", "WeatherConsensusApp.swift", "LaunchScreen.storyboard"] },
+        { "target": "WeatherConsensusMac", "exclusions": ["ContentView.swift", "WeatherConsensusApp.swift", "LaunchScreen.storyboard", "PrivacyInfo.xcprivacy"] },
       ],
     },
     { "kind": "folder", "path": "ForecastShared", "target-membership": [ "WeatherConsensus", "WeatherWidget", "WeatherConsensusMac", "MacWeatherWidget" ] },

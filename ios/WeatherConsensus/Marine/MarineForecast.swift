@@ -338,6 +338,10 @@ actor MarineStore {
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
                 try bytes.write(to: directory.appending(path: filename), options: .atomic)
+                var values = URLResourceValues()
+                values.isExcludedFromBackup = true
+                var folder = directory
+                try folder.setResourceValues(values)
             } catch {
                 // The valid network result is usable for this visit even when storage is full.
                 return (fresh, false)
