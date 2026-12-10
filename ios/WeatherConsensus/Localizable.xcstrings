@@ -231,7 +231,7 @@
     "Sky conditions" : {
       "comment" : "14-day card: the day rows' condition words and icons, a beta"
     },
-    "Weather Consensus saves your units, selected place, catalogue and downloaded forecasts locally. The widget shares the saved forecasts and display settings. There are no accounts, ads, analytics or tracking." : {
+    "Weather Consensus saves your units, selected place, catalogue, downloaded forecasts and marine files locally. Downloaded forecast, test result and marine files are excluded from backup. Widgets read the same saved place, units, display choices and saved forecasts from the shared app group. There are no accounts, ads, analytics or tracking." : {
       "comment" : "Mac privacy policy"
     },
     "in" : {
@@ -1528,7 +1528,13 @@
     "Privacy policy" : {
 
     },
-    "Named forecasts and test results are saved per place and replaced when updated. These files are excluded from backup. The last catalogue is saved in settings. Forecasts for other points are held in memory." : {
+    "Named forecasts, test results and marine files are saved locally and replaced when updated. These files are excluded from backup. The last catalogue is saved in settings. Forecasts for other points are held in memory." : {
+
+    },
+    "Widgets read the same saved place, units, display choices and saved forecasts from the shared app group on this device." : {
+
+    },
+    "Widgets also download forecast files for your saved place from GitHub Pages in the background. The Marine tab downloads marine files from the same GitHub Pages site." : {
 
     },
     "Pull down to try again." : {
@@ -1939,7 +1945,7 @@
     "Wind up to" : {
       "comment" : "Opened day: the strongest wind in the day's hours"
     },
-    "Your places stay on your phone" : {
+    "Your places are saved on this device" : {
 
     },
     "Your places stay on this Mac" : {

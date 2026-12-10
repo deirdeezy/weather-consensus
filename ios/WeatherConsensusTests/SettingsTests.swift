@@ -345,6 +345,45 @@ struct NewScreenTests {
         #expect(links.allSatisfy { $0.scheme == "https" })
     }
 
+    @Test func privacyPolicyCoversWidgetsMarineAndSavedDeviceText() {
+        #expect(SettingsText.placesStay == "Your places are saved on this device")
+        let all = PrivacyText.sections.flatMap(\.paragraphs).joined(separator: " ")
+        #expect(all.contains("shared app group"))
+        #expect(all.contains("Widgets also download forecast files"))
+        #expect(all.contains("in the background"))
+        #expect(all.contains("The Marine tab downloads marine files from the same GitHub Pages site."))
+        #expect(all.contains("excluded from backup"))
+        for text in PrivacyText.sections.flatMap(\.paragraphs) + [SettingsText.placesStay] {
+            #expect(!text.contains("\u{2014}"))
+            #expect(!text.contains("--"))
+        }
+    }
+
+    @Test func privacyManifestsMatchTargetCollection() throws {
+        func collectedTypes(in bundle: Bundle) throws -> Set<String> {
+            let url = try #require(bundle.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"))
+            let data = try Data(contentsOf: url)
+            let plist = try #require(PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any])
+            let items = plist["NSPrivacyCollectedDataTypes"] as? [[String: Any]] ?? []
+            return Set(items.compactMap { $0["NSPrivacyCollectedDataType"] as? String })
+        }
+
+        let appTypes = try collectedTypes(in: .main)
+        #expect(appTypes.contains("NSPrivacyCollectedDataTypeOtherDiagnosticData"))
+        #if os(macOS)
+        #expect(!appTypes.contains("NSPrivacyCollectedDataTypeCoarseLocation"))
+        let widgetName = "MacWeatherWidget.appex"
+        #else
+        #expect(appTypes.contains("NSPrivacyCollectedDataTypeCoarseLocation"))
+        let widgetName = "WeatherWidget.appex"
+        #endif
+
+        let pluginsURL = try #require(Bundle.main.builtInPlugInsURL)
+        let widgetBundle = try #require(Bundle(url: pluginsURL.appending(path: widgetName)))
+        let widgetTypes = try collectedTypes(in: widgetBundle)
+        #expect(widgetTypes == ["NSPrivacyCollectedDataTypeOtherDiagnosticData"])
+    }
+
     @Test func acknowledgementsCoverFontAndData() {
         #expect(AcknowledgementText.licenceText?.contains("SIL OPEN FONT LICENSE Version 1.1") == true)
         #expect(AcknowledgementText.interCopyright.hasPrefix("Copyright"))

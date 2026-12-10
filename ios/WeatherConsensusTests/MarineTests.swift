@@ -182,6 +182,16 @@ struct MarineTests {
         #expect(MarineWarning.notCheckedLine(incomplete, now: incomplete.checked, zone: area.zone).hasPrefix("Marine warning check incomplete at"))
     }
 
+    @Test func savedMarineCacheIsExcludedFromBackup() async throws {
+        let dir = URL.temporaryDirectory.appending(path: "MarineBackup-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let bytes = try MarineFixture.data()
+        let result = await MarineStore(directory: dir, retryPause: .zero) { _ in bytes }.load(area)
+        #expect(result.0 != nil && !result.cached)
+        let values = try dir.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        #expect(values.isExcludedFromBackup == true)
+    }
+
     #if os(iOS)
     @Test func overnightAndClockChangesUseAbsoluteInstants() throws {
         let iso = ISO8601DateFormatter()
