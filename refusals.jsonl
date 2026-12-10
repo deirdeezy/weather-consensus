@@ -1091,3 +1091,5 @@
 {"time": "2026-12-10T15:10:58Z", "place": "kitimat", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westcentralus (runner setup record)"}
 {"time": "2026-12-10T15:13:05Z", "place": "terrace", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westcentralus (runner setup record)"}
 {"time": "2026-12-10T15:58:07Z", "place": "terrace", "source": "ecmwf_aifs025_single", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus2 (runner setup record)"}
+{"time": "2026-12-10T16:11:03Z", "place": "kitimat", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-12-10T16:11:07Z", "place": "terrace", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-east-1 (runner setup record)"}
