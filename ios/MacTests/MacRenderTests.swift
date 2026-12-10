@@ -263,7 +263,8 @@ final class MacRenderTests: XCTestCase {
 
     func testCertaintyLabelCentredUnderRing() async throws {
         let base = try BlendFixture.forecast()
-        let t = base.issuedAt
+        // The ring shows today's Certainty only, so check on the morning of the file's first day.
+        let t = base.issuedAt.addingTimeInterval(24 * 3600)
         let checked: [(ForecastLayout, CGSize)] = [
             (.medium, CGSize(width: 344, height: 164)),
             (.large, CGSize(width: 344, height: 344)),

@@ -406,9 +406,9 @@ nonisolated struct WidgetForecast: TimelineEntry {
 
     var rain24hText: String? {
         guard let total = rain24hMM else { return nil }
-        if total < 0.05 { return String(localized: "Dry for 24 h", comment: "Widget stats row: no precipitation in the next 24 hours") }
+        if total < 0.05 { return String(localized: "Dry for 24\u{00A0}h", comment: "Widget stats row: no precipitation in the next 24 hours") }
         let amount = rain24hSnow ? DayRowText.snowDepth(waterMM: total, unit: units.rain) : ValueText.rowPrecipitation(total, in: units.rain)
-        return String(localized: "\(amount) in 24 h", comment: "Widget stats row: precipitation in the next 24 hours, e.g. 2 mm in 24 h")
+        return String(localized: "\(amount) in 24\u{00A0}h", comment: "Widget stats row: precipitation amount over the next day")
     }
 
     var rain24hSpoken: String? {
