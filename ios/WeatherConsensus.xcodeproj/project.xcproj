@@ -27,7 +27,7 @@
     { "kind": "folder", "path": "WeatherWidget", "target-membership": [ "WeatherWidget", "MacWeatherWidget" ] },
     { "kind": "folder", "path": "WeatherConsensusTests", "target-membership": [ "WeatherConsensusTests", "WeatherConsensusMacTests" ],
       "membership-exceptions": [ { "target": "WeatherConsensusMacTests", "exclusions": [
-        "WidgetRenderTests.swift", "PlaceSearchTests.swift"
+        "WidgetRenderTests.swift", "PlaceSearchTests.swift", "PointCreditTests.swift"
       ] } ] },
     {
       "kind": "group",
