@@ -183,7 +183,7 @@ struct AlertDetailSheet: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     VStack(alignment: .leading, spacing: 8) {
-                        if let type = event.type {
+                        if let type = event.type?.trimmingCharacters(in: .whitespacesAndNewlines), !type.isEmpty {
                             row(String(localized: "Type", comment: "Alert details: ECCC's alert type, as sent (warning, watch, advisory, statement)"), type)
                         }
                         if let issued = event.issuedAt {

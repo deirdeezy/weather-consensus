@@ -248,12 +248,10 @@ nonisolated struct WidgetForecast: TimelineEntry {
     /// The first upcoming day, shown in place of right-now values where there are none.
     var leadDay: WidgetDay? { hasNow ? nil : days.first }
 
-    /// A complete, recent, verified check on the phone's clock with every event readable (to-do #56). Only then do
+    /// A complete, recent, verified check on the phone's clock with every event readable (to-do #56, #99). Only then do
     /// the widgets show an event without a note.
     static func isCheckGood(_ alerts: EcccAlerts, at date: Date) -> Bool {
-        guard alerts.isCheckGood(now: date), let checked = alerts.checkedAt, checked <= date,
-              alerts.checkProblem == nil, alerts.staleAfterMinutes > 0 else { return false }
-        return alerts.events.allSatisfy { $0.description?.isEmpty == false && $0.type?.isEmpty == false }
+        alerts.isCheckGood(now: date)
     }
 
     /// Words about a check that is not good, as in the app (owner, 3 Dec 2026). Nil after a good check, and on
@@ -263,21 +261,26 @@ nonisolated struct WidgetForecast: TimelineEntry {
         guard !isCheckGood(alerts, at: date),
               warning != nil || !layout.noRoomForCheckNote else { return nil }
         // A recent check that is not good for any reason is incomplete; an old or missing one is not checked.
-        let recent = alerts.checkedAt != nil && !alerts.isStale(now: date)
+        let recent = alerts.hasRecentClockCheck(now: date)
         return WidgetCheckNote(full: recent ? AlertText.checkIncomplete : AlertText.notChecked(alerts, now: date, timeZone: zone),
                                compact: AlertText.notCheckedCompact(alerts, now: date),
                                short: AlertText.notCheckedShort(alerts, now: date))
     }
 
     /// The most serious event in effect in the saved file on the phone's clock, whatever the check: expired, ended
-    /// and not yet issued events never. With a check that is not good, `checkNote` says so beside it.
+    /// and not yet issued (beyond clock skew) events never. Warnings rank ahead of other alerts; within each group,
+    /// red ranks ahead of orange ahead of yellow. With a check that is not good, `checkNote` says so beside it.
     static func warning(_ alerts: EcccAlerts, at date: Date) -> EcccAlerts.Event? {
-        let active = alerts.active(now: date).filter { ($0.issuedAt ?? .distantPast) <= date }
-        let warnings = active.filter { $0.type?.lowercased() == "warning" }
-        for level in [AlertLevel.red, .orange, .yellow] {
-            if let event = warnings.first(where: { $0.level == level }) { return event }
+        let cutoff = date.addingTimeInterval(EcccAlerts.futureSkewSeconds)
+        let active = alerts.active(now: date).filter { ($0.issuedAt ?? .distantPast) <= cutoff }
+        let warnings = active.filter { $0.type?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "warning" }
+        for group in [warnings, active] {
+            for level in [AlertLevel.red, .orange, .yellow] {
+                if let event = group.first(where: { $0.level == level }) { return event }
+            }
+            if let event = group.first { return event }
         }
-        return warnings.first ?? active.first
+        return nil
     }
 
     func temp(_ c: Double?) -> String { ValueText.shortTemperature(c, in: units.temperature) }
@@ -328,11 +331,19 @@ nonisolated enum WidgetSchedule {
         var dates = Set([now, calendar.dateInterval(of: .day, for: now)!.end])
         for h in 1...24 { dates.insert(updated.addingTimeInterval(Double(h) * 3600)) }
         dates.insert(min(f.issuedAt, updated).addingTimeInterval(f.staleAfterHours * 3600 + 1))
-        if let a = f.alerts, let checked = a.checkedAt {
-            dates.insert(checked.addingTimeInterval(Double(a.staleAfterMinutes) * 60 + 1))
+        if let a = f.alerts {
+            if let checked = a.checkedAt, a.staleAfterMinutes > 0 {
+                dates.insert(checked.addingTimeInterval(Double(a.staleAfterMinutes) * 60 + 1))
+            }
+            if let sent = a.fileSentAt {
+                dates.insert(sent.addingTimeInterval(Double(EcccAlerts.fileMaxAgeMinutes * 60) + 1))
+            }
             for event in a.events {
                 if let end = event.expiresAt { dates.insert(end) }
-                if let start = event.issuedAt { dates.insert(start) }
+                if let start = event.issuedAt {
+                    dates.insert(start)
+                    dates.insert(start.addingTimeInterval(-EcccAlerts.futureSkewSeconds))
+                }
             }
         }
         if let obs = f.now {
