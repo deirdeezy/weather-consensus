@@ -91,6 +91,8 @@ SAVED_FORMAT = 2   # 2: validated before saving, malformed alert events counted,
 LOG_DIR = "eccc_forecast_log"
 LOG_FORMAT = 1
 ALERTS_STALE_AFTER_MIN = 90  # see docs/JSON_SCHEMA.md, "alerts": one missed check plus margin
+ALERTS_FILE_MAX_AGE_MIN = 120  # ECCC sends a city page at least hourly; older counts as stale
+FUTURE_SKEW_S = 300  # small clock-skew and retry slack for file names and check times
 PAGE_URL = "https://weather.gc.ca/en/location/index.html?coords={lat:.3f},{lon:.3f}"
 SOURCE = "Environment and Climate Change Canada"
 CREDIT_TEXT = "Data Source: Environment and Climate Change Canada"
@@ -184,9 +186,9 @@ def newest_file(prov: str, site: str, now: int, get) -> str | None:
         folder = f"{BASE}/{prov}/{hh}/"
         page = get(folder)
         names = file_names(page.decode("utf-8", "replace"), site) if page else []
-        # the folders are by hour of day only: keep files sent in the last day
+        # the folders are by hour of day only: keep files sent recently (allowing small future skew)
         names = [n for n in names if _name_time(n) is not None
-                 and 0 <= now - _name_time(n) <= (LOOK_BACK_H + 1) * 3600]
+                 and -FUTURE_SKEW_S <= now - _name_time(n) <= (LOOK_BACK_H + 1) * 3600]
         if names:
             return folder + names[-1]
     return None
@@ -196,7 +198,7 @@ def _name_time(name: str) -> int | None:
     try:
         return int(dt.datetime.strptime(name[:15], "%Y%m%dT%H%M%S")
                    .replace(tzinfo=dt.timezone.utc).timestamp())
-    except ValueError:
+    except (ValueError, TypeError):
         return None
 
 
@@ -217,29 +219,30 @@ def _read_json(path: Path) -> dict | None:
 
 
 def site_newest(store: Path, site: str) -> str | None:
-    """The newest file name any place has accepted for this city page site
-    (Kitimat and MK Bay Marina share s0000756). City files are accepted only
-    forward in time per site, so a listing that is behind can never replace a
-    newer file, for this place or a sibling (to-do #56)."""
+    """The newest file name any place has accepted or seen rejected for this
+    city page site (Kitimat and MK Bay Marina share s0000756). City files are
+    accepted only forward in time per site, so a listing that is behind can
+    never replace a newer file or refresh an older check (to-do #56, #99)."""
     best = None
-    for path in store.glob(f"*/{SAVED}"):
-        saved = _read_json(path) or {}
-        if saved.get("site") == site and _file_key(saved.get("file")) > _file_key(best):
-            best = saved.get("file")
+    for filename in (SAVED, CHECKED):
+        for path in store.glob(f"*/{filename}"):
+            rec = _read_json(path) or {}
+            if rec.get("site") == site and _file_key(rec.get("file")) > _file_key(best):
+                best = rec.get("file")
     return best
 
 
-def problems(rec: dict, site: str, saved: dict | None) -> str | None:
+def problems(rec: dict, site: str, saved: dict | None, name: str | None = None) -> str | None:
     """Why a parsed city file must not replace the saved one, or None. Checked
     before anything is written: the right site, an issue time, and never an
-    older forecast issue than the saved file's."""
+    older send time than the saved file's."""
     if rec.get("site") != site:
         return f"file is for {rec.get('site')}, expected {site}"
     if not rec.get("issued_at"):
         return "no forecast issue time"
-    if saved and saved.get("site") == site and saved.get("issued_at") \
-            and rec["issued_at"] < saved["issued_at"]:
-        return f"issued {rec['issued_at']}, older than the saved {saved['issued_at']}"
+    if name is not None and saved and saved.get("site") == site and saved.get("file") \
+            and _file_key(name) < _file_key(saved["file"]):
+        return f"file {name}, older than the saved {saved['file']}"
     return None
 
 
@@ -270,30 +273,42 @@ def fetch(place: dict, store: Path, now: int | None = None, get=None, echo=print
     site = cfg["site"]
     try:
         url = newest_file(cfg["province"], site, now, get)
-        if url is None:
-            log(SOURCE_ID, "missing", f"no {site} file in the last {LOOK_BACK_H + 1} hour folders")
-            return None
-        name = url.rsplit("/", 1)[1]
-        newest = site_newest(store, site)
-        if _file_key(name) < _file_key(newest):
-            log(SOURCE_ID, "format", f"listing is behind: newest listed {name}, already have {newest}")
-            return None
-        saved = _read_json(path)
-        if saved and saved.get("file") == name and saved.get("site") == site \
-                and saved.get("format") == SAVED_FORMAT:
-            _checked(store, place, saved, now)
-            return {"file": name, "new": False, "issued_at": saved.get("issued_at"), "logged": False}
-        body = get(url)
-        if not body:
-            log(SOURCE_ID, "missing", f"{name} listed but not served")
-            return None
-        rec = parse(body)
     except Exception as e:
         log(SOURCE_ID, "network", e)
         return None
-    why = problems(rec, site, saved)
+    if url is None:
+        log(SOURCE_ID, "missing", f"no {site} file in the last {LOOK_BACK_H + 1} hour folders")
+        return None
+    name = url.rsplit("/", 1)[1]
+    newest = site_newest(store, site)
+    if _file_key(name) < _file_key(newest):
+        log(SOURCE_ID, "format", f"listing is behind: newest listed {name}, already have {newest}")
+        return None
+    saved = _read_json(path)
+    if saved and saved.get("file") == name and saved.get("site") == site \
+            and saved.get("format") == SAVED_FORMAT:
+        _checked(store, place, saved, now)
+        return {"file": name, "new": False, "issued_at": saved.get("issued_at"), "logged": False}
+    try:
+        body = get(url)
+    except Exception as e:
+        log(SOURCE_ID, "network", e)
+        _unverified(store, place, site, name)
+        return None
+    if not body:
+        log(SOURCE_ID, "missing", f"{name} listed but not served")
+        _unverified(store, place, site, name)
+        return None
+    try:
+        rec = parse(body)
+    except Exception as e:
+        log(SOURCE_ID, "format", f"{name}: {e}")
+        _unverified(store, place, site, name)
+        return None
+    why = problems(rec, site, saved, name)
     if why:
         log(SOURCE_ID, "format", f"{name}: {why}")
+        _unverified(store, place, site, name)
         return None
     new = {"format": SAVED_FORMAT, "file": name, "fetched_at": iso(now), **lean(rec)}
     _write_json(path, new)
@@ -330,6 +345,17 @@ def receipt(saved: dict, now: int) -> dict:
 
 def _checked(store: Path, place: dict, saved: dict, now: int) -> None:
     _write_json(store / place["id"] / CHECKED, receipt(saved, now))
+
+
+def _unverified(store: Path, place: dict, site: str, name: str) -> None:
+    """Mark the check unverified after a newer file for this site was rejected.
+    Preserves the previous checked_at (never refreshing it) and drops the binding
+    while recording the rejected file name so the next run cannot stamp a fresh
+    checked_at onto the older saved file."""
+    path = store / place["id"] / CHECKED
+    prev = _read_json(path) or {}
+    _write_json(path, {"checked_at": prev.get("checked_at"), "site": site, "file": name,
+                       "file_sent_at": _name_iso(name), "binding": None})
 
 
 def _name_iso(name: str) -> str | None:
@@ -662,10 +688,13 @@ ALERTS_NOTE = ("Alerts repeated from Environment Canada's public city page for t
 
 
 def _unix(stamp: str | None) -> float | None:
+    if not isinstance(stamp, str) or not stamp:
+        return None
     try:
-        return dt.datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp() if stamp else None
+        t = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
     except ValueError:
         return None
+    return t.timestamp() if t.tzinfo is not None else None
 
 
 def check_problem(place: dict, saved: dict | None, checked: dict | None) -> str | None:
@@ -697,10 +726,12 @@ def alerts_block(place: dict, saved: dict | None, checked: dict | None, now: int
     city page's events in effect (not ended, not expired), `ended` the ended
     ones still listed, each exactly as sent; `checked_at` is the last successful
     check. `check_verified` is true only when the receipt is bound to the saved
-    file (check_problem); `stale` is true when the check is more than
-    ALERTS_STALE_AFTER_MIN old, missing, or not verified, so no reader (older
-    app builds included) can turn an unverified check into an all-clear. Saved
-    events for this site are published even when unverified: a warning is
+    file (check_problem); `stale` is true when `checked_at` is missing, more
+    than ALERTS_STALE_AFTER_MIN old, or more than FUTURE_SKEW_S ahead of `now`,
+    when `file_sent_at` is missing, more than ALERTS_FILE_MAX_AGE_MIN old, or
+    more than FUTURE_SKEW_S ahead of `now`, or when not verified, so no reader
+    (older app builds included) can turn an unverified check into an all-clear.
+    Saved events for this site are published even when unverified: a warning is
     never hidden."""
     cfg = place.get("eccc_city_forecast") or {}
     usable = saved if saved and saved.get("site") == cfg.get("site") else None
@@ -715,13 +746,17 @@ def alerts_block(place: dict, saved: dict | None, checked: dict | None, now: int
         (ended if (w.get("type") or "").lower() == "ended" else events).append(item)
     problem = check_problem(place, saved, checked)
     checked_at = (checked or {}).get("checked_at")
+    file_sent_at = _name_iso((usable or {}).get("file"))
     t = _unix(checked_at)
-    stale = t is None or now - t > ALERTS_STALE_AFTER_MIN * 60 or problem is not None
+    ft = _unix(file_sent_at)
+    stale = (t is None or now - t > ALERTS_STALE_AFTER_MIN * 60 or t - now > FUTURE_SKEW_S
+             or ft is None or now - ft > ALERTS_FILE_MAX_AGE_MIN * 60 or ft - now > FUTURE_SKEW_S
+             or problem is not None)
     return {"source": SOURCE, "credit": CREDIT_TEXT, "licence_url": LICENCE_URL,
             "product": "public city page alerts", "site": cfg.get("site"),
             "site_name": (usable or {}).get("name") or cfg.get("name"),
             "page_url": PAGE_URL.format(lat=place["lat"], lon=place["lon"]),
-            "checked_at": checked_at, "file_sent_at": _name_iso((usable or {}).get("file")),
+            "checked_at": checked_at, "file_sent_at": file_sent_at,
             "stale_after_minutes": ALERTS_STALE_AFTER_MIN, "stale": stale,
             "check_verified": problem is None, "check_problem": problem,
             "note": ALERTS_NOTE, "events": events, "ended": ended}
