@@ -36,7 +36,6 @@ final class MacForecastSession {
     private(set) var savedIDs: Set<String>
     var page: MacForecastPage = .weather
     var settingsPath: [SettingsPage] = []
-    var widgetAlert: WidgetRoute?
     /// The Marine page's file store; a test passes its own.
     @ObservationIgnored let marineStore: MarineStore
 
@@ -59,7 +58,6 @@ final class MacForecastSession {
     func show(_ choice: ForecastChoice) {
         guard let id = choice.placeID else { return }
         guard model.placeID != id else { return }
-        widgetAlert = nil
         model = Self.savedModel(id)
     }
 
@@ -74,7 +72,6 @@ final class MacForecastSession {
         guard let link = ForecastChoice.linked(route, store: store) else { return false }
         show(link.choice)
         model.adoptWidgetCopy(link.saved)
-        widgetAlert = route.eventID == nil ? nil : route
         return true
     }
 

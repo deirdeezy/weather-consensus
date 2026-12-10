@@ -17,7 +17,6 @@ struct ContentView: View {
     @SceneStorage("selectedTab") private var selection: TabID = .weather
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
-    @State private var widgetAlert: WidgetRoute?
     @State private var showSettings = false
     @State private var settingsPath: [SettingsPage] = []
 
@@ -35,7 +34,7 @@ struct ContentView: View {
                                   showSettings = true
                               },
                               openConsensus: { selection = .consensus },
-                              openCredits: openCredits, widgetAlert: $widgetAlert)
+                              openCredits: openCredits)
             } label: {
                 Label("Weather", systemImage: "cloud.sun")
             }
@@ -100,7 +99,6 @@ struct ContentView: View {
             model.adoptWidgetCopy(link.saved)
             showSettings = false
             selection = .weather
-            widgetAlert = route.eventID == nil ? nil : route
         }
         .onChange(of: expandedPlaces) { _, enabled in
             if !enabled { places.disable() }

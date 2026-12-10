@@ -66,7 +66,7 @@ struct MacWindowContent: View {
                         switch page {
                         case .weather:
                             WeatherScreen(model: session.model, openConsensus: { page = .consensus },
-                                          openCredits: credits, widgetAlert: $session.widgetAlert)
+                                          openCredits: credits)
                         case .consensus:
                             ConsensusScreen(model: session.model, openCredits: credits)
                         case .marine:

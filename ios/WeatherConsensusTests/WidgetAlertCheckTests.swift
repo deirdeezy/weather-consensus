@@ -62,7 +62,8 @@ struct WidgetAlertCheckTests {
             for layout in ForecastLayout.allCases {
                 let e = entry(layout, f)
                 #expect(e.alert == warning, "\(layout)")
-                #expect(e.route?.eventID == warning.id)
+                #expect(e.route == WidgetRoute(placeID: f.place.id))
+                #expect(e.route?.url?.query == nil)
                 #expect(e.condition == nil)
                 #expect(shown(e) == (home.contains(layout) ? "Alerts check incomplete" : "Check incomplete"), "\(layout)")
                 #expect(e.checkNote?.compact == "Alerts check incomplete")
@@ -88,7 +89,8 @@ struct WidgetAlertCheckTests {
         for layout in ForecastLayout.allCases {
             let e = entry(layout, f, at: later)
             #expect(e.alert == warning, "\(layout)")
-            #expect(e.route?.eventID == warning.id)
+            #expect(e.route == WidgetRoute(placeID: f.place.id))
+            #expect(e.route?.url?.query == nil)
             #expect(shown(e) == (home.contains(layout) ? since : "Not checked"), "\(layout)")
             #expect(e.checkNote?.compact == "Alerts not checked")
             expectNoAllClear(e)
@@ -120,7 +122,8 @@ struct WidgetAlertCheckTests {
             for layout in ForecastLayout.allCases {
                 let e = entry(layout, f, at: at)
                 #expect(e.alert == nil)
-                #expect(e.route?.eventID == nil)
+                #expect(e.route == WidgetRoute(placeID: f.place.id))
+                #expect(e.route?.url?.query == nil)
                 expectNoAllClear(e)
                 if layout.noRoomForCheckNote {
                     #expect(e.checkNote == nil, "\(layout)")   // no room: nothing about alerts
@@ -150,7 +153,8 @@ struct WidgetAlertCheckTests {
             for layout in ForecastLayout.allCases {
                 let e = entry(layout, f, at: at)
                 #expect(e.alert == nil, "\(layout)")
-                #expect(e.route?.eventID == nil)
+                #expect(e.route == WidgetRoute(placeID: f.place.id))
+                #expect(e.route?.url?.query == nil)
                 #expect(!e.inlineText.contains("SAMPLE"))
                 expectNoAllClear(e)
             }
@@ -168,7 +172,8 @@ struct WidgetAlertCheckTests {
             let e = entry(layout, f)
             #expect(e.alert == warning)
             #expect(e.checkNote == nil)
-            #expect(e.route?.eventID == warning.id)
+            #expect(e.route == WidgetRoute(placeID: f.place.id))
+            #expect(e.route?.url?.query == nil)
         }
         #if os(iOS)
         let inline = entry(.inline, f)

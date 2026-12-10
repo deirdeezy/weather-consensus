@@ -55,25 +55,23 @@ nonisolated enum ForecastLayout: String, CaseIterable {
     var linkedCredit: Bool { days > 0 }
 }
 
-/// A URL identifies an event in a place file. URLs from outside the app never supply alert text.
+/// A widget URL identifies a published place. Legacy URLs carrying `?alert=` still open the place without opening a sheet.
 nonisolated struct WidgetRoute: Equatable {
     let placeID: String
-    let eventID: String?
 
     var url: URL? {
         var parts = URLComponents()
         parts.scheme = "weatherconsensus"
         parts.host = "forecast"
         parts.path = "/" + placeID
-        parts.queryItems = eventID.flatMap { $0.utf8.count <= Self.maxEventID ? [URLQueryItem(name: "alert", value: $0)] : nil }
         return parts.url
     }
 
-    init(placeID: String, eventID: String?) { self.placeID = placeID; self.eventID = eventID }
+    init(placeID: String) { self.placeID = placeID }
 
     /// Any app can open `weatherconsensus://`, so everything is checked (to-do #63): exactly
-    /// `weatherconsensus://forecast/<place id>` with at most one `alert` value, no user, password, port or fragment.
-    /// The alert value only selects an event that is already in the saved place file; it never supplies text.
+    /// `weatherconsensus://forecast/<place id>` with at most one legacy `alert` value (ignored), no user, password,
+    /// port or fragment.
     init?(_ url: URL) {
         guard url.absoluteString.utf8.count <= 4096,
               let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
@@ -90,7 +88,7 @@ nonisolated struct WidgetRoute: Equatable {
                   !event.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { return nil }
         }
         guard items.isEmpty || event != nil else { return nil }
-        self.init(placeID: id, eventID: event)
+        self.init(placeID: id)
     }
 
     static let maxPlaceID = 64
@@ -128,6 +126,8 @@ nonisolated struct WidgetForecast: TimelineEntry {
     let night: Bool
     let freshness: Freshness?
     let alert: EcccAlerts.Event?
+    /// Active events in effect on the device's clock, most serious warning first.
+    let alerts: [EcccAlerts.Event]
     let checkNote: WidgetCheckNote?
     let route: WidgetRoute?
     let current: Double?
@@ -164,10 +164,12 @@ nonisolated struct WidgetForecast: TimelineEntry {
         night = time == .night
         sky = SkyStyle.current(for: f, now: date, living: preferences.livingSky)
         modelCount = f?.modelIDs.count
-        let warning = f?.alerts.flatMap { Self.warning($0, at: date) }
+        let activeWarnings = f?.alerts.map { Self.warnings($0, at: date) } ?? []
+        alerts = activeWarnings
+        let warning = activeWarnings.first
         alert = warning
         checkNote = f?.alerts.flatMap { Self.checkNote($0, layout: layout, warning: warning, at: date, zone: placeZone) }
-        route = place.id.map { WidgetRoute(placeID: $0, eventID: warning?.id) }
+        route = place.id.map(WidgetRoute.init(placeID:))
 
         let todayDate = LocalDate.of(date, in: placeZone)
         let today = f?.localToday(at: date)
@@ -267,20 +269,33 @@ nonisolated struct WidgetForecast: TimelineEntry {
                                short: AlertText.notCheckedShort(alerts, now: date))
     }
 
+    /// Active events in effect in the saved file on the device's clock, most serious warning first:
+    /// red, orange, yellow, other warnings, then other active events.
+    static func warnings(_ alerts: EcccAlerts, at date: Date) -> [EcccAlerts.Event] {
+        // Up to 5 minutes of clock difference between ECCC and this device never hides an event (#99 R1.6).
+        let cutoff = date.addingTimeInterval(EcccAlerts.futureSkewSeconds)
+        let active = alerts.active(now: date).filter { ($0.issuedAt ?? .distantPast) <= cutoff }
+        func level(_ event: EcccAlerts.Event) -> Int {
+            switch event.level { case .red: 0; case .orange: 1; case .yellow: 2; case .other: 3 }
+        }
+        // Warnings first (red, orange, yellow, other), then other events in the same colour order.
+        func rank(_ event: EcccAlerts.Event) -> Int {
+            let isWarning = event.type?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "warning"
+            return (isWarning ? 0 : 4) + level(event)
+        }
+        return active.enumerated()
+            .sorted { a, b in
+                let ra = rank(a.element), rb = rank(b.element)
+                return ra != rb ? ra < rb : a.offset < b.offset
+            }
+            .map(\.element)
+    }
+
     /// The most serious event in effect in the saved file on the phone's clock, whatever the check: expired, ended
     /// and not yet issued (beyond clock skew) events never. Warnings rank ahead of other alerts; within each group,
     /// red ranks ahead of orange ahead of yellow. With a check that is not good, `checkNote` says so beside it.
     static func warning(_ alerts: EcccAlerts, at date: Date) -> EcccAlerts.Event? {
-        let cutoff = date.addingTimeInterval(EcccAlerts.futureSkewSeconds)
-        let active = alerts.active(now: date).filter { ($0.issuedAt ?? .distantPast) <= cutoff }
-        let warnings = active.filter { $0.type?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "warning" }
-        for group in [warnings, active] {
-            for level in [AlertLevel.red, .orange, .yellow] {
-                if let event = group.first(where: { $0.level == level }) { return event }
-            }
-            if let event = group.first { return event }
-        }
-        return nil
+        warnings(alerts, at: date).first
     }
 
     func temp(_ c: Double?) -> String { ValueText.shortTemperature(c, in: units.temperature) }
