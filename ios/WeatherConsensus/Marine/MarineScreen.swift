@@ -313,6 +313,7 @@ struct MarineSourceLine: View {
     let title: String
     let url: URL
     var note: String? = nil
+    var linkLabel: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) { link; noteText }
@@ -329,6 +330,7 @@ struct MarineSourceLine: View {
             }
             .foregroundStyle(Color(Palette.link))
         }
+        .accessibilityLabel(Text(verbatim: linkLabel ?? title))
         .accessibilityHint(Text("Opens in your browser"))
     }
 
@@ -340,12 +342,16 @@ struct MarineSourceLine: View {
     }
 }
 
-/// "Weather data by Open-Meteo.com", linked, beside every Open-Meteo value (its licence asks for a link wherever its
+/// "Open-Meteo.com", linked, beside every Open-Meteo value (its licence asks for a link wherever its
 /// data is shown, and for a note of changes: the app averages two ECCC models).
 struct MarineModelCredit: View {
+    nonisolated static let linkTitle = "Open-Meteo.com"
+
     var body: some View {
-        MarineSourceLine(title: "Weather data by Open-Meteo.com", url: AboutText.openMeteoURL,
-                         note: String(localized: "ECCC models, averaged by Weather Consensus"))
+        MarineSourceLine(title: Self.linkTitle, url: AboutText.openMeteoURL,
+                         note: String(localized: "ECCC models, averaged by Weather Consensus"),
+                         linkLabel: String(localized: "Weather data by Open-Meteo.com",
+                                           comment: "Footer: VoiceOver label on the Open-Meteo link"))
     }
 }
 

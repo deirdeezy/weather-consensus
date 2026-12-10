@@ -236,6 +236,7 @@ struct NewScreenTests {
         #expect(PlacesText.checkPill(forecast.place) == "Station-checked")
         #expect(PlacesText.checkLine(forecast.place) == "Checked against Kitimat Forest Ave (ECCC)")
         #expect(PlacesText.morePlaces == "More places are coming.")
+        #expect(PlacesText.openMeteoLinkTitle == "Open-Meteo.com")
         let day = try #require(forecast.days.first)
         #expect(PlacesText.highLowLabel(day) == "Wed high / low")
         #expect(PlacesText.highLow(day, unit: .celsius) == "6° / 2°")

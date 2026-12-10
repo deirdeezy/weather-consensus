@@ -80,6 +80,6 @@ final class MacForecastSession {
         return WidgetPreferences(selected: .init(id: choice.placeID, name: choice.name),
                                  places: places.catalogue.filter { savedIDs.contains($0.placeID ?? "") }.map { .init(id: $0.placeID, name: $0.name) },
                                  temperature: settings.temperatureUnit.rawValue, rain: settings.rainUnit.rawValue,
-                                 livingSky: settings.livingSky)
+                                 wind: settings.windUnit.rawValue, livingSky: settings.livingSky)
     }
 }

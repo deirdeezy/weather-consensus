@@ -19,7 +19,29 @@ nonisolated struct WidgetPreferences: Codable, Equatable, Sendable {
     var places: [WidgetPlace] = [.kitimat]
     var temperature = TemperatureUnit.celsius.rawValue
     var rain = RainUnit.millimetres.rawValue
+    var wind = WindUnit.kilometresPerHour.rawValue
     var livingSky = true
+
+    init(selected: WidgetPlace = .kitimat, places: [WidgetPlace] = [.kitimat],
+         temperature: String = TemperatureUnit.celsius.rawValue, rain: String = RainUnit.millimetres.rawValue,
+         wind: String = WindUnit.kilometresPerHour.rawValue, livingSky: Bool = true) {
+        self.selected = selected
+        self.places = places
+        self.temperature = temperature
+        self.rain = rain
+        self.wind = wind
+        self.livingSky = livingSky
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        selected = try c.decode(WidgetPlace.self, forKey: .selected)
+        places = try c.decode([WidgetPlace].self, forKey: .places)
+        temperature = try c.decode(String.self, forKey: .temperature)
+        rain = try c.decode(String.self, forKey: .rain)
+        wind = try c.decodeIfPresent(String.self, forKey: .wind) ?? WindUnit.kilometresPerHour.rawValue
+        livingSky = try c.decode(Bool.self, forKey: .livingSky)
+    }
 
     static let kind = "WeatherConsensusForecast"
     static var container: URL? {
@@ -68,6 +90,7 @@ nonisolated struct WidgetPreferences: Codable, Equatable, Sendable {
 
     var units: UnitChoice {
         UnitChoice(temperature: TemperatureUnit(rawValue: temperature) ?? .celsius,
-                   rain: RainUnit(rawValue: rain) ?? .millimetres)
+                   rain: RainUnit(rawValue: rain) ?? .millimetres,
+                   wind: WindUnit(rawValue: wind) ?? .kilometresPerHour)
     }
 }

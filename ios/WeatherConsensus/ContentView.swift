@@ -125,7 +125,8 @@ struct ContentView: View {
         }
         return WidgetPreferences(selected: WidgetPlace(id: choice.placeID, name: choice.name),
                                  places: published, temperature: settings.temperatureUnit.rawValue,
-                                 rain: settings.rainUnit.rawValue, livingSky: settings.livingSky)
+                                 rain: settings.rainUnit.rawValue, wind: settings.windUnit.rawValue,
+                                 livingSky: settings.livingSky)
     }
 
     /// The footer's "Adaptive Consensus™": the menu, opened on Data and credits.

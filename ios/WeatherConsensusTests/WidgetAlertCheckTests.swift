@@ -64,7 +64,7 @@ struct WidgetAlertCheckTests {
                 #expect(e.alert == warning, "\(layout)")
                 #expect(e.route == WidgetRoute(placeID: f.place.id))
                 #expect(e.route?.url?.query == nil)
-                #expect(e.condition == nil)
+                #expect((e.condition == nil) == layout.accessory)
                 #expect(shown(e) == (home.contains(layout) ? "Alerts check incomplete" : "Check incomplete"), "\(layout)")
                 #expect(e.checkNote?.compact == "Alerts check incomplete")
                 expectNoAllClear(e)
@@ -133,7 +133,6 @@ struct WidgetAlertCheckTests {
                     #expect(note.hasPrefix(home.contains(layout) ? "Alerts not checked" : "Not checked")
                             || note.hasSuffix("incomplete"), "\(layout): \(note)")
                 }
-                if home.contains(layout) { #expect(e.condition == nil) }   // the note takes the alert's place
             }
         }
     }

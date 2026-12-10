@@ -72,9 +72,9 @@ struct WidgetTests {
 
     @Test func eachFamilyUsesItsOwnHorizonAndHonestyRules() throws {
         let f = try BlendFixture.forecast()
-        var cases: [(ForecastLayout, Int, Int)] = [(.small, 0, 0), (.medium, 4, 0), (.large, 7, 12), (.portrait, 14, 24)]
+        var cases: [(ForecastLayout, Int, Int)] = [(.small, 0, 0), (.medium, 0, 0), (.large, 3, 0), (.portrait, 14, 0)]
         #if os(macOS)
-        cases.append((.extraLarge, 14, 24))
+        cases.append((.extraLarge, 14, 0))
         #else
         cases += [(.inline, 0, 0), (.circular, 0, 0), (.rectangular, 0, 0)]
         #endif
@@ -83,20 +83,21 @@ struct WidgetTests {
             let e = entry(layout, f)
             #expect(e.days.count == days)
             #expect(e.hours.count == hours)
-            #expect(e.hourlyBeta == (hours > 0))
-            #expect(e.weights.isEmpty == (hours == 0))
+            #expect(!e.hourlyBeta)
+            #expect(e.weights.isEmpty)
             #expect(e.skyAndPhaseBeta == (days > 0))
-            #expect(e.hours.allSatisfy { $0.time > f.issuedAt })
+            #expect(e.dayParts.count == (layout.showsDayParts ? 4 : 0))
             #expect(e.days.allSatisfy { $0.id > f.issueDate })
             #expect(e.age.contains("ago"))
-            #expect(layout.linkedCredit == (days > 0))
+            #expect(layout.linkedCredit == (!layout.accessory && layout != .small))
             #expect(e.currentBeta == !layout.accessory)
             #expect((e.condition == nil) == layout.accessory)
             #expect(e.current == (layout.accessory ? f.now?.stationValues?.temp : f.now?.temp))
             #expect(e.high == (layout.accessory ? f.now?.highSoFar : f.today?.high))
             #expect(e.extremaSoFar == layout.accessory)
             #expect(e.wetCall == nil)
-            #expect(e.todayCertainty == nil) // Day 1 in this file is tomorrow.
+            #expect(e.todayCertainty == f.days.first?.certainty)
+            #expect(e.todayCertaintyTier == f.days.first?.certaintyTier)
             #expect(e.modelCount == FooterText.modelCount(f))
         }
     }
@@ -120,7 +121,7 @@ struct WidgetTests {
             #expect(e.alert == event)
             #expect(e.alerts == [event, advisory])
             #expect(e.alert?.level == .orange)
-            #expect(e.condition == nil)
+            #expect((e.condition == nil) == layout.accessory)
             let url = try #require(e.route?.url)
             #expect(url.query == nil)
             #expect(WidgetRoute(url) == WidgetRoute(placeID: "kitimat"))
@@ -167,13 +168,13 @@ struct WidgetTests {
         }
     }
 
-    /// Terrace today (no station reading, today block or hourly data until to-do #75): no dashes anywhere. The small
-    /// and Lock Screen widgets lead with the next day; the large one fills its empty hour panel with all 14 days.
+    /// Terrace today (no station reading, today block or hourly data until to-do #75): no dashes anywhere. The small,
+    /// medium and Lock Screen widgets lead with the next day.
     @Test func placeWithNothingNowShowsNoDashes() throws {
         var object = try Fixture.townBlendObject()
         for key in ["now", "today", "hourly", "blocks"] { object.removeValue(forKey: key) }
         let f = try ForecastDecoder.decode(Fixture.encode(object))
-        var cases: [(ForecastLayout, Int)] = [(.small, 1), (.medium, 4), (.large, 14), (.portrait, 14)]
+        var cases: [(ForecastLayout, Int)] = [(.small, 1), (.medium, 1), (.large, 3), (.portrait, 14)]
         #if os(macOS)
         cases.append((.extraLarge, 14))
         #else
@@ -184,15 +185,45 @@ struct WidgetTests {
             let e = entry(layout, f)
             #expect(!e.hasNow)
             #expect(e.hours.isEmpty)
+            #expect(e.dayParts.isEmpty)
             #expect(e.days.count == days)
             #expect(e.leadDay?.id == e.days.first?.id)
             #expect(!e.inlineText.contains(e.temp(nil)))
         }
         // A place with right-now values keeps its usual layout.
         let full = try BlendFixture.forecast()
-        #expect(entry(.large, full).days.count == 7)
+        #expect(entry(.large, full).days.count == 3)
         #expect(entry(.small, full).days.isEmpty)
         #expect(entry(.small, full).leadDay == nil)
+    }
+
+    @Test func largeStatsHeroDetailsDayPartsAndWaterScale() throws {
+        let f = try BlendFixture.forecast()
+        let e = entry(.large, f)
+        let hero = try #require(e.heroDetailLine)
+        #expect(hero.contains("Feels "))
+        #expect(hero.contains("H "))
+        #expect(hero.contains("L "))
+        let wind = try #require(e.windText)
+        #expect(wind.contains("gusts"))
+        #expect(e.rain24hText != nil)
+        let sun = try #require(e.sunText)
+        #expect(sun.hasPrefix("Sunset ") || sun.hasPrefix("Sunrise "))
+        #expect(e.dayParts.count == 4)
+        #expect(WidgetForecast.extraAlertsText(2) == "+2 more")
+
+        // Tile water fill uses DayPartLook.fillFraction (square-root scale, full at 40 mm).
+        #expect(WidgetFace.tileWaterHeight(amount: 0, tileHeight: 70) == 0)
+        #expect(WidgetFace.tileWaterHeight(amount: 0.2, tileHeight: 70) == 3)
+        let h10 = WidgetFace.tileWaterHeight(amount: 10, tileHeight: 100)
+        let h40 = WidgetFace.tileWaterHeight(amount: 40, tileHeight: 100)
+        #expect(abs(h10 - 24) < 0.01)
+        #expect(abs(h40 - 48) < 0.01)
+        #expect(WidgetFace.tileWaterHeight(amount: 80, tileHeight: 100) == h40)
+
+        for text in [hero, wind, e.rain24hText ?? "", sun] {
+            #expect(UnitSpacingTests.offenders(in: text).isEmpty, "\(text)")
+        }
     }
 
     /// No reading now but today's high and low known (a station gap): the Lock Screen names the place without a dash
