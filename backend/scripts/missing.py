@@ -5,7 +5,8 @@ Run from the repo root (the workflows do, after score.py):
     uv run python backend/scripts/missing.py --fail-on-limit  # exit 1 if any
     uv run python backend/scripts/missing.py --status         # exit 3 if any, print nothing
 
-Reads data/store/<place>/scores.json for today's issue date and lists
+Reads data/store/<place>/scores.json for every place selected by wxc.places
+(the same places score.py checks) for today's issue date and lists
 downloads_stale (backend/wxc/score.py); if today's new scores were rejected
 (scores_rejected.json), that attempt's list instead. Only entries with why "limit" count:
 Open-Meteo refused them for a rate limit, so a fresh runner (another internet
@@ -19,7 +20,6 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import json
 import os
 import sys
 from pathlib import Path
@@ -27,10 +27,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
+from wxc import places as catalogue_places  # noqa: E402
 from wxc.score import issue_date_now, limit_losses  # noqa: E402
 
 STORE = ROOT / "data" / "store"
-LIVE = {"stage1"}
 
 
 def main(argv=None) -> int:
@@ -43,14 +43,13 @@ def main(argv=None) -> int:
                     help="print nothing, write no job output; exit 3 if rate-limit refusals left data missing")
     args = ap.parse_args(argv)
 
-    places = json.loads((ROOT / "config" / "places.json").read_text())["places"]
+    places = catalogue_places.selected()
     issue = args.issue or issue_date_now()
     lost = {}
     for p in places:
-        if p.get("status") in LIVE:
-            got = limit_losses(args.store, p["id"], issue)
-            if got:
-                lost[p["id"]] = got
+        got = limit_losses(args.store, p["id"], issue)
+        if got:
+            lost[p["id"]] = got
     if args.status:
         return 3 if lost else 0
     for pid, items in lost.items():
