@@ -673,18 +673,8 @@ struct TownBlendInfo: View {
     }
 }
 
-/// A plain white "i": nothing is missing here, so not the no-station red.
-struct TownBlendInfoGlyph: View {
-    var size: CGFloat = 20
-
-    var body: some View {
-        Image(systemName: "info.circle.fill")
-            .symbolRenderingMode(.palette)
-            .foregroundStyle(Color(Palette.ink), Color.white)
-            .font(.system(size: size, weight: .semibold))
-            .accessibilityHidden(true)
-    }
-}
+// `TownBlendInfoGlyph` and `NoStationInfoGlyph` live in `ForecastShared/Screens/DayParts.swift`
+// so the app and widgets share one copy.
 
 struct TownBlendInfoButton: View {
     let forecast: PlaceForecast
@@ -704,19 +694,6 @@ struct TownBlendInfoButton: View {
         .sheet(isPresented: $showing) {
             InfoSheet { TownBlendInfo(forecast: forecast) }
         }
-    }
-}
-
-/// The filled "i" in the soft no-station red, navy dot and stem.
-struct NoStationInfoGlyph: View {
-    var size: CGFloat = 20
-
-    var body: some View {
-        Image(systemName: "info.circle.fill")
-            .symbolRenderingMode(.palette)
-            .foregroundStyle(Color(Palette.ink), Color(Palette.noStationInfo))
-            .font(.system(size: size, weight: .semibold))
-            .accessibilityHidden(true)
     }
 }
 

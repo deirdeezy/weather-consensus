@@ -16,6 +16,8 @@ final class WidgetRenderTests: XCTestCase {
         let warning = try XCTUnwrap(AlertsPreview.model().forecast)
         try render(.small, CGSize(width: 158, height: 158), .light, warning, AlertsPreview.clock, "small-sample-warning")
         try render(.medium, CGSize(width: 338, height: 158), .dark, f, f.issuedAt.addingTimeInterval(7 * 3600), "medium-stale")
+        let noStation = try ForecastDecoder.decode(AlertSafetyFixture.data())
+        try render(.large, CGSize(width: 338, height: 354), .dark, noStation, noStation.issuedAt, "large-no-station")
         // Owner decision 3 Dec 2026: an unverified or stale check keeps the warning with a marker; with nothing in
         // effect the larger sizes say "not checked". SAMPLE incomplete check; SAMPLE check 100 minutes old on the fixture.
         let incomplete = try XCTUnwrap(AlertsPreview.model(incomplete: true).forecast)
@@ -107,7 +109,16 @@ final class WidgetRenderTests: XCTestCase {
                 let frames = try await measure(layout: layout, size: size, forecast: scenario.forecast,
                                                date: scenario.date, typeSize: scenario.typeSize, name: "bounds-\(tag)")
                 let place = try assertInside(frames["place"], "place", in: bounds, scenario: tag)
-                _ = try assertInside(frames["updated"], "updated", in: bounds, scenario: tag)
+                XCTAssertNil(frames["updated"], "\(tag): no Updated label on Home Screen widgets")
+                let info = try assertInside(frames["info"], "info", in: bounds, scenario: tag)
+                XCTAssertLessThanOrEqual(place.maxX, info.minX + 0.5, "\(tag): info glyph right of place")
+                if scenario.name == "stale-data" {
+                    let stale = try assertInside(frames["stale"], "stale", in: bounds, scenario: tag)
+                    XCTAssertLessThanOrEqual(place.maxX, stale.minX + 0.5, "\(tag): stale right of place")
+                    XCTAssertLessThanOrEqual(stale.maxX, info.minX + 0.5, "\(tag): stale left of info glyph")
+                } else {
+                    XCTAssertNil(frames["stale"], "\(tag): no Stale label when fresh")
+                }
                 _ = try assertInside(frames["hero"], "hero", in: bounds, scenario: tag)
                 _ = try assertInside(frames["credit"], "credit", in: bounds, scenario: tag)
 

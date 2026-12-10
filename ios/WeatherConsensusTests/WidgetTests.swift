@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import WeatherConsensus
 
@@ -354,5 +355,92 @@ struct WidgetTests {
         }
         let kept = await loader.load(placeID: "kitimat")
         #expect(kept.origin == .savedCopy && kept.forecast == latest.1)
+    }
+
+    @Test func infoGlyphStateStaleFlagAndVoiceOverLabels() throws {
+        let kitimat = try BlendFixture.forecast()
+        let terrace = try ForecastDecoder.decode(Fixture.encode(Fixture.townBlendObject()))
+        let lake = try ForecastDecoder.decode(AlertSafetyFixture.data())
+
+        // Station places (Kitimat, Terrace) get the white info glyph; no-station places get the soft red glyph.
+        for layout in ForecastLayout.allCases {
+            let k = entry(layout, kitimat)
+            #expect(!k.consensusOnly)
+            #expect(k.placeSpoken == "Kitimat")
+            #expect(!k.isStale)
+            #expect(entry(layout, kitimat, at: kitimat.issuedAt.addingTimeInterval(6 * 3600 + 1)).isStale)
+
+            let t = entry(layout, terrace)
+            #expect(!t.consensusOnly)
+            #expect(t.placeSpoken == "Terrace")
+
+            let l = entry(layout, lake)
+            #expect(l.consensusOnly)
+            #expect(l.placeSpoken == "Lakelse Lake, No local weather station")
+        }
+
+        // Unavailable face has no freshness and never claims stale or consensusOnly.
+        let unavailable = WidgetForecast(layout: .small, forecast: nil, place: .kitimat, preferences: .init(), date: kitimat.issuedAt)
+        #expect(unavailable.freshness == nil && !unavailable.isStale && !unavailable.consensusOnly)
+        #expect(unavailable.age == "Age unavailable")
+    }
+
+    @Test func dayPartSpokenNightFlagTempCurveAndWidgetPrecipMarks() throws {
+        let f = try BlendFixture.forecast()
+        let e = entry(.large, f)
+        #expect(e.dayParts.count == 4)
+        for part in e.dayParts {
+            #expect(e.nightDayParts.contains(part.id) == part.isNight(at: f.place))
+        }
+
+        let start = try Date("2026-12-01T12:00:00Z", strategy: .iso8601)
+        let wetHours = (0..<6).map { i in
+            ForecastHour(time: start.addingTimeInterval(Double(i) * 3600), hours: 1,
+                         condition: .rain, temp: 5, feelsLike: nil, precipChance: 75, precipMM: 1.0, windKMH: nil, cloudPct: 90)
+        }
+        let wetPart = DayPart(id: "wet", slot: 2, hours: wetHours)
+        let wetSpoken = e.dayPartSpoken(wetPart)
+        #expect(wetSpoken.contains("Afternoon"))
+        #expect(wetSpoken.contains("Light rain"))
+        #expect(wetSpoken.contains("chance 75%"))
+
+        // Missing chance is omitted from the tile's VoiceOver label.
+        let noChanceHours = (0..<6).map { i in
+            ForecastHour(time: start.addingTimeInterval(Double(i) * 3600), hours: 1,
+                         condition: .cloudy, temp: 2, feelsLike: nil, precipChance: nil, precipMM: 0, windKMH: nil, cloudPct: 85)
+        }
+        let noChancePart = DayPart(id: "dry", slot: 0, hours: noChanceHours)
+        let noChanceSpoken = e.dayPartSpoken(noChancePart)
+        #expect(noChanceSpoken.contains("Cloudy"))
+        #expect(!noChanceSpoken.contains("chance"))
+
+        // Shared temperature curve maths: warmer part sits higher (smaller y).
+        let parts = [noChancePart, wetPart]
+        let pts = DayPartLook.tempPoints(for: parts, rowWidth: 312, gap: 5, top: 55, bottom: 75)
+        #expect(pts.count == 2)
+        #expect(pts[1].y < pts[0].y)
+        #expect(abs(pts[0].x - 76.75) < 0.01)
+        #expect(!DayPartLook.tempCurvePath(through: pts).isEmpty)
+        #expect(DayPartLook.tempCurvePath(through: Array(pts.prefix(1))).isEmpty)
+        #expect(DayPartLook.tempPoints(for: [], rowWidth: 312, gap: 5, top: 55, bottom: 75).isEmpty)
+
+        // Scaled PrecipLook marks produce falling streaks inside a compact 110 pt widget tile.
+        let tileHeight = 110.0
+        let water = Double(WidgetFace.tileWaterHeight(amount: 6.0, tileHeight: tileHeight))
+        let surface = tileHeight - water
+        let marks = PrecipLook.marks(slot: 2, total: 6.0, snow: false, width: 74, surface: surface,
+                                     top: 44, sizeScale: 0.65)
+        #expect(!marks.isEmpty)
+        #expect(marks.allSatisfy { $0.y >= 44 && $0.y + $0.size <= surface })
+    }
+
+    @Test func newWidgetStringsAreInStringCatalog() throws {
+        let url = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "WeatherConsensus/Localizable.xcstrings")
+        let catalog = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let keys = Set(try #require(catalog["strings"] as? [String: Any]).keys)
+        for key in ["Stale", "No local weather station", "chance %@"] {
+            #expect(keys.contains(key), "Missing catalog string: \(key)")
+        }
     }
 }

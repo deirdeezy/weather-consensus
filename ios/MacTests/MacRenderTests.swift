@@ -207,7 +207,16 @@ final class MacRenderTests: XCTestCase {
                 let frames = try await measureWidget(layout: layout, size: size, forecast: scenario.forecast,
                                                      date: scenario.date, typeSize: scenario.typeSize, name: "widget-\(tag)")
                 let place = try assertInside(frames["place"], "place", in: bounds, scenario: tag)
-                _ = try assertInside(frames["updated"], "updated", in: bounds, scenario: tag)
+                XCTAssertNil(frames["updated"], "\(tag): no Updated label on desktop widgets")
+                let info = try assertInside(frames["info"], "info", in: bounds, scenario: tag)
+                XCTAssertLessThanOrEqual(place.maxX, info.minX + 0.5, "\(tag): info glyph right of place")
+                if scenario.name == "stale-data" {
+                    let stale = try assertInside(frames["stale"], "stale", in: bounds, scenario: tag)
+                    XCTAssertLessThanOrEqual(place.maxX, stale.minX + 0.5, "\(tag): stale right of place")
+                    XCTAssertLessThanOrEqual(stale.maxX, info.minX + 0.5, "\(tag): stale left of info glyph")
+                } else {
+                    XCTAssertNil(frames["stale"], "\(tag): no Stale label when fresh")
+                }
                 _ = try assertInside(frames["hero"], "hero", in: bounds, scenario: tag)
                 _ = try assertInside(frames["credit"], "credit", in: bounds, scenario: tag)
 

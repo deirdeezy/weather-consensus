@@ -46,6 +46,48 @@ struct ThreeCircles: View {
     }
 }
 
+/// A plain white "i": nothing is missing here, so not the no-station red.
+struct TownBlendInfoGlyph: View {
+    var size: CGFloat = 20
+    var monochrome = false
+
+    var body: some View {
+        Group {
+            if monochrome {
+                Image(systemName: "info.circle.fill")
+                    .foregroundStyle(.primary)
+            } else {
+                Image(systemName: "info.circle.fill")
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(Color(Palette.ink), Color.white)
+            }
+        }
+        .font(.system(size: size, weight: .semibold))
+        .accessibilityHidden(true)
+    }
+}
+
+/// The filled "i" in the soft no-station red, navy dot and stem.
+struct NoStationInfoGlyph: View {
+    var size: CGFloat = 20
+    var monochrome = false
+
+    var body: some View {
+        Group {
+            if monochrome {
+                Image(systemName: "info.circle.fill")
+                    .foregroundStyle(.primary)
+            } else {
+                Image(systemName: "info.circle.fill")
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(Color(Palette.ink), Color(Palette.noStationInfo))
+            }
+        }
+        .font(.system(size: size, weight: .semibold))
+        .accessibilityHidden(true)
+    }
+}
+
 /// One part of the day: night (0 to 6), morning (6 to 12), afternoon (12 to 18) or evening (18 to 24), at the
 /// place's local time.
 nonisolated struct DayPart: Identifiable, Equatable, Sendable {
@@ -114,6 +156,15 @@ nonisolated struct DayPart: Identifiable, Equatable, Sendable {
     }
 
     var isSnow: Bool { condition == .snow }
+
+    /// Highest hourly cloud cover in this part, percent: drives `ConditionIcon`'s sky look.
+    var peakCloudPct: Int? { hours.compactMap(\.cloudPct).max() }
+
+    /// Whether the middle of this part falls at night at `place`: drives `ConditionIcon`'s sun vs moon.
+    func isNight(at place: PlaceForecast.Place) -> Bool {
+        guard !hours.isEmpty else { return false }
+        return Daylight.isNight(hours[hours.count / 2].time, place: place)
+    }
 
     /// The next four parts from the given one-hour entries, split at the place's local 6-hour marks.
     static func split(_ hours: [ForecastHour], timeZone: TimeZone) -> [DayPart] {
@@ -313,6 +364,36 @@ nonisolated enum DayPartLook {
     static func tempTop(fog: Bool = false) -> Double { 76 + wordBand + (fog ? fogBand : 0) }
     static func tempBottom(fog: Bool = false) -> Double { 95 + wordBand + (fog ? fogBand : 0) }
     static let tempPillHalf: Double = 13
+
+    /// Centres of the temperature pills across a row of day-part tiles, warmer higher, within `top...bottom`.
+    static func tempPoints(for parts: [DayPart], rowWidth: Double, gap: Double,
+                           top: Double, bottom: Double) -> [CGPoint] {
+        guard !parts.isEmpty else { return [] }
+        let n = Double(parts.count)
+        let w = max(0, (rowWidth - gap * (n - 1)) / n)
+        let temps = parts.compactMap(\.temp)
+        let lo = (temps.min() ?? 0) - 1.5
+        let hi = (temps.max() ?? 1) + 1.5
+        let span = max(hi - lo, 0.1)
+        let band = bottom - top
+        return parts.enumerated().map { i, p in
+            let y = bottom - band * (((p.temp ?? lo) - lo) / span)
+            return CGPoint(x: (w + gap) * Double(i) + w / 2, y: y)
+        }
+    }
+
+    /// Smooth cubic curve threading through `points` (the dashed white line behind the temperature pills).
+    static func tempCurvePath(through points: [CGPoint]) -> Path {
+        Path { path in
+            guard points.count >= 2, let first = points.first else { return }
+            path.move(to: first)
+            for i in points.indices.dropFirst() {
+                let a = points[i - 1], b = points[i]
+                let midX = (a.x + b.x) / 2
+                path.addCurve(to: b, control1: CGPoint(x: midX, y: a.y), control2: CGPoint(x: midX, y: b.y))
+            }
+        }
+    }
     /// Temperature pill border, by part of the day: brighter where the navy fill alone does not stand apart from the
     /// sky (night, evening; morning for margin), so every pill reads as a pill, not an outline (tested 3:1).
     /// Evening is brighter still (0.8): with a fog band the line sits lower, on the lighter part of its sky (to-do #82).
@@ -448,6 +529,161 @@ struct WaterFill: View {
             ctx.stroke(surface, with: .color(m.color.color.opacity(plain ? 1 : m.alpha)),
                        style: StrokeStyle(lineWidth: plain ? DayPartLook.meniscusWidthIncreased : DayPartLook.meniscusWidth,
                                           lineCap: .round, lineJoin: .round))
+        }
+    }
+}
+
+/// Falling rain or snow in a window (owner audit, 3 Dec 2026): single straight streaks at one slant, or soft round
+/// flakes, spread over the whole width and height by a seeded sequence, from under the icon down to the water. Density, length
+/// and size step up with the amount. Static. Drawn behind the temperature pills and the dotted line.
+nonisolated enum PrecipLook {
+    /// Light under 1.5 mm in the 6 hours, moderate under 5 mm, heavy from 5 mm.
+    enum Step: Int, CaseIterable, Sendable { case light, moderate, heavy }
+    static func step(_ total: Double) -> Step { total < 1.5 ? .light : total < 5 ? .moderate : .heavy }
+
+    /// Lean of the streaks: top right to bottom left, as the icon's drops.
+    static let slantDegrees = 12.0
+    /// Marks start under the condition icon, its word and any fog pill.
+    static func top(fog: Bool = false) -> Double { 62.0 + DayPartLook.wordBand + (fog ? DayPartLook.fogBand : 0) }
+    /// Gap kept above the water's highest crest.
+    static let clearance = 2.0
+    /// Marks within this distance of the water fade toward `fadeFloor` of their opacity.
+    static let fadeDistance = 12.0
+    static let fadeFloor = 0.5
+
+    /// Where the amount pill sits in a window of `size` (its widest, about 64 pt, centred), so marks can avoid it.
+    static func amountPillArea(size: CGSize, water: Double) -> CGRect {
+        let w = min(64, size.width - 8), bottom = DayPartLook.amountPillBottom(water: water)
+        return CGRect(x: (size.width - w) / 2, y: size.height - bottom - DayPartLook.amountPillHeight,
+                      width: w, height: DayPartLook.amountPillHeight)
+    }
+
+    struct Mark: Equatable, Sendable {
+        /// Top point of a streak, or the centre of a flake.
+        let x: Double
+        let y: Double
+        /// Streak length or flake diameter, pt.
+        let size: Double
+        /// 0 to 1, opacity factor from the fade near the water.
+        let fade: Double
+    }
+
+    static func count(_ step: Step, snow: Bool) -> Int {
+        switch step {
+        case .light: snow ? 9 : 8
+        case .moderate: snow ? 14 : 13
+        case .heavy: snow ? 20 : 19
+        }
+    }
+    static func length(_ step: Step) -> Double { [7, 10, 13][step.rawValue] }
+    static func flake(_ step: Step) -> Double { [2.6, 3.2, 3.8][step.rawValue] }
+    static func opacity(_ step: Step, strong: Bool) -> Double { strong ? 0.95 : [0.72, 0.78, 0.85][step.rawValue] }
+    static func width(_ step: Step, strong: Bool) -> Double { [1.1, 1.25, 1.4][step.rawValue] + (strong ? 0.4 : 0) }
+
+    /// Deterministic 0..<1 numbers from a seed (SplitMix64), so a window looks the same on every draw.
+    struct Random {
+        var state: UInt64
+        mutating func next() -> Double {
+            state &+= 0x9E3779B97F4A7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+            z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+            return Double((z ^ (z >> 31)) >> 11) / Double(1 << 53)
+        }
+    }
+
+    /// The marks for a window `width` wide whose water surface (mean level) sits at `surface` pt from the top.
+    /// Seeded by slot, so a window looks the same on every draw. `topOverride` and `sizeScale` let shorter widget
+    /// tiles reuse the exact same placement and seeding.
+    static func marks(slot: Int, total: Double, snow: Bool, width: Double, surface: Double,
+                      fog: Bool = false, top topOverride: Double? = nil, sizeScale: Double = 1) -> [Mark] {
+        let step = step(total)
+        let n = sizeScale == 1 ? count(step, snow: snow) : max(3, Int((Double(count(step, snow: snow)) * sizeScale).rounded()))
+        let top = topOverride ?? Self.top(fog: fog)
+        let bottom = surface - DayPartLook.waveAmplitude - DayPartLook.meniscusWidthIncreased / 2 - clearance
+        let tan = Foundation.tan(slantDegrees * .pi / 180)
+        let base = (snow ? flake(step) : length(step)) * sizeScale
+        guard bottom - top > base + 2, width > 12 else { return [] }
+        var rng = Random(state: UInt64(slot + 1) &* 0x2545F4914F6CDD1D &+ (snow ? 77 : 0))
+        // Streaks lean left as they fall: start the area one full lean in, so the lower end stays inside the window.
+        let left = 4 + (snow ? 0 : base * 1.25 * tan)
+        let span = width - 4 - left
+        let band = (bottom - top) / Double(n)
+        let start = rng.next()
+        var out: [Mark] = []
+        for i in 0..<n {
+            let size = snow ? base * (0.8 + 0.4 * rng.next()) : base * (0.75 + 0.5 * rng.next())
+            let room = snow ? size / 2 : size
+            // One mark per horizontal band, top to bottom, so they reach the water with no gap and no empty middle.
+            // Across: the golden-ratio sequence from a seeded start, with a little jitter. Neighbours land far apart
+            // and no two marks share a column (what made the old streaks stack into zigzags).
+            let u = (start + Double(i) * 0.618_033_988_75 + (rng.next() - 0.5) * 0.06).truncatingRemainder(dividingBy: 1)
+            let x = left + (u < 0 ? u + 1 : u) * span
+            let y = min(top + (Double(i) + rng.next()) * band, bottom - room)
+            let lowest = y + room
+            let fade = max(fadeFloor, min(1, 1 - (1 - fadeFloor) * (1 - (bottom - lowest) / fadeDistance)))
+            out.append(Mark(x: x, y: y, size: size, fade: fade))
+        }
+        return out
+    }
+}
+
+struct PrecipMarks: View {
+    let slot: Int
+    let total: Double
+    let snow: Bool
+    /// Increase Contrast: stronger, wider marks.
+    let strong: Bool
+    var fog = false
+    /// Custom top inset, water height and amount pill bounds for shorter widget tiles; nil keeps the app's geometry.
+    var topInset: CGFloat? = nil
+    var waterHeight: CGFloat? = nil
+    var pillHeight: CGFloat? = nil
+    var pillBottom: CGFloat? = nil
+    var markScale: Double = 1
+    var monochrome = false
+
+    var body: some View {
+        Canvas { ctx, size in
+            let step = PrecipLook.step(total)
+            let water = waterHeight.map(Double.init) ?? DayPartLook.waterHeight(total)
+            let surface = Double(size.height) - water
+            let marks = PrecipLook.marks(slot: slot, total: total, snow: snow, width: Double(size.width),
+                                         surface: surface, fog: fog, top: topInset.map(Double.init),
+                                         sizeScale: markScale)
+            let alpha = PrecipLook.opacity(step, strong: strong)
+            // A faint navy halo keeps white marks readable on the light day skies; barely visible on dark ones.
+            if !monochrome {
+                ctx.addFilter(.shadow(color: Color(DayPartLook.pill).opacity(strong ? 0.6 : 0.35), radius: 0.8))
+            }
+            let tan = Foundation.tan(PrecipLook.slantDegrees * .pi / 180)
+            // Leave out marks behind the amount pill: its fill is slightly see-through, so they would ghost through.
+            let pill: CGRect
+            if let pillHeight, let pillBottom {
+                let w = min(64, size.width - 8)
+                pill = CGRect(x: (size.width - w) / 2, y: size.height - pillBottom - pillHeight,
+                              width: w, height: pillHeight)
+            } else {
+                pill = PrecipLook.amountPillArea(size: size, water: water)
+            }
+            let lineWidth = PrecipLook.width(step, strong: strong) * (markScale < 1 ? max(0.85, markScale) : 1)
+            for m in marks {
+                let box = snow ? CGRect(x: m.x - m.size / 2, y: m.y - m.size / 2, width: m.size, height: m.size)
+                    : CGRect(x: m.x - m.size * tan, y: m.y, width: m.size * tan, height: m.size)
+                if box.insetBy(dx: -1.5, dy: -1.5).intersects(pill) { continue }
+                let color = monochrome
+                    ? Color.primary.opacity(alpha * m.fade * 0.6)
+                    : Color.white.opacity(alpha * m.fade)
+                if snow {
+                    let r = m.size / 2
+                    ctx.fill(Path(ellipseIn: CGRect(x: m.x - r, y: m.y - r, width: m.size, height: m.size)), with: .color(color))
+                } else {
+                    var line = Path()
+                    line.move(to: CGPoint(x: m.x, y: m.y))
+                    line.addLine(to: CGPoint(x: m.x - m.size * tan, y: m.y + m.size))
+                    ctx.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                }
+            }
         }
     }
 }

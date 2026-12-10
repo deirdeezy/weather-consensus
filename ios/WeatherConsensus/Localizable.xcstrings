@@ -1770,6 +1770,9 @@
     "Sources that have been closer lately count for more. Weights update as new scores come in, so the consensus leans toward whoever is doing best right now. Shares shown are for the high." : {
       "comment" : "Step 4 text"
     },
+    "Stale" : {
+      "comment" : "Widget top line: forecast data is stale"
+    },
     "Station data through %@." : {
       "comment" : "Track record: the last day the station had reported"
     },
@@ -2092,6 +2095,9 @@
     },
     "average miss, day 1 highs" : {
       "comment" : "Tested card tile caption; day and 1 kept together"
+    },
+    "chance %@" : {
+      "comment" : "VoiceOver, widget day-part tile: chance of precipitation"
     },
     "clear" : {
       "comment" : "Summary line: sky, the Clear condition"

@@ -155,6 +155,8 @@ nonisolated struct WidgetForecast: TimelineEntry {
     let rain24hSnow: Bool
     let nextSun: NextSun?
     let dayParts: [DayPart]
+    /// Day parts (by `DayPart.id`) whose midpoint falls at night at the place, matching the app's icon rule.
+    let nightDayParts: Set<String>
     let days: [WidgetDay]
     let hours: [ForecastHour]
     /// Hours (by start time) that fall at night at the place, so an hour's icon shows the moon, not the sun.
@@ -166,6 +168,8 @@ nonisolated struct WidgetForecast: TimelineEntry {
     let modelCount: Int?
     var hourlyBeta: Bool { !hours.isEmpty }
     var skyAndPhaseBeta: Bool { days.contains { $0.day.condition != nil } }
+    /// True when the place has no local truth station (same test as `PlaceForecast.Place.consensusOnly`).
+    let consensusOnly: Bool
     /// No truth station: every forecast value is a plain model average (to-do #58; Mac since #62).
     let modelAverageBeta: Bool
     let isPoint: Bool
@@ -211,6 +215,7 @@ nonisolated struct WidgetForecast: TimelineEntry {
         let verifiedToday = today?.verified == true
         // The existing daily blend is verified at station places. No-station files explicitly hide Certainty.
         let station = f?.place.hasStation ?? false
+        consensusOnly = f?.place.consensusOnly ?? false
         modelAverageBeta = f != nil && !station
         if layout.accessory && !verifiedToday {
             if station, let dated {
@@ -260,7 +265,11 @@ nonisolated struct WidgetForecast: TimelineEntry {
             rain24hSnow = false
         }
         nextSun = f.map { Self.nextSun(for: $0.place, at: date, in: placeZone) }
-        dayParts = layout.showsDayParts ? DayPart.split(upcomingHourly, timeZone: placeZone) : []
+        let parts = layout.showsDayParts ? DayPart.split(upcomingHourly, timeZone: placeZone) : []
+        dayParts = parts
+        nightDayParts = f.map { forecast in
+            Set(parts.filter { $0.isNight(at: forecast.place) }.map(\.id))
+        } ?? []
 
         let future = f?.upcomingDays(at: date) ?? []
         hours = []
@@ -458,6 +467,16 @@ nonisolated struct WidgetForecast: TimelineEntry {
         return t.formatted(style)
     }
 
+    /// True when the forecast data is stale on the device's clock or flagged stale in the file.
+    var isStale: Bool { freshness?.isStale == true }
+
+    /// VoiceOver label for the place element on Home Screen and desktop widgets.
+    var placeSpoken: String {
+        guard consensusOnly else { return name }
+        return "\(name), " + String(localized: "No local weather station",
+                                    comment: "Title of the info at places without a station (button beside the place name)")
+    }
+
     func dayPartAmount(_ part: DayPart) -> String {
         guard let total = part.total else { return ValueText.missing }
         guard total >= 0.05 else { return String(localized: "Dry", comment: "Next 24 hours: no precipitation in this part") }
@@ -466,7 +485,13 @@ nonisolated struct WidgetForecast: TimelineEntry {
     }
 
     func dayPartSpoken(_ part: DayPart) -> String {
-        [part.name, part.temp.map(temp), dayPartAmount(part)].compactMap { $0 }.joined(separator: ", ")
+        let chance = part.chance.map {
+            String(localized: "chance \(ValueText.percent($0))",
+                   comment: "VoiceOver, widget day-part tile: chance of precipitation")
+        }
+        return [part.name, part.word, part.temp.map(temp), dayPartAmount(part), chance]
+            .compactMap { $0 }
+            .joined(separator: ", ")
     }
 
     func certaintySpoken(_ certainty: Int, tier: CertaintyTier?) -> String {
