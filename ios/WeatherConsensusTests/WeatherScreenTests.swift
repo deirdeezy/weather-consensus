@@ -346,3 +346,74 @@ struct UnitSpacingTests {
     }
 }
 
+@Suite("Weather place header and menu")
+struct PlaceMenuTests {
+    private static let saved: [ForecastChoice] = [
+        .kitimat,
+        ForecastChoice(name: "Terrace", placeID: "terrace", latitude: 54.52167, longitude: -128.6075),
+        ForecastChoice(name: "Lakelse Lake", placeID: "lakelse-lake", latitude: 54.3958, longitude: -128.5236),
+        ForecastChoice(name: "MK Bay Marina", placeID: "mk-bay-marina", latitude: 53.9806, longitude: -128.652),
+    ]
+
+    @Test func placePillUsesLocationArrowAndVoiceOverLabel() {
+        #expect(PlaceTitlePill.pinIcon == "location.fill")
+        #expect(PlaceTitlePill.menuAccessibilityLabel("Kitimat") == "Kitimat, change place")
+        #expect(PlaceTitlePill.menuAccessibilityLabel("MK Bay Marina") == "MK Bay Marina, change place")
+    }
+
+    @Test func menuListsSavedPlacesInOrderWithCurrentMarkedAndManagePlacesLast() {
+        let terrace = Self.saved[1]
+        let menu = PlaceMenu.make(places: Self.saved, currentPlaceID: "terrace", currentChoice: terrace,
+                                  canUseCurrentLocation: true)
+        #expect(menu.rows == [
+            .place(Self.saved[0], isCurrent: false),
+            .place(Self.saved[1], isCurrent: true),
+            .place(Self.saved[2], isCurrent: false),
+            .place(Self.saved[3], isCurrent: false),
+            .currentLocation,
+            .managePlaces,
+        ])
+        #expect(PlaceMenu.currentLocationIcon == "location")
+        #expect(PlaceMenu.currentLocationTitle == "Use current location")
+        #expect(PlaceMenu.managePlacesTitle == "Manage places")
+    }
+
+    @Test func menuOmitsCurrentLocationWhenDisabledAndKeepsManagePlacesLast() {
+        let menu = PlaceMenu.make(places: [.kitimat], currentPlaceID: "kitimat", currentChoice: .kitimat,
+                                  canUseCurrentLocation: false)
+        #expect(menu.rows == [
+            .place(.kitimat, isCurrent: true),
+            .managePlaces,
+        ])
+    }
+
+    @Test func menuMarksDisplayedPlaceOverSavedChoiceAndLeavesNoneMarkedForPointForecast() throws {
+        // Widget-linked view of Lakelse Lake while saved choice stays Kitimat.
+        let linked = PlaceMenu.make(places: Self.saved, currentPlaceID: "lakelse-lake", currentChoice: .kitimat,
+                                    canUseCurrentLocation: true)
+        #expect(linked.rows[0] == .place(Self.saved[0], isCurrent: false))
+        #expect(linked.rows[2] == .place(Self.saved[2], isCurrent: true))
+
+        // Point forecast outside the catalogue marks no saved place.
+        let point = try #require(ForecastChoice.cell(name: "Current location", latitude: 54.31, longitude: -130.32))
+        let pointMenu = PlaceMenu.make(places: Self.saved, currentPlaceID: "point", currentChoice: point,
+                                       canUseCurrentLocation: true)
+        let marked = pointMenu.rows.filter { row in
+            if case .place(_, true) = row { return true }
+            return false
+        }
+        #expect(marked.isEmpty)
+        #expect(pointMenu.rows.last == .managePlaces)
+    }
+
+    @Test func placeMenuStringsAreInStringCatalog() throws {
+        let url = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "WeatherConsensus/Localizable.xcstrings")
+        let catalog = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let keys = Set(try #require(catalog["strings"] as? [String: Any]).keys)
+        for key in ["Manage places", "%@, change place", "Use current location"] {
+            #expect(keys.contains(key), "\(key)")
+        }
+    }
+}
+

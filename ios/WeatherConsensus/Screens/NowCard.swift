@@ -11,7 +11,10 @@ import SwiftUI
 ///   readings). The newer-record and nearby-station lines (`NowText.newerLine`, `NowText.blendLine`) are no longer
 ///   shown on the card (owner, 28 Nov 2026: less backend detail on the Weather tab). The card dims and hides by the
 ///   oldest reading used.
-/// - Tiles: Feels like and Wind always; Humidity, Pressure, Last hour and Sunrise/Sunset behind "More".
+/// - Tiles (owner, 10 Dec 2026): on the narrow layout, all six tiles (Last hour, Wind, Sun, Humidity, Pressure and
+///   Moon) stay hidden behind "More" and reset to collapsed on a cold start and whenever the app returns from the
+///   background. On the wide layout (`hero`), all six tiles stay visible with no "More". No "LATEST OBSERVATION"
+///   heading; the Beta pill and info button sit at the top right.
 /// - Over 3 h old: values dimmed, "Last observation X h ago". Over 12 h: values hidden, label only.
 /// - Units follow Settings. Clock times use the phone's own time zone.
 /// - Feels like: wind chill from 10 °C (50 °F) down, a wider range than Environment Canada shows, or humidex
@@ -30,8 +33,9 @@ struct NowCard: View {
     @Environment(\.unitChoice) private var units
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorSchemeContrast) private var contrast
-    // Kept per scene, so it survives folding and unfolding iPhone Duo.
-    @SceneStorage("nowTilesExpanded") private var tilesExpanded = false
+    @Environment(\.scenePhase) private var scenePhase
+    /// Collapsed on cold start and after returning from the background (owner, 10 Dec 2026). Not persisted.
+    @State private var tilesState = NowTilesState()
     @ForecastColumns private var wide
     @State private var showsInfo = false
     @State private var showsFog = false
@@ -50,33 +54,42 @@ struct NowCard: View {
         // The card's age is its oldest value's (minute and hourly records can differ by up to an hour; a blend's
         // readings can be older still).
         let age = ObservationAge(observedAt: observation.cardAsOf, now: now)
-        VStack(alignment: .leading, spacing: 14) {
-            header(age: age)
-            if age.state != .hidden {
-                Group {
-                    if hero {
-                        // Wide (Mac redesign, 4 Dec 2026): the reading on the left, every tile beside it.
-                        HStack(alignment: .top, spacing: 18) {
-                            // Left-aligned: hero at the top of the grid, summary tile at its bottom (to-do #92).
-                            VStack(alignment: .leading, spacing: 10) {
-                                temperatureBlock
-                                Spacer(minLength: 0)
-                                summaryLine
-                            }
-                            .frame(width: NowHero.readingWidth, alignment: .leading)
-                            .frame(maxHeight: .infinity, alignment: .top)
-                            tiles
-                        }
-                    } else {
+        let dim = age.state == .dimmed && contrast != .increased ? NowText.dimOpacity : 1
+        VStack(alignment: .leading, spacing: hero ? 10 : 12) {
+            if age.state == .hidden {
+                staleHeader(age: age, showsControls: true)
+            } else if hero {
+                topBar(age: age)
+                // Wide (Mac redesign, 4 Dec 2026): the reading on the left, every tile beside it.
+                HStack(alignment: .top, spacing: 18) {
+                    // Left-aligned: hero at the top of the grid, summary tile at its bottom (to-do #92).
+                    VStack(alignment: .leading, spacing: 10) {
                         temperatureBlock
+                        Spacer(minLength: 0)
                         summaryLine
-                        tiles
                     }
+                    .frame(width: NowHero.readingWidth, alignment: .leading)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    tiles
                 }
-                .opacity(age.state == .dimmed && contrast != .increased ? NowText.dimOpacity : 1)
+                .opacity(dim)
+            } else {
+                if age.state != .fresh {
+                    staleHeader(age: age, showsControls: !dynamicTypeSize.isAccessibilitySize)
+                }
+                narrowTemperatureBlock(age: age, dim: dim)
+                if dynamicTypeSize.isAccessibilitySize {
+                    topControls(age: age)
+                        .padding(.horizontal, 4)
+                }
+                Group {
+                    summaryLine
+                    tiles
+                }
+                .opacity(dim)
             }
         }
-        .padding(EdgeInsets(top: 18, leading: 16, bottom: 16, trailing: 16))
+        .padding(EdgeInsets(top: 16, leading: 16, bottom: hero ? 16 : 10, trailing: 16))
         .frame(maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(.white)
         .background {
@@ -91,53 +104,79 @@ struct NowCard: View {
         }
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
         .shadow(color: Color(Palette.ink).opacity(0.22), radius: 12, y: 10)
+        .onChange(of: scenePhase) { _, phase in
+            tilesState.handle(phase)
+        }
     }
 
     // MARK: Parts
 
-    /// "LATEST OBSERVATION" and an info button (owner, 28 Nov 2026). The station, its age, the nearby-station
-    /// blend and what the high and low mean are in the popup. Over 3 h old, the age line also shows on the card,
-    /// so old values are never passed off as fresh.
-    private func header(age: ObservationAge) -> some View {
-        // At accessibility sizes the info button goes under the heading, so the heading has the card's width and
-        // breaks only between words (to-do #58), as the 14-day card's heading does.
-        let headingLayout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
-            : AnyLayout(HStackLayout(spacing: 6))
-        return VStack(alignment: .leading, spacing: 4) {
-            headingLayout {
-                Text(verbatim: NowText.title)
-                    .font(.inter(12.5, .extraBold, relativeTo: .caption))
-                    .tracking(0.9)
-                    .foregroundStyle(Color(Palette.textSecondary))
-                    // Grows and wraps at the largest text sizes, never cut off (to-do #58).
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                Button { showsInfo = true } label: {
-                    Image(systemName: "info.circle")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color(Palette.textSecondary))
-                        .frame(width: 44, height: 32)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .padding(.leading, -12)
-                .accessibilityLabel(Text("About this observation"))
-                .popover(isPresented: $showsInfo) { infoPopup(age: age) }
-                headerBeta
-                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
-            }
-            .frame(minHeight: 20)
+    /// Wide layout top bar: no "LATEST OBSERVATION" heading (owner, 10 Dec 2026); the Beta pill and info button
+    /// sit at the top right, with the stale age lines on the left when over 3 h old.
+    private func topBar(age: ObservationAge) -> some View {
+        HStack(alignment: .top, spacing: 8) {
             if age.state != .fresh {
-                ForEach(NowText.label(observation, age: age), id: \.self) { line in
-                    Text(verbatim: line)
-                        .font(.inter(13.5, .semibold, relativeTo: .subheadline))
-                        .foregroundStyle(Color(Palette.textBody))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                staleLabel(age: age)
             }
+            Spacer(minLength: 0)
+            topControls(age: age)
         }
         .padding(.horizontal, 4)
+    }
+
+    /// Over 3 h old, the age lines show on the card so old values are never passed off as fresh.
+    @ViewBuilder
+    private func staleHeader(age: ObservationAge, showsControls: Bool) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 6) {
+                staleLabel(age: age)
+                if showsControls { topControls(age: age) }
+            }
+            .padding(.horizontal, 4)
+        } else {
+            HStack(alignment: .top, spacing: 8) {
+                staleLabel(age: age)
+                Spacer(minLength: 0)
+                if showsControls { topControls(age: age) }
+            }
+            .padding(.horizontal, 4)
+        }
+    }
+
+    private func staleLabel(age: ObservationAge) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(NowText.label(observation, age: age), id: \.self) { line in
+                Text(verbatim: line)
+                    .font(.inter(13.5, .semibold, relativeTo: .subheadline))
+                    .foregroundStyle(Color(Palette.textBody))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// The card's Beta pill just to the left of the info button on one line (owner, 10 Dec 2026).
+    private func topControls(age: ObservationAge) -> some View {
+        HStack(spacing: 8) {
+            headerBeta
+            infoButton(age: age)
+        }
+        .frame(minHeight: dynamicTypeSize.isAccessibilitySize ? 44 : 20)
+    }
+
+    private func infoButton(age: ObservationAge) -> some View {
+        let compact = !dynamicTypeSize.isAccessibilitySize
+        return Button { showsInfo = true } label: {
+            Image(systemName: "info.circle")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color(Palette.textSecondary))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("About this observation"))
+        .popover(isPresented: $showsInfo) { infoPopup(age: age) }
+        .padding(.horizontal, compact ? -12 : 0)
+        .padding(.vertical, compact ? -12 : 0)
     }
 
     /// "Fog" from Environment Canada's forecast for this part of the day; tap for ECCC's own sentence, when it was
@@ -205,7 +244,7 @@ struct NowCard: View {
     /// low, and the temperature too when it is a blend of stations. The measured station values carry none.
     @ViewBuilder private var headerBeta: some View {
         if observation.condition?.condition != nil || betaMarks.blend || betaMarks.feelsLike || betaMarks.today {
-            BetaPill()
+            BetaPill().zIndex(1)
         }
     }
 
@@ -232,6 +271,31 @@ struct NowCard: View {
             .padding(.horizontal, 4)
         } else {
             stackedTemperatureBlock
+        }
+    }
+
+    private func narrowTemperatureBlock(age: ObservationAge, dim: Double) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            temperatureColumn
+                .opacity(dim)
+            Spacer(minLength: 0)
+            if !dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .trailing, spacing: 6) {
+                    if age.state == .fresh {
+                        topControls(age: age)
+                    }
+                    if let condition = observation.condition?.condition {
+                        // The condition word sits under its icon (owner, 5 Dec 2026, to-do #87).
+                        VStack(spacing: 6) {
+                            ConditionIcon(condition: condition, night: Daylight.isNight(now, place: place), size: 72,
+                                          cloudPct: observation.condition?.cloudPct, rate: observation.precip1hMM)
+                            conditionWord(condition)
+                        }
+                        .padding(.top, age.state == .fresh ? 2 : 6)
+                        .opacity(dim)
+                    }
+                }
+            }
         }
     }
 
@@ -358,6 +422,37 @@ struct NowCard: View {
     }
 
     private var tiles: some View {
+        let showTiles = !tilesState.visibleTiles(wide: hero).isEmpty
+        return VStack(spacing: 8) {
+            if showTiles {
+                tileGrid
+            }
+            if !hero {
+                Button {
+                    withAnimation(.snappy) { tilesState.toggle() }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(tilesState.expanded ? "Show less" : "More")
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 12, weight: .bold))
+                            .rotationEffect(.degrees(tilesState.expanded ? 180 : 0))
+                            .accessibilityHidden(true)
+                    }
+                    .font(.inter(14, .bold, relativeTo: .subheadline))
+                    .foregroundStyle(Color(Palette.link))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text(tilesState.expanded
+                                        ? "Hides precipitation, wind, sun, humidity, pressure and the moon"
+                                        : "Shows precipitation, wind, sun, humidity, pressure and the moon"))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var tileGrid: some View {
         let sun = SolarTimes(date: now, latitude: place.lat, longitude: place.lon, timeZone: placeTimeZone)
         let rain = Tile(title: String(localized: "Last hour"), icon: "cloud.rain", tint: Palette.rain,
                         value: ValueText.precipitation(observation.precip1hMM, in: units.rain),
@@ -384,50 +479,64 @@ struct NowCard: View {
                             graphic: observation.pressureKPA.map { AnyView(PressureDial(kPa: $0, trend: trend).padding(.top, 10)) })
         let sunTile = SunTile(lines: NowText.sun(sun, timeZone: placeTimeZone), arc: SunArc.progress(sun, now: now))
         let moonTile = MoonTile(moon: MoonPhase(date: now))
-        // Rain, wind and sun in one row; humidity, pressure and the moon open from "More" (owner, 28 Nov 2026).
-        // Grid, not LazyVGrid, so the tiles in a row share one height. One column at accessibility sizes.
-        return VStack(spacing: 8) {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(spacing: 8) {
-                    rain; wind; sunTile
-                    if tilesExpanded { humidity; pressure; moonTile }
-                }
-            } else {
-                // Rows size to their content (tiles in a row share the tallest one's height), so the
-                // tiles never stretch to fill a container that offers more height.
-                Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                    GridRow { rain; wind; sunTile }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .environment(\.tileCompact, true)
-                if tilesExpanded || hero {
-                    Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                        GridRow { humidity; pressure; moonTile }
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    .environment(\.tileCompact, true)
-                }
+        // All six tiles open together behind "More" on the narrow layout (owner, 10 Dec 2026); all six stay visible
+        // on the wide layout. Grid, not LazyVGrid, so the tiles in a row share one height. One column at accessibility sizes.
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(spacing: 8) {
+                rain; wind; sunTile; humidity; pressure; moonTile
             }
-            if !hero {
-                Button {
-                    withAnimation(.snappy) { tilesExpanded.toggle() }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(tilesExpanded ? "Show less" : "More")
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 12, weight: .bold))
-                            .rotationEffect(.degrees(tilesExpanded ? 180 : 0))
-                            .accessibilityHidden(true)
-                    }
-                    .font(.inter(14, .bold, relativeTo: .subheadline))
-                    .foregroundStyle(Color(Palette.link))
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(Text(tilesExpanded ? "Hides humidity, pressure and the moon"
-                                                      : "Shows humidity, pressure and the moon"))
+        } else {
+            // Rows size to their content (tiles in a row share the tallest one's height), so the
+            // tiles never stretch to fill a container that offers more height.
+            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                GridRow { rain; wind; sunTile }
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .environment(\.tileCompact, true)
+            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                GridRow { humidity; pressure; moonTile }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .environment(\.tileCompact, true)
+        }
+    }
+}
+
+/// Expand and collapse state for the Now card's detail tiles (owner, 10 Dec 2026).
+/// Starts collapsed on a cold start, expands on "More", hides on "Show less", and resets to collapsed
+/// whenever the scene returns to `.active` after moving to `.background`.
+nonisolated struct NowTilesState: Equatable, Sendable {
+    nonisolated enum Tile: Equatable, CaseIterable, Sendable {
+        case lastHour, wind, sun, humidity, pressure, moon
+    }
+
+    private(set) var expanded = false
+    private var leftToBackground = false
+
+    init() {}
+
+    /// Tiles visible on the card: none while collapsed in the narrow layout, all six after "More" or in the wide layout.
+    func visibleTiles(wide: Bool) -> [Tile] {
+        (wide || expanded) ? Tile.allCases : []
+    }
+
+    mutating func toggle() {
+        expanded.toggle()
+    }
+
+    mutating func handle(_ phase: ScenePhase) {
+        switch phase {
+        case .background:
+            leftToBackground = true
+        case .active:
+            if leftToBackground {
+                expanded = false
+                leftToBackground = false
+            }
+        case .inactive:
+            break
+        @unknown default:
+            break
         }
     }
 }
@@ -892,7 +1001,6 @@ nonisolated enum NowText {
     /// 4.5:1 on the card and the tiles (tested).
     static let dimOpacity = 0.72
 
-    static let title = String(localized: "LATEST OBSERVATION", comment: "Now card heading, in capitals as on the canvas")
     static let infoTitle = String(localized: "About this observation", comment: "Title of the Now card info popup")
 
     /// The info popup: where and when the values were measured, the nearby-station blend when there is one,

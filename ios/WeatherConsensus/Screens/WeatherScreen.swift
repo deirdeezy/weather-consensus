@@ -16,6 +16,9 @@ struct WeatherScreen: View {
     var openConsensus: () -> Void = {}
     var openCredits: () -> Void = {}
 
+    /// Place switcher menu on iOS Weather. Nil on Mac, where the sidebar switches places.
+    var placeMenu: PlaceMenuActions? = nil
+
     @State private var expandedDay: Int?
     @ForecastColumns private var wideLayout
     @Environment(\.nowOverride) private var nowOverride
@@ -103,8 +106,7 @@ struct WeatherScreen: View {
 
     private func header(style: SkyStyle, now: Date, large: Bool) -> some View {
         HStack(spacing: 12) {
-            PlaceTitlePill(name: model.forecast?.place.name, style: style,
-                           localTime: large ? model.forecast.map { (now, $0.place.timeZone) } : nil)
+            placeHeader(style: style, now: now, large: large)
             if let forecast = model.forecast, forecast.place.consensusOnly {
                 NoStationInfoButton(forecast: forecast, style: style)
             } else if let forecast = model.forecast, forecast.place.isTownBlend {
@@ -122,6 +124,50 @@ struct WeatherScreen: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Menu", comment: "Weather tab, top right: opens Settings, and licences and credits"))
             #endif
+        }
+    }
+
+    @ViewBuilder
+    private func placeHeader(style: SkyStyle, now: Date, large: Bool) -> some View {
+        let localTime = large ? model.forecast.map { (now, $0.place.timeZone) } : nil
+        if let placeMenu, let name = model.forecast?.place.name {
+            Menu {
+                Section {
+                    ForEach(Array(placeMenu.menu.rows.enumerated()), id: \.offset) { _, row in
+                        if case let .place(item, isCurrent) = row {
+                            Button { placeMenu.selectPlace(item) } label: {
+                                if isCurrent {
+                                    Label { Text(verbatim: item.name) } icon: { Image(systemName: "checkmark") }
+                                } else {
+                                    Text(verbatim: item.name)
+                                }
+                            }
+                        }
+                    }
+                }
+                if placeMenu.menu.rows.contains(.currentLocation) {
+                    Section {
+                        Button { placeMenu.useCurrentLocation() } label: {
+                            Label { Text(verbatim: PlaceMenu.currentLocationTitle) } icon: {
+                                Image(systemName: PlaceMenu.currentLocationIcon)
+                            }
+                        }
+                    }
+                }
+                if placeMenu.menu.rows.contains(.managePlaces) {
+                    Section {
+                        Button { placeMenu.managePlaces() } label: {
+                            Text(verbatim: PlaceMenu.managePlacesTitle)
+                        }
+                    }
+                }
+            } label: {
+                PlaceTitlePill(name: name, style: style, localTime: localTime)
+            }
+            .accessibilityLabel(Text(verbatim: PlaceTitlePill.menuAccessibilityLabel(name)))
+            .accessibilityAddTraits(.isButton)
+        } else {
+            PlaceTitlePill(name: model.forecast?.place.name, style: style, localTime: localTime)
         }
     }
 
@@ -150,10 +196,62 @@ struct Card<Content: View>: View {
     }
 }
 
+/// Actions wired into the Weather screen's place menu (owner, 10 Dec 2026). Nil on Mac, where the sidebar switches places.
+struct PlaceMenuActions {
+    let menu: PlaceMenu
+    let selectPlace: (ForecastChoice) -> Void
+    let useCurrentLocation: () -> Void
+    let managePlaces: () -> Void
+}
+
+/// The rows shown in the Weather screen's place menu (owner, 10 Dec 2026), built from the same list
+/// the Places tab shows so the menu and tests read one source of truth.
+nonisolated struct PlaceMenu: Equatable, Sendable {
+    nonisolated enum Row: Equatable, Sendable {
+        case place(ForecastChoice, isCurrent: Bool)
+        case currentLocation
+        case managePlaces
+    }
+
+    let rows: [Row]
+
+    static let currentLocationTitle = String(localized: "Use current location")
+    static let currentLocationIcon = "location"
+    static let managePlacesTitle = String(localized: "Manage places",
+                                          comment: "Weather place menu: last row, switches to the Places tab")
+
+    /// Builds the menu in display order: each saved place (current one marked), "Use current location"
+    /// when location is available, then "Manage places".
+    static func make(places: [ForecastChoice], currentPlaceID: String?, currentChoice: ForecastChoice? = nil,
+                     canUseCurrentLocation: Bool) -> PlaceMenu {
+        var rows: [Row] = places.map { item in
+            let isCurrent: Bool
+            if let currentPlaceID, let itemID = item.placeID {
+                isCurrent = itemID == currentPlaceID
+            } else {
+                isCurrent = item == currentChoice
+            }
+            return .place(item, isCurrent: isCurrent)
+        }
+        if canUseCurrentLocation {
+            rows.append(.currentLocation)
+        }
+        rows.append(.managePlaces)
+        return PlaceMenu(rows: rows)
+    }
+}
+
 /// The place name on the sky, on a soft pill so it keeps 6:1 or more on every sky (owner approved, step 3b).
 /// Also the page title on Places (no pin). With `localTime` (the wide layout, Mac redesign 4 Dec 2026) the name is
 /// larger and the day and time at the place sit under it, in the place's own time zone.
 struct PlaceTitlePill: View {
+    nonisolated static let pinIcon = "location.fill"
+
+    nonisolated static func menuAccessibilityLabel(_ name: String) -> String {
+        String(localized: "\(name), change place",
+               comment: "VoiceOver, Weather tab place button: opens a menu to switch places. Value: place name")
+    }
+
     let name: String?
     let style: SkyStyle
     var showsPin = true
@@ -163,7 +261,7 @@ struct PlaceTitlePill: View {
         let large = localTime != nil
         HStack(spacing: large ? 9 : 6) {
             if showsPin {
-                Image(systemName: "mappin")
+                Image(systemName: Self.pinIcon)
                     .font(.inter(large ? 24 : 17, .bold, relativeTo: .title2))
                     .accessibilityHidden(true)
             }
@@ -186,6 +284,7 @@ struct PlaceTitlePill: View {
         .padding(.vertical, large ? 8 : 0)
         .frame(minHeight: 44)
         .background(Capsule().fill(Color(style.headerBackdrop.color).opacity(style.headerBackdrop.opacity)))
+        .contentShape(Capsule())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .opacity(name == nil ? 0 : 1)

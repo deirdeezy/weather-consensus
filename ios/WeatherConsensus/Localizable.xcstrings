@@ -502,6 +502,9 @@
         }
       }
     },
+    "%@, change place" : {
+      "comment" : "VoiceOver, Weather tab place button: opens a menu to switch places. Value: place name"
+    },
     "%@, in 3-hour steps" : {
       "comment" : "Hourly strip: day heading for 3-hour blocks"
     },
@@ -1050,8 +1053,8 @@
     "Heavy rain at times" : {
       "comment" : "Summary line: kind"
     },
-    "Hides humidity, pressure and the moon" : {
-
+    "Hides precipitation, wind, sun, humidity, pressure and the moon" : {
+      "comment" : "VoiceOver hint, Now card Show less button"
     },
     "High" : {
       "comment" : "Certainty tier, 75% and up"
@@ -1139,9 +1142,6 @@
     "Kitimat" : {
       "comment" : "Place name"
     },
-    "LATEST OBSERVATION" : {
-      "comment" : "Now card heading, in capitals as on the canvas"
-    },
     "Last hour" : {
 
     },
@@ -1219,6 +1219,9 @@
     },
     "Made in Kitimat, BC" : {
       "comment" : "About footer"
+    },
+    "Manage places" : {
+      "comment" : "Weather place menu: last row, switches to the Places tab"
     },
     "Many forecasts in. One consensus out." : {
       "comment" : "Consensus tab hero title. Never a fixed number of sources."
@@ -1622,8 +1625,8 @@
     "Shows how the sources reached this day's forecast" : {
 
     },
-    "Shows humidity, pressure and the moon" : {
-
+    "Shows precipitation, wind, sun, humidity, pressure and the moon" : {
+      "comment" : "VoiceOver hint, Now card More button"
     },
     "Shows more about this day" : {
 
