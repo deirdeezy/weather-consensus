@@ -77,7 +77,7 @@ struct ContentView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .sheet(isPresented: $showSettings) {
-            SettingsScreen(model: model, settings: settings, path: $settingsPath) { tab in
+            SettingsScreen(model: model, settings: settings, path: $settingsPath, savedPlaces: [expandedPlaces ? places.choice : .kitimat]) { tab in
                 showSettings = false
                 selection = tab
             }
@@ -87,6 +87,9 @@ struct ContentView: View {
         // On launch and whenever the app comes back to the foreground, on whichever tab is open.
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
+                #if DEBUG
+                Task { await WarningSubscriptions.shared.refresh() }
+                #endif
                 if expandedPlaces && needsForegroundFix { places.enteredForeground() }
                 needsForegroundFix = false
                 Task { await model.refreshIfDue() }
@@ -97,6 +100,12 @@ struct ContentView: View {
         }
         .onChange(of: widgetPreferences, initial: true) { _, prefs in prefs.publish() }
         .onOpenURL { url in
+            if let choice = WarningRoute.choice(url: url) {
+                applyChoice(choice)
+                showSettings = false
+                selection = .weather
+                return
+            }
             if url == AboutText.openMeteoURL {
                 openURL(url)
                 return

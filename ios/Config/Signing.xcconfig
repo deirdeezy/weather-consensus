@@ -3,4 +3,6 @@
 // which is git-ignored. Copy Signing.local.example.xcconfig to start.
 // If the local file is missing, builds still work for the simulator.
 WEATHER_APP_GROUP = group.com.example.WeatherConsensus
+// One CloudKit container for the iPhone and Mac apps: warning push (PUSH, owner 10 Dec 2026). Override in Signing.local.
+CLOUDKIT_CONTAINER = iCloud.com.example.WeatherConsensus
 #include? "Signing.local.xcconfig"

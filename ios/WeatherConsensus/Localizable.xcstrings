@@ -1,6 +1,102 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%1$@ %2$@ warning" : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
+    },
+    "warning.notification.body" : {
+      "comment" : "Weather warning notification body: an optional prefix (\"Warning ended: \") then the official ECCC headline. Keep both arguments in this order.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$@"
+          }
+        }
+      }
+    },
+    "If you turn on warnings, the app sends Apple your chosen places, warning colours and whether you want notices when a warning ends. Turning on Test warnings adds a Kitimat test subscription. Apple stores these subscriptions in iCloud for your account and delivers public warning headlines. Weather Consensus keeps no device tokens or subscriber list." : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
+    },
+    "Last updated 10 December 2026 (warning notifications)" : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
+    },
+    "%@ warnings" : {
+      "extractionState" : "manual",
+      "comment" : "VoiceOver label for a warning switch or colour button."
+    },
+    "Allow notifications on this device" : {
+      "extractionState" : "manual",
+      "comment" : "Allow warnings on a device when the account already follows a place"
+    },
+    "Colours" : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
+    },
+    "Notifications" : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
+    },
+    "Notifications are turned off on this device." : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
+    },
+    "Open notification settings" : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
+    },
+    "Orange" : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
+    },
+    "Red" : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
+    },
+    "Test warnings" : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
+    },
+    "Try again" : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
+    },
+    "Warning notifications" : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
+    },
+    "Warning settings could not be loaded." : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
+    },
+    "Warning settings could not be saved." : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
+    },
+    "Warnings come through iCloud and reach your iCloud devices." : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
+    },
+    "When a warning ends" : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
+    },
+    "Yellow" : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
+    },
+    "You are signed out of iCloud. Forecasts still work." : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
+    },
+    "iCloud is unavailable. Forecasts still work." : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
+    },
     "Model agreement" : {
       "comment" : "Title of the popup that opens from the agreement badge\nCaption over the row of agreement badges under the Next 24 hours windows"
     },
@@ -77,6 +173,7 @@
       "comment" : "Marine and fishing planning"
     },
     "Data Source: Environment and Climate Change Canada" : {
+      "extractionState" : "manual",
       "comment" : "Marine and fishing planning"
     },
     "Douglas Channel" : {

@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct WeatherConsensusMac: App {
+    @NSApplicationDelegateAdaptor(WarningDelegate.self) private var warningDelegate
     @State private var session = MacForecastSession()
 
     var body: some Scene {

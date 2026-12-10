@@ -1,0 +1,30 @@
+DEFINE SCHEMA
+
+    CREATE ROLE WarningPublisher;
+
+    // The role is defined here; the server key's user must be added to it in CloudKit Console (Security Roles).
+    // Validated and imported to development with cktool 10 Dec 2026.
+    RECORD TYPE WarningTransition (
+        "___createTime" TIMESTAMP QUERYABLE,
+        "___createdBy" REFERENCE,
+        "___modTime" TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID" REFERENCE QUERYABLE,
+        placeID STRING QUERYABLE,
+        placeName STRING,
+        kind STRING QUERYABLE,
+        level STRING QUERYABLE,
+        deliveryLevel STRING QUERYABLE,
+        bodyPrefix STRING,
+        headline STRING,
+        area STRING,
+        issuedAt STRING,
+        expiresAt STRING,
+        sourceURL STRING,
+        test INT64 QUERYABLE,
+        GRANT READ TO "_world",
+        GRANT READ TO "_icloud",
+        GRANT CREATE TO "WarningPublisher",
+        GRANT WRITE TO "WarningPublisher",
+        GRANT READ TO "WarningPublisher"
+    );

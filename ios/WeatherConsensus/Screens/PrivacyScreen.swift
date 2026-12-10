@@ -47,12 +47,10 @@ nonisolated enum PrivacyText {
     static let widgetAndMarineDownloads = String(localized: "Widgets also download forecast files for your saved place from GitHub Pages in the background. The Marine tab downloads marine files from the same GitHub Pages site.")
     static let pointForecastDownloads = String(localized: "For a town outside the catalogue or your current location, Open-Meteo receives a grid point rounded to about 1 km and your internet address. It uses the request to supply the forecast and operate its service. Troubleshooting logs can include the coordinates and are kept for up to 90 days. The app sends no town name or account identifier with that request.")
 
-    #if os(iOS)
-    static let updated = String(localized: "Last updated 30 November 2026", comment: "Privacy policy date")
-
-    #else
-    static let updated = String(localized: "Last updated 10 December 2026")
-    #endif
+    static let updated = String(localized: "Last updated 10 December 2026 (warning notifications)")
+    static let warnings = Section(title: String(localized: "Warning notifications"), paragraphs: [
+        String(localized: "If you turn on warnings, the app sends Apple your chosen places, warning colours and whether you want notices when a warning ends. Turning on Test warnings adds a Kitimat test subscription. Apple stores these subscriptions in iCloud for your account and delivers public warning headlines. Weather Consensus keeps no device tokens or subscriber list.")
+    ])
 
     #if os(macOS)
     static let sections: [Section] = [
@@ -67,6 +65,7 @@ nonisolated enum PrivacyText {
             Link(title: String(localized: "Open-Meteo privacy"), url: openMeteoPrivacyURL),
             Link(title: String(localized: "Apple Maps privacy"), url: appleMapsPrivacyURL)
         ]),
+        warnings,
         Section(title: String(localized: "What the app downloads"), paragraphs: [
             publishedDownloads,
             widgetAndMarineDownloads,
@@ -84,6 +83,7 @@ nonisolated enum PrivacyText {
             String(localized: "Named forecasts, test results and marine files are saved locally and replaced when updated. These files are excluded from backup. The last catalogue is saved in settings. Forecasts for other points are held in memory."),
             String(localized: "Widgets read the same saved place, units, display choices and saved forecasts from the shared app group on this device."),
         ]),
+        warnings,
         Section(title: String(localized: "What the app downloads"), paragraphs: [
             publishedDownloads,
             widgetAndMarineDownloads,

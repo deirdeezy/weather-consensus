@@ -7,13 +7,12 @@ enum SettingsPage: String, Hashable {
 
 /// Settings, opened by the gear on the Weather tab, from the design canvas artboard `Settings.dc.html`.
 /// Only what works today: the place, units, living sky, links into Consensus and About.
-/// Left out (nothing behind them yet): alerts (warnings, big changes,
-/// morning summary, quiet hours), snow units, knots and hPa, clock, hourly rows, gentle motion,
-/// send feedback. Settings are stored on this phone only (`AppSettings`).
+/// Warning subscriptions are account-wide. Units and display choices use local AppSettings.
 #if os(iOS)
 struct SettingsScreen: View {
     let model: ForecastScreenModel
     @Bindable var settings: AppSettings
+    let savedPlaces: [ForecastChoice]
     var openTab: (ContentView.TabID) -> Void = { _ in }
 
     @Environment(\.dismiss) private var dismiss
@@ -21,9 +20,10 @@ struct SettingsScreen: View {
     @Binding var path: [SettingsPage]
 
     init(model: ForecastScreenModel, settings: AppSettings, path: Binding<[SettingsPage]> = .constant([]),
-         openTab: @escaping (ContentView.TabID) -> Void = { _ in }) {
+         savedPlaces: [ForecastChoice] = [.kitimat], openTab: @escaping (ContentView.TabID) -> Void = { _ in }) {
         self.model = model
         self.settings = settings
+        self.savedPlaces = savedPlaces
         self.openTab = openTab
         _path = path
     }
@@ -33,6 +33,9 @@ struct SettingsScreen: View {
             SkyPage(model: model) {
                 SettingsCards.Left(model: model, settings: settings, openPlaces: { openTab(.places) })
             } right: {
+                #if DEBUG
+                WarningSettingsCard(saved: savedPlaces)
+                #endif
                 SettingsCards.Right(model: model, openConsensus: { openTab(.consensus) })
             }
             .navigationTitle(Text("Settings"))
