@@ -1,7 +1,9 @@
 DEFINE SCHEMA
 
-    // Create WarningPublisher in Development > Security Roles before import.
-    // Validate custom role grants and system index syntax with the installed cktool.
+    CREATE ROLE WarningPublisher;
+
+    // The role is defined here; the server key's user must be added to it in CloudKit Console (Security Roles).
+    // Validated and imported to development with cktool 10 Dec 2026.
     RECORD TYPE WarningTransition (
         "___createTime" TIMESTAMP QUERYABLE,
         "___createdBy" REFERENCE,
