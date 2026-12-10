@@ -562,7 +562,10 @@ struct ModelNowCard: View {
 
     @Environment(\.unitChoice) private var units
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
     @ForecastColumns private var wide
+    /// Tiles behind "More" in the narrow layout, as on the Now card (owner, 10 Dec 2026).
+    @State private var tilesState = NowTilesState()
 
     private var place: PlaceForecast.Place { forecast.place }
     /// The wide layout's card: the reading on the left, the tiles beside it (Mac redesign, 4 Dec 2026).
@@ -583,7 +586,7 @@ struct ModelNowCard: View {
                 } else {
                     estimate(current)
                     modelSummary
-                    tiles(current: current)
+                    collapsible { tiles(current: current) }
                 }
             } else if let day {
                 if hero {
@@ -593,7 +596,7 @@ struct ModelNowCard: View {
                     }
                 } else {
                     outlook(day)
-                    tiles(day: day)
+                    collapsible { tiles(day: day) }
                 }
             }
         }
@@ -611,6 +614,33 @@ struct ModelNowCard: View {
         }
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
         .shadow(color: Color(Palette.ink).opacity(0.22), radius: 12, y: 10)
+        .onChange(of: scenePhase) { _, phase in
+            tilesState.handle(phase)
+        }
+    }
+
+    /// The tiles, shown only after "More" (narrow layout); collapsed again whenever the app comes back.
+    private func collapsible<Tiles: View>(@ViewBuilder _ tiles: () -> Tiles) -> some View {
+        VStack(spacing: 8) {
+            if tilesState.expanded { tiles() }
+            Button {
+                withAnimation(.snappy) { tilesState.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Text(tilesState.expanded ? "Show less" : "More")
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 12, weight: .bold))
+                        .rotationEffect(.degrees(tilesState.expanded ? 180 : 0))
+                        .accessibilityHidden(true)
+                }
+                .font(.inter(14, .bold, relativeTo: .subheadline))
+                .foregroundStyle(Color(Palette.link))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text(tilesState.expanded ? "Hides the detail tiles" : "Shows the detail tiles"))
+        }
     }
 
     private var modelSummary: some View { modelSummary(centered: false) }
