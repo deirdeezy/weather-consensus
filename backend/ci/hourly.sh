@@ -33,7 +33,10 @@ published=$?
 if ! py backend/scripts/publish_marine.py --state-dir data/store/marine; then
   echo "::warning::Marine file not published this hour (the land forecast is unaffected)"
   # Keep the last good file on the site; this upload replaces the whole site.
-  py backend/scripts/publish_marine.py --state-dir data/store/marine --restore || true
+  if ! py backend/scripts/publish_marine.py --state-dir data/store/marine --restore; then
+    echo "::error::Marine file could not be restored; site not deployed so the last good site stays live"
+    exit 1
+  fi
 fi
 
 bash backend/ci/save_data.sh "Refresh $start" || exit 1

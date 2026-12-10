@@ -30,7 +30,8 @@ published=$?
 # This job's Pages upload replaces the whole site: put back the last hourly marine
 # file from data/store/marine without fetching anything (no clock moves forward).
 if ! py backend/scripts/publish_marine.py --state-dir data/store/marine --restore; then
-  echo "::warning::No saved marine file to restore (expected until the first hourly run)"
+  echo "::error::Marine file could not be restored; site not deployed so the last good site stays live"
+  exit 1
 fi
 
 bash backend/ci/save_data.sh "Now $start" || exit 1
