@@ -43,19 +43,19 @@ struct PlacesScreen: View {
     }
 }
 
-/// "Weather data by Open-Meteo.com", linked, next to the data (Open-Meteo's licence asks for a link wherever
-/// its data is shown). Text and link from the file's credits.
+/// "Open-Meteo.com", linked, next to the data (Open-Meteo's licence asks for a link wherever
+/// its data is shown; full attribution stays in Data and credits).
 private struct OpenMeteoCredit: View {
     let credits: [PlaceForecast.Credit]
 
     var body: some View {
-        if let credit = credits.first(where: { $0.url.contains("open-meteo.com") }),
-           let url = URL(string: credit.url), url.scheme == "https" {
-            Link(destination: url) {
-                Text(verbatim: credit.text).font(.inter(12.5, .bold, relativeTo: .caption))
+        if credits.contains(where: { $0.url.contains("open-meteo.com") }) {
+            Link(destination: AboutText.openMeteoURL) {
+                Text(verbatim: PlacesText.openMeteoLinkTitle).font(.inter(12.5, .bold, relativeTo: .caption))
                     .foregroundStyle(Color(Palette.link))
                     .frame(minHeight: 44)
             }
+            .accessibilityLabel(Text("Weather data by Open-Meteo.com", comment: "Footer: VoiceOver label on the Open-Meteo link"))
             .accessibilityHint(Text("Opens in your browser"))
         }
     }
@@ -149,6 +149,7 @@ struct PlaceCard: View {
 nonisolated enum PlacesText {
     static let title = String(localized: "Places", comment: "Places tab title")
     static let morePlaces = String(localized: "More places are coming.", comment: "Places tab, under the place list")
+    static let openMeteoLinkTitle = "Open-Meteo.com"
 
     static func isStationChecked(_ place: PlaceForecast.Place) -> Bool {
         !place.consensusOnly && place.truthStation != nil

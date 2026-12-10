@@ -2611,6 +2611,39 @@
     },
     "ECCC sets these levels by the mean wind, not gusts. It sets no knot boundary between light and moderate winds, so everything under 20 kt is one band here. When gusts reach 20 kt or more and a higher level than the wind, a gust pill such as Gale-force gusts appears beside the wind level. A level is a word for the wind, not advice to go out." : {
       "comment" : "Marine tab"
+    },
+    "Feels %@" : {
+      "comment" : "Widget hero line: feels-like temperature"
+    },
+    "%@ · gusts %lld" : {
+      "comment" : "Widget stats: wind speed and gust"
+    },
+    "Wind %@, gusts %@" : {
+      "comment" : "VoiceOver, widget stats: wind speed and gust"
+    },
+    "Wind %@" : {
+      "comment" : "VoiceOver, widget stats: wind speed"
+    },
+    "Next 24 hours: dry" : {
+      "comment" : "VoiceOver, widget stats: no precipitation in the next 24 hours"
+    },
+    "Snow in the next 24 hours: about %@" : {
+      "comment" : "VoiceOver, widget stats: snow depth in the next 24 hours"
+    },
+    "Rain in the next 24 hours: %@" : {
+      "comment" : "VoiceOver, widget stats: precipitation in the next 24 hours"
+    },
+    "%@ Certainty %lld percent, %@ tier" : {
+      "comment" : "VoiceOver, widget hero: Certainty ring label with day heading"
+    },
+    "high %@" : {
+      "comment" : "VoiceOver, widget day row: high temperature"
+    },
+    "low %@" : {
+      "comment" : "VoiceOver, widget day row: low temperature"
+    },
+    "+%lld more" : {
+      "comment" : "Widget alert strip: additional active alerts not shown"
     }
   },
   "version" : "1.0"

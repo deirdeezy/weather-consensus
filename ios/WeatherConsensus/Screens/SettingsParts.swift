@@ -16,22 +16,7 @@ nonisolated enum ChipColours {
     static let all = [blue, green, orange, violet, sky, grey]
 }
 
-/// The three-circle mark, small, in the canvas colours (Settings "How Consensus works", About tile).
-struct ThreeCircles: View {
-    var body: some View {
-        Canvas { context, size in
-            let scale = min(size.width / 28, size.height / 22)
-            let colours = [RGB(0xFF5A5F), RGB(0x4C8DFF), RGB(0x3DD68C)]
-            for (index, centre) in [(9.0, 8.0), (19.0, 8.0), (14.0, 15.0)].enumerated() {
-                let rect = CGRect(x: (centre.0 - 6.2) * scale, y: (centre.1 - 6.2) * scale,
-                                  width: 12.4 * scale, height: 12.4 * scale)
-                context.fill(Path(ellipseIn: rect), with: .color(Color(colours[index]).opacity(0.9)))
-            }
-        }
-        .aspectRatio(28 / 22, contentMode: .fit)
-        .accessibilityHidden(true)
-    }
-}
+// `ThreeCircles` lives in `ForecastShared/Screens/DayParts.swift` so both the app and widgets share it.
 
 /// A 34 pt chip with an icon (canvas settings rows). Grows with text size.
 struct ChipIcon<Glyph: View>: View {

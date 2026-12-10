@@ -27,16 +27,29 @@ struct WidgetFace: View {
     let entry: WidgetForecast
     @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.showsWidgetContainerBackground) private var showsBackground
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.widgetBoundsCollector) private var boundsCollector
+    @ScaledMetric(relativeTo: .body) private var stripHeight: CGFloat = 25
 
     nonisolated static let boundsSpace = "widgetFaceBounds"
+    /// Largest Dynamic Type size Home Screen and desktop widgets scale up to without clipping.
+    nonisolated static let maxDynamicTypeSize: DynamicTypeSize = .xLarge
 
     private var fullColor: Bool { mode == .fullColor && showsBackground }
     private var primaryInk: Color { fullColor ? .white : .primary }
-    private var tall: Bool { entry.layout == .portrait }
-    /// Hourly and Daily titles and icons: warm yellow, so they stand out from the white values (to-do #87).
-    private var accentInk: Color { fullColor ? Color(WidgetGlass.accent) : .primary }
-    private var secondaryInk: Color { fullColor ? Color(Palette.textBody) : .primary }
+    private var secondaryInk: Color { fullColor ? Color(Palette.textSecondary) : .primary }
+    private var panel: Color { fullColor ? Color(Palette.cardInner).opacity(WidgetGlass.panelOpacity) : .clear }
+    private var panelShape: RoundedRectangle { RoundedRectangle(cornerRadius: 11, style: .continuous) }
+    /// The app's inset panel, with a hairline so it keeps its edge on a dark night sky.
+    private var panelBackground: some View {
+        panelShape.fill(panel).overlay(panelShape.strokeBorder(Color.white.opacity(fullColor ? 0.08 : 0)))
+    }
+
+    /// Compact tile water fill height using `DayPartLook.fillFraction` (the app's square-root scale).
+    nonisolated static func tileWaterHeight(amount: Double, tileHeight: CGFloat) -> CGFloat {
+        guard amount >= 0.05, tileHeight > 0 else { return 0 }
+        return max(CGFloat(DayPartLook.fillFraction(amount)) * tileHeight * 0.48, 3)
+    }
 
     var body: some View {
         switch entry.layout {
@@ -48,38 +61,24 @@ struct WidgetFace: View {
         default:
             home
                 .foregroundStyle(primaryInk)
-                .padding(entry.layout == .small ? 12 : 13)
+                .padding(homePadding)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .dynamicTypeSize(...Self.maxDynamicTypeSize)
         }
     }
 
-    private var extrema: String {
-        // Only the values there are: never "H 6°  L –".
-        let range = [entry.high.map { "H " + entry.temp($0) }, entry.low.map { "L " + entry.temp($0) }]
-            .compactMap { $0 }.joined(separator: "  ")
-        return entry.extremaSoFar ? range + " so far" : range
+    private var homePadding: EdgeInsets {
+        switch entry.layout {
+        case .small: EdgeInsets(top: 10, leading: 10, bottom: 9, trailing: 10)
+        case .medium: EdgeInsets(top: 10, leading: 12, bottom: 9, trailing: 12)
+        default: EdgeInsets(top: 11, leading: 13, bottom: 10, trailing: 13)
+        }
     }
 
-    private var credit: String {
-        guard let count = entry.modelCount, count > 0 else { return "Adaptive Consensus™ · via Open-Meteo.com" }
-        return "Adaptive Consensus™ · \(count) \(count == 1 ? "model" : "models") via Open-Meteo.com"
+    private func label(_ value: String, _ size: CGFloat, _ weight: AppFont.Weight = .medium,
+                       minScale: CGFloat = 0.75) -> some View {
+        Text(verbatim: value).font(.inter(size, weight)).lineLimit(1).minimumScaleFactor(minScale)
     }
-
-    private func label(_ value: String, _ size: CGFloat, _ weight: AppFont.Weight = .medium) -> some View {
-        Text(verbatim: value).font(.inter(size, weight)).lineLimit(1).minimumScaleFactor(0.78)
-    }
-
-    private var beta: some View {
-        label("Beta", 9, .bold)
-            .padding(.horizontal, 4).padding(.vertical, 1)
-            .background(.primary.opacity(0.17), in: Capsule())
-            .fixedSize()
-    }
-
-    // MARK: Home Screen and desktop (redesign, owner, 4 Dec 2026)
-    // The place and the reading lead, large, as on the app's Now card: place name with its pin, the temperature
-    // big, the condition with its icon. Every Beta mark, the Certainty-only-where-scored rule and the no-dash
-    // rule (to-do #75, #81) are unchanged; only the arrangement and type sizes are new.
 
     @ViewBuilder
     private func measureBounds(_ key: String) -> some View {
@@ -90,6 +89,31 @@ struct WidgetFace: View {
                     collector.frames[key] = rect
                 }
             })
+        }
+    }
+
+    // MARK: Home Screen and desktop
+
+    @ViewBuilder private var home: some View {
+        if entry.freshness == nil {
+            VStack(alignment: .leading, spacing: 6) {
+                placeLine(16)
+                Text(entry.isPoint ? "Choose a published place in the widget settings." : "Forecast unavailable")
+                    .font(.inter(12.5))
+                Spacer(minLength: 0)
+                label(entry.age, 10, .semibold).foregroundStyle(secondaryInk)
+            }
+        } else {
+            switch entry.layout {
+            case .small: small
+            case .medium: medium
+            case .large: large
+            case .portrait: portrait
+            #if os(macOS)
+            case .extraLarge: extraLarge
+            #endif
+            default: large
+            }
         }
     }
 
@@ -104,49 +128,20 @@ struct WidgetFace: View {
         .background { measureBounds("place") }
     }
 
-    /// "Updated <1 h ago": smaller and dimmer than the place (to-do #87), still 4.5:1 on the scrim (`CardFillTests`).
-    private var ageLabel: some View {
-        label(entry.age, 10.5, .medium).foregroundStyle(fullColor ? Color(Palette.textSecondary) : .secondary)
+    /// "Updated <1 h ago" or "Stale · Updated 7 h ago".
+    private func ageLabel(_ size: CGFloat = 10) -> some View {
+        label(entry.age, size, .medium, minScale: 0.7)
+            .foregroundStyle(secondaryInk)
             .background { measureBounds("updated") }
     }
 
-    /// Line 1: the place on the left, the age right-aligned on the same line, or under the place where it will not fit.
-    private func topLine(_ size: CGFloat, ageBelow: Bool = false) -> some View {
-        Group {
-            if ageBelow {
-                VStack(alignment: .leading, spacing: 0) { placeLine(size); ageLabel }
-            } else {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    placeLine(size).layoutPriority(1)
-                    Spacer(minLength: 4)
-                    ageLabel
-                }
-            }
+    /// Line 1: place name on the left, "Updated X ago" right-aligned on the same line.
+    private func topLine(_ placeSize: CGFloat, ageSize: CGFloat) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            placeLine(placeSize).layoutPriority(1)
+            Spacer(minLength: 4)
+            ageLabel(ageSize)
         }
-    }
-
-    /// Line 2: condition icon, the big temperature, then the condition word over "H 5°  L 1°", one Beta for the row.
-    @ViewBuilder private func readingRow(temp: CGFloat, art: CGFloat, word: CGFloat, range: CGFloat, showRange: Bool = true) -> some View {
-        let showWord = entry.condition != nil && entry.alert == nil && entry.checkNote == nil
-        let showBeta = entry.currentBeta || showWord
-        HStack(alignment: .center, spacing: 5) {
-            conditionArt(art)
-            if entry.current != nil { bigTemperature(temp) }
-            VStack(alignment: .leading, spacing: 1) {
-                if showWord, let c = entry.condition {
-                    HStack(spacing: 3) { label(ConditionText.day(c), word, .semibold); if showBeta { beta } }
-                }
-                if showRange {
-                    HStack(spacing: 3) { label(extrema, range, .semibold); if showBeta && !showWord { beta } }
-                } else if showBeta && !showWord { beta }
-            }
-        }
-    }
-
-    /// A warning, and the not-checked note, under the reading row.
-    @ViewBuilder private var warnings: some View {
-        if let event = entry.alert { banner(event) }
-        if let note = entry.checkNote { notChecked(note) }
     }
 
     /// The temperature now, large. Only called when there is one (`entry.current`); never a dash.
@@ -159,251 +154,566 @@ struct WidgetFace: View {
             .widgetAccentable()
     }
 
-    /// Warning, then the not-checked note, then the condition: the same order as before.
-    @ViewBuilder private func statusLine(conditionIcon: Bool) -> some View {
-        if let event = entry.alert { banner(event) }
-        else if let note = entry.checkNote { notChecked(note) }
-        else if let c = entry.condition { condition(c, icon: conditionIcon) }
-    }
-
-    /// The big condition icon beside the reading, when the condition is shown (never beside a warning).
-    @ViewBuilder private func conditionArt(_ size: CGFloat) -> some View {
-        if let c = entry.condition, entry.alert == nil, entry.checkNote == nil {
-            ConditionIcon(condition: c, night: entry.night, size: size)
-        }
-    }
-
-    @ViewBuilder private var home: some View {
-        if entry.freshness == nil {
-            VStack(alignment: .leading, spacing: 6) {
-                placeLine(17)
-                Text(entry.isPoint ? "Choose a published place in the widget settings." : "Forecast unavailable")
-                    .font(.inter(13))
-                Spacer(minLength: 0)
-                label(entry.age, 11, .semibold)
+    /// Line 2: condition icon, big current temperature, condition word over "Feels X · H X° L X°",
+    /// and today's Certainty ring at the right with "Certainty" centred directly under it.
+    private func heroLine(icon: CGFloat, temp: CGFloat, word: CGFloat, detail: CGFloat,
+                          ring: CGFloat, ringFont: CGFloat, ringLabel: CGFloat) -> some View {
+        HStack(alignment: .center, spacing: 6) {
+            if let lead = entry.leadDay {
+                leadDayHero(lead, tempSize: temp * 0.72)
+            } else {
+                if let c = entry.condition {
+                    ConditionIcon(condition: c, night: entry.night, size: icon)
+                }
+                if entry.current != nil {
+                    bigTemperature(temp)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    if let c = entry.condition {
+                        label(ConditionText.day(c), word, .semibold)
+                    }
+                    if let line = entry.heroDetailLine {
+                        label(line, detail, .medium, minScale: 0.72)
+                            .foregroundStyle(secondaryInk)
+                    }
+                }
+                .accessibilityElement(children: .combine)
             }
-        } else if entry.layout == .small {
-            small
-        } else if entry.layout == .medium && (entry.hasNow || entry.alert != nil || entry.checkNote != nil) {
-            medium
-        } else if entry.layout == .large && (!entry.alerts.isEmpty || entry.checkNote != nil) {
-            largeAlertLayout
-        } else {
-            tallLayout
+            Spacer(minLength: 4)
+            if let c = entry.todayCertainty {
+                certaintyRingView(c, tier: entry.todayCertaintyTier, size: ring, fontSize: ringFont,
+                                  labelSize: ringLabel, showLabel: true)
+                    .fixedSize()
+            }
         }
+        .background { measureBounds("hero") }
     }
+
+    /// Today's Certainty ring with "Certainty" centred directly under it in a centre-aligned VStack.
+    private func certaintyRingView(_ certainty: Int, tier: CertaintyTier?, size: CGFloat, fontSize: CGFloat,
+                                   labelSize: CGFloat = 8.5, showLabel: Bool = true) -> some View {
+        VStack(alignment: .center, spacing: 1.5) {
+            ZStack {
+                if fullColor {
+                    Circle().fill(Color(Palette.cardInner))
+                }
+                CertaintyRing(certainty: certainty, tier: tier, lineWidth: max(2.5, size * 0.095), monochrome: !fullColor)
+                    .padding(size * 0.04)
+                    .widgetAccentable(!fullColor)
+                Text(verbatim: ValueText.percent(certainty))
+                    .font(.inter(fontSize, .extraBold))
+                    .monospacedDigit()
+                    .tracking(-0.3)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, size * 0.14)
+            }
+            .frame(width: size, height: size)
+            .background { measureBounds("certainty-ring") }
+
+            if showLabel {
+                Text("Certainty", comment: "Widget hero line: label centred under the Certainty ring")
+                    .font(.inter(labelSize, .semibold))
+                    .foregroundStyle(secondaryInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .fixedSize()
+                    .background { measureBounds("certainty-label") }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: entry.certaintySpoken(certainty, tier: tier)))
+    }
+
+    // MARK: Small
 
     private var small: some View {
-        // A warning and its note need the height: the reading gets smaller and H/L gives way, as before.
-        let crowded = entry.alert != nil || entry.checkNote != nil
-        return VStack(alignment: .leading, spacing: 3) {
-            topLine(16, ageBelow: true)
+        let hasAlert = entry.alert != nil || entry.checkNote != nil
+        return VStack(alignment: .leading, spacing: hasAlert ? 2.5 : 3.5) {
+            if let event = entry.alert {
+                alertStrip(event, extraCount: max(0, entry.alerts.count - 1), checkNote: entry.checkNote, compact: true)
+                    .background { measureBounds("warning-0") }
+            } else if let note = entry.checkNote {
+                notCheckedStrip(note, compact: true)
+                    .background { measureBounds("not-checked") }
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                placeLine(hasAlert ? 13 : 14)
+                ageLabel(8.5)
+            }
             if let lead = entry.leadDay {
-                leadDay(lead).padding(.top, 4)
-            } else if entry.hasNow {
-                readingRow(temp: crowded ? 28 : 34, art: crowded ? 18 : 20, word: 11, range: 10.5,
-                           showRange: entry.alert == nil || entry.checkNote == nil)
+                HStack(alignment: .center, spacing: 4) {
+                    leadDay(lead)
+                    Spacer(minLength: 2)
+                    if let c = entry.todayCertainty {
+                        certaintyRingView(c, tier: entry.todayCertaintyTier, size: hasAlert ? 28 : 32,
+                                          fontSize: hasAlert ? 8.5 : 9.5, showLabel: false)
+                            .fixedSize()
+                    }
+                }
+                .background { measureBounds("hero") }
+            } else {
+                HStack(alignment: .center, spacing: 4) {
+                    if let c = entry.condition {
+                        ConditionIcon(condition: c, night: entry.night, size: hasAlert ? 18 : 21)
+                    }
+                    if entry.current != nil {
+                        bigTemperature(hasAlert ? 24 : 29)
+                    }
+                    Spacer(minLength: 2)
+                    if let c = entry.todayCertainty {
+                        certaintyRingView(c, tier: entry.todayCertaintyTier, size: hasAlert ? 28 : 32,
+                                          fontSize: hasAlert ? 8.5 : 9.5, showLabel: false)
+                            .fixedSize()
+                    }
+                }
+                .background { measureBounds("hero") }
+                if !entry.compactExtrema.isEmpty {
+                    label(entry.compactExtrema, 10, .semibold)
+                        .foregroundStyle(secondaryInk)
+                }
             }
-            Spacer(minLength: 3)
-            VStack(alignment: .leading, spacing: 3) {
-                warnings
-                label("Open-Meteo.com", 9.5).foregroundStyle(secondaryInk)
-            }
+            Spacer(minLength: 2)
+            label("Open-Meteo.com", 8.5, .medium)
+                .foregroundStyle(secondaryInk)
+                .background { measureBounds("credit") }
         }
     }
 
-    /// The reading on the left, the next four days on the right; the credit across the bottom.
+    // MARK: Medium
+
     private var medium: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 4) {
-                    topLine(16, ageBelow: true)
-                    if entry.hasNow {
-                        readingRow(temp: entry.alert == nil ? 34 : 28, art: 20, word: 11, range: 10.5,
-                                   showRange: entry.alert == nil || entry.checkNote == nil)
-                    } else if entry.alert == nil && entry.checkNote == nil, let c = entry.condition {
-                        condition(c, icon: false)
-                    }
-                    warnings
+            topLine(13.5, ageSize: 9.5)
+            heroLine(icon: 24, temp: 27, word: 11, detail: 9.5, ring: 30, ringFont: 9, ringLabel: 8)
+            Group {
+                if let event = entry.alert {
+                    alertStrip(event, extraCount: max(0, entry.alerts.count - 1), checkNote: entry.checkNote, compact: false)
+                        .frame(maxWidth: .infinity, minHeight: stripHeight, maxHeight: stripHeight)
+                        .background { measureBounds("warning-0") }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                } else if let note = entry.checkNote {
+                    notCheckedStrip(note, compact: false)
+                        .frame(maxWidth: .infinity, minHeight: stripHeight, maxHeight: stripHeight)
+                        .background { measureBounds("not-checked") }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                } else if !entry.dayParts.isEmpty {
+                    dayPartsRow(compact: true)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background { measureBounds("day-parts") }
+                } else {
                     Spacer(minLength: 0)
                 }
-                .frame(width: 132, alignment: .leading)
-                .frame(maxHeight: .infinity, alignment: .topLeading)
-                VStack(spacing: 4) {
-                    if !entry.days.isEmpty { dayPanel }
-                    if let certainty = entry.todayCertainty { certaintyDots(certainty) }
-                }
             }
-            creditLink
+            bottomLine
         }
     }
 
-    /// Large, two-week and Mac extra large: a header with the place and the reading, then the panels.
-    private var tallLayout: some View {
-        VStack(alignment: .leading, spacing: tall ? 8 : 6) {
-            if entry.hasNow || entry.alert != nil || entry.checkNote != nil || entry.condition != nil {
-                header
-            } else {
-                // No right-now values (to-do #75): the place and age only, never dashes.
-                HStack {
-                    placeLine(tall ? 22 : 19).layoutPriority(1)
-                    Spacer(minLength: 4)
-                    label(entry.age, 11, .semibold).layoutPriority(1)
-                }
+    // MARK: Large
+
+    private var large: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            topLine(15.5, ageSize: 10)
+            heroLine(icon: 30, temp: 34, word: 12.5, detail: 10.5, ring: 36, ringFont: 10.5, ringLabel: 8.5)
+            largeMiddleStrip
+            if !entry.dayParts.isEmpty {
+                dayPartsRow(compact: false)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background { measureBounds("day-parts") }
             }
-            if let certainty = entry.todayCertainty { certaintyDots(certainty) }
-            if entry.layout.hours > 0 && !entry.hours.isEmpty { hourPanel }
-            if !entry.days.isEmpty { dayPanel }
-            // A two-week panel takes the spare height itself.
-            if !(tall || entry.layout == .large && entry.days.count > 7) { Spacer(minLength: 0) }
-            if !entry.weights.isEmpty && fullColor { blendBar }
-            creditLink
-        }
-    }
-
-    private var blendBar: some View {
-        HStack(spacing: 5) {
-            label("High blend", 9)
-            GeometryReader { proxy in
-                let total = entry.weights.reduce(0) { $0 + max(0, $1.weight) }
-                HStack(spacing: 0) {
-                    ForEach(entry.weights, id: \.id) { w in
-                        Color(Palette.source(w.id)).frame(width: total > 0 ? proxy.size.width * max(0, w.weight) / total : 0)
-                    }
-                }.clipShape(Capsule())
-            }.frame(height: 4)
-        }
-    }
-
-    private struct LargeAlertSpec {
-        let maxHours: Int
-        let maxDays: Int
-        let compactDays: Bool
-        let tempSize: CGFloat
-        let spacing: CGFloat
-        let headerSpacing: CGFloat
-        let hourPadV: CGFloat
-        let dayPadV: CGFloat
-        let tilePadV: CGFloat
-        let dayIcon: CGFloat
-        let compactWarnings: Bool
-        let showWeights: Bool
-    }
-
-    /// Large widget when a warning and/or not-checked row is present. Picks the first layout that fits the widget's
-    /// height without clipping the header or any warning: full first, then 1 row of 6 hours (7 days), then 5 days,
-    /// then the smaller warning text style, and finally without Hourly if even that does not fit.
-    private static let largeAlertSpecs: [LargeAlertSpec] = [
-        LargeAlertSpec(maxHours: 12, maxDays: 7, compactDays: false, tempSize: 44, spacing: 6, headerSpacing: 4,
-                       hourPadV: 7, dayPadV: 7, tilePadV: 3, dayIcon: 15, compactWarnings: false, showWeights: true),
-        LargeAlertSpec(maxHours: 6, maxDays: 7, compactDays: false, tempSize: 34, spacing: 5, headerSpacing: 3,
-                       hourPadV: 6, dayPadV: 6, tilePadV: 2, dayIcon: 15, compactWarnings: false, showWeights: true),
-        LargeAlertSpec(maxHours: 6, maxDays: 5, compactDays: true, tempSize: 30, spacing: 4, headerSpacing: 3,
-                       hourPadV: 5, dayPadV: 5, tilePadV: 2, dayIcon: 13, compactWarnings: false, showWeights: true),
-        LargeAlertSpec(maxHours: 6, maxDays: 5, compactDays: true, tempSize: 24, spacing: 3, headerSpacing: 2,
-                       hourPadV: 3.5, dayPadV: 3.5, tilePadV: 1, dayIcon: 12, compactWarnings: true, showWeights: false),
-        LargeAlertSpec(maxHours: 0, maxDays: 5, compactDays: true, tempSize: 24, spacing: 3, headerSpacing: 2,
-                       hourPadV: 3.5, dayPadV: 3.5, tilePadV: 1, dayIcon: 12, compactWarnings: true, showWeights: false),
-    ]
-
-    private var largeAlertLayout: some View {
-        ViewThatFits(in: .vertical) {
-            ForEach(Array(Self.largeAlertSpecs.enumerated()), id: \.offset) { _, spec in
-                largeAlertBody(spec)
+            if !entry.days.isEmpty {
+                dayRowsPanel(Array(entry.days.prefix(3)))
+                    .background { measureBounds("day-rows") }
             }
+            if entry.dayParts.isEmpty { Spacer(minLength: 0) }
+            bottomLine
         }
     }
 
-    private func largeAlertBody(_ spec: LargeAlertSpec) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: spec.spacing) {
-                VStack(alignment: .leading, spacing: spec.headerSpacing) {
-                    topLine(19)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if entry.hasNow {
-                        readingRow(temp: spec.tempSize, art: 34, word: 14, range: 12)
-                    }
-                    ForEach(Array(entry.alerts.enumerated()), id: \.offset) { index, event in
-                        largeBanner(event, compact: spec.compactWarnings)
-                            .background { measureBounds("warning-\(index)") }
-                    }
-                    if let note = entry.checkNote {
-                        notChecked(note)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .background { measureBounds("not-checked") }
+    // MARK: Portrait (iPad and Mac tall)
+
+    private var portrait: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            topLine(17, ageSize: 10.5)
+            heroLine(icon: 32, temp: 38, word: 13.5, detail: 11, ring: 38, ringFont: 11, ringLabel: 8.5)
+            largeMiddleStrip
+            if !entry.dayParts.isEmpty {
+                dayPartsRow(compact: false)
+                    .frame(maxWidth: .infinity, minHeight: 68, maxHeight: 82)
+                    .background { measureBounds("day-parts") }
+            }
+            if !entry.days.isEmpty {
+                twoColumnDaysPanel(entry.days)
+                    .background { measureBounds("day-rows") }
+            }
+            Spacer(minLength: 0)
+            bottomLine
+        }
+    }
+
+    // MARK: Mac Extra Large
+
+    #if os(macOS)
+    private var extraLarge: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 7) {
+                    topLine(16, ageSize: 10)
+                    heroLine(icon: 32, temp: 36, word: 13, detail: 10.5, ring: 38, ringFont: 11, ringLabel: 8.5)
+                    largeMiddleStrip
+                    if !entry.dayParts.isEmpty {
+                        dayPartsRow(compact: false)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background { measureBounds("day-parts") }
+                    } else {
+                        Spacer(minLength: 0)
                     }
                 }
-                if spec.maxHours > 0 && entry.layout.hours > 0 && !entry.hours.isEmpty {
-                    hourPanel(maxHours: spec.maxHours, padV: spec.hourPadV)
-                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 if !entry.days.isEmpty {
-                    dayPanel(maxDays: spec.maxDays, compact: spec.compactDays, padV: spec.dayPadV,
-                             tilePadV: spec.tilePadV, iconSize: spec.dayIcon)
+                    twoColumnDaysPanel(entry.days)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .background { measureBounds("day-rows") }
                 }
             }
-            Spacer(minLength: spec.spacing)
-            VStack(alignment: .leading, spacing: 3) {
-                if spec.showWeights && !entry.weights.isEmpty && fullColor { blendBar }
-                creditLink
-            }
+            bottomLine
         }
     }
+    #endif
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: tall ? 6 : 4) {
-            topLine(tall ? 22 : 19)
-            if entry.hasNow {
-                readingRow(temp: tall ? 50 : 44, art: tall ? 40 : 34, word: tall ? 15 : 14, range: tall ? 13 : 12)
-            } else if entry.alert == nil, entry.checkNote == nil, let c = entry.condition {
-                condition(c, icon: true)
+    // MARK: Section 3: Stats row or single-line warning / alerts-not-checked strip
+
+    /// Fixed-height slot so switching between the stats row and a warning or not-checked strip never shifts or clips.
+    private var largeMiddleStrip: some View {
+        Group {
+            if let event = entry.alert {
+                alertStrip(event, extraCount: max(0, entry.alerts.count - 1), checkNote: entry.checkNote, compact: false)
+                    .background { measureBounds("warning-0") }
+            } else if let note = entry.checkNote {
+                notCheckedStrip(note, compact: false)
+                    .background { measureBounds("not-checked") }
+            } else {
+                statsRow
+                    .background { measureBounds("stats") }
             }
-            warnings
         }
+        .frame(maxWidth: .infinity, minHeight: stripHeight, maxHeight: stripHeight)
     }
 
-    private func certaintyDots(_ certainty: Int) -> some View {
+    private var statsRow: some View {
+        HStack(spacing: 6) {
+            if let wind = entry.windText {
+                statItem(symbol: "wind", tint: Palette.windTint, text: wind, spoken: entry.windSpoken ?? wind)
+            }
+            if let rain = entry.rain24hText {
+                if entry.windText != nil { Spacer(minLength: 2) }
+                statItem(symbol: entry.rain24hSnow ? "snowflake" : "drop.fill",
+                         tint: entry.rain24hSnow ? Palette.white : Palette.rain,
+                         text: rain, spoken: entry.rain24hSpoken ?? rain)
+            }
+            if let sun = entry.sunText {
+                if entry.windText != nil || entry.rain24hText != nil { Spacer(minLength: 2) }
+                statItem(symbol: entry.sunSymbol, tint: ConditionIcon.sun, text: sun, spoken: sun)
+            }
+        }
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(panel))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.white.opacity(fullColor ? 0.08 : 0)))
+    }
+
+    private func statItem(symbol: String, tint: RGB, text: String, spoken: String) -> some View {
         HStack(spacing: 3) {
-            label("Certainty", 9)
-            ForEach(0..<10) { i in
-                Circle().fill(i < CertaintyText.filledDots(certainty) ? primaryInk : primaryInk.opacity(0.25))
-                    .frame(width: 5, height: 5)
+            Image(systemName: symbol)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(fullColor ? Color(tint) : .primary)
+                .accessibilityHidden(true)
+            label(text, 10, .semibold, minScale: 0.72)
+                .foregroundStyle(primaryInk)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: spoken))
+    }
+
+    private func alertStrip(_ e: EcccAlerts.Event, extraCount: Int, checkNote: WidgetCheckNote?, compact: Bool) -> some View {
+        let text = e.description ?? ""
+        let fontSize: CGFloat = compact ? 8.5 : 10
+        let spokenParts = ["Environment Canada · " + text,
+                           extraCount > 0 ? WidgetForecast.extraAlertsText(extraCount) : nil,
+                           checkNote?.full].compactMap { $0 }
+        return HStack(spacing: 4) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: compact ? 8 : 9.5, weight: .bold))
+                .accessibilityHidden(true)
+            Text(verbatim: text)
+                .font(.inter(fontSize, .bold))
+                .lineLimit(1)
+                .minimumScaleFactor(compact ? 0.5 : 0.55)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if extraCount > 0 {
+                Text(verbatim: WidgetForecast.extraAlertsText(extraCount))
+                    .font(.inter(compact ? 8 : 9.5, .extraBold))
+                    .lineLimit(1)
+                    .fixedSize()
             }
-            label(ValueText.percent(certainty), 10)
+            if let note = checkNote {
+                Text(verbatim: note.short)
+                    .font(.inter(compact ? 7.5 : 9, .semibold))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .opacity(0.9)
+            }
+        }
+        .padding(.horizontal, compact ? 5 : 8)
+        .padding(.vertical, compact ? 2 : 0)
+        .frame(maxWidth: .infinity, maxHeight: compact ? nil : .infinity, alignment: .leading)
+        .foregroundStyle(mode == .fullColor ? Color(e.level.text) : .primary)
+        .background(mode == .fullColor ? Color(e.level.fill) : .primary.opacity(0.15),
+                    in: RoundedRectangle(cornerRadius: compact ? 5 : 8, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: spokenParts.joined(separator: ". ")))
+    }
+
+    private func notCheckedStrip(_ note: WidgetCheckNote, compact: Bool) -> some View {
+        let level = AlertLevel.other
+        let fontSize: CGFloat = compact ? 8.5 : 10
+        return ViewThatFits(in: .horizontal) {
+            notCheckedRow(note.full, fontSize: fontSize, compact: compact, fixed: true)
+            notCheckedRow(note.compact, fontSize: fontSize, compact: compact, fixed: true)
+            notCheckedRow(note.short, fontSize: fontSize, compact: compact, fixed: true)
+            notCheckedRow(note.short, fontSize: fontSize, compact: compact, fixed: false)
+        }
+        .padding(.horizontal, compact ? 5 : 8)
+        .padding(.vertical, compact ? 2 : 0)
+        .frame(maxWidth: .infinity, maxHeight: compact ? nil : .infinity, alignment: .leading)
+        .foregroundStyle(mode == .fullColor ? Color(level.text) : .primary)
+        .background(mode == .fullColor ? Color(level.fill) : .primary.opacity(0.15),
+                    in: RoundedRectangle(cornerRadius: compact ? 5 : 8, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: note.full))
+    }
+
+    private func notCheckedRow(_ text: String, fontSize: CGFloat, compact: Bool, fixed: Bool) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: "exclamationmark.circle.fill")
+                .font(.system(size: compact ? 8 : 9.5, weight: .bold))
+                .accessibilityHidden(true)
+            if fixed {
+                Text(verbatim: text)
+                    .font(.inter(fontSize, .bold))
+                    .lineLimit(1)
+                    .fixedSize()
+            } else {
+                Text(verbatim: text)
+                    .font(.inter(fontSize, .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
         }
     }
 
-    private var creditLink: some View {
-        Link(destination: URL(string: "https://open-meteo.com/")!) {
-            label(credit, 10, .medium).foregroundStyle(secondaryInk)
+    // MARK: Section 4: Next 24 hours (four compact day-part tiles)
+
+    private func dayPartsRow(compact: Bool) -> some View {
+        HStack(spacing: 5) {
+            ForEach(entry.dayParts) { part in
+                dayPartTile(part, compact: compact)
+            }
         }
-        #if os(macOS)
-        .buttonStyle(.plain)
-        #endif
-        .background { measureBounds("credit") }
     }
 
-    /// The small widget where there are no right-now values: the next day, as the daily panel shows it.
+    private func dayPartTile(_ part: DayPart, compact: Bool) -> some View {
+        let sky = DayPartLook.sky(part.slot)
+        let total = part.total ?? 0
+        let wet = total >= 0.05
+        let snow = part.isSnow
+        let shape = RoundedRectangle(cornerRadius: compact ? 8 : 10, style: .continuous)
+        return ZStack {
+            if fullColor {
+                LinearGradient(colors: [sky.top.color, sky.bottom.color], startPoint: .top, endPoint: .bottom)
+            } else {
+                Color.primary.opacity(0.12)
+            }
+            if wet {
+                GeometryReader { g in
+                    let waterH = Self.tileWaterHeight(amount: total, tileHeight: g.size.height)
+                    if fullColor {
+                        WaterFill(slot: part.slot, snow: snow, plain: contrast == .increased)
+                            .frame(height: waterH + CGFloat(DayPartLook.surfaceInset(snow: snow)))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    } else {
+                        Rectangle()
+                            .fill(Color.primary.opacity(0.22))
+                            .frame(height: waterH)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    }
+                }
+                .accessibilityHidden(true)
+            }
+            VStack(spacing: compact ? 1 : 2.5) {
+                label(part.name, compact ? 8 : 9, .bold, minScale: 0.72)
+                    .foregroundStyle(fullColor ? Color.white.opacity(0.95) : .primary)
+                Spacer(minLength: 0)
+                label(entry.temp(part.temp), compact ? 11 : 12.5, .extraBold, minScale: 0.75)
+                    .foregroundStyle(primaryInk)
+                    .padding(.horizontal, compact ? 5 : 6)
+                    .padding(.vertical, compact ? 0.5 : 1)
+                    .background(Capsule().fill(fullColor ? DayPartLook.pill.color.opacity(DayPartLook.pillAlpha) : .clear))
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(fullColor ? DayPartLook.tempBorderAlpha(part.slot) : 0)))
+                Spacer(minLength: 0)
+                label(entry.dayPartAmount(part), compact ? 8 : 9, .bold, minScale: 0.72)
+                    .foregroundStyle(primaryInk)
+                    .padding(.horizontal, compact ? 4 : 5)
+                    .padding(.vertical, compact ? 0.5 : 1)
+                    .background(RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(fullColor ? DayPartLook.pill.color.opacity(DayPartLook.pillAlpha) : .clear))
+                    .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .strokeBorder(Color.white.opacity(fullColor ? 0.25 : 0)))
+            }
+            .padding(.horizontal, 3)
+            .padding(.vertical, compact ? 3 : 5)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Color.white.opacity(fullColor ? 0.14 : 0.2)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: entry.dayPartSpoken(part)))
+    }
+
+    // MARK: Section 5: Three day rows (and two-column 14-day panel for Portrait / Extra Large)
+
+    private func dayRowsPanel(_ items: [WidgetDay], compact: Bool = false) -> some View {
+        let hasCertainty = items.contains { $0.certainty != nil }
+        return VStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                if index > 0 {
+                    Rectangle()
+                        .fill(Color.white.opacity(fullColor ? 0.08 : 0.15))
+                        .frame(height: 1)
+                }
+                dayRow(item, showCertaintyColumn: hasCertainty, compact: compact)
+            }
+        }
+        .padding(.horizontal, compact ? 6 : 9)
+        .padding(.vertical, compact ? 2 : 3)
+        .background(panelBackground)
+    }
+
+    private func twoColumnDaysPanel(_ items: [WidgetDay]) -> some View {
+        let split = (items.count + 1) / 2
+        let firstHalf = Array(items.prefix(split))
+        let secondHalf = Array(items.dropFirst(split))
+        return HStack(alignment: .top, spacing: 6) {
+            dayRowsPanel(firstHalf, compact: true)
+            if !secondHalf.isEmpty {
+                dayRowsPanel(secondHalf, compact: true)
+            }
+        }
+    }
+
+    private func dayRow(_ item: WidgetDay, showCertaintyColumn: Bool, compact: Bool) -> some View {
+        let d = item.day
+        let heading = ValueText.dayHeading(d.date, at: entry.date, in: entry.zone)
+        let dayLabel = compact ? ValueText.weekday(d.date) : heading
+        let amount = DayRowText.amount(d, unit: entry.units.rain)
+        let amountText = amount.snowText.map { "\(amount.text) · \($0)" } ?? amount.text
+        return HStack(spacing: compact ? 2.5 : 6) {
+            label(dayLabel, compact ? 9.5 : 11.5, .bold)
+                .frame(width: compact ? 25 : 62, alignment: .leading)
+            ConditionIcon(condition: d.condition, size: compact ? 13 : 16)
+            HStack(spacing: compact ? 1 : 2) {
+                label(entry.temp(d.high), compact ? 10 : 11.5, .bold)
+                label("/", compact ? 9 : 10.5, .medium).foregroundStyle(secondaryInk)
+                label(entry.temp(d.low), compact ? 9.5 : 11, .medium).foregroundStyle(secondaryInk)
+            }
+            .monospacedDigit()
+            Spacer(minLength: 2)
+            if amount.kind != .unknown {
+                label(amountText, compact ? 9 : 10.5, .medium)
+                    .foregroundStyle(secondaryInk)
+                    .monospacedDigit()
+            }
+            if showCertaintyColumn {
+                if let c = item.certainty {
+                    label(ValueText.percent(c), compact ? 9.5 : 11.5, .bold)
+                        .monospacedDigit()
+                        .foregroundStyle(fullColor ? Color(Palette.tierText(d.certaintyTier)) : .primary)
+                        .frame(width: compact ? 24 : 34, alignment: .trailing)
+                } else {
+                    Color.clear.frame(width: compact ? 24 : 34, height: 1)
+                }
+            }
+        }
+        .padding(.vertical, compact ? 2.5 : 4.5)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: entry.dayRowSpoken(item)))
+    }
+
+    // MARK: Section 6: Bottom line (Weather Consensus branding and Open-Meteo.com link)
+
+    private var bottomLine: some View {
+        HStack(alignment: .center, spacing: 6) {
+            HStack(spacing: 4) {
+                ThreeCircles(monochrome: !fullColor)
+                    .frame(width: 13, height: 10)
+                label(String(localized: "Weather Consensus", comment: "Widget footer: app name"), 10, .semibold)
+                    .foregroundStyle(primaryInk)
+            }
+            .accessibilityElement(children: .combine)
+            .background { measureBounds("brand") }
+            Spacer(minLength: 4)
+            Link(destination: URL(string: "https://open-meteo.com/")!) {
+                label("Open-Meteo.com", 9.5, .medium)
+                    .foregroundStyle(secondaryInk)
+            }
+            #if os(macOS)
+            .buttonStyle(.plain)
+            #endif
+            .accessibilityLabel(Text("Weather data by Open-Meteo.com", comment: "Footer: VoiceOver label on the Open-Meteo link"))
+            .background { measureBounds("credit") }
+        }
+    }
+
+    // MARK: No right-now values fallback
+
+    /// The small widget where there are no right-now values: the next day, never dashes.
     private func leadDay(_ item: WidgetDay) -> some View {
         let d = item.day
         return VStack(alignment: .leading, spacing: 1) {
-            label(ValueText.dayHeading(d.date, at: entry.date, in: entry.zone), 13, .bold)
-            HStack(spacing: 5) {
-                label("\(entry.temp(d.high)) / \(entry.temp(d.low))", 26, .extraBold).widgetAccentable()
-                if entry.modelAverageBeta || item.issueValuesBeta { beta }
+            label(ValueText.dayHeading(d.date, at: entry.date, in: entry.zone), 12, .bold)
+            label("\(entry.temp(d.high)) / \(entry.temp(d.low))", 20, .extraBold).widgetAccentable()
+            let amount = DayRowText.amount(d, unit: entry.units.rain)
+            if amount.kind != .unknown {
+                label(amount.text, 10.5).foregroundStyle(secondaryInk)
             }
-            label(DayRowText.amount(d, unit: entry.units.rain).text, 12)
         }
         .accessibilityElement(children: .combine)
     }
 
-    private func condition(_ c: WeatherCondition, icon: Bool = true) -> some View {
-        HStack(spacing: 3) {
-            if icon { ConditionIcon(condition: c, night: entry.night, size: 17) }
-            label(ConditionText.day(c), 12, .semibold)
-            beta
+    private func leadDayHero(_ item: WidgetDay, tempSize: CGFloat) -> some View {
+        let d = item.day
+        return HStack(alignment: .center, spacing: 6) {
+            if let c = d.condition {
+                ConditionIcon(condition: c, size: 24)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                label(ValueText.dayHeading(d.date, at: entry.date, in: entry.zone), 11.5, .bold)
+                label("\(entry.temp(d.high)) / \(entry.temp(d.low))", tempSize, .extraBold).widgetAccentable()
+            }
         }
+        .accessibilityElement(children: .combine)
     }
 
+    // MARK: Lock Screen (iOS accessory families)
+
+    #if os(iOS)
+    private var extrema: String {
+        // Only the values there are: never "H 6°  L –".
+        let range = [entry.high.map { "H " + entry.temp($0) }, entry.low.map { "L " + entry.temp($0) }]
+            .compactMap { $0 }.joined(separator: "  ")
+        return entry.extremaSoFar ? range + " so far" : range
+    }
     private func banner(_ e: EcccAlerts.Event) -> some View {
         HStack(spacing: 3) {
             Image(systemName: "exclamationmark.triangle.fill").font(.caption2)
@@ -416,48 +726,6 @@ struct WidgetFace: View {
         .accessibilityLabel(Text(verbatim: "Environment Canada · " + (e.description ?? "")))
     }
 
-    /// Warning banner for the large layout: wraps up to 2 lines and never truncates. Switches to the widget's smaller
-    /// 9 pt warning text style when a long headline or multiple warnings need more room.
-    private func largeBanner(_ e: EcccAlerts.Event, compact: Bool) -> some View {
-        let text = e.description ?? ""
-        let small = compact || text.count > 80
-        return HStack(alignment: .top, spacing: 3) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(small ? .system(size: 9, weight: .bold) : .caption2)
-                .padding(.top, small ? 1 : 1.5)
-            Text(verbatim: text)
-                .font(.inter(small ? 9 : 11, .bold))
-                .multilineTextAlignment(.leading)
-                .lineLimit(small ? 3 : 2)
-                .minimumScaleFactor(0.8)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.horizontal, 5).padding(.vertical, 2)
-        .foregroundStyle(mode == .fullColor ? Color(e.level.text) : .primary)
-        .background(mode == .fullColor ? Color(e.level.fill) : .primary.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
-        .accessibilityLabel(Text(verbatim: "Environment Canada · " + text))
-    }
-
-    /// The app's grey "not checked" state (`NotCheckedBanner`), one line, the longest wording that fits: after any
-    /// warning, never an all-clear.
-    private func notChecked(_ note: WidgetCheckNote) -> some View {
-        ViewThatFits(in: .horizontal) {
-            ForEach(Array(note.all.enumerated()), id: \.offset) { notCheckedPill($0.element) }
-        }
-    }
-
-    private func notCheckedPill(_ text: String) -> some View {
-        let level = AlertLevel.other
-        return HStack(spacing: 3) {
-            Image(systemName: "exclamationmark.circle.fill").font(.caption2)
-            label(text, 10, .bold)
-        }
-        .padding(.horizontal, 5).padding(.vertical, 2)
-        .foregroundStyle(mode == .fullColor ? Color(level.text) : .primary)
-        .background(mode == .fullColor ? Color(level.fill) : .primary.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
-        .accessibilityElement(children: .combine)
-    }
-
     /// Lock Screen: the short note ahead of the age, with the same symbol.
     private func noteAndAge(_ note: String, _ size: CGFloat) -> some View {
         HStack(spacing: 2) {
@@ -465,136 +733,6 @@ struct WidgetFace: View {
             label(note + " · " + entry.age, size, .semibold)
         }
         .accessibilityElement(children: .combine)
-    }
-
-    private var hoursPerRow: Int {
-        #if os(macOS)
-        if entry.layout == .extraLarge { return 12 }
-        #endif
-        return 6
-    }
-
-    private var hourPanel: some View { hourPanel(maxHours: nil, padV: 7) }
-
-    private func hourPanel(maxHours: Int?, padV: CGFloat) -> some View {
-        let shownHours = maxHours.map { Array(entry.hours.prefix($0)) } ?? entry.hours
-        return VStack(alignment: .leading, spacing: tall ? 7 : 3) {
-            // A clock on Hourly and a calendar on Daily, and each day in its own tile, so the two rows read as
-            // different lines at a glance (owner, 5 Dec 2026).
-            HStack(spacing: 5) {
-                Image(systemName: "clock").font(.system(size: tall ? 12 : 10, weight: .bold)).accessibilityHidden(true)
-                    .foregroundStyle(accentInk)
-                label("Hourly", tall ? 14 : 12, .bold).foregroundStyle(accentInk)
-                if entry.hourlyBeta { beta }
-            }
-            ForEach(Array(stride(from: 0, to: shownHours.count, by: hoursPerRow)), id: \.self) { start in
-                HStack(spacing: 1) {
-                    ForEach(shownHours[start..<min(start + hoursPerRow, shownHours.count)]) { h in
-                        VStack(spacing: 1) {
-                            label(h.time.formatted(Date.FormatStyle(timeZone: entry.zone).hour()), tall ? 12 : 10)
-                                .foregroundStyle(secondaryInk)
-                            // Room for the hour's sky on the two-week widget only (a beta, under the panel's mark).
-                            if tall, let c = h.condition {
-                                ConditionIcon(condition: c, night: entry.nightHours.contains(h.time), size: 17)
-                                    .padding(.vertical, 2)
-                            }
-                            label(entry.temp(h.temp), tall ? 16 : 14, .bold)
-                        }.frame(minWidth: 0, maxWidth: .infinity)
-                    }
-                }
-            }
-        }
-        .padding(.horizontal, 7).padding(.vertical, padV)
-        .background(panelBackground)
-    }
-
-    private var panel: Color { fullColor ? Color(Palette.cardInner).opacity(WidgetGlass.panelOpacity) : .clear }
-    private var panelShape: RoundedRectangle { RoundedRectangle(cornerRadius: 12, style: .continuous) }
-    /// The app's inset panel, with a hairline so it keeps its edge on a dark night sky.
-    private var panelBackground: some View {
-        panelShape.fill(panel).overlay(panelShape.strokeBorder(Color.white.opacity(fullColor ? 0.08 : 0)))
-    }
-
-    private var dayPanel: some View {
-        dayPanel(maxDays: nil, compact: false, padV: nil, tilePadV: 3, iconSize: nil)
-    }
-
-    private func dayPanel(maxDays: Int?, compact: Bool, padV: CGFloat?, tilePadV: CGFloat, iconSize: CGFloat?) -> some View {
-        let shownDays = maxDays.map { Array(entry.days.prefix($0)) } ?? entry.days
-        #if os(macOS)
-        let defaultColumns = entry.layout == .extraLarge ? 14 : entry.layout == .medium ? 4 : 7
-        #else
-        let defaultColumns = entry.layout == .medium ? 4 : 7
-        #endif
-        let columns = maxDays.map { min($0, defaultColumns) } ?? defaultColumns
-        // The large widget with no hours (to-do #75) shows two weeks: dates and room, like the tall widget.
-        let roomy = tall || (entry.layout == .large && shownDays.count > 7)
-        // Two weeks: the weeks spread over the panel's height instead of leaving a gap.
-        let spread = roomy
-        let verticalPad = padV ?? (entry.layout == .medium ? 5 : 7)
-        let dayIcon = iconSize ?? (roomy ? 19 : 15)
-        return VStack(alignment: .leading, spacing: compact ? 2 : 3) {
-            HStack(spacing: 4) {
-                Image(systemName: "calendar").font(.system(size: 10, weight: .bold)).accessibilityHidden(true)
-                    .foregroundStyle(accentInk)
-                label("Daily", compact ? 11.5 : 12, .bold).foregroundStyle(accentInk)
-                if entry.modelAverageBeta { label("Model average", 10); beta }
-                else if entry.skyAndPhaseBeta { label("Sky & phase", 10); beta }
-                // What the coloured % means, on the heading line so the days keep the height.
-                if entry.layout.hours > 0 && shownDays.contains(where: { $0.certainty != nil }) {
-                    Spacer(minLength: 4)
-                    label("% = Certainty of the high", 9).foregroundStyle(secondaryInk)
-                }
-            }
-            ForEach(Array(stride(from: 0, to: shownDays.count, by: columns)), id: \.self) { start in
-                if spread { Spacer(minLength: 4) }
-                HStack(alignment: .top, spacing: entry.layout == .medium ? 2 : 3) {
-                    ForEach(shownDays[start..<min(start + columns, shownDays.count)]) { item in
-                        let d = item.day
-                        let heading = ValueText.dayHeading(d.date, at: entry.date, in: entry.zone)
-                        VStack(spacing: 1) {
-                            // The weekday fits every column; VoiceOver hears "Tomorrow" where it applies.
-                            label(ValueText.weekday(d.date), roomy ? 13 : (compact ? 11.5 : 12), .bold)
-                                .accessibilityLabel(Text(verbatim: heading))
-                            if roomy { label(ValueText.dayMonth(d.date), 10) }
-                            if item.issueValuesBeta { beta }
-                            if let condition = d.condition {
-                                ConditionIcon(condition: condition, size: dayIcon)
-                                    .accessibilityHidden(false)
-                                    .accessibilityLabel(Text(verbatim: ConditionText.day(condition) + " Beta"))
-                            }
-                            if compact {
-                                label("\(entry.temp(d.high)) / \(entry.temp(d.low))", 11.5, .bold)
-                            } else {
-                                // High over low, so any pair of values fits a narrow column at one size.
-                                VStack(spacing: 0) {
-                                    label(entry.temp(d.high), 12.5, .bold)
-                                    label(entry.temp(d.low), 11, .medium).foregroundStyle(secondaryInk)
-                                }
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(Text(verbatim: "\(entry.temp(d.high)) / \(entry.temp(d.low))"))
-                            }
-                            let amount = DayRowText.amount(d, unit: entry.units.rain)
-                            label(amount.text, compact ? 9.5 : 10)
-                            if let snow = amount.snowText { label(snow, compact ? 9.5 : 10) }
-                            if entry.layout.hours > 0, let c = item.certainty {
-                                label(ValueText.percent(c), compact ? 9.5 : 10, .bold)
-                                    .foregroundStyle(fullColor ? Color(Palette.tierText(d.certaintyTier)) : .primary)
-                            }
-                        }
-                        .frame(minWidth: 0, maxWidth: .infinity)
-                        .padding(.vertical, tilePadV)
-                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(Color.white.opacity(fullColor ? WidgetGlass.dayTileWhite : 0)))
-                    }
-                }
-            }
-            if spread { Spacer(minLength: 4) }
-        }
-        // The medium widget's panel fills the height beside the reading, its days centred in it.
-        .frame(maxHeight: spread || entry.layout == .medium ? .infinity : nil, alignment: spread ? .top : .center)
-        .padding(.horizontal, entry.layout == .medium ? 4 : 6).padding(.vertical, verticalPad)
-        .background(panelBackground)
     }
 
     private var inline: some View {
@@ -654,4 +792,5 @@ struct WidgetFace: View {
                                             entry.checkNote?.short, entry.leadDay == nil ? extrema : nil, entry.age]
                                             .compactMap { $0 }.joined(separator: ", ")))
     }
+    #endif
 }

@@ -163,16 +163,18 @@ final class MacRenderTests: XCTestCase {
         add(attachment)
     }
 
-    func testLargeDesktopWidgetNeverClipsAlerts() async throws {
+    func testAllDesktopWidgetsRenderWithoutClippingAcrossScenarios() async throws {
         let base = try BlendFixture.forecast()
         let t = base.issuedAt
-        let bounds = CGRect(origin: .zero, size: CGSize(width: 344, height: 344))
         let rainfall = EcccAlerts.Event(type: "warning", priority: "high", colour: "yellow",
                                         description: "SAMPLE - YELLOW WARNING - RAINFALL",
                                         issuedAt: t.addingTimeInterval(-600), expiresAt: t.addingTimeInterval(6 * 3600), url: nil)
         let snowfall = EcccAlerts.Event(type: "warning", priority: "high", colour: "orange",
-                                        description: "SAMPLE - ORANGE WARNING - HEAVY SNOWFALL AND STRONG WINDS FOR NORTH COAST",
+                                        description: "SAMPLE - ORANGE WARNING - SNOWFALL",
                                         issuedAt: t.addingTimeInterval(-600), expiresAt: t.addingTimeInterval(6 * 3600), url: nil)
+        let wind = EcccAlerts.Event(type: "warning", priority: "high", colour: "red",
+                                    description: "SAMPLE - RED WARNING - WIND",
+                                    issuedAt: t.addingTimeInterval(-600), expiresAt: t.addingTimeInterval(6 * 3600), url: nil)
         func withAlerts(_ events: [EcccAlerts.Event], checkedAt: Date) -> PlaceForecast {
             var copy = base
             copy.alerts = EcccAlerts(source: EcccAlerts.eccc, credit: EcccAlerts.ecccCredit, licenceURL: nil,
@@ -181,57 +183,116 @@ final class MacRenderTests: XCTestCase {
             return copy
         }
 
-        // 1. No warning: unchanged layout, place and Updated inside bounds.
-        let noWarn = try await measureLarge(withAlerts([], checkedAt: t), date: t, name: "widget-large-no-warning")
-        _ = try assertInside(noWarn["place"], "place", in: bounds, scenario: "no-warning")
-        _ = try assertInside(noWarn["updated"], "updated", in: bounds, scenario: "no-warning")
-        XCTAssertNil(noWarn["warning-0"])
-        XCTAssertNil(noWarn["not-checked"])
+        let staleCheck = t.addingTimeInterval(-100 * 60)
+        let desktopSizes: [(ForecastLayout, CGSize)] = [
+            (.small, CGSize(width: 164, height: 164)),
+            (.medium, CGSize(width: 344, height: 164)),
+            (.large, CGSize(width: 344, height: 344)),
+        ]
+        let scenarios: [(name: String, forecast: PlaceForecast, date: Date, typeSize: DynamicTypeSize, hasWarning: Bool, hasNotChecked: Bool)] = [
+            ("normal", withAlerts([], checkedAt: t), t, .medium, false, false),
+            ("one-warning", withAlerts([rainfall], checkedAt: t), t, .medium, true, false),
+            ("three-warnings", withAlerts([rainfall, wind, snowfall], checkedAt: t), t, .medium, true, false),
+            ("alerts-not-checked", withAlerts([], checkedAt: staleCheck), t, .medium, false, true),
+            ("stale-data", withAlerts([], checkedAt: t.addingTimeInterval(7 * 3600)), t.addingTimeInterval(7 * 3600), .medium, false, false),
+            ("largest-text", withAlerts([], checkedAt: t), t, WidgetFace.maxDynamicTypeSize, false, false),
+        ]
 
-        // 2. One warning (good check): place, Updated and warning inside bounds.
-        let oneWarn = try await measureLarge(withAlerts([rainfall], checkedAt: t), date: t, name: "widget-large-one-warning")
-        let p1 = try assertInside(oneWarn["place"], "place", in: bounds, scenario: "one-warning")
-        _ = try assertInside(oneWarn["updated"], "updated", in: bounds, scenario: "one-warning")
-        let w1 = try assertInside(oneWarn["warning-0"], "warning-0", in: bounds, scenario: "one-warning")
-        _ = try assertInside(oneWarn["credit"], "credit", in: bounds, scenario: "one-warning")
-        XCTAssertLessThanOrEqual(p1.maxY, w1.minY + 0.5)
-        XCTAssertNil(oneWarn["warning-1"])
-        XCTAssertNil(oneWarn["not-checked"])
+        var largeStripHeights: [String: CGFloat] = [:]
 
-        // 3. One warning plus not-checked: place, Updated, warning and not-checked inside bounds.
-        let stale = t.addingTimeInterval(-100 * 60)
-        let onePlusNC = try await measureLarge(withAlerts([rainfall], checkedAt: stale), date: t, name: "widget-large-one-warning-not-checked")
-        let p2 = try assertInside(onePlusNC["place"], "place", in: bounds, scenario: "one-warning-not-checked")
-        _ = try assertInside(onePlusNC["updated"], "updated", in: bounds, scenario: "one-warning-not-checked")
-        let w2 = try assertInside(onePlusNC["warning-0"], "warning-0", in: bounds, scenario: "one-warning-not-checked")
-        let nc2 = try assertInside(onePlusNC["not-checked"], "not-checked", in: bounds, scenario: "one-warning-not-checked")
-        _ = try assertInside(onePlusNC["credit"], "credit", in: bounds, scenario: "one-warning-not-checked")
-        XCTAssertLessThanOrEqual(p2.maxY, w2.minY + 0.5)
-        XCTAssertLessThanOrEqual(w2.maxY, nc2.minY + 0.5)
+        for (layout, size) in desktopSizes {
+            let bounds = CGRect(origin: .zero, size: size)
+            for scenario in scenarios {
+                let tag = "\(layout.rawValue)-\(scenario.name)"
+                let frames = try await measureWidget(layout: layout, size: size, forecast: scenario.forecast,
+                                                     date: scenario.date, typeSize: scenario.typeSize, name: "widget-\(tag)")
+                let place = try assertInside(frames["place"], "place", in: bounds, scenario: tag)
+                _ = try assertInside(frames["updated"], "updated", in: bounds, scenario: tag)
+                _ = try assertInside(frames["hero"], "hero", in: bounds, scenario: tag)
+                _ = try assertInside(frames["credit"], "credit", in: bounds, scenario: tag)
 
-        // 4. Two warnings plus not-checked: place, Updated, both warnings and not-checked inside bounds.
-        let twoPlusNC = try await measureLarge(withAlerts([snowfall, rainfall], checkedAt: stale), date: t,
-                                               name: "widget-large-two-warnings-not-checked")
-        let p3 = try assertInside(twoPlusNC["place"], "place", in: bounds, scenario: "two-warnings-not-checked")
-        _ = try assertInside(twoPlusNC["updated"], "updated", in: bounds, scenario: "two-warnings-not-checked")
-        let w3a = try assertInside(twoPlusNC["warning-0"], "warning-0", in: bounds, scenario: "two-warnings-not-checked")
-        let w3b = try assertInside(twoPlusNC["warning-1"], "warning-1", in: bounds, scenario: "two-warnings-not-checked")
-        let nc3 = try assertInside(twoPlusNC["not-checked"], "not-checked", in: bounds, scenario: "two-warnings-not-checked")
-        _ = try assertInside(twoPlusNC["credit"], "credit", in: bounds, scenario: "two-warnings-not-checked")
-        XCTAssertLessThanOrEqual(p3.maxY, w3a.minY + 0.5)
-        XCTAssertLessThanOrEqual(w3a.maxY, w3b.minY + 0.5)
-        XCTAssertLessThanOrEqual(w3b.maxY, nc3.minY + 0.5)
+                if layout != .small {
+                    _ = try assertInside(frames["brand"], "brand", in: bounds, scenario: tag)
+                }
+
+                if scenario.hasWarning {
+                    let warn = try assertInside(frames["warning-0"], "warning-0", in: bounds, scenario: tag)
+                    XCTAssertNil(frames["not-checked"], "\(tag): never both warning and not-checked rows")
+                    XCTAssertNil(frames["stats"], "\(tag): never both warning and stats rows")
+                    if layout == .small {
+                        XCTAssertLessThanOrEqual(warn.maxY, place.minY + 0.5)
+                    } else if layout == .medium {
+                        XCTAssertNil(frames["day-parts"])
+                    } else if layout == .large && scenario.typeSize == .medium {
+                        largeStripHeights[scenario.name] = warn.height
+                    }
+                } else if scenario.hasNotChecked {
+                    let nc = try assertInside(frames["not-checked"], "not-checked", in: bounds, scenario: tag)
+                    XCTAssertNil(frames["warning-0"], "\(tag): no warning when alerts not checked")
+                    XCTAssertNil(frames["stats"], "\(tag): never both not-checked and stats rows")
+                    if layout == .small {
+                        XCTAssertLessThanOrEqual(nc.maxY, place.minY + 0.5)
+                    } else if layout == .medium {
+                        XCTAssertNil(frames["day-parts"])
+                    } else if layout == .large && scenario.typeSize == .medium {
+                        largeStripHeights[scenario.name] = nc.height
+                    }
+                } else {
+                    XCTAssertNil(frames["warning-0"])
+                    XCTAssertNil(frames["not-checked"])
+                    if layout == .medium {
+                        _ = try assertInside(frames["day-parts"], "day-parts", in: bounds, scenario: tag)
+                    } else if layout == .large {
+                        let stats = try assertInside(frames["stats"], "stats", in: bounds, scenario: tag)
+                        _ = try assertInside(frames["day-parts"], "day-parts", in: bounds, scenario: tag)
+                        _ = try assertInside(frames["day-rows"], "day-rows", in: bounds, scenario: tag)
+                        if scenario.typeSize == .medium {
+                            largeStripHeights[scenario.name] = stats.height
+                        }
+                    }
+                }
+            }
+        }
+
+        let baseHeight = try XCTUnwrap(largeStripHeights["normal"])
+        for key in ["one-warning", "three-warnings", "alerts-not-checked"] {
+            let h = try XCTUnwrap(largeStripHeights[key], "Missing strip height for \(key)")
+            XCTAssertEqual(h, baseHeight, accuracy: 0.5, "Large strip height changed for \(key)")
+        }
     }
 
-    private func measureLarge(_ f: PlaceForecast, date: Date, name: String) async throws -> [String: CGRect] {
-        let size = CGSize(width: 344, height: 344)
-        let entry = WidgetForecast(layout: .large, forecast: f, place: .kitimat, preferences: .init(), date: date)
+    func testCertaintyLabelCentredUnderRing() async throws {
+        let base = try BlendFixture.forecast()
+        let t = base.issuedAt
+        let checked: [(ForecastLayout, CGSize)] = [
+            (.medium, CGSize(width: 344, height: 164)),
+            (.large, CGSize(width: 344, height: 344)),
+        ]
+        for (layout, size) in checked {
+            let bounds = CGRect(origin: .zero, size: size)
+            for typeSize in [DynamicTypeSize.medium, WidgetFace.maxDynamicTypeSize] {
+                let tag = "\(layout.rawValue)-certainty-\(typeSize)"
+                let frames = try await measureWidget(layout: layout, size: size, forecast: base,
+                                                     date: t, typeSize: typeSize, name: "widget-\(tag)")
+                let ring = try assertInside(frames["certainty-ring"], "certainty-ring", in: bounds, scenario: tag)
+                let label = try assertInside(frames["certainty-label"], "certainty-label", in: bounds, scenario: tag)
+                XCTAssertEqual(ring.midX, label.midX, accuracy: 0.5,
+                               "\(tag): Certainty label centre x (\(label.midX)) must equal ring centre x (\(ring.midX))")
+                XCTAssertLessThanOrEqual(ring.maxY, label.minY + 0.5, "\(tag): Certainty label must sit under ring")
+            }
+        }
+    }
+
+    private func measureWidget(layout: ForecastLayout, size: CGSize, forecast f: PlaceForecast,
+                               date: Date, typeSize: DynamicTypeSize, name: String) async throws -> [String: CGRect] {
+        let entry = WidgetForecast(layout: layout, forecast: f, place: .kitimat, preferences: .init(), date: date)
         let baseView = WidgetFace(entry: entry)
             .frame(width: size.width, height: size.height)
             .coordinateSpace(name: WidgetFace.boundsSpace)
             .background { WidgetSky(entry: entry) }
             .environment(\.colorScheme, .dark)
             .environment(\.locale, Locale(identifier: "en_CA"))
+            .environment(\.dynamicTypeSize, typeSize)
         try attach(baseView, name: name, scale: 2)
 
         let collector = WidgetBoundsCollector()

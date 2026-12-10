@@ -32,6 +32,7 @@ nonisolated enum ForecastLayout: String, CaseIterable {
         self == .inline || self == .circular || self == .rectangular
         #endif
     }
+
     /// Inline and Circular: no room for a check note unless a warning is shown. Mac has neither family.
     var noRoomForCheckNote: Bool {
         #if os(macOS)
@@ -40,10 +41,10 @@ nonisolated enum ForecastLayout: String, CaseIterable {
         self == .inline || self == .circular
         #endif
     }
+
     var days: Int {
         switch self {
-        case .medium: 4
-        case .large: 7
+        case .large: 3
         case .portrait: 14
         #if os(macOS)
         case .extraLarge: 14
@@ -51,8 +52,12 @@ nonisolated enum ForecastLayout: String, CaseIterable {
         default: 0
         }
     }
-    var hours: Int { days == 14 ? 24 : self == .large ? 12 : 0 }
-    var linkedCredit: Bool { days > 0 }
+
+    var hours: Int { 0 }
+
+    /// Medium, Large, Portrait and Mac Extra Large show the Next 24 hours tiles and the linked credit.
+    var showsDayParts: Bool { !accessory && self != .small }
+    var linkedCredit: Bool { !accessory && self != .small }
 }
 
 /// A widget URL identifies a published place. Legacy URLs carrying `?alert=` still open the place without opening a sheet.
@@ -117,6 +122,12 @@ nonisolated struct WidgetCheckNote: Equatable {
 /// Alerts: only an event still in effect can appear, and `checkNote` marks a check that is not complete, recent and
 /// verified. No all-clear string exists in this presentation model.
 nonisolated struct WidgetForecast: TimelineEntry {
+    nonisolated struct NextSun: Equatable, Sendable {
+        enum Kind: Equatable, Sendable { case sunrise, sunset, alwaysUp, alwaysDown }
+        let kind: Kind
+        let time: Date?
+    }
+
     let date: Date
     let layout: ForecastLayout
     let name: String
@@ -131,22 +142,31 @@ nonisolated struct WidgetForecast: TimelineEntry {
     let checkNote: WidgetCheckNote?
     let route: WidgetRoute?
     let current: Double?
+    let feelsLike: Double?
     let high: Double?
     let low: Double?
     let extremaSoFar: Bool
     let currentBeta: Bool
     let condition: WeatherCondition?
     let wetCall: String?
+    let windKMH: Double?
+    let gustKMH: Double?
+    let rain24hMM: Double?
+    let rain24hSnow: Bool
+    let nextSun: NextSun?
+    let dayParts: [DayPart]
     let days: [WidgetDay]
     let hours: [ForecastHour]
     /// Hours (by start time) that fall at night at the place, so an hour's icon shows the moon, not the sun.
     let nightHours: Set<Date>
     let todayCertainty: Int?
+    let todayCertaintyTier: CertaintyTier?
+    let todayCertaintyDate: LocalDate?
     let weights: [PlaceForecast.Weight]
     let modelCount: Int?
     var hourlyBeta: Bool { !hours.isEmpty }
     var skyAndPhaseBeta: Bool { days.contains { $0.day.condition != nil } }
-    /// No truth station: every forecast value is a plain model average, marked Beta (to-do #58; Mac since #62).
+    /// No truth station: every forecast value is a plain model average (to-do #58; Mac since #62).
     let modelAverageBeta: Bool
     let isPoint: Bool
 
@@ -179,6 +199,12 @@ nonisolated struct WidgetForecast: TimelineEntry {
         let hour = f?.hourly?.entries.first { $0.time <= date && date < $0.time.addingTimeInterval(3600) }
         let usableBlend = obs.flatMap { date.timeIntervalSince($0.cardAsOf) <= ObservationAge.dimAfter ? $0.temp : nil }
         current = layout.accessory ? measured : usableBlend ?? measured ?? hour?.temp
+        if let obs {
+            let baseTemp = usableBlend ?? measured
+            feelsLike = layout.accessory ? nil : FeelsLike.from(temp: baseTemp, windKMH: obs.windKMH, dewPoint: obs.dewPoint)?.value
+        } else {
+            feelsLike = layout.accessory ? nil : hour?.feelsLike
+        }
         let observedDay = obs.flatMap { o in
             o.soFarSince.map { LocalDate.of($0.addingTimeInterval(-6 * 3600), in: .gmt) == todayDate } == true ? o : nil
         }
@@ -206,7 +232,7 @@ nonisolated struct WidgetForecast: TimelineEntry {
             || (today != nil && !verifiedToday && (today?.high != nil || today?.low != nil)))
         // Lock Screen sizes show only measured values, so they need no mark.
         currentBeta = unverified || (!layout.accessory && modelAverageBeta && (current != nil || high != nil || low != nil))
-        condition = layout.accessory || alert != nil || checkNote != nil ? nil : obs?.condition?.condition ?? hour?.condition ?? today?.condition
+        condition = layout.accessory ? nil : obs?.condition?.condition ?? hour?.condition ?? today?.condition
         // A wet call is about total precipitation (rain or snow), never a claim about phase.
         #if os(macOS)
         wetCall = nil
@@ -217,30 +243,62 @@ nonisolated struct WidgetForecast: TimelineEntry {
             wetCall = nil
         }
         #endif
+        windKMH = obs?.windKMH ?? hour?.windKMH
+        gustKMH = obs?.windKMH != nil ? obs?.gustKMH : nil
+
+        let upcomingHourly = (f?.hourly?.entries ?? []).filter {
+            $0.hours == 1 && $0.time.addingTimeInterval(3600) > date
+        }
+        let next24 = Array(upcomingHourly.prefix(24))
+        let next24Amounts = next24.compactMap(\.precipMM)
+        if !next24.isEmpty && next24Amounts.count == next24.count {
+            rain24hMM = next24Amounts.reduce(0, +)
+            let wet24 = next24.filter { $0.condition?.isPrecipitation == true && ($0.precipMM ?? 0) >= 0.1 }
+            rain24hSnow = !wet24.isEmpty && DaySummary.kind(wet24) == .snow
+        } else {
+            rain24hMM = nil
+            rain24hSnow = false
+        }
+        nextSun = f.map { Self.nextSun(for: $0.place, at: date, in: placeZone) }
+        dayParts = layout.showsDayParts ? DayPart.split(upcomingHourly, timeZone: placeZone) : []
+
         let future = f?.upcomingDays(at: date) ?? []
-        let end = date.addingTimeInterval(Double(layout.hours) * 3600)
-        let upcomingHours = layout.hours == 0 ? [] : (f?.hourly?.entries ?? []).filter {
-            $0.hours == 1 && $0.time >= date && $0.time < end
-        }.prefix(layout.hours).map { $0 }
-        hours = upcomingHours
-        nightHours = f.map { f in Set(upcomingHours.filter { Daylight.isNight($0.time.addingTimeInterval(1800), place: f.place) }.map(\.time)) } ?? []
+        hours = []
+        nightHours = []
         days = future.prefix(Self.dayCount(layout, nothingNow: current == nil && high == nil && low == nil,
-                                           hours: upcomingHours.count)).map { day in
+                                           hours: 0)).map { day in
             WidgetDay(day: day, certainty: station ? day.certainty : nil,
                       issueValuesBeta: day.day == 0 && day.hasDailyValues && f?.today?.verified != true)
         }
-        todayCertainty = layout == .medium && station ? dated?.certainty : nil
-        // The blend bar, like Certainty, only where a truth station sets the weights (the app hides it there too).
-        weights = layout.hours > 0 && station ? (dated ?? future.first)?.weights ?? [] : []
+        let certaintyDay: PlaceForecast.Day? = station ? (dated ?? future.first) : nil
+        todayCertainty = certaintyDay?.certainty
+        todayCertaintyTier = certaintyDay?.certainty != nil ? certaintyDay?.certaintyTier : nil
+        todayCertaintyDate = certaintyDay?.certainty != nil ? certaintyDay?.date : nil
+        weights = []
+    }
+
+    static func nextSun(for place: PlaceForecast.Place, at date: Date, in zone: TimeZone) -> NextSun {
+        let today = SolarTimes(date: date, latitude: place.lat, longitude: place.lon, timeZone: zone)
+        switch today.kind {
+        case .alwaysUp: return NextSun(kind: .alwaysUp, time: nil)
+        case .alwaysDown: return NextSun(kind: .alwaysDown, time: nil)
+        case let .normal(sunrise, sunset):
+            if date < sunrise { return NextSun(kind: .sunrise, time: sunrise) }
+            if date < sunset { return NextSun(kind: .sunset, time: sunset) }
+            let tomorrow = SolarTimes(date: date.addingTimeInterval(86_400), latitude: place.lat, longitude: place.lon, timeZone: zone)
+            switch tomorrow.kind {
+            case let .normal(nextRise, _): return NextSun(kind: .sunrise, time: nextRise)
+            case .alwaysUp: return NextSun(kind: .alwaysUp, time: nil)
+            case .alwaysDown: return NextSun(kind: .alwaysDown, time: nil)
+            }
+        }
     }
 
     /// Days shown. A place with no right-now values (no station reading, today block or hourly data yet: to-do #75)
-    /// never shows dashes: the small and Lock Screen widgets lead with the next day instead, and the large one, with
-    /// no hours to show, fills the space with all 14 days.
+    /// never shows dashes: Small, Medium and Lock Screen widgets lead with the next day instead.
     static func dayCount(_ layout: ForecastLayout, nothingNow: Bool, hours: Int) -> Int {
         guard nothingNow else { return layout.days }
-        if layout == .small || layout.accessory { return 1 }
-        if layout == .large && hours == 0 { return 14 }
+        if layout == .small || layout == .medium || layout.accessory { return 1 }
         return layout.days
     }
 
@@ -299,6 +357,146 @@ nonisolated struct WidgetForecast: TimelineEntry {
     }
 
     func temp(_ c: Double?) -> String { ValueText.shortTemperature(c, in: units.temperature) }
+
+    /// "Feels 3° · H 6° L 2°", omitting any missing piece so a dash never shows.
+    var heroDetailLine: String? {
+        let feels = feelsLike.map { String(localized: "Feels \(temp($0))", comment: "Widget hero line: feels-like temperature") }
+        let hl = [high.map { "H " + temp($0) }, low.map { "L " + temp($0) }]
+            .compactMap { $0 }.joined(separator: " ")
+        let parts = [feels, hl.isEmpty ? nil : hl].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// Compact "H 6° L 2°" for Small, without dashes.
+    var compactExtrema: String {
+        [high.map { "H " + temp($0) }, low.map { "L " + temp($0) }]
+            .compactMap { $0 }.joined(separator: " ")
+    }
+
+    var windText: String? {
+        guard let windKMH else { return nil }
+        let w = ValueText.windWhole(windKMH, in: units.wind)
+        let speed = w == 0 ? String(localized: "Calm", comment: "Now card: wind rounds to 0")
+                           : ValueText.wind(windKMH, in: units.wind)
+        if let gustKMH {
+            let g = ValueText.windWhole(gustKMH, in: units.wind)
+            if g > w {
+                return String(localized: "\(speed) · gusts \(g)", comment: "Widget stats: wind speed and gust")
+            }
+        }
+        return speed
+    }
+
+    var windSpoken: String? {
+        guard let windKMH else { return nil }
+        let w = ValueText.windWhole(windKMH, in: units.wind)
+        let speed = w == 0 ? String(localized: "Calm", comment: "Now card: wind rounds to 0")
+                           : ValueText.wind(windKMH, in: units.wind)
+        if let gustKMH {
+            let g = ValueText.windWhole(gustKMH, in: units.wind)
+            if g > w {
+                return String(localized: "Wind \(speed), gusts \(ValueText.windNumber(g, in: units.wind))",
+                              comment: "VoiceOver, widget stats: wind speed and gust")
+            }
+        }
+        return String(localized: "Wind \(speed)", comment: "VoiceOver, widget stats: wind speed")
+    }
+
+    var rain24hText: String? {
+        guard let total = rain24hMM else { return nil }
+        if total < 0.05 { return String(localized: "Dry", comment: "Next 24 hours: no precipitation in this part") }
+        if rain24hSnow { return DayRowText.snowDepth(waterMM: total, unit: units.rain) }
+        return ValueText.rowPrecipitation(total, in: units.rain)
+    }
+
+    var rain24hSpoken: String? {
+        guard let total = rain24hMM else { return nil }
+        if total < 0.05 {
+            return String(localized: "Next 24 hours: dry", comment: "VoiceOver, widget stats: no precipitation in the next 24 hours")
+        }
+        if rain24hSnow {
+            let amount = DayRowText.snowDepth(waterMM: total, unit: units.rain).replacingOccurrences(of: "≈", with: "")
+            return String(localized: "Snow in the next 24 hours: about \(amount)",
+                          comment: "VoiceOver, widget stats: snow depth in the next 24 hours")
+        }
+        let amount = ValueText.rowPrecipitation(total, in: units.rain)
+        return String(localized: "Rain in the next 24 hours: \(amount)",
+                      comment: "VoiceOver, widget stats: precipitation in the next 24 hours")
+    }
+
+    var sunText: String? {
+        guard let nextSun else { return nil }
+        switch nextSun.kind {
+        case .sunrise:
+            guard let t = nextSun.time else { return nil }
+            return String(localized: "Sunrise \(clock(t))", comment: "Widget stats: next sunrise time")
+        case .sunset:
+            guard let t = nextSun.time else { return nil }
+            return String(localized: "Sunset \(clock(t))", comment: "Widget stats: next sunset time")
+        case .alwaysUp:
+            return String(localized: "Sun up all day")
+        case .alwaysDown:
+            return String(localized: "Sun down all day")
+        }
+    }
+
+    var sunSymbol: String {
+        switch nextSun?.kind {
+        case .sunrise: "sunrise.fill"
+        case .sunset: "sunset.fill"
+        case .alwaysUp: "sun.max.fill"
+        case .alwaysDown: "moon.fill"
+        case nil: "sunset.fill"
+        }
+    }
+
+    func clock(_ t: Date) -> String {
+        var style = Date.FormatStyle(date: .omitted, time: .shortened)
+        style.timeZone = zone
+        return t.formatted(style)
+    }
+
+    func dayPartAmount(_ part: DayPart) -> String {
+        guard let total = part.total else { return ValueText.missing }
+        guard total >= 0.05 else { return String(localized: "Dry", comment: "Next 24 hours: no precipitation in this part") }
+        if part.isSnow { return DayRowText.snowDepth(waterMM: total, unit: units.rain) }
+        return ValueText.rowPrecipitation(total, in: units.rain)
+    }
+
+    func dayPartSpoken(_ part: DayPart) -> String {
+        [part.name, part.temp.map(temp), dayPartAmount(part)].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    func certaintySpoken(_ certainty: Int, tier: CertaintyTier?) -> String {
+        let tierName = ValueText.tier(tier ?? CertaintyTier(certainty: certainty))
+        if let d = todayCertaintyDate {
+            let heading = ValueText.dayHeading(d, at: date, in: zone)
+            return String(localized: "\(heading) Certainty \(certainty) percent, \(tierName) tier",
+                          comment: "VoiceOver, widget hero: Certainty ring label with day heading")
+        }
+        return String(localized: "Certainty \(certainty) percent, \(tierName) tier",
+                      comment: "VoiceOver label for the Certainty ring")
+    }
+
+    func dayRowSpoken(_ item: WidgetDay) -> String {
+        let d = item.day
+        let heading = ValueText.dayHeading(d.date, at: date, in: zone)
+        let cond = d.condition.map { ConditionText.day($0) }
+        let highLow = [d.high.map { String(localized: "high \(temp($0))", comment: "VoiceOver, widget day row: high temperature") },
+                       d.low.map { String(localized: "low \(temp($0))", comment: "VoiceOver, widget day row: low temperature") }]
+            .compactMap { $0 }.joined(separator: ", ")
+        let amount = DayRowText.amount(d, unit: units.rain)
+        let precip = amount.kind == .unknown ? nil : [amount.text, amount.snowText].compactMap { $0 }.joined(separator: ", ")
+        let cert = item.certainty.map {
+            String(localized: "Certainty \($0) percent, \(ValueText.tier(d.certaintyTier)) tier",
+                   comment: "VoiceOver label for the Certainty ring")
+        }
+        return [heading, cond, highLow.isEmpty ? nil : highLow, precip, cert].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    static func extraAlertsText(_ extra: Int) -> String {
+        String(localized: "+\(extra) more", comment: "Widget alert strip: additional active alerts not shown")
+    }
 
     /// "Tomorrow 5° / 2°": the lead day's heading with its high and low, the way the daily panel writes them.
     func leadLine(_ d: WidgetDay) -> String {
@@ -363,6 +561,9 @@ nonisolated enum WidgetSchedule {
         }
         if let obs = f.now {
             for time in [obs.observedAt, obs.cardAsOf] { dates.insert(time.addingTimeInterval(ObservationAge.dimAfter + 1)) }
+        }
+        if let sunTime = WidgetForecast.nextSun(for: f.place, at: now, in: f.place.timeZone).time {
+            dates.insert(sunTime)
         }
         // Keep the daily rollover and current forecast hour correct while offline.
         let hourStart = floor(now.timeIntervalSince1970 / 3600) * 3600

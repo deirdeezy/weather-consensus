@@ -440,6 +440,7 @@ struct MarineTests {
     /// Only public sources: no business links in the app or the published credits.
     @Test func linksArePublicSourcesOnly() throws {
         #expect(!MarineLinks.allowed(URL(string: "https://kitimatlodge.com/index.php/tours")!))
+        #expect(MarineModelCredit.linkTitle == "Open-Meteo.com")
         let d = try MarineForecast.decode(MarineFixture.data(), for: area)
         #expect(!d.credits.contains { $0.url.host?.contains("kitimatlodge") == true })
     }
