@@ -53,7 +53,8 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
     }
 
     func matches(_ query: String) -> [ForecastChoice] {
-        catalogue.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return catalogue.filter { term.isEmpty || $0.name.localizedCaseInsensitiveContains(term) }
     }
 
     func loadCatalogue() async {
@@ -114,8 +115,15 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
     }
 
     private func save(_ selection: ForecastChoice) {
-        choice = selection
-        defaults.set(try? JSONEncoder().encode(selection), forKey: "forecastChoice")
+        let stored: ForecastChoice
+        if selection.placeID == nil,
+           let cell = ForecastChoice.cell(name: selection.name, latitude: selection.latitude, longitude: selection.longitude) {
+            stored = cell
+        } else {
+            stored = selection
+        }
+        choice = stored
+        defaults.set(try? JSONEncoder().encode(stored), forKey: "forecastChoice")
     }
 
     func select(_ selection: ForecastChoice) {
@@ -190,7 +198,11 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
             }
         } else if source.authorizationStatus == .denied || source.authorizationStatus == .restricted {
             setFollowing(false)
+            #if os(macOS)
+            locationNote = String(localized: "Location access is off. Choose a place in the sidebar or allow access in System Settings.")
+            #else
             locationNote = String(localized: "Location access is off. Choose a town or allow access in Settings.")
+            #endif
         }
     }
 
@@ -199,28 +211,43 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
         let onSelection = onSelectedFix
         cancelFix()
         guard let fix = locations.last(where: { $0.horizontalAccuracy >= 0 && abs($0.timestamp.timeIntervalSinceNow) <= 300 }),
-              let point = ForecastChoice.cell(name: String(localized: "Current location"), latitude: fix.coordinate.latitude,
-                                              longitude: fix.coordinate.longitude) else {
+              applyLocationFix(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude) != nil else {
+            #if os(macOS)
+            locationNote = String(localized: "A recent location was unavailable. Choose a place in the sidebar.")
+            #else
             locationNote = String(localized: "A recent location was unavailable. Try again.")
+            #endif
             return
+        }
+        onSelection?()
+    }
+
+    /// Saves a rounded-area location fix (or on macOS, a nearby named place when one is in the locality).
+    @discardableResult
+    func applyLocationFix(latitude: Double, longitude: Double) -> ForecastChoice? {
+        guard let point = ForecastChoice.cell(name: String(localized: "Current location"),
+                                              latitude: latitude, longitude: longitude) else {
+            return nil
         }
         #if os(macOS)
-        guard let match = nearbyPublishedPlace(for: point) else {
-            locationNote = String(localized: "No published place near your location. Choose a place in the sidebar.")
-            return
+        if let match = nearbyPlace(for: point) {
+            save(match)
+            locationNote = String(localized: "Nearest forecast: \(match.name).")
+            return match
         }
-        save(match)
-        locationNote = String(localized: "Nearest published forecast: \(match.name).")
+        save(point)
+        locationNote = String(localized: "No forecast place near you yet. Showing the forecast for your area.")
+        return point
         #else
         save(point)
         locationNote = String(localized: "Using your approximate area.")
+        return point
         #endif
-        onSelection?()
     }
 
     #if os(macOS)
     /// Use the catalogue locality tolerance from town search, then rank candidates by ground distance.
-    func nearbyPublishedPlace(for point: ForecastChoice) -> ForecastChoice? {
+    func nearbyPlace(for point: ForecastChoice) -> ForecastChoice? {
         let cell = CLLocation(latitude: point.latitude, longitude: point.longitude)
         return catalogue.filter {
             $0.isInLocality(of: point)
@@ -234,8 +261,30 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
     func locationManager(_ source: CLLocationManager, didFailWithError error: Error) {
         guard manager === source else { return }
         cancelFix()
+        #if os(macOS)
+        locationNote = String(localized: "Location is unavailable. Choose a place in the sidebar.")
+        #else
         locationNote = String(localized: "Location is unavailable. Try again or choose a town.")
+        #endif
     }
+}
+
+/// Derived place-search state shared by iPhone (`PlaceBrowser`) and Mac (`MacWindowContent`).
+struct PlaceSearchState: Equatable {
+    let query: String
+    let matches: [ForecastChoice]
+    let towns: [ForecastChoice]
+    let searchNote: String?
+
+    init(places: PlaceSelection, query: String) {
+        self.query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.matches = places.matches(query)
+        self.towns = places.towns
+        self.searchNote = places.searchNote
+    }
+
+    var showsAppleMapsAction: Bool { !query.isEmpty }
+    var showsNoLocalMatches: Bool { matches.isEmpty && !query.isEmpty && towns.isEmpty && searchNote == nil }
 }
 
 #if DEBUG

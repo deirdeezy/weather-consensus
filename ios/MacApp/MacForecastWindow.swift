@@ -73,7 +73,7 @@ struct MacWindowContent: View {
                             MarineScreen(store: session.marineStore, skyForecast: session.model.forecast)
                         }
                     }
-                    .id(session.model.placeID)
+                    .id(ObjectIdentifier(session.model))
                     .environment(\.wideForecastDetail, area.size.width >= 820)
                 }
             }
@@ -98,7 +98,7 @@ struct MacWindowContent: View {
     }
 
     @ViewBuilder
-    private func placeRows(_ title: LocalizedStringKey, _ items: [ForecastChoice]) -> some View {
+    private func placeRows(_ title: LocalizedStringKey, _ items: [ForecastChoice], clearQueryOnSelect: Bool = false) -> some View {
         if !items.isEmpty {
             Text(title)
                 .font(.inter(11.5, .extraBold, relativeTo: .caption))
@@ -107,11 +107,12 @@ struct MacWindowContent: View {
                 .foregroundStyle(Color(Palette.textSecondary))
                 .padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 2)
                 .accessibilityAddTraits(.isHeader)
-            ForEach(items, id: \.placeID) { item in
+            ForEach(items, id: \.listID) { item in
                 let id = item.placeID
-                MacPlaceRow(name: item.name, selected: session.model.placeID == id) {
+                MacPlaceRow(name: item.name, selected: session.model.matches(item)) {
                     places.select(item)
                     session.show(item)
+                    if clearQueryOnSelect { query = "" }
                 }
                 .contextMenu {
                     if let id {
@@ -130,12 +131,23 @@ struct MacWindowContent: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color(Palette.textSecondary))
                 .accessibilityHidden(true)
-            TextField(text: $query, prompt: Text("Search published places").foregroundStyle(Color(Palette.textSecondary))) {
-                Text("Search published places")
+            TextField(text: $query, prompt: Text("Search for a town or city").foregroundStyle(Color(Palette.textSecondary))) {
+                Text("Search for a town or city")
             }
             .textFieldStyle(.plain)
             .font(.inter(14, .medium, relativeTo: .body))
             .foregroundStyle(.white)
+            .onSubmit { Task { await places.searchTowns(query) } }
+            .onChange(of: query) { places.clearSearch() }
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color(Palette.textSecondary))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Clear search"))
+            }
         }
         .padding(.horizontal, 10)
         .frame(height: 34)
@@ -151,17 +163,50 @@ struct MacWindowContent: View {
                 .padding(.horizontal, 4)
                 .accessibilityAddTraits(.isHeader)
             searchField
-            let matches = places.matches(query)
+            let search = PlaceSearchState(places: places, query: query)
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    placeRows("Saved places", matches.filter { session.savedIDs.contains($0.placeID ?? "") })
-                    placeRows("Published places", matches.filter { !session.savedIDs.contains($0.placeID ?? "") })
-                    if matches.isEmpty {
-                        Text("No matching published place.")
+                    if search.query.isEmpty, places.choice.placeID == nil {
+                        placeRows("Selected forecast", [places.choice])
+                    }
+                    placeRows("Saved places", search.matches.filter { session.savedIDs.contains($0.placeID ?? "") })
+                    placeRows("More places", search.matches.filter { !session.savedIDs.contains($0.placeID ?? "") })
+                    if search.showsNoLocalMatches {
+                        Text("None of your places match. Press Return to search Apple Maps.")
                             .font(.inter(13, .medium, relativeTo: .footnote))
                             .foregroundStyle(Color(Palette.textSecondary))
-                            .padding(10)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
                     }
+                    if search.showsAppleMapsAction {
+                        Button { Task { await places.searchTowns(query) } } label: {
+                            HStack(spacing: 9) {
+                                Image(systemName: "map")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(Color(Palette.link))
+                                    .accessibilityHidden(true)
+                                Text("Search Apple Maps")
+                                    .font(.inter(14, .bold, relativeTo: .body))
+                                    .foregroundStyle(Color(Palette.link))
+                                    .lineLimit(1)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: 36)
+                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(CardFill.tileColor))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, 6)
+                    }
+                    if let note = search.searchNote {
+                        Text(verbatim: note)
+                            .font(.inter(13, .medium, relativeTo: .footnote))
+                            .foregroundStyle(Color(Palette.textSecondary))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                    }
+                    placeRows("Apple Maps", search.towns, clearQueryOnSelect: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -170,7 +215,7 @@ struct MacWindowContent: View {
                 Text(note).font(.inter(12, .medium, relativeTo: .caption)).foregroundStyle(Color(Palette.textBody))
             }
             Rectangle().fill(Color.white.opacity(0.12)).frame(height: 1)
-            Button { places.requestFix() } label: {
+            Button { places.requestFix { session.show(places.choice) } } label: {
                 Label("Use current location", systemImage: "location.fill")
                     .font(.inter(14, .bold, relativeTo: .body))
                     .foregroundStyle(Color(Palette.link))
@@ -180,14 +225,14 @@ struct MacWindowContent: View {
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            Toggle(isOn: Binding(get: { places.following }, set: { places.setFollowing($0) })) {
+            Toggle(isOn: Binding(get: { places.following }, set: { places.setFollowing($0) { session.show(places.choice) } })) {
                 Text("Follow me").font(.inter(14, .semibold, relativeTo: .body))
             }
             .toggleStyle(.switch)
             .controlSize(.small)
             .tint(Color(Palette.tierHigh))
             .padding(.horizontal, 4)
-            Text(places.locationNote ?? String(localized: "Find the nearest published place in your area."))
+            Text(places.locationNote ?? String(localized: "Get the forecast for where you are."))
                 .font(.inter(12, .medium, relativeTo: .caption))
                 .foregroundStyle(Color(Palette.textSecondary))
                 .fixedSize(horizontal: false, vertical: true)
@@ -224,7 +269,7 @@ struct MacPlaceRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 9) {
-                Image(systemName: selected ? "mappin.circle.fill" : "mappin.circle")
+                Image(systemName: selected ? "location.circle.fill" : "location.circle")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(selected ? Color(Palette.nowMarker) : Color(Palette.textSecondary))
                     .accessibilityHidden(true)

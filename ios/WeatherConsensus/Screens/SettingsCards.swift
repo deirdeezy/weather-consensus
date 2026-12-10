@@ -39,7 +39,7 @@ struct SettingsCards: View {
                 Button { openPlaces() } label: {
                     SettingsRowLabel(title: SettingsText.placeName(model.forecast),
                                      subtitle: model.forecast.map { PlacesText.checkPill($0.place) }) {
-                        ChipIcon(systemImage: "mappin.and.ellipse", colours: ChipColours.blue)
+                        ChipIcon(systemImage: "location.circle", colours: ChipColours.blue)
                     }
                 }
                 .buttonStyle(.plain)

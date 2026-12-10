@@ -326,7 +326,7 @@ nonisolated enum AboutText {
                                             comment: "Data and credits, Delivered by: the change statement CC BY 4.0 asks for")
     /// UK Met Office data via Open-Meteo are CC BY-SA 4.0, and derived products go out under the same or a compatible
     /// licence (https://open-meteo.com/en/docs/ukmo-api and https://open-meteo.com/en/licence, read 29 Nov 2026).
-    static let ukmoLicence = String(localized: "UK Met Office data are used under CC\u{00A0}BY\u{2011}SA\u{00A0}4.0. Published forecasts that include them are shared under the same licence.",
+    static let ukmoLicence = String(localized: "UK Met Office data are used under CC\u{00A0}BY\u{2011}SA\u{00A0}4.0. Forecasts that include them are shared under the same licence.",
                                     comment: "Data and credits: the UK Met Office share-alike statement; keep its meaning exact")
     static let ccBySAURL = URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!
     static let openMeteoURL = URL(string: "https://open-meteo.com/")!

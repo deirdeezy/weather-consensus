@@ -9,6 +9,9 @@ nonisolated struct ForecastChoice: Codable, Equatable, Sendable {
 
     static let kitimat = Self(name: "Kitimat", placeID: "kitimat", latitude: 54.0536, longitude: -128.6336)
 
+    /// Stable identifier for SwiftUI lists that mix named places and rounded-area point choices.
+    var listID: String { placeID ?? "\(name)@\(latitude),\(longitude)" }
+
     func isInLocality(of point: Self) -> Bool {
         abs(latitude - point.latitude) < 0.1 && abs(longitude - point.longitude) < 0.1
     }
@@ -24,7 +27,6 @@ nonisolated struct ForecastChoice: Codable, Equatable, Sendable {
     }
 }
 
-#if os(iOS)
 nonisolated enum PointForecast {
     static let models = ["ecmwf_ifs", "ecmwf_aifs025_single", "ncep_gfs_seamless", "cmc_gem_seamless",
                          "dwd_icon_seamless", "ukmo_seamless", "jma_seamless", "cma_grapes_global", "meteofrance_seamless"]
@@ -159,4 +161,3 @@ nonisolated enum PointForecast {
         return try decode(data, point: point)
     }
 }
-#endif

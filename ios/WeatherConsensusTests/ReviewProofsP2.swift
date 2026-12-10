@@ -200,7 +200,7 @@ struct ReviewProofsP2 {
     }
 
     /// R4.5 (medium): Widget PrivacyInfo.xcprivacy must declare diagnostic data for its GitHub Pages
-    /// fetches, and macOS app PrivacyInfo.xcprivacy must not declare CoarseLocation when unused.
+    /// fetches, and macOS app PrivacyInfo.xcprivacy must declare CoarseLocation now that point forecasts are enabled.
     @Test func test_R4_5_privacy_manifests_match_target_collection() throws {
         func collectedTypes(in bundle: Bundle) throws -> Set<String> {
             let url = try #require(bundle.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"))
@@ -222,7 +222,7 @@ struct ReviewProofsP2 {
 
         #if os(macOS)
         let macTypes = try collectedTypes(in: .main)
-        #expect(!macTypes.contains("NSPrivacyCollectedDataTypeCoarseLocation"))
+        #expect(macTypes.contains("NSPrivacyCollectedDataTypeCoarseLocation"))
         #endif
     }
 }

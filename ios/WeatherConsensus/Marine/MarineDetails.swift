@@ -92,7 +92,7 @@ struct MarineDetailsSheet: View {
             }
             if let doc {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Marine file published \(MarineFormat.time(doc.published, area.zone))")
+                    Text("Marine forecast updated \(MarineFormat.time(doc.published, area.zone))")
                     if let b = doc.official {
                         Text("ECCC page updated \(MarineFormat.time(b.updated, area.zone)), checked \(MarineFormat.time(b.checked, area.zone))")
                     }

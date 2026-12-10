@@ -72,7 +72,7 @@ struct ContentView: View {
                     PlacesScreen(model: model, openWeather: { selection = .weather })
                 }
             } label: {
-                Label("Places", systemImage: "mappin.and.ellipse")
+                Label("Places", systemImage: "location.circle")
             }
         }
         .tabViewStyle(.sidebarAdaptable)
@@ -162,13 +162,8 @@ struct ContentView: View {
     }
 
     private func applyChoice(_ choice: ForecastChoice) {
-        if let id = choice.placeID {
-            guard model.placeID != id else { return }
-            model = ForecastScreenModel(placeID: id, loader: .live(), backtests: .live())
-        } else {
-            model = ForecastScreenModel(placeID: "point", loader: .live(), point: choice)
-        }
-        model.showSavedCopy()
+        if choice.placeID != nil, model.matches(choice) { return }
+        model = ForecastScreenModel.live(for: choice)
         let selected = model
         Task { await selected.refreshIfDue() }
     }

@@ -27,7 +27,7 @@
     { "kind": "folder", "path": "WeatherWidget", "target-membership": [ "WeatherWidget", "MacWeatherWidget" ] },
     { "kind": "folder", "path": "WeatherConsensusTests", "target-membership": [ "WeatherConsensusTests", "WeatherConsensusMacTests" ],
       "membership-exceptions": [ { "target": "WeatherConsensusMacTests", "exclusions": [
-        "WidgetRenderTests.swift", "PlaceSearchTests.swift", "PointCreditTests.swift"
+        "WidgetRenderTests.swift"
       ] } ] },
     {
       "kind": "group",
@@ -174,8 +174,8 @@
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.weather",
         "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
-        "INFOPLIST_KEY_NSLocationUsageDescription": "Use your approximate location to find a nearby published forecast.",
-        "INFOPLIST_KEY_NSLocationWhenInUseUsageDescription": "Find a nearby published place while the app is open.",
+        "INFOPLIST_KEY_NSLocationUsageDescription": "Use your approximate area to show its weather.",
+        "INFOPLIST_KEY_NSLocationWhenInUseUsageDescription": "Use your approximate area to show its weather while the app is open.",
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "DEVELOPMENT_ASSET_PATHS": "WeatherConsensus/PreviewContent",
         "EXCLUDED_SOURCE_FILE_NAMES[config=Release]": "$(inherited) preview-*.json"

@@ -327,7 +327,7 @@ nonisolated enum TrackRecordText {
     static func liveSource(stationName: String?, window: TrackRecord.Window?) -> String {
         let station = stationName ?? String(localized: "the station")
         let days = window?.days ?? 60
-        return String(localized: "From our own saved forecasts and the consensus we published, scored against \(station) over the last \(days) days. Not the archive.",
+        return String(localized: "From our own saved forecasts and the consensus we issued, scored against \(station) over the last \(days) days. Not the archive.",
                       comment: "Track record source line for our own record")
     }
 

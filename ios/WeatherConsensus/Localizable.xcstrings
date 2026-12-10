@@ -183,7 +183,22 @@
     "Fetched less than an hour ago · model run time unknown" : {
       "comment" : "Age of a forecast the phone fetched for a searched place; Open-Meteo does not say which model run it is"
     },
-    "Find the nearest published place in your area." : {
+    "A recent location was unavailable. Choose a place in the sidebar." : {
+      "comment" : "Mac places and forecast status"
+    },
+    "Apple Maps" : {
+      "comment" : "Mac places sidebar: heading for Apple Maps search results"
+    },
+    "Apple Maps privacy" : {
+      "comment" : "Privacy policy link"
+    },
+    "Choose a place in the widget settings." : {
+      "comment" : "Widget placeholder when the app is showing a point forecast"
+    },
+    "Clear search" : {
+      "comment" : "Mac places sidebar: clear search button accessibility label"
+    },
+    "Get the forecast for where you are." : {
       "comment" : "Mac window or Settings"
     },
     "Forecast view" : {
@@ -192,23 +207,35 @@
     "GitHub logs IP addresses for security. Opening a credit or alert link sends your browser to that site." : {
       "comment" : "Mac privacy policy"
     },
-    "Last updated 1 December 2026" : {
+    "Last updated 10 December 2026" : {
       "comment" : "Mac privacy policy date"
     },
-    "Nearest published forecast: %@." : {
+    "Location access is off. Choose a place in the sidebar or allow access in System Settings." : {
       "comment" : "Mac places and forecast status"
     },
-    "No matching published place." : {
+    "Location access is optional. Approximate access works. Use current location requests one fix and matches a nearby forecast place when one is available, or loads a forecast for your rounded area. Follow me repeats this when the forecast window becomes active. Only the rounded area is saved for a location or searched town forecast. Switch Follow me off in the sidebar to stop new fixes, select a named place to stop forecasts for the saved area, or revoke access in System Settings." : {
+      "comment" : "Mac privacy policy"
+    },
+    "Location is unavailable. Choose a place in the sidebar." : {
+      "comment" : "Mac places and forecast status"
+    },
+    "More places" : {
       "comment" : "Mac window or Settings"
     },
-    "No published place near your location. Choose a place in the sidebar." : {
+    "Nearest forecast: %@." : {
       "comment" : "Mac places and forecast status"
+    },
+    "No forecast place near you yet. Showing the forecast for your area." : {
+      "comment" : "Mac places and forecast status"
+    },
+    "None of your places match. Press Return to search Apple Maps." : {
+      "comment" : "Mac window or Settings"
     },
     "On this Mac" : {
       "comment" : "Mac privacy policy"
     },
-    "Published places" : {
-      "comment" : "Mac window or Settings"
+    "Open-Meteo privacy" : {
+      "comment" : "Privacy policy link"
     },
     "Remove from saved places" : {
       "comment" : "Mac places and forecast status"
@@ -222,16 +249,16 @@
     "Search and current location" : {
       "comment" : "Mac privacy policy"
     },
-    "Search filters the saved catalogue on this Mac. Use current location requests one approximate fix and matches it locally to a nearby published place. Follow me repeats this when the forecast window becomes active. Only the published place is saved. You can turn Follow me off or revoke access in System Settings." : {
-      "comment" : "Mac privacy policy"
+    "Search for a town or city" : {
+      "comment" : "Places search field placeholder"
     },
-    "Search published places" : {
-      "comment" : "Mac window or Settings"
+    "Typing filters the places list on this Mac. Pressing Return or choosing Search Apple Maps sends the entered text to Apple. The app adds no location to the search. Apple processes Maps requests under its own policy." : {
+      "comment" : "Mac privacy policy"
     },
     "Sky conditions" : {
       "comment" : "14-day card: the day rows' condition words and icons, a beta"
     },
-    "Weather Consensus saves your units, selected place, catalogue, downloaded forecasts and marine files locally. Downloaded forecast, test result and marine files are excluded from backup. Widgets read the same saved place, units, display choices and saved forecasts from the shared app group. There are no accounts, ads, analytics or tracking." : {
+    "Weather Consensus saves your units, selected place, catalogue, downloaded forecasts and marine files locally. For a searched town or location forecast, only the rounded area is saved, and its forecast is held in memory. Downloaded forecast, test result and marine files are excluded from backup. Widgets read the same saved place, units, display choices and saved forecasts from the shared app group. There are no accounts, ads, analytics or tracking." : {
       "comment" : "Mac privacy policy"
     },
     "in" : {
@@ -1018,13 +1045,13 @@
     "From each source's archived forecasts, scored against the station. Not our own record." : {
 
     },
-    "From our own saved forecasts and the consensus we published, scored against %@ over the last %lld days. Not the archive." : {
+    "From our own saved forecasts and the consensus we issued, scored against %@ over the last %lld days. Not the archive." : {
       "comment" : "Track record source line for our own record",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "From our own saved forecasts and the consensus we published, scored against %1$@ over the last %2$lld days. Not the archive."
+            "value" : "From our own saved forecasts and the consensus we issued, scored against %1$@ over the last %2$lld days. Not the archive."
           }
         }
       }
@@ -1753,7 +1780,7 @@
     "Then dry, %@." : {
       "comment" : "Summary line, after the wet spell. Value: sky words"
     },
-    "There are no accounts, ads, analytics or tracking. You can use a published place without giving the app access to your location." : {
+    "There are no accounts, ads, analytics or tracking. You can choose a place without giving the app access to your location." : {
 
     },
     "This forecast needs an app update." : {
@@ -1797,13 +1824,10 @@
     "Too few days (%lld)" : {
       "comment" : "Track record row with too few scored days for an average. Value: days scored."
     },
-    "Town or city" : {
-
-    },
     "UK Met Office" : {
       "comment" : "Data and credits: label for the UK Met Office licence row\nSource name, do not translate"
     },
-    "UK Met Office data are used under CC BY‑SA 4.0. Published forecasts that include them are shared under the same licence." : {
+    "UK Met Office data are used under CC BY‑SA 4.0. Forecasts that include them are shared under the same licence." : {
       "comment" : "Data and credits: the UK Met Office share-alike statement; keep its meaning exact"
     },
     "Units" : {
@@ -2381,7 +2405,7 @@
     "ECCC RDPS (regional)" : {
       "comment" : "Marine tab"
     },
-    "Marine file published %@" : {
+    "Marine forecast updated %@" : {
       "comment" : "Marine tab"
     },
     "ECCC page updated %@, checked %@" : {

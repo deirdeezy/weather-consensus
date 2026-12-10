@@ -40,24 +40,32 @@ nonisolated enum PrivacyText {
 
     static let githubPrivacyURL = URL(string: "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement")!
     static let githubPagesDataURL = URL(string: "https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages#data-collection")!
+    static let openMeteoPrivacyURL = URL(string: "https://open-meteo.com/en/terms")!
+    static let appleMapsPrivacyURL = URL(string: "https://www.apple.com/legal/privacy/data/en/apple-maps/")!
 
     static let publishedDownloads = String(localized: "For named places, GitHub Pages receives a request for the catalogue or selected place file, and from the same site a public file of test results when those change. The host sees your internet address and the requested file name.")
     static let widgetAndMarineDownloads = String(localized: "Widgets also download forecast files for your saved place from GitHub Pages in the background. The Marine tab downloads marine files from the same GitHub Pages site.")
+    static let pointForecastDownloads = String(localized: "For a town outside the catalogue or your current location, Open-Meteo receives a grid point rounded to about 1 km and your internet address. It uses the request to supply the forecast and operate its service. Troubleshooting logs can include the coordinates and are kept for up to 90 days. The app sends no town name or account identifier with that request.")
 
     #if os(iOS)
     static let updated = String(localized: "Last updated 30 November 2026", comment: "Privacy policy date")
 
     #else
-    static let updated = String(localized: "Last updated 1 December 2026")
+    static let updated = String(localized: "Last updated 10 December 2026")
     #endif
 
     #if os(macOS)
     static let sections: [Section] = [
         Section(title: String(localized: "On this Mac"), paragraphs: [
-            String(localized: "Weather Consensus saves your units, selected place, catalogue, downloaded forecasts and marine files locally. Downloaded forecast, test result and marine files are excluded from backup. Widgets read the same saved place, units, display choices and saved forecasts from the shared app group. There are no accounts, ads, analytics or tracking.")
+            String(localized: "Weather Consensus saves your units, selected place, catalogue, downloaded forecasts and marine files locally. For a searched town or location forecast, only the rounded area is saved, and its forecast is held in memory. Downloaded forecast, test result and marine files are excluded from backup. Widgets read the same saved place, units, display choices and saved forecasts from the shared app group. There are no accounts, ads, analytics or tracking.")
         ]),
         Section(title: String(localized: "Search and current location"), paragraphs: [
-            String(localized: "Search filters the saved catalogue on this Mac. Use current location requests one approximate fix and matches it locally to a nearby published place. Follow me repeats this when the forecast window becomes active. Only the published place is saved. You can turn Follow me off or revoke access in System Settings.")
+            String(localized: "Typing filters the places list on this Mac. Pressing Return or choosing Search Apple Maps sends the entered text to Apple. The app adds no location to the search. Apple processes Maps requests under its own policy."),
+            pointForecastDownloads,
+            String(localized: "Location access is optional. Approximate access works. Use current location requests one fix and matches a nearby forecast place when one is available, or loads a forecast for your rounded area. Follow me repeats this when the forecast window becomes active. Only the rounded area is saved for a location or searched town forecast. Switch Follow me off in the sidebar to stop new fixes, select a named place to stop forecasts for the saved area, or revoke access in System Settings.")
+        ], links: [
+            Link(title: String(localized: "Open-Meteo privacy"), url: openMeteoPrivacyURL),
+            Link(title: String(localized: "Apple Maps privacy"), url: appleMapsPrivacyURL)
         ]),
         Section(title: String(localized: "What the app downloads"), paragraphs: [
             publishedDownloads,
@@ -69,7 +77,7 @@ nonisolated enum PrivacyText {
     #else
     static let sections: [Section] = [
         Section(title: String(localized: "In short"), paragraphs: [
-            String(localized: "There are no accounts, ads, analytics or tracking. You can use a published place without giving the app access to your location."),
+            String(localized: "There are no accounts, ads, analytics or tracking. You can choose a place without giving the app access to your location."),
         ]),
         Section(title: String(localized: "What stays on your phone"), paragraphs: [
             String(localized: "The app saves units, display choices, Follow me and the selected place in its settings. A new selection replaces the previous one. For a location forecast it saves only the rounded area. Device backups are controlled by iOS."),
@@ -82,11 +90,11 @@ nonisolated enum PrivacyText {
         ]),
         Section(title: String(localized: "Place search and location"), paragraphs: [
             String(localized: "Typing filters the named-place list on your phone. Pressing Search on the keyboard or choosing Search Apple Maps sends the entered text to Apple. The app adds no location to the search. Apple processes Maps requests under its own policy."),
-            String(localized: "For a town outside the catalogue or your current location, Open-Meteo receives a grid point rounded to about 1 km and your internet address. It uses the request to supply the forecast and operate its service. Troubleshooting logs can include the coordinates and are kept for up to 90 days. The app sends no town name or account identifier with that request."),
+            pointForecastDownloads,
             String(localized: "Location access is optional. Approximate access works. Use current location requests one fix. Follow me also requests a fix when the app returns to the foreground. Switch it off in Places to stop new fixes. Select a named place to stop forecasts for the saved area. You can revoke permission in iOS Settings or delete the app to remove its local data.")
         ], links: [
-            Link(title: "Open-Meteo privacy", url: URL(string: "https://open-meteo.com/en/terms")!),
-            Link(title: "Apple Maps privacy", url: URL(string: "https://www.apple.com/legal/privacy/data/en/apple-maps/")!)
+            Link(title: String(localized: "Open-Meteo privacy"), url: openMeteoPrivacyURL),
+            Link(title: String(localized: "Apple Maps privacy"), url: appleMapsPrivacyURL)
         ]),
         Section(title: String(localized: "What GitHub may keep"), paragraphs: [
             String(localized: "GitHub hosts these files and, like any web host, may keep standard server logs. GitHub says that when a GitHub Pages site is visited, the visitor's IP address is logged and stored for security purposes. Your phone's internet address is part of every request it makes."),
