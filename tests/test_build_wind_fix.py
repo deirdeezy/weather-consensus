@@ -129,12 +129,12 @@ def test_builder_writes_valid_sorted_json_and_reproduces_fit(tmp_path, capsys):
     assert saved["units"] == "m/s"
     assert saved["fit_start"] == "2024-02-02T01:05:00Z"
     assert saved["fit_end"] == "2025-02-01T12:05:00Z"
-    assert saved["test_note"] == "method picked by pre-registered backtest, train 2024, test 2025 on; see .lead W5"
+    assert saved["test_note"] == bwf.TEST_NOTE
 
     expected_methods = {
         "hrdps_day1": "qmap",
         "rdps_day1": "qmap",
-        "rdps_day2": "lookup",
+        "rdps_day2": "qmap",
     }
     assert set(saved["inputs"].keys()) == set(expected_methods.keys())
     for input_key, method in expected_methods.items():
@@ -211,3 +211,21 @@ def test_builder_honors_start_and_end_bounds(tmp_path):
     assert saved["fit_end"] == "2024-11-15T12:05:00Z"
     for input_key in ("hrdps_day1", "rdps_day1", "rdps_day2"):
         assert saved["inputs"][input_key]["n"] == 2
+
+
+def test_shipped_wind_fix_never_drops_as_forecast_rises():
+    """Safety: a stronger forecast must never give a weaker corrected wind (lead, 10 Dec 2026)."""
+    import json
+    from pathlib import Path
+    from wxc.marine import wind_fix as wf
+    path = Path(__file__).resolve().parents[1] / "config" / "marine" / "douglas-channel-wind-fix.json"
+    doc = json.loads(path.read_text())
+    for key, entry in doc["inputs"].items():
+        apply = wf.apply_qmap if entry["method"] == "qmap" else wf.apply_lookup
+        for direction in range(0, 360, 5):
+            prev = -1.0
+            for i in range(0, 400):
+                y = apply(entry["table"], i * 0.1, direction)
+                assert y >= prev - 1e-9, (key, direction, i * 0.1, prev, y)
+                assert y >= 0
+                prev = y

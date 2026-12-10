@@ -4,7 +4,7 @@ Uses the fixed methods picked by W5's pre-registered backtest (train 2024,
 test 2025 onward):
 - hrdps_day1: qmap
 - rdps_day1: qmap
-- rdps_day2: lookup
+- rdps_day2: qmap (pre-registered winner was lookup by 0.021 CSI; lead rejected it 10 Dec 2026 because its table drops as forecast wind rises in 1,683 of 28,800 checked points; qmap: POD 0.63 vs 0.59, bias at buoy 12+ m/s -1.43 vs -2.38)
 
 Data loading, sensor agreement check, 5 m (ASSUMED) to 10 m buoy wind
 adjustment, and 30-minute forecast matching are reused directly from
@@ -35,12 +35,12 @@ DEFAULT_RDPS = wfbx.DEFAULT_RDPS
 DEFAULT_OUT = ROOT / "config" / "marine" / "douglas-channel-wind-fix.json"
 DEFAULT_START = "2024-01-19"
 
-TEST_NOTE = "method picked by pre-registered backtest, train 2024, test 2025 on; see .lead W5"
+TEST_NOTE = "methods from the W5 backtest (train 2024, test 2025 on): qmap for all three; rdps_day2 pre-registered winner lookup rejected because it was not monotonic"
 
 FIXED_METHODS: dict[str, str] = {
     "hrdps_day1": "qmap",
     "rdps_day1": "qmap",
-    "rdps_day2": "lookup",
+    "rdps_day2": "qmap",
 }
 
 
