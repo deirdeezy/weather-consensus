@@ -17,7 +17,7 @@ final class ForecastScreenModel {
     /// When the last load started (automatic or pulled), by `clock`.
     private(set) var lastAttempt: Date?
 
-    private let point: ForecastChoice?
+    let point: ForecastChoice?
     private let loader: ForecastLoader
     private let backtests: BacktestLoader?
     private let clock: () -> Date
@@ -33,15 +33,37 @@ final class ForecastScreenModel {
     }
 
     /// A model that already holds a forecast (previews).
-    init(placeID: String, forecast: PlaceForecast, loader: ForecastLoader, backtest: Backtest? = nil) {
+    init(placeID: String, forecast: PlaceForecast, loader: ForecastLoader, backtest: Backtest? = nil,
+         point: ForecastChoice? = nil) {
         self.placeID = placeID
         self.loader = loader
         self.backtests = nil
         self.clock = { Date() }
-        self.point = nil
+        self.point = point
         self.forecast = forecast
         self.origin = .savedCopy
         self.backtest = backtest
+    }
+
+    /// Builds a live model for either a named catalogue place or a rounded-area point forecast, showing
+    /// any saved copy at once. Shared by iPhone and Mac.
+    static func live(for choice: ForecastChoice) -> ForecastScreenModel {
+        let model: ForecastScreenModel
+        if let id = choice.placeID {
+            model = ForecastScreenModel(placeID: id, loader: .live(), backtests: .live())
+        } else {
+            model = ForecastScreenModel(placeID: PlaceForecast.pointID, loader: .live(), point: choice)
+        }
+        model.showSavedCopy()
+        return model
+    }
+
+    /// True when this model already represents `choice` (same named place, or same rounded-area point).
+    func matches(_ choice: ForecastChoice) -> Bool {
+        if let id = choice.placeID {
+            return point == nil && placeID == id
+        }
+        return point == choice
     }
 
     /// Puts the saved file on screen at once, before the first frame, so the sky starts on the place's
@@ -111,7 +133,6 @@ final class ForecastScreenModel {
         showSavedCopy()
         lastAttempt = clock()
         isLoading = true
-        #if os(iOS)
         if let point {
             defer { isLoading = false }
             do {
@@ -123,7 +144,6 @@ final class ForecastScreenModel {
             }
             return
         }
-        #endif
         let result = await loader.load(placeID: placeID)
         isLoading = false
         problem = result.problem

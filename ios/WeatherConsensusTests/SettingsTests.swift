@@ -328,10 +328,18 @@ struct NewScreenTests {
         let links = PrivacyText.sections.flatMap(\.links).map(\.url)
         #expect(links.contains(PrivacyText.githubPrivacyURL))
         #if os(macOS)
-        #expect(all.contains("matches it locally"))
-        #expect(all.contains("Only the published place is saved"))
-        #expect(Set(links.compactMap { $0.host() }) == ["docs.github.com"])
+        #expect(all.contains("Apple Maps"))
+        #expect(all.contains("Open-Meteo"))
+        #expect(all.contains("Pressing Return or choosing Search Apple Maps"))
+        #expect(all.contains("rounded to about 1 km"))
+        #expect(all.contains("90 days"))
+        #expect(all.contains("only the rounded area is saved"))
+        #expect(all.contains("held in memory"))
+        #expect(all.contains("Approximate access works"))
+        #expect(!all.localizedLowercase.contains("published"))
+        #expect(Set(links.compactMap { $0.host() }) == ["docs.github.com", "open-meteo.com", "www.apple.com"])
         #else
+        #expect(all.contains("You can choose a place without giving the app access to your location"))
         #expect(all.contains("server logs"))
         #expect(all.contains("held in memory"))
         #expect(all.contains("Select a named place to stop forecasts for the saved area"))
@@ -341,6 +349,7 @@ struct NewScreenTests {
         #expect(all.contains("90 days"))
         #expect(all.contains("Approximate access works"))
         #expect(!all.contains("never asks for your location"))
+        #expect(!all.localizedLowercase.contains("published"))
         #expect(Set(links.compactMap { $0.host() }) == ["docs.github.com", "open-meteo.com", "www.apple.com"])
         #endif
         #expect(links.allSatisfy { $0.scheme == "https" })
@@ -361,28 +370,91 @@ struct NewScreenTests {
     }
 
     @Test func privacyManifestsMatchTargetCollection() throws {
-        func collectedTypes(in bundle: Bundle) throws -> Set<String> {
+        func collectedItems(in bundle: Bundle) throws -> [[String: Any]] {
             let url = try #require(bundle.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"))
             let data = try Data(contentsOf: url)
             let plist = try #require(PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any])
-            let items = plist["NSPrivacyCollectedDataTypes"] as? [[String: Any]] ?? []
-            return Set(items.compactMap { $0["NSPrivacyCollectedDataType"] as? String })
+            return plist["NSPrivacyCollectedDataTypes"] as? [[String: Any]] ?? []
         }
 
-        let appTypes = try collectedTypes(in: .main)
+        let appItems = try collectedItems(in: .main)
+        let appTypes = Set(appItems.compactMap { $0["NSPrivacyCollectedDataType"] as? String })
         #expect(appTypes.contains("NSPrivacyCollectedDataTypeOtherDiagnosticData"))
+        #expect(appTypes.contains("NSPrivacyCollectedDataTypeCoarseLocation"))
+        let coarse = try #require(appItems.first { $0["NSPrivacyCollectedDataType"] as? String == "NSPrivacyCollectedDataTypeCoarseLocation" })
+        #expect(coarse["NSPrivacyCollectedDataTypeLinked"] as? Bool == true)
+        #expect(coarse["NSPrivacyCollectedDataTypeTracking"] as? Bool == false)
+        #expect(coarse["NSPrivacyCollectedDataTypePurposes"] as? [String] == ["NSPrivacyCollectedDataTypePurposeAppFunctionality"])
+
         #if os(macOS)
-        #expect(!appTypes.contains("NSPrivacyCollectedDataTypeCoarseLocation"))
         let widgetName = "MacWeatherWidget.appex"
         #else
-        #expect(appTypes.contains("NSPrivacyCollectedDataTypeCoarseLocation"))
         let widgetName = "WeatherWidget.appex"
         #endif
 
         let pluginsURL = try #require(Bundle.main.builtInPlugInsURL)
         let widgetBundle = try #require(Bundle(url: pluginsURL.appending(path: widgetName)))
-        let widgetTypes = try collectedTypes(in: widgetBundle)
+        let widgetTypes = Set(try collectedItems(in: widgetBundle).compactMap { $0["NSPrivacyCollectedDataType"] as? String })
         #expect(widgetTypes == ["NSPrivacyCollectedDataTypeOtherDiagnosticData"])
+    }
+
+    @Test func noUserVisibleStringContainsPublished() throws {
+        let iosRoot = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let catalogURL = iosRoot.appending(path: "WeatherConsensus/Localizable.xcstrings")
+        let catalog = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: catalogURL)) as? [String: Any])
+        let strings = try #require(catalog["strings"] as? [String: Any])
+        let keys = Set(strings.keys)
+
+        for required in [
+            "Search for a town or city",
+            "More places",
+            "None of your places match. Press Return to search Apple Maps.",
+            "Get the forecast for where you are.",
+            "No forecast place near you yet. Showing the forecast for your area.",
+            "Choose a place in the widget settings.",
+            "Last updated 10 December 2026",
+        ] {
+            #expect(keys.contains(required), "Missing catalog string: \(required)")
+        }
+
+        var visibleTexts = Array(keys)
+        func collectValues(_ node: Any) {
+            if let dict = node as? [String: Any] {
+                if let value = dict["value"] as? String { visibleTexts.append(value) }
+                for (key, child) in dict where key != "comment" { collectValues(child) }
+            } else if let array = node as? [Any] {
+                array.forEach(collectValues)
+            }
+        }
+        collectValues(strings)
+        visibleTexts += PrivacyText.sections.flatMap(\.paragraphs)
+        visibleTexts += [AboutText.ukmoLicence, TrackRecordText.liveSource(stationName: "Kitimat", window: nil)]
+
+        for text in visibleTexts {
+            #expect(!text.localizedLowercase.contains("published"), "User-visible string contains 'published': \(text)")
+            #expect(!text.contains("\u{2014}"), "Em dash in string: \(text)")
+            #expect(!text.contains("--"), "Double hyphen in string: \(text)")
+        }
+
+        let projectURL = iosRoot.appending(path: "WeatherConsensus.xcodeproj/project.xcproj")
+        let projectText = try String(contentsOf: projectURL, encoding: .utf8)
+        for line in projectText.split(separator: "\n") where line.contains("INFOPLIST_KEY_NSLocation") {
+            #expect(!line.localizedLowercase.contains("published"), "Location Info.plist string contains 'published': \(line)")
+        }
+    }
+
+    @Test func noMappinSymbolInSwiftSources() throws {
+        let iosRoot = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let folders = ["WeatherConsensus", "ForecastShared", "WidgetShared", "MacApp", "WeatherWidget"]
+        let files = try folders.flatMap { folder in
+            try #require(FileManager.default.enumerator(at: iosRoot.appending(path: folder), includingPropertiesForKeys: nil))
+                .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        }
+        #expect(files.count >= 10)
+        for file in files {
+            let contents = try String(contentsOf: file, encoding: .utf8)
+            #expect(!contents.contains("mappin"), "Found mappin symbol in \(file.lastPathComponent)")
+        }
     }
 
     @Test func acknowledgementsCoverFontAndData() {

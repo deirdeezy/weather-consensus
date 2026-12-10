@@ -46,19 +46,12 @@ final class MacForecastSession {
         savedIDs = Set(defaults.stringArray(forKey: "savedPublishedPlaces") ?? ["kitimat"])
         self.places = places
         self.settings = settings
-        self.model = model ?? Self.savedModel(places.choice.placeID ?? "kitimat")
-    }
-
-    private static func savedModel(_ id: String) -> ForecastScreenModel {
-        let model = ForecastScreenModel(placeID: id, loader: .live(), backtests: .live())
-        model.showSavedCopy()
-        return model
+        self.model = model ?? ForecastScreenModel.live(for: places.choice)
     }
 
     func show(_ choice: ForecastChoice) {
-        guard let id = choice.placeID else { return }
-        guard model.placeID != id else { return }
-        model = Self.savedModel(id)
+        guard !model.matches(choice) else { return }
+        model = ForecastScreenModel.live(for: choice)
     }
 
     func toggleSaved(_ id: String) {

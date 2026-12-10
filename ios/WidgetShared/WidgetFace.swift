@@ -98,7 +98,7 @@ struct WidgetFace: View {
         if entry.freshness == nil {
             VStack(alignment: .leading, spacing: 6) {
                 placeLine(16)
-                Text(entry.isPoint ? "Choose a published place in the widget settings." : "Forecast unavailable")
+                Text(entry.isPoint ? "Choose a place in the widget settings." : "Forecast unavailable")
                     .font(.inter(12.5))
                 Spacer(minLength: 0)
                 label(entry.age, 10, .semibold).foregroundStyle(secondaryInk)
