@@ -27,7 +27,12 @@ struct MacForecastWindow: View {
                     Task { await session.model.refreshIfDue() }
                 } else if phase == .background { places.cancelFix() }
             }
-            .onChange(of: places.choice) { _, choice in session.show(choice) }
+            // Choosing a place loads it at once, even before the window counts as visible (lead, 10 Dec 2026):
+            // a searched town has no saved copy, so waiting for the visibility check left "No forecast yet".
+            .onChange(of: places.choice) { _, choice in
+                session.show(choice)
+                Task { await session.model.refreshIfDue() }
+            }
             .onChange(of: session.widgetPreferences, initial: true) { _, prefs in prefs.publish() }
             .onOpenURL { url in
                 if let route = WidgetRoute(url), session.open(route) { session.page = .weather }
