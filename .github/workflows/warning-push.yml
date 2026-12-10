@@ -13,6 +13,12 @@ on:
       publisher:
         type: string
         required: true
+    # Environment secrets reach a called workflow only when the caller passes them by name.
+    secrets:
+      CLOUDKIT_PRIVATE_KEY:
+        required: false
+      CLOUDKIT_KEY_ID:
+        required: false
 permissions: {}
 jobs:
   warnings:
