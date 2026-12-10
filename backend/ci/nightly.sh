@@ -23,6 +23,7 @@ set -uo pipefail
 start="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 summary="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 py() { uv run --no-sync python "$@"; }
+marine=0  # 1 = marine file missing from public/: fail after saving data, so Pages is not deployed
 source backend/ci/runner_info.sh
 
 # --freshest-day (owner decision 29 Nov 2026): train on yesterday's complete
@@ -41,7 +42,7 @@ published=$?
 # file from data/store/marine without fetching anything (no clock moves forward).
 if ! py backend/scripts/publish_marine.py --state-dir data/store/marine --restore; then
   echo "::error::Marine file could not be restored; site not deployed so the last good site stays live"
-  exit 1
+  marine=1
 fi
 
 bash backend/ci/save_data.sh "Nightly scoring $start" || exit 1
@@ -55,4 +56,4 @@ if [ $scored -ne 0 ] && [ "${RETRY_ON_LIMIT:-0}" = "1" ]; then
     scored=0
   fi
 fi
-[ $scored -eq 0 ] && [ $published -eq 0 ]
+[ $scored -eq 0 ] && [ $published -eq 0 ] && [ $marine -eq 0 ]

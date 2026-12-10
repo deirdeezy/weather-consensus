@@ -18,6 +18,7 @@ set -uo pipefail
 start="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 summary="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 py() { uv run --no-sync python "$@"; }
+marine=0  # 1 = marine file missing from public/: fail after saving data, so Pages is not deployed
 source backend/ci/runner_info.sh
 
 if ! py backend/scripts/obs.py; then
@@ -31,10 +32,11 @@ published=$?
 # file from data/store/marine without fetching anything (no clock moves forward).
 if ! py backend/scripts/publish_marine.py --state-dir data/store/marine --restore; then
   echo "::error::Marine file could not be restored; site not deployed so the last good site stays live"
-  exit 1
+  marine=1
 fi
 
 bash backend/ci/save_data.sh "Now $start" || exit 1
 
 { echo "## Now only $start"; py backend/scripts/refusals.py --since "$start"; } >> "$summary"
+[ $marine -eq 0 ] || exit 1
 exit $published
