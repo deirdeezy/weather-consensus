@@ -5,9 +5,17 @@
       "extractionState" : "manual",
       "comment" : "Weather warning notifications."
     },
-    "%1$@%2$@" : {
+    "warning.notification.body" : {
+      "comment" : "Weather warning notification body: an optional prefix (\"Warning ended: \") then the official ECCC headline. Keep both arguments in this order.",
       "extractionState" : "manual",
-      "comment" : "Weather warning notifications."
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$@"
+          }
+        }
+      }
     },
     "If you turn on warnings, the app sends Apple your chosen places, warning colours and whether you want notices when a warning ends. Turning on Test warnings adds a Kitimat test subscription. Apple stores these subscriptions in iCloud for your account and delivers public warning headlines. Weather Consensus keeps no device tokens or subscriber list." : {
       "extractionState" : "manual",

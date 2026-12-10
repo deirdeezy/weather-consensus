@@ -17,6 +17,14 @@ struct WarningFilter: Equatable {
     static func id(_ place: String, _ test: Bool) -> String { test ? "warn-test-kitimat" : "warn-\(place)" }
 
     func subscription(place: String, test: Bool = false) -> CKQuerySubscription {
+        let sub = CKQuerySubscription(recordType: "WarningTransition", predicate: predicate(place: place, test: test),
+                                      subscriptionID: Self.id(place, test), options: [.firesOnRecordCreation])
+        sub.notificationInfo = Self.notificationInfo()
+        return sub
+    }
+
+    /// The subscription's filter. Tests evaluate this one: CloudKit disables evaluation on the copy it keeps.
+    func predicate(place: String, test: Bool = false) -> NSPredicate {
         let values = colours.sorted() + (ended ? ["ended"] : [])
         // Even with every choice off this remains an editable subscription.
         let levels = values.isEmpty ? ["disabled"] : values
@@ -27,25 +35,28 @@ struct WarningFilter: Equatable {
             NSPredicate(format: "%K IN %@", ended ? "deliveryLevel" : "level", levels)
         ]
         if !ended { conditions.append(NSPredicate(format: "kind != %@", "ended")) }
-        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: conditions)
-        let sub = CKQuerySubscription(recordType: "WarningTransition", predicate: predicate,
-                                      subscriptionID: Self.id(place, test), options: [.firesOnRecordCreation])
+        return NSCompoundPredicate(andPredicateWithSubpredicates: conditions)
+    }
+
+    static func notificationInfo() -> CKSubscription.NotificationInfo {
         let info = CKSubscription.NotificationInfo()
         info.titleLocalizationKey = "%1$@ %2$@ warning"
         info.titleLocalizationArgs = ["placeName", "level"]
-        info.alertLocalizationKey = "%1$@%2$@"
+        info.alertLocalizationKey = "warning.notification.body"
         info.alertLocalizationArgs = ["bodyPrefix", "headline"]
         info.subtitleLocalizationKey = "Data Source: Environment and Climate Change Canada"
         info.desiredKeys = ["placeID"]
         info.soundName = "default"
-        sub.notificationInfo = info
-        return sub
+        return info
     }
 
     // Read the account's saved choices without depending on predicateFormat ordering.
     static func read(_ sub: CKQuerySubscription, place: String, test: Bool = false) -> Self {
+        // CloudKit disables evaluation on a subscription's predicate (it throws); a copy can opt back in.
+        let filter = (sub.predicate.copy() as? NSPredicate) ?? NSPredicate(value: false)
+        filter.allowEvaluation()
         func matches(_ kind: String, _ level: String) -> Bool {
-            sub.predicate.evaluate(with: ["placeID": place, "kind": kind, "level": level,
+            filter.evaluate(with: ["placeID": place, "kind": kind, "level": level,
                                           "deliveryLevel": kind == "ended" ? "ended" : level, "test": test ? 1 : 0] as [String: Any])
         }
         return Self(colours: Set(levels.filter { matches("new", $0) }), ended: matches("ended", "ended"))

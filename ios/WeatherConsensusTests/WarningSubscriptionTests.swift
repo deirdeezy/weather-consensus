@@ -15,7 +15,7 @@ struct WarningSubscriptionTests {
         #expect(sub.subscriptionID == "warn-terrace")
         #expect(sub.querySubscriptionOptions == [.firesOnRecordCreation])
         func matches(_ place: String, _ kind: String, _ level: String, _ test: Int = 0) -> Bool {
-            sub.predicate.evaluate(with: ["placeID": place, "kind": kind, "level": level, "deliveryLevel": kind == "ended" ? "ended" : level, "test": test] as [String: Any])
+            selected.predicate(place: "terrace").evaluate(with: ["placeID": place, "kind": kind, "level": level, "deliveryLevel": kind == "ended" ? "ended" : level, "test": test] as [String: Any])
         }
         #expect(matches("terrace", "upgrade", "orange"))
         #expect(matches("terrace", "ended", "red"))
@@ -24,7 +24,8 @@ struct WarningSubscriptionTests {
         #expect(!matches("terrace", "new", "orange", 1))
         #expect(WarningFilter.read(sub, place: "terrace") == selected)
         let quiet = WarningFilter(colours: ["yellow"], ended: false).subscription(place: "kitimat")
-        #expect(!quiet.predicate.evaluate(with: ["placeID": "kitimat", "kind": "ended", "level": "ended", "test": 0] as [String: Any]))
+        let quietFilter = WarningFilter(colours: ["yellow"], ended: false).predicate(place: "kitimat")
+        #expect(!quietFilter.evaluate(with: ["placeID": "kitimat", "kind": "ended", "level": "ended", "test": 0] as [String: Any]))
         let info = sub.notificationInfo
         #expect(info?.titleLocalizationArgs == ["placeName", "level"])
         #expect(info?.alertLocalizationArgs == ["bodyPrefix", "headline"])
@@ -33,12 +34,22 @@ struct WarningSubscriptionTests {
         #expect(String(format: NSLocalizedString(info!.alertLocalizationKey!, comment: ""), "Warning ended: ", "WIND") == "Warning ended: WIND")
     }
 
+    /// CloudKit locks a subscription's predicate against evaluation; reading saved choices back must still work
+    /// (lead review, 10 Dec 2026: the first version crashed here).
+    @Test func readsBackALockedSubscription() throws {
+        let chosen = WarningFilter(colours: ["red"], ended: false)
+        let data = try NSKeyedArchiver.archivedData(withRootObject: chosen.subscription(place: "kitimat"), requiringSecureCoding: true)
+        let fetched = try #require(try NSKeyedUnarchiver.unarchivedObject(ofClass: CKQuerySubscription.self, from: data))
+        #expect(WarningFilter.read(fetched, place: "kitimat") == chosen)
+    }
+
     @Test func testChannelAndEmptySelection() {
         let test = WarningFilter().subscription(place: "kitimat", test: true)
+        let testFilter = WarningFilter().predicate(place: "kitimat", test: true)
         #expect(test.subscriptionID == "warn-test-kitimat")
         let fields: [String: Any] = ["placeID": "kitimat", "kind": "new", "level": "red", "deliveryLevel": "red", "test": 1]
-        #expect(test.predicate.evaluate(with: fields))
-        #expect(!WarningFilter().subscription(place: "kitimat").predicate.evaluate(with: fields))
+        #expect(testFilter.evaluate(with: fields))
+        #expect(!WarningFilter().predicate(place: "kitimat").evaluate(with: fields))
         let off = WarningFilter(colours: [], ended: false)
         #expect(WarningFilter.read(off.subscription(place: "terrace"), place: "terrace") == off)
     }
