@@ -6,6 +6,7 @@ Run from the repo root:
     uv run python backend/scripts/score.py --issue 2026-11-25   # as known on a date
     uv run python backend/scripts/score.py --if-needed          # skip places already scored
                                                                 # with yesterday's station data
+    uv run python backend/scripts/score.py --check-needed       # exit 10 if every place is scored
 
 Writes data/store/<place>/scores.json (for publish.py) and
 live_scores.csv (our stored pulls vs the station). How: backend/wxc/score.py.
@@ -126,7 +127,31 @@ def score_eccc_shadow(place: dict) -> None:
               f"{bh.get('days', 0)} days, ECCC {bh.get('eccc_mae')} deg C")
 
 
-def main() -> int:
+def check_needed(args) -> int:
+    """Check whether any place still needs scoring for the issue date (to-do #64).
+    Does no scoring and no downloads. Exits 10 if none do, 0 if at least one
+    needs scoring or if anything raises (fail open: run the job)."""
+    try:
+        places = catalogue_places.selected(args.place)
+        issue = args.issue or issue_date_now()
+        any_needed = False
+        for place in places:
+            if catalogue_places.plain(place):
+                print(f"{place['id']}: {catalogue_places.UNVERIFIED}")
+                continue
+            if already_scored(STORE, place["id"], issue, freshest_day=args.freshest_day,
+                              hour_ending_rain=args.hour_ending_rain):
+                print(f"{place['id']}: already scored")
+            else:
+                print(f"{place['id']}: needed")
+                any_needed = True
+        return 0 if any_needed else 10
+    except Exception as e:
+        print(f"check-needed error: {e}")
+        return 0
+
+
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--place")
     ap.add_argument("--fast-nightly", action="store_true",
@@ -139,7 +164,11 @@ def main() -> int:
     ap.add_argument("--issue", type=dt.date.fromisoformat, help="issue date, default today")
     ap.add_argument("--if-needed", action="store_true",
                     help="skip a place whose scores.json already has yesterday's station data")
-    args = ap.parse_args()
+    ap.add_argument("--check-needed", action="store_true",
+                    help="check whether any place needs scoring; exit 10 if none do, 0 otherwise")
+    args = ap.parse_args(argv)
+    if args.check_needed:
+        return check_needed(args)
 
     cfg = json.loads((ROOT / "config" / "sources.json").read_text())
     cfg["freshest_day"], cfg["hour_ending_rain"] = args.freshest_day, args.hour_ending_rain
