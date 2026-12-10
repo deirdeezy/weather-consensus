@@ -35,7 +35,19 @@ struct ContentView: View {
                                   showSettings = true
                               },
                               openConsensus: { selection = .consensus },
-                              openCredits: openCredits, widgetAlert: $widgetAlert)
+                              openCredits: openCredits,
+                              widgetAlert: $widgetAlert,
+                              placeMenu: PlaceMenuActions(
+                                  menu: PlaceMenu.make(
+                                      places: expandedPlaces ? places.catalogue : [.kitimat],
+                                      currentPlaceID: model.placeID,
+                                      currentChoice: expandedPlaces ? places.choice : .kitimat,
+                                      canUseCurrentLocation: expandedPlaces
+                                  ),
+                                  selectPlace: selectPlace,
+                                  useCurrentLocation: useCurrentLocation,
+                                  managePlaces: { selection = .places }
+                              ))
             } label: {
                 Label("Weather", systemImage: "cloud.sun")
             }
@@ -57,10 +69,7 @@ struct ContentView: View {
             }
             Tab(value: TabID.places) {
                 if expandedPlaces {
-                    PlaceBrowser(model: model, places: places, openWeather: {
-                        applyChoice(places.choice) // back from a linked place, even if the saved one is unchanged
-                        if selection == .places { selection = .weather }
-                    })
+                    PlaceBrowser(model: model, places: places, openWeather: openSelectedPlace)
                 } else {
                     PlacesScreen(model: model, openWeather: { selection = .weather })
                 }
@@ -109,6 +118,9 @@ struct ContentView: View {
         .onChange(of: places.choice, initial: true) { _, choice in
             if expandedPlaces { applyChoice(choice) }
         }
+        .task(id: expandedPlaces) {
+            if expandedPlaces { await places.loadCatalogue() }
+        }
         #if DEBUG
         .onAppear {
             if let tab = DebugLaunch.tab { selection = tab }
@@ -134,6 +146,21 @@ struct ContentView: View {
     private func openCredits() {
         settingsPath = [.credits]
         showSettings = true
+    }
+
+    /// Reused by both the Places tab and the Weather place menu so place switching follows one code path.
+    private func openSelectedPlace() {
+        applyChoice(places.choice) // back from a linked place, even if the saved one is unchanged
+        if selection == .places { selection = .weather }
+    }
+
+    private func selectPlace(_ item: ForecastChoice) {
+        places.select(item)
+        openSelectedPlace()
+    }
+
+    private func useCurrentLocation() {
+        places.requestFix(onSelection: openSelectedPlace)
     }
 
     private func applyChoice(_ choice: ForecastChoice) {

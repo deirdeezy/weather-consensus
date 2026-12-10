@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import WeatherConsensus
 
@@ -256,6 +257,63 @@ struct NowCardTests {
             }
         }
         #expect(Palette.textSecondary.contrast(with: Palette.heroPanel) >= 4.5)
+    }
+}
+
+@Suite("Now card tiles and reset")
+struct NowCardTilesTests {
+    @Test func collapsedStartsWithNoTilesAndMoreShowsAllSix() {
+        var state = NowTilesState()
+        #expect(!state.expanded)
+        #expect(state.visibleTiles(wide: false).isEmpty)
+
+        state.toggle()
+        #expect(state.expanded)
+        #expect(state.visibleTiles(wide: false) == [.lastHour, .wind, .sun, .humidity, .pressure, .moon])
+
+        state.toggle()
+        #expect(!state.expanded)
+        #expect(state.visibleTiles(wide: false).isEmpty)
+    }
+
+    @Test func backgroundThenActiveResetsToCollapsed() {
+        var state = NowTilesState()
+        state.toggle()
+        #expect(state.expanded)
+
+        // A brief interruption without leaving the app keeps the tiles open.
+        state.handle(.inactive)
+        state.handle(.active)
+        #expect(state.expanded)
+
+        // Leaving the app (.background) and returning (.inactive then .active) resets to collapsed.
+        state.handle(.background)
+        state.handle(.inactive)
+        state.handle(.active)
+        #expect(!state.expanded)
+        #expect(state.visibleTiles(wide: false).isEmpty)
+
+        // Direct .background then .active also resets.
+        state.toggle()
+        #expect(state.expanded)
+        state.handle(.background)
+        state.handle(.active)
+        #expect(!state.expanded)
+    }
+
+    @Test func wideLayoutAlwaysShowsAllSixTiles() {
+        let state = NowTilesState()
+        #expect(state.visibleTiles(wide: true) == [.lastHour, .wind, .sun, .humidity, .pressure, .moon])
+    }
+
+    @Test func headingRemovedAndTileHintsAreInStringCatalog() throws {
+        let url = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "WeatherConsensus/Localizable.xcstrings")
+        let catalog = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let keys = Set(try #require(catalog["strings"] as? [String: Any]).keys)
+        #expect(!keys.contains("LATEST OBSERVATION"))
+        #expect(keys.contains("Shows precipitation, wind, sun, humidity, pressure and the moon"))
+        #expect(keys.contains("Hides precipitation, wind, sun, humidity, pressure and the moon"))
     }
 }
 
