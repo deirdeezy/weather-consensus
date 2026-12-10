@@ -306,7 +306,7 @@ struct AlertSafetyTests {
         var fractionalIssued = warning
         fractionalIssued["description"] = "SAMPLE - RED WARNING - WIND"
         fractionalIssued["colour"] = "red"
-        fractionalIssued["issued_at"] = "2026-11-30T15:15:00.123Z"
+        fractionalIssued["issued_at"] = "30 Nov 2026 3:15 PM"   // not ISO 8601 (fractional seconds decode fine, so they are not a malformed case)
         let a1 = try decode(block(events: [fractionalIssued]))
         let kept1 = try #require(a1.active(now: now).first)
         #expect(kept1.description == "SAMPLE - RED WARNING - WIND")

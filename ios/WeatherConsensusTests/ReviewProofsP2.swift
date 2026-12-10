@@ -100,7 +100,7 @@ struct ReviewProofsP2 {
             "priority": "high",
             "colour": "red",
             "description": "SAMPLE - RED WARNING - WIND",
-            "issued_at": "2026-11-30T15:15:00.123Z",
+            "issued_at": "30 Nov 2026 3:15 PM",   // lead 10 Dec: unreadable time (fractional seconds decode fine)
             "expires_at": "2026-12-01T06:00:00Z",
             "url": "https://weather.gc.ca/warnings/report_e.html?bcrm30"
         ]
