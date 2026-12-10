@@ -30,6 +30,7 @@ struct WidgetFace: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.widgetBoundsCollector) private var boundsCollector
     @ScaledMetric(relativeTo: .body) private var stripHeight: CGFloat = 25
+    @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
 
     nonisolated static let boundsSpace = "widgetFaceBounds"
     /// Largest Dynamic Type size Home Screen and desktop widgets scale up to without clipping.
@@ -71,6 +72,7 @@ struct WidgetFace: View {
         switch entry.layout {
         case .small: EdgeInsets(top: 10, leading: 10, bottom: 9, trailing: 10)
         case .medium: EdgeInsets(top: 10, leading: 12, bottom: 9, trailing: 12)
+        case .large: EdgeInsets(top: 10, leading: 13, bottom: 9, trailing: 13)
         default: EdgeInsets(top: 11, leading: 13, bottom: 10, trailing: 13)
         }
     }
@@ -118,29 +120,46 @@ struct WidgetFace: View {
     }
 
     /// The pin and the place name, as on the app's place pill.
-    private func placeLine(_ size: CGFloat) -> some View {
+    private func placeLine(_ size: CGFloat, minScale: CGFloat = 0.75) -> some View {
         HStack(spacing: 3) {
             Image(systemName: "location.fill")
                 .font(.system(size: size * 0.72, weight: .bold))
                 .accessibilityHidden(true)
-            label(entry.name, size, .extraBold)
+            label(entry.name, size, .extraBold, minScale: minScale)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: entry.placeSpoken))
         .background { measureBounds("place") }
     }
 
-    /// "Updated <1 h ago" or "Stale · Updated 7 h ago".
-    private func ageLabel(_ size: CGFloat = 10) -> some View {
-        label(entry.age, size, .medium, minScale: 0.7)
-            .foregroundStyle(secondaryInk)
-            .background { measureBounds("updated") }
+    /// The filled "i" glyph at the right end of the top line: soft red for places without a truth station,
+    /// white for every other place, and plain `.primary` in accented and vibrant modes.
+    private func infoGlyph(_ size: CGFloat) -> some View {
+        Group {
+            if entry.consensusOnly {
+                NoStationInfoGlyph(size: size, monochrome: !fullColor)
+            } else {
+                TownBlendInfoGlyph(size: size, monochrome: !fullColor)
+            }
+        }
+        .fixedSize()
+        .accessibilityHidden(true)
+        .background { measureBounds("info") }
     }
 
-    /// Line 1: place name on the left, "Updated X ago" right-aligned on the same line.
-    private func topLine(_ placeSize: CGFloat, ageSize: CGFloat) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            placeLine(placeSize).layoutPriority(1)
-            Spacer(minLength: 4)
-            ageLabel(ageSize)
+    /// Line 1: place name on the left, optional "Stale" and the info glyph right-aligned on the same line.
+    private func topLine(_ placeSize: CGFloat, staleSize: CGFloat, infoSize: CGFloat, spacing: CGFloat = 5) -> some View {
+        HStack(alignment: .center, spacing: spacing) {
+            placeLine(placeSize, minScale: spacing < 5 ? 0.65 : 0.75).layoutPriority(1)
+            Spacer(minLength: spacing < 5 ? 2 : 4)
+            if entry.isStale {
+                label(String(localized: "Stale", comment: "Widget top line: forecast data is stale"),
+                      staleSize, .semibold, minScale: 0.75)
+                    .foregroundStyle(secondaryInk)
+                    .fixedSize()
+                    .background { measureBounds("stale") }
+            }
+            infoGlyph(infoSize)
         }
     }
 
@@ -238,10 +257,7 @@ struct WidgetFace: View {
                 notCheckedStrip(note, compact: true)
                     .background { measureBounds("not-checked") }
             }
-            VStack(alignment: .leading, spacing: 0) {
-                placeLine(hasAlert ? 13 : 14)
-                ageLabel(8.5)
-            }
+            topLine(hasAlert ? 13 : 14, staleSize: 8.5, infoSize: 12, spacing: 3.5)
             if let lead = entry.leadDay {
                 HStack(alignment: .center, spacing: 4) {
                     leadDay(lead)
@@ -285,7 +301,7 @@ struct WidgetFace: View {
 
     private var medium: some View {
         VStack(alignment: .leading, spacing: 4) {
-            topLine(13.5, ageSize: 9.5)
+            topLine(13.5, staleSize: 9.5, infoSize: 13.5)
             heroLine(icon: 24, temp: 27, word: 11, detail: 9.5, ring: 30, ringFont: 9, ringLabel: 8)
             Group {
                 if let event = entry.alert {
@@ -313,8 +329,8 @@ struct WidgetFace: View {
     // MARK: Large
 
     private var large: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            topLine(15.5, ageSize: 10)
+        VStack(alignment: .leading, spacing: 5) {
+            topLine(15.5, staleSize: 10, infoSize: 15.5)
             heroLine(icon: 30, temp: 34, word: 12.5, detail: 10.5, ring: 36, ringFont: 10.5, ringLabel: 8.5)
             largeMiddleStrip
             if !entry.dayParts.isEmpty {
@@ -335,12 +351,12 @@ struct WidgetFace: View {
 
     private var portrait: some View {
         VStack(alignment: .leading, spacing: 7) {
-            topLine(17, ageSize: 10.5)
+            topLine(17, staleSize: 10.5, infoSize: 16.5)
             heroLine(icon: 32, temp: 38, word: 13.5, detail: 11, ring: 38, ringFont: 11, ringLabel: 8.5)
             largeMiddleStrip
             if !entry.dayParts.isEmpty {
                 dayPartsRow(compact: false)
-                    .frame(maxWidth: .infinity, minHeight: 68, maxHeight: 82)
+                    .frame(maxWidth: .infinity, minHeight: 118, maxHeight: 150)
                     .background { measureBounds("day-parts") }
             }
             if !entry.days.isEmpty {
@@ -359,7 +375,7 @@ struct WidgetFace: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 7) {
-                    topLine(16, ageSize: 10)
+                    topLine(16, staleSize: 10, infoSize: 16)
                     heroLine(icon: 32, temp: 36, word: 13, detail: 10.5, ring: 38, ringFont: 11, ringLabel: 8.5)
                     largeMiddleStrip
                     if !entry.dayParts.isEmpty {
@@ -513,22 +529,155 @@ struct WidgetFace: View {
         }
     }
 
-    // MARK: Section 4: Next 24 hours (four compact day-part tiles)
+    // MARK: Section 4: Next 24 hours (four day-part tiles)
 
+    private struct FullTileMetrics {
+        let tall: Bool
+        let topPad: CGFloat
+        let vGap: CGFloat
+        let nameSize: CGFloat
+        let iconSize: CGFloat
+        let wordSize: CGFloat
+        let wordBandHeight: CGFloat
+        let tempSize: CGFloat
+        let tempHPad: CGFloat
+        let tempVPad: CGFloat
+        let amountSize: CGFloat
+        let chanceSize: CGFloat
+        let bottomPad: CGFloat
+        let topBlockHeight: CGFloat
+        let bottomPillHeight: CGFloat
+        let tempTop: CGFloat
+        let tempBottom: CGFloat
+        let markScale: Double
+    }
+
+    private func fullTileMetrics(height h: CGFloat) -> FullTileMetrics {
+        let s = max(typeScale, 0.85)
+        let tall = h >= 165
+        let topPad: CGFloat = tall ? 6 : 3.5
+        let vGap: CGFloat = tall ? 2 : 1
+        let nameSize: CGFloat = tall ? 10 : 8.5
+        let iconSize: CGFloat = tall ? 23 : 16
+        let wordSize: CGFloat = tall ? 9 : 7.5
+        let wordBandHeight = tall ? (wordSize * s * 1.24 * 2 + 3) : (wordSize * s * 1.24 + 2.5)
+        let nameHeight = nameSize * s * 1.24
+        let iconHeight = iconSize * s
+        let topBlockHeight = topPad + nameHeight + vGap + iconHeight + vGap + wordBandHeight
+
+        let bottomPad: CGFloat = tall ? 5 : 3.5
+        let amountSize: CGFloat = tall ? 10 : 8.5
+        let chanceSize: CGFloat = tall ? 8.5 : 7.5
+        let bottomVPad: CGFloat = tall ? 2 : 1
+        let bottomPillHeight = (amountSize + chanceSize) * s * 1.24 + bottomVPad * 2
+        let bottomBlockHeight = bottomPad + bottomPillHeight
+
+        let tempSize: CGFloat = tall ? 13.5 : 11.5
+        let tempHPad: CGFloat = tall ? 7 : 6
+        let tempVPad: CGFloat = tall ? 2 : 1
+        let tempHeight = tempSize * s * 1.24 + tempVPad * 2
+        let halfTemp = tempHeight / 2
+
+        let safeTop = topBlockHeight + halfTemp + 2
+        let safeBottom = h - bottomBlockHeight - halfTemp - 2
+        let maxTravel: CGFloat = tall ? 24 : 16
+        let tempTop: CGFloat
+        let tempBottom: CGFloat
+        if safeBottom <= safeTop {
+            let mid = max(halfTemp, (safeTop + safeBottom) / 2)
+            tempTop = mid
+            tempBottom = mid
+        } else {
+            let avail = safeBottom - safeTop
+            let travel = min(avail, maxTravel)
+            let slack = avail - travel
+            tempTop = safeTop + min(slack * 0.25, tall ? 4 : 3)
+            tempBottom = tempTop + travel
+        }
+        let markScale = min(1.0, max(0.65, Double(h) / DayPartLook.windowHeight(fog: false)))
+        return FullTileMetrics(
+            tall: tall, topPad: topPad, vGap: vGap, nameSize: nameSize, iconSize: iconSize,
+            wordSize: wordSize, wordBandHeight: wordBandHeight, tempSize: tempSize,
+            tempHPad: tempHPad, tempVPad: tempVPad, amountSize: amountSize, chanceSize: chanceSize,
+            bottomPad: bottomPad, topBlockHeight: topBlockHeight, bottomPillHeight: bottomPillHeight,
+            tempTop: tempTop, tempBottom: tempBottom, markScale: markScale
+        )
+    }
+
+    @ViewBuilder
     private func dayPartsRow(compact: Bool) -> some View {
-        HStack(spacing: 5) {
-            ForEach(entry.dayParts) { part in
-                dayPartTile(part, compact: compact)
+        if compact {
+            HStack(spacing: 5) {
+                ForEach(entry.dayParts) { part in
+                    dayPartTile(part, compact: true)
+                }
+            }
+        } else {
+            GeometryReader { g in
+                let parts = entry.dayParts
+                let n = CGFloat(parts.count)
+                let gap: CGFloat = 5
+                let tileW = n > 0 ? max(0, (g.size.width - gap * (n - 1)) / n) : 0
+                let metrics = fullTileMetrics(height: g.size.height)
+                let pts = DayPartLook.tempPoints(for: parts, rowWidth: Double(g.size.width), gap: Double(gap),
+                                                 top: Double(metrics.tempTop), bottom: Double(metrics.tempBottom))
+                ZStack(alignment: .topLeading) {
+                    HStack(spacing: gap) {
+                        ForEach(parts) { part in
+                            dayPartTile(part, metrics: metrics, tileHeight: g.size.height)
+                                .frame(width: tileW, height: g.size.height)
+                        }
+                    }
+                    if pts.count >= 2 {
+                        tempCurve(through: pts)
+                    }
+                    ForEach(Array(parts.enumerated()), id: \.element.id) { index, part in
+                        tempPill(part, size: metrics.tempSize, hPad: metrics.tempHPad, vPad: metrics.tempVPad, solid: true)
+                            .position(pts[index])
+                            .accessibilityHidden(true)
+                    }
+                }
             }
         }
     }
 
+    private func tempCurve(through points: [CGPoint]) -> some View {
+        ZStack {
+            DayPartLook.tempCurvePath(through: points)
+                .stroke(fullColor ? Color.white.opacity(0.85) : Color.primary.opacity(0.5),
+                        style: StrokeStyle(lineWidth: fullColor ? 1.8 : 1.5, lineCap: .round, dash: [2, 4]))
+                .shadow(color: fullColor ? .black.opacity(0.25) : .clear, radius: 2)
+            if !fullColor {
+                ForEach(Array(points.enumerated()), id: \.offset) { _, pt in
+                    Capsule()
+                        .frame(width: 34, height: 18)
+                        .position(pt)
+                        .blendMode(.destinationOut)
+                }
+            }
+        }
+        .compositingGroup()
+        .accessibilityHidden(true)
+    }
+
+    private func tempPill(_ part: DayPart, size: CGFloat, hPad: CGFloat, vPad: CGFloat, solid: Bool) -> some View {
+        label(entry.temp(part.temp), size, .extraBold, minScale: 0.75)
+            .foregroundStyle(primaryInk)
+            .padding(.horizontal, hPad)
+            .padding(.vertical, vPad)
+            .background(Capsule().fill(fullColor ? DayPartLook.pill.color.opacity(solid ? 1 : DayPartLook.pillAlpha) : .clear))
+            .overlay(Capsule().strokeBorder(fullColor
+                                            ? Color.white.opacity(DayPartLook.tempBorderAlpha(part.slot))
+                                            : Color.primary.opacity(0.3)))
+    }
+
+    /// Compact tile for the Medium widget (~60 pt tall): name, small condition icon, temperature pill, amount pill.
     private func dayPartTile(_ part: DayPart, compact: Bool) -> some View {
         let sky = DayPartLook.sky(part.slot)
         let total = part.total ?? 0
         let wet = total >= 0.05
         let snow = part.isSnow
-        let shape = RoundedRectangle(cornerRadius: compact ? 8 : 10, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         return ZStack {
             if fullColor {
                 LinearGradient(colors: [sky.top.color, sky.bottom.color], startPoint: .top, endPoint: .bottom)
@@ -551,28 +700,108 @@ struct WidgetFace: View {
                 }
                 .accessibilityHidden(true)
             }
-            VStack(spacing: compact ? 1 : 2.5) {
-                label(part.name, compact ? 8 : 9, .bold, minScale: 0.72)
+            VStack(spacing: 1) {
+                label(part.name, 8, .bold, minScale: 0.72)
                     .foregroundStyle(fullColor ? Color.white.opacity(0.95) : .primary)
                 Spacer(minLength: 0)
-                label(entry.temp(part.temp), compact ? 11 : 12.5, .extraBold, minScale: 0.75)
-                    .foregroundStyle(primaryInk)
-                    .padding(.horizontal, compact ? 5 : 6)
-                    .padding(.vertical, compact ? 0.5 : 1)
-                    .background(Capsule().fill(fullColor ? DayPartLook.pill.color.opacity(DayPartLook.pillAlpha) : .clear))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(fullColor ? DayPartLook.tempBorderAlpha(part.slot) : 0)))
+                HStack(spacing: 2.5) {
+                    if part.condition != nil {
+                        ConditionIcon(condition: part.condition, night: entry.nightDayParts.contains(part.id),
+                                      size: 13, cloudPct: part.peakCloudPct, rate: part.peakRate)
+                    }
+                    tempPill(part, size: 10.5, hPad: 5, vPad: 0.5, solid: false)
+                }
                 Spacer(minLength: 0)
-                label(entry.dayPartAmount(part), compact ? 8 : 9, .bold, minScale: 0.72)
+                label(entry.dayPartAmount(part), 8, .bold, minScale: 0.72)
                     .foregroundStyle(primaryInk)
-                    .padding(.horizontal, compact ? 4 : 5)
-                    .padding(.vertical, compact ? 0.5 : 1)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 0.5)
                     .background(RoundedRectangle(cornerRadius: 5, style: .continuous)
                         .fill(fullColor ? DayPartLook.pill.color.opacity(DayPartLook.pillAlpha) : .clear))
                     .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .strokeBorder(Color.white.opacity(fullColor ? 0.25 : 0)))
+                        .strokeBorder(fullColor ? Color.white.opacity(0.25) : Color.primary.opacity(0.25)))
             }
-            .padding(.horizontal, 3)
-            .padding(.vertical, compact ? 3 : 5)
+            .padding(.horizontal, 2.5)
+            .padding(.vertical, 2.5)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Color.white.opacity(fullColor ? 0.14 : 0.2)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: entry.dayPartSpoken(part)))
+    }
+
+    /// Full tile for Large, Portrait and Mac Extra Large: matches the app's Next 24 hours windows.
+    private func dayPartTile(_ part: DayPart, metrics: FullTileMetrics, tileHeight: CGFloat) -> some View {
+        let sky = DayPartLook.sky(part.slot)
+        let total = part.total ?? 0
+        let wet = total >= 0.05
+        let snow = part.isSnow
+        let waterH = Self.tileWaterHeight(amount: total, tileHeight: tileHeight)
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        return ZStack(alignment: .top) {
+            if fullColor {
+                LinearGradient(colors: [sky.top.color, sky.bottom.color], startPoint: .top, endPoint: .bottom)
+            } else {
+                Color.primary.opacity(0.12)
+            }
+            if wet {
+                PrecipMarks(slot: part.slot, total: total, snow: snow, strong: contrast == .increased,
+                            topInset: metrics.topBlockHeight, waterHeight: waterH,
+                            pillHeight: metrics.bottomPillHeight, pillBottom: metrics.bottomPad,
+                            markScale: metrics.markScale, monochrome: !fullColor)
+                    .accessibilityHidden(true)
+                if fullColor {
+                    WaterFill(slot: part.slot, snow: snow, plain: contrast == .increased)
+                        .frame(height: waterH + CGFloat(DayPartLook.surfaceInset(snow: snow)))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .accessibilityHidden(true)
+                } else {
+                    Rectangle()
+                        .fill(Color.primary.opacity(0.22))
+                        .frame(height: waterH)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .accessibilityHidden(true)
+                }
+            }
+            VStack(spacing: metrics.vGap) {
+                label(part.name, metrics.nameSize, .bold, minScale: 0.72)
+                    .foregroundStyle(fullColor ? Color.white.opacity(0.95) : .primary)
+                ConditionIcon(condition: part.condition, night: entry.nightDayParts.contains(part.id),
+                              size: metrics.iconSize, cloudPct: part.peakCloudPct, rate: part.peakRate)
+                Text(verbatim: part.word ?? "")
+                    .font(.inter(metrics.wordSize, .semibold))
+                    .foregroundStyle(fullColor ? Color(Palette.textBody) : .primary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(metrics.tall ? 2 : 1)
+                    .minimumScaleFactor(0.62)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1)
+                    .background(RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                        .fill(fullColor ? Color.black.opacity(DayPartLook.wordBackingAlpha) : .clear))
+                    .opacity(part.word == nil ? 0 : 1)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: metrics.wordBandHeight, alignment: .top)
+            }
+            .padding(.top, metrics.topPad)
+            .padding(.horizontal, 2.5)
+            VStack(spacing: 0) {
+                label(entry.dayPartAmount(part), metrics.amountSize, .extraBold, minScale: 0.7)
+                    .foregroundStyle(primaryInk)
+                if let chance = part.chance {
+                    label(ValueText.percent(chance), metrics.chanceSize, .bold, minScale: 0.7)
+                        .foregroundStyle(fullColor ? Color.white.opacity(DayPartLook.chanceAlpha) : .primary.opacity(0.8))
+                }
+            }
+            .padding(.horizontal, metrics.tall ? 6 : 4.5)
+            .padding(.vertical, metrics.tall ? 2 : 1)
+            .background(RoundedRectangle(cornerRadius: metrics.tall ? 7 : 5.5, style: .continuous)
+                .fill(fullColor ? DayPartLook.pill.color.opacity(DayPartLook.pillAlpha) : .clear))
+            .overlay(RoundedRectangle(cornerRadius: metrics.tall ? 7 : 5.5, style: .continuous)
+                .strokeBorder(fullColor ? Color.white.opacity(0.25) : Color.primary.opacity(0.25)))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .padding(.horizontal, 2.5)
+            .padding(.bottom, metrics.bottomPad)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipShape(shape)
@@ -645,7 +874,7 @@ struct WidgetFace: View {
                 }
             }
         }
-        .padding(.vertical, compact ? 2.5 : 4.5)
+        .padding(.vertical, compact ? 2.5 : 3.5)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: entry.dayRowSpoken(item)))
     }
