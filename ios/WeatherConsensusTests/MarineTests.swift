@@ -192,6 +192,29 @@ struct MarineTests {
         #expect(values.isExcludedFromBackup == true)
     }
 
+    @Test func windFixDecodesWhenPresentAndIsNilWhenAbsent() throws {
+        let withoutBlock = try MarineForecast.decode(MarineFixture.changed { root in
+            var model = root["model"] as! [String: Any]
+            model.removeValue(forKey: "wind_fix")
+            root["model"] = model
+        }, for: area)
+        #expect(withoutBlock.model.wind_fix == nil)
+
+        let adjusted = try MarineForecast.decode(MarineFixture.changed { root in
+            var model = root["model"] as! [String: Any]
+            model["wind_fix"] = [
+                "adjusted": true,
+                "buoy": "46181",
+                "fit_end": "2026-12-06T07:05:00Z"
+            ]
+            root["model"] = model
+        }, for: area)
+        let fix = try #require(adjusted.model.wind_fix)
+        #expect(fix.adjusted)
+        #expect(fix.buoy == "46181")
+        #expect(fix.fit_end == "2026-12-06T07:05:00Z")
+    }
+
     #if os(iOS)
     @Test func overnightAndClockChangesUseAbsoluteInstants() throws {
         let iso = ISO8601DateFormatter()

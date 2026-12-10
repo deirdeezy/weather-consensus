@@ -146,9 +146,17 @@ def blend(grids, now):
         for key in ("wind", "rain", "visibility"):
             values = [r[key] for _, r in pairs if r[key] is not None]
             out[key] = round(mean(values), 2) if values else None
+        if any("wind_model" in r for _, r in pairs):
+            raw_winds = [r["wind_model"] if "wind_model" in r else r["wind"] for _, r in pairs]
+            raw_winds = [v for v in raw_winds if v is not None]
+            out["wind_model"] = round(mean(raw_winds), 2) if raw_winds else None
         # Gusts take the max across models: safer for boaters, as averaging softens the strongest gust.
         gusts = [r["gust"] for _, r in pairs if r["gust"] is not None]
         out["gust"] = round(max(gusts), 2) if gusts else None
+        if any("gust_model" in r for _, r in pairs):
+            raw_gusts = [r["gust_model"] if "gust_model" in r else r["gust"] for _, r in pairs]
+            raw_gusts = [v for v in raw_gusts if v is not None]
+            out["gust_model"] = round(max(raw_gusts), 2) if raw_gusts else None
         # Speed-weighted circular mean of meteorological directions from true north.
         vectors = [(r["wind"], math.radians(r["direction"])) for _, r in pairs
                    if r["direction"] is not None and r["wind"] is not None]

@@ -60,9 +60,21 @@ struct MarineDetailsSheet: View {
         }
     }
 
+    private var windFixNote: String {
+        if doc?.model.wind_fix?.adjusted == true {
+            String(localized: "Model winds are adjusted to what buoy 46181 at Nanakwa Shoal has measured, because the raw HRDPS and RDPS winds read low in this channel, most of all in strong wind.")
+        } else {
+            String(localized: "Model winds are not adjusted in this file and may read low in strong wind.")
+        }
+    }
+
     private var model: some View {
         MarineCard(title: "Model details", icon: "cpu") {
             Text("Next hours, Next days and the trip planner average two ECCC models, served by Open-Meteo, hour by hour at the grid point nearest the \(area.buoyName) buoy. Shore terrain can change the real wind.")
+                .font(.inter(13.5, .regular, relativeTo: .subheadline))
+                .foregroundStyle(Color(Palette.textBody))
+                .fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: windFixNote)
                 .font(.inter(13.5, .regular, relativeTo: .subheadline))
                 .foregroundStyle(Color(Palette.textBody))
                 .fixedSize(horizontal: false, vertical: true)
