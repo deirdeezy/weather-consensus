@@ -21,6 +21,7 @@ Studies behind the build plan. Each report leads with its answer; scripts and ta
 | [Terrace truth station](terrace_station/REPORT.md) | Recheck (3 Dec 2026): can any station near Terrace be truth? Terrace A archive under OGL – Canada, owner decision pending | `terrace_station/` |
 | `PLACES_SOURCES.md` | Provider terms, prices, iPhone location rules (as read 28 Nov 2026) | |
 | `BRAVO_WEATHER.md` | A similar multi-model app (Dec 2026): data, method, price, privacy, and ideas worth borrowing | |
+| `ECCC_CITYPAGE_DISCOVERY.md` | To-do #54: how to find new ECCC city page files without folder listings (MSC usage policy); no route passes yet, owner options | |
 | `CHATGPT_HANDOFF.md` | ChatGPT's tracker for the six studies, kept as a record | |
 
 Run any script from the repo root with `uv run python docs/research/<folder>/<script>.py`. Downloads go to the git-ignored `data/cache/`. Airport station reports (NAV CANADA) are internal validation only: never committed.
