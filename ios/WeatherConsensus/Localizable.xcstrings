@@ -25,9 +25,17 @@
       "extractionState" : "manual",
       "comment" : "Weather warning notifications."
     },
+    "%@ warnings" : {
+      "extractionState" : "manual",
+      "comment" : "VoiceOver label for a warning switch or colour button."
+    },
     "Allow notifications on this device" : {
       "extractionState" : "manual",
       "comment" : "Allow warnings on a device when the account already follows a place"
+    },
+    "Colours" : {
+      "extractionState" : "manual",
+      "comment" : "Weather warning notifications."
     },
     "Notifications" : {
       "extractionState" : "manual",
@@ -53,10 +61,6 @@
       "extractionState" : "manual",
       "comment" : "Weather warning notifications."
     },
-    "These choices apply to your iCloud devices." : {
-      "extractionState" : "manual",
-      "comment" : "Weather warning notifications."
-    },
     "Try again" : {
       "extractionState" : "manual",
       "comment" : "Weather warning notifications."
@@ -73,7 +77,7 @@
       "extractionState" : "manual",
       "comment" : "Weather warning notifications."
     },
-    "Warnings come through iCloud. Your device must be signed in to iCloud." : {
+    "Warnings come through iCloud and reach your iCloud devices." : {
       "extractionState" : "manual",
       "comment" : "Weather warning notifications."
     },
