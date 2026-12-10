@@ -242,7 +242,6 @@ struct WarningSettingsCard: View {
             HStack(spacing: 6) {
                 Text(verbatim: title)
                     .font(.inter(15, .bold, relativeTo: .body))
-                    .underline()
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 if external {

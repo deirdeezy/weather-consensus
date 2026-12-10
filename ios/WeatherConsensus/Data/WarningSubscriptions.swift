@@ -187,7 +187,7 @@ private struct DevelopmentWarnings: WarningClient {
             guard generation == request else { return }
             confirmed = [:]
             available = false
-            message = String(localized: "Warning settings could not be loaded. Try again.")
+            message = String(localized: "Warning settings could not be loaded.")
         }
     }
 
@@ -226,7 +226,7 @@ private struct DevelopmentWarnings: WarningClient {
             guard generation == request else { return }
             confirmed = rows ?? [:]
             available = rows != nil
-            message = String(localized: "Warning settings could not be saved. Try again.")
+            message = String(localized: "Warning settings could not be saved.")
         }
     }
 }

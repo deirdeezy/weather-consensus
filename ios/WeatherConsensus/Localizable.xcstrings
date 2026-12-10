@@ -69,11 +69,11 @@
       "extractionState" : "manual",
       "comment" : "Weather warning notifications."
     },
-    "Warning settings could not be loaded. Try again." : {
+    "Warning settings could not be loaded." : {
       "extractionState" : "manual",
       "comment" : "Weather warning notifications."
     },
-    "Warning settings could not be saved. Try again." : {
+    "Warning settings could not be saved." : {
       "extractionState" : "manual",
       "comment" : "Weather warning notifications."
     },
