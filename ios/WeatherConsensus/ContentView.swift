@@ -50,8 +50,9 @@ struct ContentView: View {
                 Label("Weather", systemImage: "cloud.sun")
             }
             Tab(value: TabID.radar) {
-                PlaceholderScreen(title: String(localized: "Radar"), systemImage: "map",
-                                  message: String(localized: "Radar comes in a later step."))
+                if selection == .radar && scenePhase == .active {
+                    RadarScreen(place: radarPlace, timeZone: model.forecast?.place.timeZone ?? .current)
+                }
             } label: {
                 Label("Radar", systemImage: "map")
             }
@@ -138,6 +139,14 @@ struct ContentView: View {
         #endif
     }
 
+    private var radarPlace: ForecastChoice {
+        if let point = model.point { return point }
+        if let place = model.forecast?.place {
+            return ForecastChoice(name: place.name, placeID: place.id, latitude: place.lat, longitude: place.lon)
+        }
+        return expandedPlaces ? places.choice : .kitimat
+    }
+
     private var widgetPreferences: WidgetPreferences {
         let choice = expandedPlaces ? places.choice : .kitimat
         let published = places.catalogue.compactMap { item in
@@ -191,49 +200,6 @@ struct ContentView: View {
         let model = ForecastScreenModel(placeID: "kitimat", loader: .live(), backtests: .live())
         model.showSavedCopy()
         return model
-    }
-}
-
-/// Placeholder for a tab that is not built yet.
-struct PlaceholderScreen: View {
-    let title: String
-    var systemImage: String?
-    var image: UIImage?
-    let message: String
-
-    init(title: String, systemImage: String, message: String) {
-        self.title = title
-        self.systemImage = systemImage
-        self.message = message
-    }
-
-    init(title: String, image: UIImage, message: String) {
-        self.title = title
-        self.image = image
-        self.message = message
-    }
-
-    var body: some View {
-        VStack(spacing: 12) {
-            Group {
-                if let systemImage {
-                    Image(systemName: systemImage).font(.system(size: 40, weight: .regular))
-                } else if let image {
-                    Image(uiImage: image).resizable().scaledToFit().frame(width: 56)
-                }
-            }
-            .foregroundStyle(Color(Palette.textSecondary))
-            .accessibilityHidden(true)
-            Text(verbatim: title).font(.inter(24, .extraBold, relativeTo: .title))
-                .accessibilityAddTraits(.isHeader)
-            Text(verbatim: message).font(.inter(15, .regular, relativeTo: .body))
-                .foregroundStyle(Color(Palette.textBody))
-                .multilineTextAlignment(.center)
-        }
-        .foregroundStyle(.white)
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(Palette.cardInner).ignoresSafeArea())
     }
 }
 

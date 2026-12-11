@@ -1668,10 +1668,84 @@
 
     },
     "Radar" : {
-
+      "extractionState" : "manual",
+      "comment" : "Tab title and data credit for the interactive radar map."
     },
-    "Radar comes in a later step." : {
-
+    "Newest scan %lld min ago" : {
+      "extractionState" : "manual",
+      "comment" : "Age in whole minutes of the latest radar scan, independent of the selected frame."
+    },
+    "Radar is stale. The newest scan is over 30 minutes old." : {
+      "extractionState" : "manual",
+      "comment" : "Shown above the map when the latest available scan is stale."
+    },
+    "Radar map. Newest scan %@." : {
+      "extractionState" : "manual",
+      "comment" : "VoiceOver map label. The argument is the newest scan time with its time zone."
+    },
+    "Loading radar…" : {
+      "extractionState" : "manual",
+      "comment" : "Radar metadata or visible rain and coverage tiles are loading."
+    },
+    "Hatching shows where radar coverage is unavailable." : {
+      "extractionState" : "manual",
+      "comment" : "Explains the dynamic coverage mask below the map."
+    },
+    "Scan at %@" : {
+      "extractionState" : "manual",
+      "comment" : "Local time and zone for the selected radar frame."
+    },
+    "Pause radar" : {
+      "extractionState" : "manual",
+      "comment" : "Accessibility label for the radar pause button."
+    },
+    "Play radar" : {
+      "extractionState" : "manual",
+      "comment" : "Accessibility label for the radar play button."
+    },
+    "Radar scan time" : {
+      "extractionState" : "manual",
+      "comment" : "VoiceOver label for the radar time slider."
+    },
+    "Radar is offline." : {
+      "extractionState" : "manual",
+      "comment" : "Shown when the phone has no network route, even if some radar tiles are cached."
+    },
+    "Radar images are unavailable." : {
+      "extractionState" : "manual",
+      "comment" : "Shown when radar metadata, rain tiles or coverage tiles cannot be loaded."
+    },
+    "Retry" : {
+      "extractionState" : "manual",
+      "comment" : "Button to request radar data again after a failure."
+    },
+    "Rain rate (%@)" : {
+      "extractionState" : "manual",
+      "comment" : "Radar legend heading. The argument is the preferred rainfall rate unit."
+    },
+    "mm/h" : {
+      "extractionState" : "manual",
+      "comment" : "Millimetres per hour in the radar legend."
+    },
+    "in/h" : {
+      "extractionState" : "manual",
+      "comment" : "Inches per hour in the radar legend."
+    },
+    "Radar: Environment and Climate Change Canada" : {
+      "extractionState" : "manual",
+      "comment" : "Radar attribution on the map and in credits."
+    },
+    "US radar data from NOAA." : {
+      "extractionState" : "manual",
+      "comment" : "Attribution for US radar observations in the composite."
+    },
+    "Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada." : {
+      "extractionState" : "manual",
+      "comment" : "Prescribed ECCC end-use licence attribution. Keep the English wording exact."
+    },
+    "Opening Radar loads the base map from Apple Maps and sends GeoMet the map tile areas on screen and the scan time, without sending your place name or device location or requiring location permission." : {
+      "extractionState" : "manual",
+      "comment" : "iPhone privacy policy for on-screen radar requests."
     },
     "Rain" : {
       "comment" : "Condition: rain\nOpened day: the rain part of a rain and snow day\nSummary line: kind\nTrack record picker: precipitation amount"
