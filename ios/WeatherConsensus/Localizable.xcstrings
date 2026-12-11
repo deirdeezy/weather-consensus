@@ -2897,6 +2897,26 @@
     },
     "High %@ · Low %@ · Rain %@" : {
       "comment" : "Day consensus sheet, largest text: one source's high, low and rain"
+    },
+    "Next 7 days" : {
+      "comment" : "Share card header: subtitle for the 7-day forecast image"
+    },
+    "Share forecast" : {
+      "comment" : "14-day card header: VoiceOver label for the share button"
+    },
+    "%@ forecast" : {
+      "comment" : "Share sheet preview title. Value: place name"
+    },
+    "Issued %@, %@" : {
+      "comment" : "Share card footer: when the forecast was issued, in the place's local time. Values: day and month, time",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Issued %1$@, %2$@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

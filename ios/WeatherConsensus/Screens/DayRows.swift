@@ -12,6 +12,8 @@ struct ForecastCard: View {
     var openConsensus: (() -> Void)? = nil
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.unitChoice) private var units
+    @Environment(\.livingSky) private var livingSky
     @ForecastColumns private var wide
     @State private var showsCertaintyInfo = false
     @State private var rowsWidth: CGFloat = 0
@@ -34,15 +36,13 @@ struct ForecastCard: View {
         let clock = now ?? Date.now
         let days = forecast.upcomingDays(at: clock)
         let names = SourceNames(forecast)
+        let shareable = !ForecastShareText.days(from: forecast).isEmpty
         // At accessibility sizes the hint goes under the heading, so "14-day forecast" never breaks mid-word.
         let stacked = dynamicTypeSize.isAccessibilitySize
-        let headerLayout = stacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
         Card(padding: EdgeInsets(top: 16, leading: 12, bottom: 8, trailing: 12)) {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 3) {
-                    headerLayout {
+                    HStack(alignment: .center, spacing: 8) {
                         HStack(spacing: 2) {
                             Text("14-day forecast").font(.inter(18, .extraBold, relativeTo: .headline))
                                 .accessibilityAddTraits(.isHeader)
@@ -76,12 +76,24 @@ struct ForecastCard: View {
                                 }
                             }
                         }
-                        .frame(height: 24)
-                        if !stacked { Spacer(minLength: 8) }
-                        Text("Tap a day for details").font(.inter(12.5, .regular, relativeTo: .caption))
-                            .foregroundStyle(Color(Palette.textSecondary))
-                            .accessibilityHidden(true)
+                        Spacer(minLength: 8)
+                        if shareable {
+                            let shareItem = ForecastShareImage(forecast: forecast, units: units,
+                                                               now: clock, livingSky: livingSky)
+                            ShareLink(item: shareItem, preview: SharePreview(shareItem.previewTitle)) {
+                                Image(systemName: "square.and.arrow.up")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(Color(Palette.textSecondary))
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(verbatim: ForecastShareText.shareLabel))
+                        }
                     }
+                    Text("Tap a day for details").font(.inter(12.5, .regular, relativeTo: .caption))
+                        .foregroundStyle(Color(Palette.textSecondary))
+                        .accessibilityHidden(true)
                     if let now {
                         Label {
                             Text(verbatim: Freshness(forecast: forecast, now: now).headerText)
