@@ -5,8 +5,15 @@ import Network
 struct RadarScreen: View {
     let place: ForecastChoice
     let timeZone: TimeZone
+    /// The forecast the other tabs draw their sky from, so the sky and header match theirs.
+    var skyForecast: PlaceForecast? = nil
+
+    @ForecastColumns private var wide
     @Environment(\.unitChoice) private var units
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.nowOverride) private var nowOverride
+    @Environment(\.livingSky) private var livingSky
+    @Environment(\.drawsScreenSky) private var drawsScreenSky
     @State private var frames: [Date] = []
     @State private var index = 0
     @State private var playing = false
@@ -17,35 +24,49 @@ struct RadarScreen: View {
     private var unavailable: Bool { offline || mapState == .failed }
 
     var body: some View {
-        GeometryReader { geometry in
-            VStack(alignment: .leading, spacing: 8) {
-                Text(verbatim: place.name).font(.inter(23, .extraBold, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
-                if let newest = frames.last, frames.indices.contains(index) {
-                    TimelineView(.periodic(from: .now, by: 30)) { clock in
-                        let minutes = max(0, Int(clock.date.timeIntervalSince(newest) / 60))
-                        Text("Newest scan \(minutes) min ago")
-                        if RadarWMS.stale(newest, now: clock.date) {
-                            Text("Radar is stale. The newest scan is over 30 minutes old.").font(.callout.bold())
+        TimelineView(.everyMinute) { clock in
+            let style = skyStyle(now: nowOverride ?? clock.date)
+            GeometryReader { geometry in
+                VStack(alignment: .leading, spacing: 12) {
+                    header(style: style)
+                    if let newest = frames.last, frames.indices.contains(index) {
+                        let frame = frames[index]
+                        Card(padding: EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10)) {
+                            map(frame: frame, newest: newest)
+                                .frame(height: min(520, max(220, geometry.size.height * 0.42)))
+                                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                         }
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 12) {
+                                controlsCard(frame: frame, newest: newest)
+                                legendCard
+                                quietFooter
+                                BrandSignOff()
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.bottom, 24)
+                        }
+                        .scrollIndicators(.hidden)
+                    } else {
+                        Spacer(minLength: 0)
+                        Card(padding: EdgeInsets(top: 24, leading: 16, bottom: 24, trailing: 16)) {
+                            status
+                                .frame(maxWidth: .infinity)
+                        }
+                        Spacer(minLength: 0)
+                        quietFooter
+                        BrandSignOff()
+                            .padding(.bottom, 16)
                     }
-                    let frame = frames[index]
-                    map(frame: frame, newest: newest)
-                        .frame(height: min(560, geometry.size.height * 0.44))
-                        .clipShape(.rect(cornerRadius: 12))
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 8) {
-                            controls(frame: frame)
-                            legend
-                            credits
-                        }.frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                } else {
-                    status.frame(maxWidth: .infinity, maxHeight: .infinity)
-                    credits
                 }
-            }.padding(.horizontal).padding(.top, 8)
+                .environment(\.cardFill, .on(style))
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .frame(maxWidth: wide ? 1100 : 640)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+            .background { if drawsScreenSky { SkyView(style: style) } }
         }
-        .background(Palette.cardInner.color.ignoresSafeArea())
         .foregroundStyle(.white)
         .font(.inter(16))
         .tint(Palette.link.color)
@@ -78,6 +99,17 @@ struct RadarScreen: View {
         .onChange(of: reduceMotion) { _, reduced in if reduced { playing = false } }
     }
 
+    private func skyStyle(now: Date) -> SkyStyle {
+        SkyStyle.current(for: skyForecast, now: now, living: livingSky)
+    }
+
+    private func header(style: SkyStyle) -> some View {
+        HStack(spacing: 12) {
+            PlaceTitlePill(name: place.name, style: style)
+            Spacer(minLength: 0)
+        }
+    }
+
     private func map(frame: Date, newest: Date) -> some View {
         ZStack {
             RadarMap(place: place, frame: frame,
@@ -89,46 +121,129 @@ struct RadarScreen: View {
             .id(attempt)
             if unavailable {
                 status
+                    .padding(16)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Palette.cardInner.color.opacity(0.95))
+                    .background(Color(Palette.card).opacity(0.94))
             } else if mapState == .loading {
-                Text("Loading radar…")
-                    .padding(8).background(Palette.cardInner.color, in: .capsule)
+                BrandLoader(caption: String(localized: "Loading radar…"), size: 18, captionColor: .white, axis: .horizontal)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Capsule().fill(Color(Palette.card).opacity(0.92)))
                     .allowsHitTesting(false)
             }
         }
     }
 
-    @ViewBuilder private func controls(frame: Date) -> some View {
-        Text("Hatching shows where radar coverage is unavailable.").font(.footnote)
-        Text("Scan at \(time(frame))").font(.headline).monospacedDigit()
-        HStack {
-            Button {
-                playing.toggle()
-            } label: {
-                Image(systemName: playing ? "pause.fill" : "play.fill")
-                    .frame(minWidth: 44, minHeight: 44)
+    private func controlsCard(frame: Date, newest: Date) -> some View {
+        Card(padding: EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16)) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Text("Scan at \(time(frame))")
+                        .font(.inter(17, .extraBold, relativeTo: .headline))
+                        .monospacedDigit()
+                        .fixedSize(horizontal: false, vertical: true)
+                    CardInfoButton(info: CardInfo(
+                        title: String(localized: "Radar coverage", comment: "Title of the info popup beside the radar scan time"),
+                        accessibilityLabel: String(localized: "About radar coverage", comment: "VoiceOver label for the info button beside the radar scan time"),
+                        lines: [String(localized: "Hatching shows where radar coverage is unavailable.")]
+                    ))
+                    Spacer(minLength: 0)
+                }
+                TimelineView(.periodic(from: .now, by: 30)) { clock in
+                    let minutes = max(0, Int(clock.date.timeIntervalSince(newest) / 60))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Newest scan \(minutes) min ago")
+                            .font(.inter(12.5, .semibold, relativeTo: .caption))
+                            .foregroundStyle(Color(Palette.textSecondary))
+                        if RadarWMS.stale(newest, now: clock.date) {
+                            Label {
+                                Text("Radar is stale. The newest scan is over 30 minutes old.")
+                                    .font(.inter(13, .bold, relativeTo: .footnote))
+                                    .foregroundStyle(.white)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } icon: {
+                                Image(systemName: "exclamationmark.circle")
+                                    .foregroundStyle(Color(Palette.tierMedium))
+                            }
+                        }
+                    }
+                }
+                HStack(spacing: 12) {
+                    Button {
+                        playing.toggle()
+                    } label: {
+                        Image(systemName: playing ? "pause.fill" : "play.fill")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(CardFill.tileColor))
+                            .overlay(Circle().strokeBorder(Color.white.opacity(0.16)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(playing ? Text("Pause radar") : Text("Play radar"))
+                    .disabled(frames.count < 2 || unavailable)
+                    Slider(value: Binding(get: { Double(index) }, set: { value in
+                        playing = false
+                        select(Int(value.rounded()))
+                    }), in: 0...Double(max(1, frames.count - 1)), step: 1)
+                    .frame(minHeight: 44)
+                    .accessibilityLabel(Text("Radar scan time"))
+                    .accessibilityValue(time(frame))
+                    .disabled(frames.count < 2 || unavailable)
+                }
             }
-            .accessibilityLabel(playing ? Text("Pause radar") : Text("Play radar"))
-            .disabled(frames.count < 2 || unavailable)
-            Slider(value: Binding(get: { Double(index) }, set: { value in
-                playing = false
-                select(Int(value.rounded()))
-            }), in: 0...Double(max(1, frames.count - 1)), step: 1)
-            .frame(minHeight: 44)
-            .accessibilityLabel(Text("Radar scan time"))
-            .accessibilityValue(time(frame))
-            .disabled(frames.count < 2 || unavailable)
         }
     }
 
-    @ViewBuilder private var credits: some View {
-        Text(verbatim: AcknowledgementText.radar).font(.footnote.bold())
-        Text(verbatim: AcknowledgementText.radarUS).font(.footnote)
-        Link(destination: AcknowledgementText.ecccLicenceURL) {
-            Text(verbatim: AcknowledgementText.radarLicence)
-                .font(.footnote).underline().frame(minHeight: 44).contentShape(Rectangle())
+    private var legendCard: some View {
+        let labels = RadarLegend.labels(units.rain)
+        return Card(padding: EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Rain rate (\(RadarLegend.unit(units.rain)))")
+                    .font(.inter(12.5, .extraBold, relativeTo: .caption))
+                    .foregroundStyle(Color(Palette.textSecondary))
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), alignment: .leading)], alignment: .leading, spacing: 6) {
+                    ForEach(labels.indices, id: \.self) { i in
+                        HStack(spacing: 5) {
+                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                .fill(RGB(RadarLegend.colours[i]).color)
+                                .frame(width: 16, height: 12)
+                                .accessibilityHidden(true)
+                            Text(verbatim: "≥" + labels[i])
+                                .font(.inter(12, .semibold, relativeTo: .caption))
+                                .monospacedDigit()
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    private var quietFooter: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: AcknowledgementText.radar)
+                .font(.inter(12.5, .bold, relativeTo: .caption))
+                .foregroundStyle(Color(Palette.textBody))
+                .fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: AcknowledgementText.radarUS)
+                .font(.inter(12, .regular, relativeTo: .caption))
+                .foregroundStyle(Color(Palette.textSecondary))
+                .fixedSize(horizontal: false, vertical: true)
+            Link(destination: AcknowledgementText.ecccLicenceURL) {
+                Text(verbatim: AcknowledgementText.radarLicence)
+                    .font(.inter(12, .semibold, relativeTo: .caption))
+                    .foregroundStyle(Color(Palette.link))
+                    .underline()
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.card).opacity(0.92)))
     }
 
     private func select(_ next: Int) {
@@ -143,37 +258,19 @@ struct RadarScreen: View {
 
     @ViewBuilder private var status: some View {
         if unavailable {
-            VStack {
-                (offline ? Text("Radar is offline.") : Text("Radar images are unavailable.")).font(.headline)
-                Button {
+            BrandEmptyState(
+                title: offline ? String(localized: "Radar is offline.") : String(localized: "Radar images are unavailable."),
+                message: "",
+                action: .init(String(localized: "Retry")) {
                     playing = false
                     frames = []
                     index = 0
                     mapState = .loading
                     attempt += 1
-                } label: {
-                    Text("Retry").frame(minWidth: 44, minHeight: 44)
-                }.buttonStyle(.bordered)
-            }
-        } else {
-            ProgressView("Loading radar…")
-        }
-    }
-
-    private var legend: some View {
-        let labels = RadarLegend.labels(units.rain)
-        return VStack(alignment: .leading, spacing: 4) {
-            Text("Rain rate (\(RadarLegend.unit(units.rain)))").font(.footnote.bold())
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), alignment: .leading)], alignment: .leading) {
-                ForEach(labels.indices, id: \.self) { i in
-                    HStack(spacing: 4) {
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(RGB(RadarLegend.colours[i]).color)
-                            .frame(width: 16, height: 12)
-                        Text(verbatim: "≥" + labels[i]).monospacedDigit()
-                    }.font(.caption)
                 }
-            }
+            )
+        } else {
+            BrandLoader(caption: String(localized: "Loading radar…"), captionColor: Color(Palette.textBody))
         }
     }
 }

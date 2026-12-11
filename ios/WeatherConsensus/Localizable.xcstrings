@@ -101,44 +101,44 @@
       "extractionState" : "manual",
       "comment" : "Weather warning notifications."
     },
-    "Model agreement" : {
-      "comment" : "Title of the popup that opens from the agreement badge\nCaption over the row of agreement badges under the Next 24 hours windows"
+    "Consensus strength" : {
+      "comment" : "Title of the popup that opens from the Consensus strength badge\nCaption over the row of Consensus strength badges under the Next 24 hours windows"
     },
-    "Shows which models agree" : {
-      "comment" : "VoiceOver hint on the model agreement badge"
+    "Shows how closely the sources agree" : {
+      "comment" : "VoiceOver hint on the Consensus strength badge"
     },
-    "Agreement shows how closely the models match each other. It is not a measure of accuracy." : {
-      "comment" : "Model agreement popup footnote: not an accuracy, not Certainty"
+    "Consensus strength shows how closely the forecast sources match each other. It is not a measure of accuracy." : {
+      "comment" : "Consensus strength popup footnote: not an accuracy, not Certainty"
     },
-    "Model" : {
-      "comment" : "Model agreement popup: column heading"
+    "Source" : {
+      "comment" : "Consensus strength popup: column heading"
     },
     "Temp" : {
-      "comment" : "Model agreement popup: temperature column heading"
+      "comment" : "Consensus strength popup: temperature column heading"
     },
     "Our number" : {
-      "comment" : "Model agreement popup: the published value the models are compared with"
+      "comment" : "Consensus strength popup: our forecast value the sources are compared with"
     },
-    "Models agree closely." : {
-      "comment" : "Model agreement popup: 75% or more of the models are within 2 degrees"
+    "Sources agree closely." : {
+      "comment" : "Consensus strength popup: 75% or more of the sources are within 2 degrees"
     },
-    "Models agree in part, so some change is possible." : {
-      "comment" : "Model agreement popup: 50 to 74% of the models are within 2 degrees"
+    "Sources agree in part, so some change is possible." : {
+      "comment" : "Consensus strength popup: 50 to 74% of the sources are within 2 degrees"
     },
-    "Models disagree, so expect changes." : {
-      "comment" : "Model agreement popup: under 50% of the models are within 2 degrees"
+    "Sources disagree, so expect changes." : {
+      "comment" : "Consensus strength popup: under 50% of the sources are within 2 degrees"
     },
-    "%lld of %lld models within %@ of our number. %@" : {
-      "comment" : "Model agreement popup: how many models are within the distance, then a plain verdict. Values: count, total, '2°C' or '3.6°F', verdict sentence"
+    "%lld of %lld sources within %@ of our number. %@" : {
+      "comment" : "Consensus strength popup: how many sources are within the distance, then a plain verdict. Values: count, total, '2°C' or '3.6°F', verdict sentence"
     },
-    "Model agreement %lld percent, %@" : {
-      "comment" : "VoiceOver, hour or day-part badge: model agreement percent and its tier (high, medium, low)"
+    "Consensus strength %lld percent, %@" : {
+      "comment" : "VoiceOver, hour or day-part badge: Consensus strength percent and its tier (high, medium, low)"
     },
     "Within %@ of our number." : {
-      "comment" : "VoiceOver, agreement popup row: this model agrees"
+      "comment" : "VoiceOver, Consensus strength popup row: this source agrees"
     },
     "%@: %@, rain %@. %@" : {
-      "comment" : "VoiceOver, agreement popup row: model, temperature, rain, whether within the distance"
+      "comment" : "VoiceOver, Consensus strength popup row: source, temperature, rain, whether within the distance"
     },
     "%@, %@" : {
       "comment" : "Tomorrow row spoken heading and date"
@@ -1413,8 +1413,8 @@
     "New moon" : {
 
     },
-    "New. Each hour blends the same sources as the days." : {
-      "comment" : "Hourly card note: a beta, no accuracy claim"
+    "Each hour blends the same forecast sources as the days, with no habit fix and no Certainty." : {
+      "comment" : "Hour by hour info popup: a beta, no accuracy claim"
     },
     "Newer: %@, %lld h ago" : {
       "comment" : "Now card, values from a newer record. Values: list of values, whole hours since that record",
@@ -3002,6 +3002,30 @@
     },
     "%lld forecasts" : {
       "comment" : "About, How it works strip, step 1 subtitle; counted from the file"
+    },
+    "Loading" : {
+      "comment" : "VoiceOver fallback label for BrandLoader when no caption is set"
+    },
+    "Loading forecast" : {
+      "comment" : "Shown under BrandLoader while the first forecast loads"
+    },
+    "Opens About" : {
+      "comment" : "VoiceOver hint on the Settings brand header"
+    },
+    "About Hour by hour" : {
+      "comment" : "VoiceOver label for the info button beside Hour by hour"
+    },
+    "About location and Follow me" : {
+      "comment" : "VoiceOver label for the info button beside Location on Places"
+    },
+    "How to read the wind bars" : {
+      "comment" : "VoiceOver label for the info button beside Next days on Marine"
+    },
+    "Radar coverage" : {
+      "comment" : "Title of the info popup beside the radar scan time"
+    },
+    "About radar coverage" : {
+      "comment" : "VoiceOver label for the info button beside the radar scan time"
     }
   },
   "version" : "1.0"

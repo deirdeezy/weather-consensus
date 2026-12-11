@@ -29,15 +29,14 @@ struct HourlyCard: View {
                         Text("Hour by hour").font(.inter(18, .extraBold, relativeTo: .headline))
                             .accessibilityAddTraits(.isHeader)
                         BetaPill()
+                        CardInfoButton(info: CardInfo(
+                            title: String(localized: "Hour by hour"),
+                            accessibilityLabel: String(localized: "About Hour by hour", comment: "VoiceOver label for the info button beside Hour by hour"),
+                            lines: [HourlyText.infoBody]
+                        ))
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 4)
-                    Text("New. Each hour blends the same sources as the days.",
-                         comment: "Hourly card note: a beta, no accuracy claim")
-                        .font(.inter(12.5, .regular, relativeTo: .caption))
-                        .foregroundStyle(Color(Palette.textSecondary))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 4)
 
                     // One strip that scrolls sideways (owner, 28 Nov 2026): each day's name sits above its own
                     // hours and a thin line marks the change of day, so short days never leave empty slots.
@@ -135,7 +134,7 @@ struct HourTile: View {
             if let detail = Agreement.detail(entry, title: HourlyText.agreementTitle(entry, timeZone: place.timeZone), sources: sources) {
                 AgreementButton(detail: detail)
             } else if reservesAgreement {
-                Color.clear.frame(height: 19)
+                Color.clear.frame(height: 22)
             }
         }
         .monospacedDigit()
@@ -183,6 +182,10 @@ struct HourTile: View {
 
 nonisolated enum HourlyText {
     static let chanceShownFrom = 30
+    static let infoBody = String(
+        localized: "Each hour blends the same forecast sources as the days, with no habit fix and no Certainty.",
+        comment: "Hour by hour info popup: a beta, no accuracy claim"
+    )
 
     /// Entries from the current hour on (an hour or block that has fully passed is dropped).
     static func upcoming(_ entries: [ForecastHour], now: Date) -> [ForecastHour] {

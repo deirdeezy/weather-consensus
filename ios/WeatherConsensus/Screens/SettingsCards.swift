@@ -29,6 +29,7 @@ struct SettingsCards: View {
         }
 
         var body: some View {
+            SettingsBrandHeader()
             placesCard
             unitsCard
             lookCard
@@ -195,3 +196,47 @@ struct SettingsCards: View {
         }
     }
 }
+
+/// Compact brand card at the top of Settings (iPhone and Mac); tapping opens About.
+struct SettingsBrandHeader: View {
+    var body: some View {
+        NavigationLink(value: SettingsPage.about) {
+            Card(padding: EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16)) {
+                HStack(spacing: 12) {
+                    BrandCircles()
+                        .frame(width: 36, height: 36)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: "Weather Consensus")
+                            .font(.inter(17, .extraBold, relativeTo: .headline))
+                            .foregroundStyle(.white)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(verbatim: AboutText.tagline)
+                            .font(.inter(13, .regular, relativeTo: .footnote))
+                            .foregroundStyle(Color(Palette.textSecondary))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(Color(Palette.textSecondary))
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text("Opens About", comment: "VoiceOver hint on the Settings brand header"))
+    }
+}
+
+#if DEBUG
+#Preview("Settings brand header") {
+    NavigationStack {
+        SettingsBrandHeader()
+            .padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background { SkyView(style: SkyStyle(time: .day, weather: nil)) }
+    }
+}
+#endif

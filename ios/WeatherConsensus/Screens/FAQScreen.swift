@@ -22,11 +22,7 @@ struct FAQScreen: View {
         SkyPage(model: model) {
             if filtered.isEmpty {
                 Card(padding: EdgeInsets(top: 18, leading: 16, bottom: 18, trailing: 16)) {
-                    Text(verbatim: FAQText.noMatches)
-                        .font(.inter(15, .regular, relativeTo: .body))
-                        .foregroundStyle(Color(Palette.textSecondary))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    BrandEmptyState(title: FAQText.noMatches, message: "")
                 }
             } else {
                 ForEach(filtered.prefix(split)) { topic in

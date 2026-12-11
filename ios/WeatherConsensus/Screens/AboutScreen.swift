@@ -454,21 +454,7 @@ struct AppMark: View {
     }
 }
 
-/// The canvas footer mountains (56 x 18).
-private struct MountainGlyph: View {
-    var body: some View {
-        Canvas { context, size in
-            let sx = size.width / 56, sy = size.height / 18
-            var path = Path()
-            let points: [(Double, Double)] = [(0, 18), (12, 7), (19, 13), (29, 2), (38, 11), (44, 7), (56, 18)]
-            path.move(to: CGPoint(x: points[0].0 * sx, y: points[0].1 * sy))
-            for point in points.dropFirst() { path.addLine(to: CGPoint(x: point.0 * sx, y: point.1 * sy)) }
-            path.closeSubpath()
-            context.fill(path, with: .color(Color(RGB(0x9FBCE0))))
-        }
-        .accessibilityHidden(true)
-    }
-}
+// `MountainGlyph` lives in `ForecastShared/Theme/Brand.swift` so About and page footers share it.
 
 /// Every About string that is fixed or built from the file.
 nonisolated enum AboutText {

@@ -51,7 +51,8 @@ struct ContentView: View {
             }
             Tab(value: TabID.radar) {
                 if selection == .radar && scenePhase == .active {
-                    RadarScreen(place: radarPlace, timeZone: model.forecast?.place.timeZone ?? .current)
+                    RadarScreen(place: radarPlace, timeZone: model.forecast?.place.timeZone ?? .current,
+                                skyForecast: model.forecast)
                 }
             } label: {
                 Label("Radar", systemImage: "map")

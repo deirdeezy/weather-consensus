@@ -182,17 +182,15 @@ struct MarineNowCard: View {
     }
 }
 
-/// A plain inset panel for a missing or hidden value.
+/// A plain inset panel for a missing or hidden value, using `BrandEmptyState`.
 struct MarineEmpty: View {
-    let icon: String
+    var icon: String = ""
     let text: String
 
     var body: some View {
-        Label { Text(verbatim: text).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: icon) }
-            .font(.inter(14, .semibold, relativeTo: .subheadline))
-            .foregroundStyle(Color(Palette.textBody))
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        BrandEmptyState(title: "", message: text)
+            .padding(14)
+            .frame(maxWidth: .infinity)
             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(CardFill.tileColor))
     }
 }
@@ -496,7 +494,16 @@ struct MarineDaysCard: View {
     var body: some View {
         let days = MarineDay.group(hours, zone: area.zone)
         let scale = Double(max(30, (days.compactMap { MarineWind.knots($0.highGust) }.max() ?? 0) + 4))
-        MarineCard(title: "Next days", icon: "calendar", beta: true) {
+        MarineCard(
+            title: "Next days",
+            icon: "calendar",
+            beta: true,
+            info: CardInfo(
+                title: String(localized: "Next days"),
+                accessibilityLabel: String(localized: "How to read the wind bars", comment: "VoiceOver label for the info button beside Next days on Marine"),
+                lines: [String(localized: "Bar: lowest to highest wind. Orange tick: strongest gust. Yellow line: 20 kt, where strong wind starts. The level follows the highest wind.")]
+            )
+        ) {
             if days.isEmpty {
                 MarineEmpty(icon: "clock.badge.exclamationmark", text: String(localized: "Model outlook unavailable or out of date."))
             } else {
@@ -506,10 +513,6 @@ struct MarineDaysCard: View {
                         MarineDayRow(day: day, now: now, zone: area.zone, scale: scale)
                     }
                 }
-                Text("Bar: lowest to highest wind. Orange tick: strongest gust. Yellow line: 20 kt, where strong wind starts. The level follows the highest wind.")
-                    .font(.inter(12.5, .regular, relativeTo: .caption))
-                    .foregroundStyle(Color(Palette.textSecondary))
-                    .fixedSize(horizontal: false, vertical: true)
             }
             MarineModelCredit()
         }

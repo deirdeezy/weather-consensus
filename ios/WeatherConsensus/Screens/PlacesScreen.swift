@@ -26,6 +26,7 @@ struct PlacesScreen: View {
                         OpenMeteoCredit(credits: forecast.credits)
                     }
                 }
+                BrandSignOff()
             }
         } right: {
             // One place: one column everywhere (a second column would only hold the note).

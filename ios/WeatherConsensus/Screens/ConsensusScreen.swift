@@ -78,6 +78,7 @@ struct ConsensusScreen: View {
                         TestedCard(backtest: backtest, placeName: forecast.place.name, names: facts.names)
                     }
                     SourceLine(forecast: forecast, openCredits: openCredits)
+                    BrandSignOff()
                 }
                 .frame(maxWidth: .infinity)
             }
