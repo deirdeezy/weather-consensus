@@ -1,0 +1,46 @@
+{
+  "W1": {
+    "fit_days": 6030,
+    "test_days": 2889,
+    "enough": true,
+    "reliability_ok": false,
+    "reliability_bins_judged": 8,
+    "brier_ok": true,
+    "places_ok": true,
+    "places_worse": [],
+    "pass": false
+  },
+  "W2": {
+    "fit_days": 2016,
+    "test_days": 903,
+    "enough": true,
+    "reliability_ok": false,
+    "reliability_bins_judged": 4,
+    "brier_ok": true,
+    "places_ok": true,
+    "places_worse": [],
+    "pass": false
+  },
+  "W3": {
+    "fit_days": 6030,
+    "test_days": 2889,
+    "enough": true,
+    "reliability_ok": false,
+    "reliability_bins_judged": 8,
+    "brier_ok": true,
+    "places_ok": true,
+    "places_worse": [],
+    "pass": false
+  },
+  "W1 Terrace observer (check)": {
+    "fit_days": 2082,
+    "test_days": 963,
+    "enough": true,
+    "reliability_ok": false,
+    "reliability_bins_judged": 4,
+    "brier_ok": true,
+    "places_ok": true,
+    "places_worse": [],
+    "pass": false
+  }
+}

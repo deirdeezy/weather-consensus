@@ -1,0 +1,59 @@
+rating,table,place,word,tier,days,said,came_true,thin
+W1,word,kitimat,breaks,,82,0.4425,0.5,False
+W1,word,kitimat,cloudy,,21,0.4817,0.5714,True
+W1,word,kitimat,partly,,201,0.3537,0.408,False
+W1,word,kitimat,sunny,,149,0.8679,0.8725,False
+W1,word,kitimat,wet,,522,0.7683,0.7701,False
+W1,word,lakelse-lake,breaks,,61,0.4647,0.4754,False
+W1,word,lakelse-lake,cloudy,,55,0.5222,0.5818,True
+W1,word,lakelse-lake,partly,,221,0.3177,0.267,False
+W1,word,lakelse-lake,sunny,,152,0.7501,0.8553,False
+W1,word,mk-bay-marina,breaks,,88,0.5273,0.5341,False
+W1,word,mk-bay-marina,cloudy,,22,0.4502,0.6818,True
+W1,word,mk-bay-marina,partly,,203,0.3275,0.3941,False
+W1,word,mk-bay-marina,sunny,,149,0.8308,0.8523,False
+W1,word,terrace,breaks,,85,0.3854,0.4353,False
+W1,word,terrace,cloudy,,15,0.5592,0.7333,True
+W1,word,terrace,partly,,224,0.2586,0.3348,False
+W1,word,terrace,sunny,,150,0.8084,0.8867,False
+W1,word,terrace,wet,,489,0.6852,0.6728,False
+W1,tier,,,High,1122,0.856,0.8672,False
+W1,tier,,,Low,1319,0.3441,0.37,False
+W1,tier,,,Medium,448,0.6178,0.692,False
+W2,word,kitimat,breaks,,82,0.3961,0.4634,False
+W2,word,kitimat,cloudy,,20,0.385,0.55,True
+W2,word,kitimat,partly,,191,0.281,0.3351,False
+W2,word,kitimat,sunny,,139,0.6219,0.7842,False
+W2,word,kitimat,wet,,471,0.647,0.6518,False
+W2,tier,,,High,139,0.8089,0.8058,False
+W2,tier,,,Low,387,0.3139,0.3566,False
+W2,tier,,,Medium,377,0.666,0.7401,False
+W3,word,kitimat,breaks,,82,0.4425,0.5,False
+W3,word,kitimat,cloudy,,21,0.4817,0.5714,True
+W3,word,kitimat,partly,,201,0.3537,0.408,False
+W3,word,kitimat,sunny,,149,0.8679,0.8725,False
+W3,word,kitimat,wet,,522,0.7683,0.7701,False
+W3,word,lakelse-lake,breaks,,61,0.4647,0.4754,False
+W3,word,lakelse-lake,cloudy,,55,0.5222,0.5818,True
+W3,word,lakelse-lake,partly,,221,0.3177,0.267,False
+W3,word,lakelse-lake,sunny,,152,0.7501,0.8553,False
+W3,word,mk-bay-marina,breaks,,88,0.5273,0.5341,False
+W3,word,mk-bay-marina,cloudy,,22,0.4502,0.6818,True
+W3,word,mk-bay-marina,partly,,203,0.3275,0.3941,False
+W3,word,mk-bay-marina,sunny,,149,0.8308,0.8523,False
+W3,word,terrace,breaks,,85,0.3854,0.4353,False
+W3,word,terrace,cloudy,,15,0.5592,0.7333,True
+W3,word,terrace,partly,,224,0.2586,0.3348,False
+W3,word,terrace,sunny,,150,0.8084,0.8867,False
+W3,word,terrace,wet,,489,0.6852,0.6728,False
+W3,tier,,,High,1122,0.856,0.8672,False
+W3,tier,,,Low,1319,0.3441,0.37,False
+W3,tier,,,Medium,448,0.6178,0.692,False
+W1 Terrace observer (check),word,terrace (observer),breaks,,85,0.4297,0.4824,False
+W1 Terrace observer (check),word,terrace (observer),cloudy,,15,0.4079,0.4667,True
+W1 Terrace observer (check),word,terrace (observer),partly,,224,0.5992,0.6205,False
+W1 Terrace observer (check),word,terrace (observer),sunny,,150,0.6941,0.8733,False
+W1 Terrace observer (check),word,terrace (observer),wet,,489,0.6853,0.6728,False
+W1 Terrace observer (check),tier,,,High,312,0.832,0.8269,False
+W1 Terrace observer (check),tier,,,Low,209,0.411,0.3876,False
+W1 Terrace observer (check),tier,,,Medium,442,0.6122,0.6968,False

@@ -1,0 +1,34 @@
+rating,bin,days,said,came_true,gap,judged,ok,thin
+W1,1,42,0.1794,0.4048,0.2253,False,True,True
+W1,2,437,0.2557,0.3455,0.0898,True,False,False
+W1,3,391,0.3535,0.3325,-0.021,True,True,False
+W1,4,449,0.4373,0.4232,-0.0142,True,True,False
+W1,5,210,0.5545,0.6333,0.0788,True,False,False
+W1,6,193,0.6612,0.7565,0.0953,True,False,False
+W1,7,275,0.7646,0.7818,0.0172,True,True,False
+W1,8,605,0.8532,0.8661,0.013,True,True,False
+W1,9,287,0.9294,0.9233,-0.0061,True,True,False
+W2,1,39,0.1829,0.2308,0.0479,False,True,True
+W2,2,117,0.2498,0.2735,0.0237,True,True,False
+W2,3,170,0.3408,0.3647,0.0239,True,True,False
+W2,4,61,0.446,0.5738,0.1277,False,True,False
+W2,5,39,0.5677,0.8462,0.2784,False,True,True
+W2,6,207,0.6443,0.7246,0.0804,True,False,False
+W2,7,211,0.7528,0.7678,0.0149,True,True,False
+W2,8,59,0.8336,0.7797,-0.0539,False,True,True
+W3,1,42,0.1794,0.4048,0.2253,False,True,True
+W3,2,437,0.2557,0.3455,0.0898,True,False,False
+W3,3,391,0.3535,0.3325,-0.021,True,True,False
+W3,4,449,0.4373,0.4232,-0.0142,True,True,False
+W3,5,210,0.5545,0.6333,0.0788,True,False,False
+W3,6,193,0.6612,0.7565,0.0953,True,False,False
+W3,7,275,0.7646,0.7818,0.0172,True,True,False
+W3,8,605,0.8532,0.8661,0.013,True,True,False
+W3,9,287,0.9294,0.9233,-0.0061,True,True,False
+W1 Terrace observer (check),2,16,0.2826,0.375,0.0924,False,True,True
+W1 Terrace observer (check),3,65,0.3622,0.2462,-0.116,False,True,False
+W1 Terrace observer (check),4,128,0.4518,0.4609,0.0091,True,True,False
+W1 Terrace observer (check),5,182,0.5487,0.6648,0.1162,True,False,False
+W1 Terrace observer (check),6,238,0.6505,0.6933,0.0428,True,True,False
+W1 Terrace observer (check),7,83,0.7627,0.8193,0.0566,False,True,False
+W1 Terrace observer (check),8,251,0.8454,0.8446,-0.0008,True,True,False

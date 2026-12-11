@@ -434,6 +434,13 @@ These are the same four sky words the shipped sunny-breaks check scores (`shippe
 - If history is too short: a rating with fewer than 300 fit days or 300 test days pooled is reported as thin and not judged (expected only if a cache file is missing; the sky and precipitation caches run Jan 2024 to Dec 2026).
 - Reported, not judged: Terrace with the airport observer's sky terms instead of the satellite; hit rates by word and by tier.
 
+### Weather-word Certainty: results (run 11 Dec 2026)
+Script `backend/scripts/word_certainty.py` (tests `tests/test_word_certainty.py`), output `docs/research/word_certainty/results.md`, `summary.csv`, `reliability.csv`, `words.csv`, `verdicts.json`; every number here comes from them. Cache only, 0 Open-Meteo calls, 0 ECCC calls.
+- **All three fail the pre-registered rule, on reliability only.** Brier is better than climatology pooled and at every place. W1 and W3 (same estimate): pooled Brier 0.1858 vs climatology 0.2418, but three judged bins miss by more than 5 points, all on the cautious side (20 to 30%: said 25.6%, came true 34.6%; 50 to 60%: 55.5% vs 63.3%; 60 to 70%: 66.1% vs 75.6%). W2 (Kitimat only): Brier 0.2043 vs 0.2564; the 60 to 70% bin said 64.4%, came true 72.5%.
+- Per place, W1 (said, came true, Brier vs climatology): Terrace 57.7%, 60.8%, 0.1933 vs 0.2444; Kitimat 66.5%, 68.4%, 0.1629 vs 0.2198; MK Bay Marina 53.4%, 58.2%, 0.2127 vs 0.2577; Lakelse Lake 49.3%, 51.1%, 0.1912 vs 0.2653 (the last two are sky words only). Test days: 963, 975, 462, 489; none thin.
+- The word came true more often in 2026 than in the fit years (W1 pooled: 61.3% in the test, 59.0% in the fit years; `fit_came_true` in `summary.csv`), as phase 2 also found for the sky (2026 an easier year). Frozen 2024 to 2025 cells therefore say too little in the middle bins.
+- Not tested: W2 at Terrace (no 2024 to 2025 forecast temperature at Terrace in the cache); wet words at MK Bay Marina and Lakelse Lake (no precipitation truth until CaPA); rain against snow; today and leads 4 to 14.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
