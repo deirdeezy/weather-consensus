@@ -566,6 +566,7 @@ struct ModelNowCard: View {
     @ForecastColumns private var wide
     /// Tiles behind "More" in the narrow layout, as on the Now card (owner, 10 Dec 2026).
     @State private var tilesState = NowTilesState()
+    @State private var showsInfo = false
 
     private var place: PlaceForecast.Place { forecast.place }
     /// The wide layout's card: the reading on the left, the tiles beside it (Mac redesign, 4 Dec 2026).
@@ -576,7 +577,13 @@ struct ModelNowCard: View {
         // When tomorrow is unavailable, the model summary can still show the next dated outlook.
         let day = current == nil ? forecast.upcomingDays(at: now).first { $0.day != 0 || $0.hasDailyValues } : nil
         VStack(alignment: .leading, spacing: 14) {
-            header(estimate: current != nil, day: day)
+            // Owner, 10 Dec 2026: the same top as the station card (Kitimat): no heading over the reading, the Beta
+            // pill and the i at the top right. The i says plainly that this is the models' value, not a reading.
+            if current == nil {
+                header(estimate: false, day: day)
+            } else if hero {
+                HStack { Spacer(minLength: 0); estimateControls }.padding(.horizontal, 4)
+            }
             if let current {
                 if hero {
                     HStack(alignment: .top, spacing: 18) {
@@ -688,12 +695,12 @@ struct ModelNowCard: View {
     }
 
     private func arrows(high: Double?, low: Double?, spoken: String) -> some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(spacing: 14))
-        return layout {
-            arrowValue("arrow.up", Palette.warm, ValueText.shortTemperature(high, in: units.temperature))
-            arrowValue("arrow.down", Palette.link, ValueText.shortTemperature(low, in: units.temperature))
+        // "High 5°" over "Low 2°", as on the station card (owner, 10 Dec 2026).
+        VStack(alignment: .leading, spacing: 6) {
+            arrowValue("arrow.up", Palette.warm,
+                       String(localized: "High \(ValueText.shortTemperature(high, in: units.temperature))", comment: "Now card: today's high"))
+            arrowValue("arrow.down", Palette.link,
+                       String(localized: "Low \(ValueText.shortTemperature(low, in: units.temperature))", comment: "Now card: today's low"))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: spoken))
@@ -712,6 +719,7 @@ struct ModelNowCard: View {
         let night = Daylight.isNight(now, place: place)
         return HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 6) {
+                if dynamicTypeSize.isAccessibilitySize { estimateControls }
                 bigNumber(hour.temp, spoken: ModelNowText.spokenEstimate(hour.temp, unit: units.temperature))
                 if let feels = hour.feelsLike {
                     line(String(localized: "Feels like \(ValueText.shortTemperature(feels, in: units.temperature))"))
@@ -732,18 +740,60 @@ struct ModelNowCard: View {
             }
             .padding(.horizontal, 4)
             Spacer(minLength: 0)
-            if let condition = hour.condition, !dynamicTypeSize.isAccessibilitySize {
-                // The condition word under its icon (owner, 5 Dec 2026, to-do #87).
-                VStack(spacing: 6) {
-                    ConditionIcon(condition: condition, night: night, size: 72, cloudPct: hour.cloudPct, rate: HourlyText.rate(hour))
-                    Text(verbatim: ConditionText.now(condition, night: night))
-                        .font(.inter(19, .extraBold, relativeTo: .title3))
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+            if !dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .trailing, spacing: 6) {
+                    if !hero { estimateControls }
+                    if let condition = hour.condition {
+                        // The condition word under its icon (owner, 5 Dec 2026, to-do #87).
+                        VStack(spacing: 6) {
+                            ConditionIcon(condition: condition, night: night, size: 72, cloudPct: hour.cloudPct, rate: HourlyText.rate(hour))
+                            Text(verbatim: ConditionText.now(condition, night: night))
+                                .font(.inter(19, .extraBold, relativeTo: .title3))
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.top, hero ? 6 : 2)
+                    }
                 }
-                .padding(.top, 6)
             }
         }
+    }
+
+    /// The Beta pill and the i, top right, as on the station card. The i opens what this card is.
+    private var estimateControls: some View {
+        HStack(spacing: 8) {
+            BetaPill().zIndex(1)
+            Button { showsInfo = true } label: {
+                Image(systemName: "info.circle")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color(Palette.textSecondary))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(verbatim: ModelNowText.infoTitle))
+            .popover(isPresented: $showsInfo) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(verbatim: ModelNowText.infoTitle)
+                        .font(.inter(17, .extraBold, relativeTo: .headline))
+                        .accessibilityAddTraits(.isHeader)
+                    ForEach(ModelNowText.infoLines, id: \.self) { line in
+                        Text(verbatim: line)
+                            .font(.inter(15, .regular, relativeTo: .body))
+                            .foregroundStyle(Color(Palette.textBody))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .foregroundStyle(.white)
+                .padding(16)
+                .frame(idealWidth: 300, maxWidth: 340, alignment: .leading)
+                .presentationBackground(Color(Palette.card))
+                .presentationCompactAdaptation(.popover)
+            }
+            .padding(.horizontal, dynamicTypeSize.isAccessibilitySize ? 0 : -12)
+            .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 0 : -12)
+        }
+        .frame(minHeight: dynamicTypeSize.isAccessibilitySize ? 44 : 20)
     }
 
     /// The next dated outlook when there is no hour-by-hour data.
@@ -796,6 +846,13 @@ struct ModelNowCard: View {
 
 /// Words for the model top card.
 nonisolated enum ModelNowText {
+    /// The i on the model top card (owner, 10 Dec 2026: no heading, explain behind an i).
+    static let infoTitle = String(localized: "Model estimate", comment: "Model top card: title of its i popover")
+    static let infoLines = [
+        String(localized: "No station reading is shown here right now. The temperature, feels like and sky are the forecast models' values for this hour, not a measurement.",
+               comment: "Model top card i popover, line 1"),
+        String(localized: "High and low are today's forecast.", comment: "Model top card i popover, line 2"),
+    ]
     static let estimateTitle = String(localized: "MODEL ESTIMATE", comment: "Top card heading at a place with no station, in capitals: the models' value for this hour")
     static let tomorrowTitle = String(localized: "TOMORROW, MODEL AVERAGE", comment: "Top card heading at a place with no station and no hourly data, in capitals")
     static let averageTitle = String(localized: "MODEL AVERAGE", comment: "Top card heading at a place with no station and no hourly data, when day 1 is not tomorrow, in capitals")

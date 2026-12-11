@@ -88,13 +88,34 @@ struct PlaceBrowser: View {
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(selected ? Color(Palette.nowMarker) : Color(Palette.textSecondary))
                     .accessibilityHidden(true)
-                Text(verbatim: item.name).font(.inter(16, .semibold, relativeTo: .body))
+                Text(verbatim: item.name)
+                    .font(.inter(selected ? 17 : 16, selected ? .extraBold : .semibold, relativeTo: .body))
                 Spacer()
-                Image(systemName: selected ? "checkmark" : "chevron.right")
+                // Owner, 10 Dec 2026: the picked place must stand out, with a bold check on the right.
+                if selected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 17, weight: .heavy))
+                        .foregroundStyle(Color(Palette.nowMarker))
+                        .accessibilityHidden(true)
+                } else {
+                    Image(systemName: "chevron.right")
+                        .accessibilityHidden(true)
+                }
             }
             .frame(minHeight: 44)
+            .padding(.horizontal, selected ? 10 : 0)
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.white.opacity(0.12))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(Color(Palette.nowMarker).opacity(0.55), lineWidth: 1.5))
+                }
+            }
+            .padding(.horizontal, selected ? -10 : 0)
             .contentShape(Rectangle())
         }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

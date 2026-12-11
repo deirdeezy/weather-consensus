@@ -1486,6 +1486,15 @@
     "Not every model runs two weeks ahead, and each one's track record changes with the range, so the tuning changes from day to day." : {
       "comment" : "Step 4 text under the day 1, 7 and 13 bars"
     },
+    "High and low are today's forecast." : {
+      "comment" : "Model top card i popover, line 2"
+    },
+    "Model estimate" : {
+      "comment" : "Model top card: title of its i popover"
+    },
+    "No station reading is shown here right now. The temperature, feels like and sky are the forecast models' values for this hour, not a measurement." : {
+      "comment" : "Model top card i popover, line 1"
+    },
     "Not used today" : {
 
     },
