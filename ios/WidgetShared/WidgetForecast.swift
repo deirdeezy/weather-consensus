@@ -508,7 +508,7 @@ nonisolated struct WidgetForecast: TimelineEntry {
     func dayRowSpoken(_ item: WidgetDay) -> String {
         let d = item.day
         let heading = ValueText.dayHeading(d.date, at: date, in: zone)
-        let cond = d.condition.map { ConditionText.day($0) }
+        let cond = d.condition.map { ConditionText.day($0, sunnyBreaks: d.hasSunnyBreaks) }
         let highLow = [d.high.map { String(localized: "high \(temp($0))", comment: "VoiceOver, widget day row: high temperature") },
                        d.low.map { String(localized: "low \(temp($0))", comment: "VoiceOver, widget day row: low temperature") }]
             .compactMap { $0 }.joined(separator: ", ")

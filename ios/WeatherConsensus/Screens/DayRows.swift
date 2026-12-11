@@ -245,7 +245,7 @@ struct DayRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 dateLabel
                 if let condition = day.condition {
-                    HStack(spacing: 8) { ConditionIcon(condition: condition, cloudPct: detail.cloud, rate: detail.rate); conditionWord(condition) }
+                    HStack(spacing: 8) { ConditionIcon(condition: condition, cloudPct: detail.cloud, rate: detail.rate, sunnyBreaks: day.hasSunnyBreaks); conditionWord(condition) }
                 } else if day.day == 0 && !day.hasDailyValues {
                     missingCondition
                 }
@@ -260,14 +260,14 @@ struct DayRow: View {
             HStack(spacing: 6) {
                 HStack(spacing: 5) {
                     dateLabel.frame(minWidth: 44, alignment: .leading)
-                    if day.condition != nil { ConditionIcon(condition: day.condition, cloudPct: detail.cloud, rate: detail.rate) }
+                    if day.condition != nil { ConditionIcon(condition: day.condition, cloudPct: detail.cloud, rate: detail.rate, sunnyBreaks: day.hasSunnyBreaks) }
                     // Owner, 10 Dec 2026: Fog belongs beside the condition word ("Cloudy  Fog"), not with the
                     // rain amount. When the two do not fit on one line, Fog falls back under it with the amount.
                     ViewThatFits(in: .horizontal) {
                         VStack(alignment: .leading, spacing: 2) {
                             if let condition = day.condition {
                                 HStack(spacing: 8) {
-                                    Text(verbatim: ConditionText.day(condition))
+                                    Text(verbatim: ConditionText.day(condition, sunnyBreaks: day.hasSunnyBreaks))
                                         .font(.inter(13, .bold, relativeTo: .footnote))
                                         .lineLimit(1)
                                         .fixedSize()
@@ -316,7 +316,7 @@ struct DayRow: View {
     }
 
     private func conditionWord(_ condition: WeatherCondition) -> some View {
-        Text(verbatim: ConditionText.day(condition))
+        Text(verbatim: ConditionText.day(condition, sunnyBreaks: day.hasSunnyBreaks))
             .font(.inter(13, .bold, relativeTo: .footnote))
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
@@ -415,7 +415,7 @@ nonisolated extension DayRowText {
         if !day.hasDailyValues {
             parts.append(notAvailableYet)
         } else {
-            if let condition = day.condition { parts.append(ConditionText.day(condition)) }
+            if let condition = day.condition { parts.append(ConditionText.day(condition, sunnyBreaks: day.hasSunnyBreaks)) }
             if let mm = day.precipMM { parts.append(String(localized: "Precipitation \(ValueText.rowPrecipitation(mm, in: units.rain))")) }
             if let high = day.high { parts.append(String(localized: "High \(ValueText.shortTemperature(high, in: units.temperature))")) }
             if let low = day.low { parts.append(String(localized: "Low \(ValueText.shortTemperature(low, in: units.temperature))")) }
@@ -442,7 +442,7 @@ nonisolated extension DayRowText {
                        comment: "VoiceOver, day row: a rain and snow day's rain amount and rough snow depth")
             } ?? String(localized: "Precipitation \(amount)",
                         comment: "VoiceOver, day row: precipitation amount")
-        let date = day.condition.map { "\(ValueText.spokenDate(day.date)). \(ConditionText.day($0))" }
+        let date = day.condition.map { "\(ValueText.spokenDate(day.date)). \(ConditionText.day($0, sunnyBreaks: day.hasSunnyBreaks))" }
             ?? ValueText.spokenDate(day.date)
         return String(localized: "\(date). \(precipitation), chance \(ValueText.percent(day.precipChance)). High \(ValueText.shortTemperature(day.high, in: units.temperature)), low \(ValueText.shortTemperature(day.low, in: units.temperature)). \(CertaintyText.ringLabel(day, noStation: noStation)).",
                       comment: "VoiceOver label for a closed day row: date, precipitation, chance, high, low, Certainty and tier")
@@ -548,13 +548,13 @@ struct DayPanel: View {
         HStack(spacing: 10) {
             HStack(spacing: 10) {
                 ConditionIcon(condition: condition, size: 36, cloudPct: DayRowText.iconDetail(hours).cloud,
-                              rate: DayRowText.iconDetail(hours).rate)
-                Text(verbatim: ConditionText.day(condition))
+                              rate: DayRowText.iconDetail(hours).rate, sunnyBreaks: day.hasSunnyBreaks)
+                Text(verbatim: ConditionText.day(condition, sunnyBreaks: day.hasSunnyBreaks))
                     .font(.inter(17, .extraBold, relativeTo: .headline))
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: String(localized: "Condition: \(ConditionText.day(condition))",
+            .accessibilityLabel(Text(verbatim: String(localized: "Condition: \(ConditionText.day(condition, sunnyBreaks: day.hasSunnyBreaks))",
                                                      comment: "VoiceOver, opened day: the day's condition (the Beta button follows)")))
             // Its own element, so VoiceOver can reach the Beta button.
             BetaPill()

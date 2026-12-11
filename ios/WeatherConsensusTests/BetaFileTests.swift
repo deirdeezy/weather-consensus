@@ -107,6 +107,23 @@ struct BetaDisplayTests {
         #expect(!DayRowText.label(old).contains("Rain."))
     }
 
+    @Test func sunnyBreaksDayWordAndRowLabel() throws {
+        #expect(ConditionText.day(.cloudy, sunnyBreaks: true) == "Cloudy with sunny breaks")
+        #expect(ConditionText.day(.cloudy, sunnyBreaks: false) == "Cloudy")
+        #expect(ConditionText.day(.rain, sunnyBreaks: true) == "Rain")
+
+        let base = try #require(try BetaFixture.forecast().days.first)
+        let day = PlaceForecast.Day(day: base.day, date: base.date, high: base.high, low: base.low,
+                                    precipMM: base.precipMM, precipChance: base.precipChance,
+                                    certainty: base.certainty, tier: base.tier, weights: base.weights,
+                                    conditionRaw: "cloudy", normal: base.normal, snowShare: base.snowShare,
+                                    scored: base.scored, bySource: base.bySource, skyBreaks: true)
+        #expect(day.hasSunnyBreaks)
+        #expect(DayRowText.label(day).contains(". Cloudy with sunny breaks. "))
+        #expect(DayRowText.issueDateLabel(day, heading: "Today", units: .metric, beta: false)
+            .contains("Cloudy with sunny breaks"))
+    }
+
     @Test func hourTileReadsTimeConditionTemperatureAndChance() throws {
         let entry = ForecastHour(time: Date(timeIntervalSince1970: 1_800_000_000), hours: 1, condition: .rain,
                                  temp: 4.6, feelsLike: 4.6, precipChance: 60, precipMM: 0.4, windKMH: 10)

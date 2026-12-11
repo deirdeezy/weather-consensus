@@ -136,7 +136,8 @@ struct ForecastShareCard: View {
             .lineLimit(1)
             .frame(width: 48, alignment: .leading)
 
-            ConditionIcon(condition: day.condition, size: 28, cloudPct: detail.cloud, rate: detail.rate)
+            ConditionIcon(condition: day.condition, size: 28, cloudPct: detail.cloud, rate: detail.rate,
+                          sunnyBreaks: day.hasSunnyBreaks)
 
             precipitation(day)
                 .frame(maxWidth: .infinity, alignment: .leading)

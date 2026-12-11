@@ -850,7 +850,7 @@ struct WidgetFace: View {
         return HStack(spacing: compact ? 2.5 : 6) {
             label(dayLabel, compact ? 9.5 : 11.5, .bold)
                 .frame(width: compact ? 25 : 62, alignment: .leading)
-            ConditionIcon(condition: d.condition, size: compact ? 13 : 16)
+            ConditionIcon(condition: d.condition, size: compact ? 13 : 16, sunnyBreaks: d.hasSunnyBreaks)
             HStack(spacing: compact ? 1 : 2) {
                 label(entry.temp(d.high), compact ? 10 : 11.5, .bold)
                 label("/", compact ? 9 : 10.5, .medium).foregroundStyle(secondaryInk)
@@ -924,7 +924,7 @@ struct WidgetFace: View {
         let d = item.day
         return HStack(alignment: .center, spacing: 6) {
             if let c = d.condition {
-                ConditionIcon(condition: c, size: 24)
+                ConditionIcon(condition: c, size: 24, sunnyBreaks: d.hasSunnyBreaks)
             }
             VStack(alignment: .leading, spacing: 1) {
                 label(ValueText.dayHeading(d.date, at: entry.date, in: entry.zone), 11.5, .bold)

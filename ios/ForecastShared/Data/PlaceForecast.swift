@@ -226,6 +226,8 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         var scored: DayScored? = nil
         /// Each deterministic source's raw numbers for the day (10 Dec 2026). Nil in older files.
         var bySource: [SourceValues]? = nil
+        /// Beta (11 Dec 2026), unverified: true on a cloudy day (days 1 to 3) when enough models show a sunny spell in daylight.
+        var skyBreaks: Bool? = nil
 
         /// False on a day whose high the file marks as a plain average (a town blend's days 8 to 14): no Certainty,
         /// an empty ring. True when the file says nothing (every value scored at a station place, as before).
@@ -233,6 +235,7 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
 
         var id: Int { day }
         var condition: WeatherCondition? { WeatherCondition(raw: conditionRaw) }
+        var hasSunnyBreaks: Bool { condition == .cloudy && skyBreaks == true }
 
         /// The tier to show: the published one when the app knows it, otherwise worked out from `certainty`.
         var certaintyTier: CertaintyTier? {
@@ -250,6 +253,7 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
             case snowShare = "snow_share"
             case scored
             case bySource = "by_source"
+            case skyBreaks = "sky_breaks"
         }
     }
 
@@ -441,7 +445,7 @@ extension PlaceForecast.Day {
     nonisolated var withoutCertainty: Self {
         Self(day: day, date: date, high: high, low: low, precipMM: precipMM, precipChance: precipChance,
              certainty: nil, tier: nil, weights: weights, conditionRaw: conditionRaw, normal: normal, snowShare: snowShare,
-             scored: scored, bySource: bySource)
+             scored: scored, bySource: bySource, skyBreaks: skyBreaks)
     }
 
     /// As the synthesized decoder, plus one rule: Certainty is about the high, so a day with no high
@@ -465,7 +469,8 @@ extension PlaceForecast.Day {
                   normal: c.lenient(DayNormal.self, .normal),
                   snowShare: c.lenient(Double.self, .snowShare),
                   scored: c.lenient(PlaceForecast.DayScored.self, .scored),
-                  bySource: c.lenient([PlaceForecast.SourceValues].self, .bySource))
+                  bySource: c.lenient([PlaceForecast.SourceValues].self, .bySource),
+                  skyBreaks: c.lenient(Bool.self, .skyBreaks))
     }
 }
 

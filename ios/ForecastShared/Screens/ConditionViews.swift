@@ -7,8 +7,9 @@ import SwiftUI
 
 nonisolated enum ConditionText {
     /// The app's six condition words, the same everywhere (owner, 29 Nov 2026): "Clear", "Partly cloudy", "Cloudy",
-    /// "Rain", "Snow", "Rain and snow" (the `mixed` condition, owner 29 Nov 2026). No other sky words ("sunny",
-    /// "mostly cloudy") anywhere in the app.
+    /// "Rain", "Snow", "Rain and snow" (the `mixed` condition, owner 29 Nov 2026), plus a seventh day word
+    /// "Cloudy with sunny breaks" (owner, 11 Dec 2026) for days only when `days[].sky_breaks` is true.
+    /// No other sky words ("sunny", "mostly cloudy") anywhere in the app.
     static func day(_ c: WeatherCondition) -> String {
         switch c {
         case .clear: String(localized: "Clear", comment: "Condition: clear sky")
@@ -18,6 +19,14 @@ nonisolated enum ConditionText {
         case .snow: String(localized: "Snow", comment: "Condition: snow")
         case .mixed: String(localized: "Rain and snow", comment: "Condition: rain and snow mixed (the mixed condition)")
         }
+    }
+
+    static func day(_ c: WeatherCondition, sunnyBreaks: Bool) -> String {
+        if c == .cloudy && sunnyBreaks {
+            return String(localized: "Cloudy with sunny breaks",
+                          comment: "Condition: cloudy, but the models show a sunny spell in daylight (days[].sky_breaks)")
+        }
+        return day(c)
     }
 
     /// The word for a moment (now, one hour): the same six words, day or night.
@@ -51,7 +60,7 @@ nonisolated enum Daylight {
 ///   https://www.canada.ca/en/environment-climate-change/services/weather-manuals-documentation/manobs-surface-observations.html).
 ///   Rain is always the rain cloud alone, no sun or moon, whatever the cloud cover (owner, 29 Nov 2026).
 nonisolated enum SkyLook: Equatable, Sendable {
-    case sunny, mostlySunny, partly, overcast
+    case sunny, mostlySunny, partly, cloudyBreaks, overcast
     case lightRain, rain, heavyRain
     case snow, mixed
 
@@ -59,7 +68,8 @@ nonisolated enum SkyLook: Equatable, Sendable {
     static let heavyRainMin = 7.6   // mm/h, MANOBS 6.6.2.5.2
 
     /// `rate` is mm in an hour (a block's total divided by its hours); nil when unknown.
-    static func from(_ condition: WeatherCondition, cloudPct: Int? = nil, rate: Double? = nil) -> SkyLook {
+    static func from(_ condition: WeatherCondition, cloudPct: Int? = nil, rate: Double? = nil,
+                     sunnyBreaks: Bool = false) -> SkyLook {
         switch condition {
         case .clear:
             guard let cloudPct else { return .sunny }
@@ -67,7 +77,7 @@ nonisolated enum SkyLook: Equatable, Sendable {
         case .partly:
             return .partly
         case .cloudy:
-            return .overcast
+            return sunnyBreaks ? .cloudyBreaks : .overcast
         case .rain:
             guard let rate else { return .rain }
             if rate >= heavyRainMin { return .heavyRain }
@@ -88,6 +98,7 @@ struct ConditionIcon: View {
     /// Optional detail that picks a finer look (`SkyLook`): cloud cover in percent, rain in mm per hour.
     var cloudPct: Int? = nil
     var rate: Double? = nil
+    var sunnyBreaks = false
 
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
@@ -100,7 +111,7 @@ struct ConditionIcon: View {
     var body: some View {
         Group {
             if let condition {
-                symbol(SkyLook.from(condition, cloudPct: cloudPct, rate: rate))
+                symbol(SkyLook.from(condition, cloudPct: cloudPct, rate: rate, sunnyBreaks: sunnyBreaks && !night))
                     .font(.system(size: size * 0.82 * scale))
                     .frame(width: size * scale, height: size * scale)
             } else {
@@ -133,6 +144,16 @@ struct ConditionIcon: View {
             Image(systemName: night ? "cloud.moon.fill" : "cloud.sun.fill")
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(Color(Self.cloud), Color(night ? Self.moon : Self.sun))
+        case .cloudyBreaks:
+            // A big cloud in front with a small sun peeking out behind its top-trailing edge.
+            ZStack(alignment: .topTrailing) {
+                Image(systemName: "sun.max.fill")
+                    .foregroundStyle(Color(Self.sun))
+                    .scaleEffect(0.46, anchor: .topTrailing)
+                Image(systemName: "cloud.fill")
+                    .foregroundStyle(Color(Self.cloud))
+                    .scaleEffect(0.92, anchor: .bottomLeading)
+            }
         case .overcast:
             Image(systemName: "smoke.fill").foregroundStyle(Color(Self.greyCloud))
         case .lightRain:

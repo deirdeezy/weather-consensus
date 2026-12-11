@@ -953,6 +953,9 @@
     "Cloudy" : {
       "comment" : "Condition: cloudy"
     },
+    "Cloudy with sunny breaks" : {
+      "comment" : "Condition: cloudy, but the models show a sunny spell in daylight (days[].sky_breaks)"
+    },
     "Collapsed" : {
 
     },

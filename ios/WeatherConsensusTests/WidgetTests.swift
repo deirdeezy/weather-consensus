@@ -334,6 +334,18 @@ struct WidgetTests {
         }
     }
 
+    @Test func sunnyBreaksWidgetDayRowSpoken() throws {
+        var obj = try #require(JSONSerialization.jsonObject(with: BlendFixture.data()) as? [String: Any])
+        var days = try #require(obj["days"] as? [[String: Any]])
+        days[0]["condition"] = "cloudy"
+        days[0]["sky_breaks"] = true
+        obj["days"] = days
+        let f = try ForecastDecoder.decode(Fixture.encode(obj))
+        let e = entry(.portrait, f)
+        let d = try #require(e.days.first)
+        #expect(e.dayRowSpoken(d).contains("Cloudy with sunny breaks"))
+    }
+
     @Test func competingAppAndWidgetWritesConvergeOnNewestIssue() async throws {
         let store = makeTemporaryStore()
         let pairs = try (0..<12).map { i in

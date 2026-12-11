@@ -143,4 +143,27 @@ struct NextDayTests {
         #expect(forecast.days[0].snowShare == 0.35)
         #expect(forecast.days[1].snowShare == nil)
     }
+
+    @Test func skyBreaksDecodesAndIsOptional() throws {
+        var object = try Fixture.jsonObject()
+        var days = try #require(object["days"] as? [[String: Any]])
+        days[0]["condition"] = "cloudy"
+        days[0]["sky_breaks"] = true
+        days[1]["condition"] = "cloudy"
+        days[1].removeValue(forKey: "sky_breaks")
+        days[2]["condition"] = "partly"
+        days[2]["sky_breaks"] = true
+        days[3]["condition"] = "cloudy"
+        days[3]["sky_breaks"] = "yes"
+        object["days"] = days
+        let forecast = try ForecastDecoder.decode(Fixture.encode(object))
+        #expect(forecast.days[0].skyBreaks == true)
+        #expect(forecast.days[0].hasSunnyBreaks)
+        #expect(forecast.days[1].skyBreaks == nil)
+        #expect(!forecast.days[1].hasSunnyBreaks)
+        #expect(forecast.days[2].skyBreaks == true)
+        #expect(!forecast.days[2].hasSunnyBreaks)
+        #expect(forecast.days[3].skyBreaks == nil)
+        #expect(!forecast.days[3].hasSunnyBreaks)
+    }
 }
