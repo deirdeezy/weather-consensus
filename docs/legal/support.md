@@ -22,6 +22,10 @@ Most weather apps show a single forecast model or a proprietary blend and may us
 
 Features marked **Beta** (such as the hour-by-hour forecast, 3-hour blocks, day conditions, hourly model agreement percentages, model estimates at places without a station, and place search/location) are still being evaluated and have not yet completed historical station verification. Weather Consensus makes no accuracy claim for Beta values, and they may change as testing continues.
 
+### Can I rely on warning notifications?
+
+Warning notifications are best effort. They travel through iCloud and Apple's push service and can arrive late or not at all. No notification does not mean no warning. Environment and Climate Change Canada (ECCC) is the official source: check weather.gc.ca before you go out, and follow local emergency services in an emergency.
+
 ### How do I change units?
 
 - **On iPhone:** Tap the menu button on the Weather tab to open **Settings**, then choose your units under **Units** (Temperature: °C or °F; Rain: mm or in; Wind: km/h or mph; Pressure: kPa or inHg).

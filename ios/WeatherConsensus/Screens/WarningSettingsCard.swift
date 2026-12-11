@@ -39,6 +39,13 @@ struct WarningSettingsCard: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 2)
+                .padding(.bottom, 6)
+            // Owner, 10 Dec 2026: say plainly that push is best effort (Apple and iCloud delivery can be late or lost).
+            Text("Notifications can arrive late or not at all. No notification does not mean no warning. ECCC is the official source.")
+                .font(.inter(13, .regular, relativeTo: .footnote))
+                .foregroundStyle(Color(Palette.textSecondary))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, 10)
 
             if !places.isEmpty {

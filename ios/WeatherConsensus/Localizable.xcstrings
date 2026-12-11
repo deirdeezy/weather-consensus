@@ -81,6 +81,10 @@
       "extractionState" : "manual",
       "comment" : "Weather warning notifications."
     },
+    "Notifications can arrive late or not at all. No notification does not mean no warning. ECCC is the official source." : {
+      "extractionState" : "manual",
+      "comment" : "Warning notifications settings: delivery is best effort; ECCC (Environment and Climate Change Canada) stays the official source."
+    },
     "When a warning ends" : {
       "extractionState" : "manual",
       "comment" : "Weather warning notifications."
