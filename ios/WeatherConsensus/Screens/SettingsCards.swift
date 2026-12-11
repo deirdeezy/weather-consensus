@@ -165,6 +165,13 @@ struct SettingsCards: View {
 
         private var aboutCard: some View {
             SectionCard(title: String(localized: "About")) {
+                NavigationLink(value: SettingsPage.faq) {
+                    SettingsRowLabel(title: FAQText.title) {
+                        ChipIcon(systemImage: "questionmark.circle", colours: ChipColours.blue)
+                    }
+                }
+                .buttonStyle(.plain)
+                RowDivider()
                 NavigationLink(value: SettingsPage.about) {
                     SettingsRowLabel(title: String(localized: "About Weather Consensus")) {
                         ChipIcon(systemImage: "info.circle", colours: ChipColours.blue)

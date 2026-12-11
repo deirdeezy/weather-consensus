@@ -236,7 +236,7 @@ enum ConsensusGlyph {
 ///   the network (to-do #71).
 /// - `-now 2026-11-25T16:30:00Z`: pretend it is this time (for the stale-data case).
 /// - `-tab consensus`: open on that tab.
-/// - `-settings` (or `-settings about`, `privacy`, `acknowledgements`): open the Settings sheet, on that page.
+/// - `-settings` (or `-settings about`, `faq`, `privacy`, `acknowledgements`): open the Settings sheet, on that page.
 /// Units and the living sky can be set for one run with the standard defaults arguments, for example
 /// `-temperatureUnit fahrenheit -rainUnit inches -livingSky NO` (not saved).
 enum DebugLaunch {
@@ -286,6 +286,7 @@ enum DebugLaunch {
         guard arguments.indices.contains(index + 1), let page = SettingsPage(rawValue: arguments[index + 1]) else { return [] }
         switch page {
         case .about: return [.about]
+        case .faq: return [.faq]
         case .privacy: return [.about, .privacy]
         case .acknowledgements: return [.about, .acknowledgements]
         case .interLicence: return [.about, .acknowledgements, .interLicence]

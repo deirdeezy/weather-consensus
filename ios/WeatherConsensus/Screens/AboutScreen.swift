@@ -1,22 +1,31 @@
 import SwiftUI
 
-/// About, pushed from Settings, from the design canvas artboard `About.dc.html`.
-/// Left out: the "Tested on a year of Kitimat weather" card (the published file has no track record yet),
-/// the Warnings credit (no warnings yet), "Send feedback" and "Rate on the App Store".
+/// About, pushed from Settings. Brand hero, How it works strip, Why it exists, Promise tiles,
+/// Questions and answers, More links and footer, laid out in one or two columns via `SkyPage`.
 struct AboutScreen: View {
     let model: ForecastScreenModel
+    var openConsensus: () -> Void = {}
 
     var body: some View {
         SkyPage(model: model) {
-            header
+            AboutBrandHero()
+            HowItWorksStrip(modelCount: model.forecast?.modelIDs.count, openConsensus: openConsensus)
             Card(padding: EdgeInsets(top: 18, leading: 16, bottom: 18, trailing: 16)) {
                 VStack(alignment: .leading, spacing: 10) {
                     capsHead(String(localized: "Why it exists"))
                     Paragraph(text: AboutText.why)
                 }
             }
-            PromiseTiles()
         } right: {
+            PromiseTiles()
+            Card(padding: EdgeInsets(top: 6, leading: 14, bottom: 6, trailing: 14)) {
+                NavigationLink(value: SettingsPage.faq) {
+                    SettingsRowLabel(title: FAQText.title) {
+                        ChipIcon(systemImage: "questionmark.circle", colours: ChipColours.blue)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
             SectionCard(title: String(localized: "More")) {
                 NavigationLink(value: SettingsPage.credits) {
                     SettingsRowLabel(title: String(localized: "Data and credits")) {
@@ -45,34 +54,11 @@ struct AboutScreen: View {
                     Text(verbatim: AboutText.madeIn)
                 }
             }
+            .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
         }
         .navigationTitle(Text("About"))
         .modifier(NavyBar())
-    }
-
-    private var header: some View {
-        Card(padding: EdgeInsets(top: 22, leading: 16, bottom: 20, trailing: 16)) {
-            VStack(spacing: 6) {
-                AppMark()
-                    .frame(width: 108, height: 108)
-                    .shadow(color: Color(Palette.ink).opacity(0.3), radius: 14, y: 14)
-                Text(verbatim: AboutText.appName)
-                    .font(.inter(28, .extraBold, relativeTo: .largeTitle))
-                    .tracking(-0.5)
-                    .padding(.top, 12)
-                    .accessibilityLabel(Text(verbatim: "Weather Consensus"))
-                    .accessibilityAddTraits(.isHeader)
-                Text(verbatim: AboutText.version(AppVersion.current))
-                    .font(.inter(14, .regular, relativeTo: .subheadline))
-                    .foregroundStyle(Color(Palette.textSecondary))
-                Text(verbatim: AboutText.tagline)
-                    .font(.inter(17, .bold, relativeTo: .headline))
-                    .padding(.top, 4)
-            }
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-        }
     }
 
     private func capsHead(_ text: String) -> some View {
@@ -81,6 +67,201 @@ struct AboutScreen: View {
             .tracking(0.9)
             .foregroundStyle(Color(Palette.textSecondary))
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Brand hero panel: the AppMark dusk sky gradient (0x3D7FE8 to 0x12306B) with its 0xA8CCFF glow,
+/// the two mountain ridges along the bottom edge, 120 pt AppMark with a soft glow, app name (only ™ on the page),
+/// tagline, and version capsule pill. Static (no motion).
+private struct AboutBrandHero: View {
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+        VStack(spacing: 8) {
+            ZStack {
+                Circle()
+                    .fill(RadialGradient(
+                        colors: [Color(RGB(0xA8CCFF)).opacity(0.38), Color(RGB(0xA8CCFF)).opacity(0)],
+                        center: .center, startRadius: 20, endRadius: 86
+                    ))
+                    .frame(width: 164, height: 164)
+                    .accessibilityHidden(true)
+                AppMark()
+                    .frame(width: 120, height: 120)
+                    .shadow(color: Color(Palette.ink).opacity(0.35), radius: 14, y: 10)
+            }
+            Text(verbatim: AboutText.appName)
+                .font(.inter(28, .extraBold, relativeTo: .largeTitle))
+                .tracking(-0.5)
+                .foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(Text(verbatim: "Weather Consensus"))
+                .accessibilityAddTraits(.isHeader)
+            Text(verbatim: AboutText.tagline)
+                .font(.inter(17, .semibold, relativeTo: .headline))
+                .foregroundStyle(Color(Palette.textBody))
+                .fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: AboutText.version(AppVersion.current))
+                .font(.inter(13, .semibold, relativeTo: .footnote))
+                .foregroundStyle(Color(Palette.textSecondary))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(Color(Palette.cardInner).opacity(0.75)))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                .padding(.top, 4)
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 20)
+        .padding(.top, 22)
+        .padding(.bottom, 24)
+        .frame(maxWidth: .infinity)
+        .background(AboutHeroBackdrop())
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+        .shadow(color: Color(Palette.ink).opacity(0.28), radius: 14, y: 10)
+    }
+}
+
+/// The dusk sky gradient, soft glow and two mountain ridges behind the brand hero, using `AppMark`'s exact colours.
+private struct AboutHeroBackdrop: View {
+    var body: some View {
+        Canvas { context, size in
+            let full = CGRect(origin: .zero, size: size)
+            context.fill(Path(full), with: .linearGradient(
+                Gradient(colors: [Color(RGB(0x3D7FE8)), Color(RGB(0x12306B))]),
+                startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+            context.fill(Path(full), with: .radialGradient(
+                Gradient(colors: [Color(RGB(0xA8CCFF)).opacity(0.35), Color(RGB(0xA8CCFF)).opacity(0)]),
+                center: CGPoint(x: size.width / 2, y: min(size.height * 0.34, 118)),
+                startRadius: 0, endRadius: max(size.width, size.height) * 0.65))
+            let ridgeScale = min(size.height * 0.34, 116) / 330
+            context.fill(Self.ridge(
+                [(0, 862), (150, 752), (262, 820), (420, 694), (560, 802), (690, 718), (820, 810), (1024, 704)],
+                size: size, scale: ridgeScale
+            ), with: .color(Color(RGB(0x1D4588))))
+            context.fill(Self.ridge(
+                [(0, 936), (180, 842), (330, 904), (500, 818), (660, 908), (820, 846), (1024, 926)],
+                size: size, scale: ridgeScale
+            ), with: .color(Color(RGB(0x163873))))
+        }
+        .accessibilityHidden(true)
+    }
+
+    private static func ridge(_ points: [(Double, Double)], size: CGSize, scale: Double) -> Path {
+        Path { path in
+            func point(_ p: (Double, Double)) -> CGPoint {
+                CGPoint(x: (p.0 / 1024) * size.width, y: size.height - (1024 - p.1) * scale)
+            }
+            path.move(to: point(points[0]))
+            for p in points.dropFirst() { path.addLine(to: point(p)) }
+            path.addLine(to: CGPoint(x: size.width, y: size.height))
+            path.addLine(to: CGPoint(x: 0, y: size.height))
+            path.closeSubpath()
+        }
+    }
+}
+
+/// Three compact steps ("Gather", "Check", "Answer") in one card. Tapping opens How Consensus works.
+private struct HowItWorksStrip: View {
+    let modelCount: Int?
+    let openConsensus: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 38
+
+    var body: some View {
+        let big = dynamicTypeSize.isAccessibilitySize
+        Button(action: openConsensus) {
+            Card(padding: EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)) {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 8) {
+                        Text(verbatim: AboutText.howItWorksHead.uppercased())
+                            .font(.inter(12.5, .extraBold, relativeTo: .caption))
+                            .tracking(0.9)
+                            .foregroundStyle(Color(Palette.textSecondary))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(Color(Palette.textSecondary))
+                            .accessibilityHidden(true)
+                    }
+
+                    let layout = big
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                        : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+                    layout {
+                        step(
+                            icon: "square.stack.3d.up",
+                            colours: ChipColours.brandYellow,
+                            title: AboutText.gatherTitle,
+                            subtitle: AboutText.gatherSubtitle(modelCount: modelCount),
+                            horizontal: big
+                        )
+                        step(
+                            icon: "checkmark.seal",
+                            colours: ChipColours.brandCoral,
+                            title: AboutText.checkTitle,
+                            subtitle: AboutText.checkSubtitle,
+                            horizontal: big
+                        )
+                        step(
+                            icon: "percent",
+                            colours: ChipColours.brandCyan,
+                            title: AboutText.answerTitle,
+                            subtitle: AboutText.answerSubtitle,
+                            horizontal: big
+                        )
+                    }
+                }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text("Opens the Consensus tab"))
+    }
+
+    @ViewBuilder
+    private func step(icon: String, colours: (fill: RGB, ink: RGB), title: String, subtitle: String,
+                      horizontal: Bool) -> some View {
+        let badge = Image(systemName: icon)
+            .resizable().scaledToFit()
+            .fontWeight(.semibold)
+            .foregroundStyle(Color(colours.ink))
+            .frame(width: iconSize * 0.48, height: iconSize * 0.48)
+            .frame(width: iconSize, height: iconSize)
+            .background(Circle().fill(Color(colours.fill)))
+            .accessibilityHidden(true)
+
+        if horizontal {
+            HStack(alignment: .center, spacing: 12) {
+                badge
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: title)
+                        .font(.inter(15, .bold, relativeTo: .subheadline))
+                        .foregroundStyle(.white)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: subtitle)
+                        .font(.inter(13, .regular, relativeTo: .caption))
+                        .foregroundStyle(Color(Palette.textSecondary))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+        } else {
+            VStack(spacing: 6) {
+                badge
+                Text(verbatim: title)
+                    .font(.inter(14, .bold, relativeTo: .subheadline))
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: subtitle)
+                    .font(.inter(12.5, .regular, relativeTo: .caption))
+                    .foregroundStyle(Color(Palette.textSecondary))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+        }
     }
 }
 
@@ -206,10 +387,10 @@ private struct PromiseTiles: View {
     var body: some View {
         let columns = dynamicTypeSize.isAccessibilitySize ? 1 : 2
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 10) {
-            tile(String(localized: "No ads")) { ChipIcon(systemImage: "nosign", colours: ChipColours.orange) }
-            tile(String(localized: "No tracking")) { ChipIcon(systemImage: "eye.slash", colours: ChipColours.violet) }
-            tile(String(localized: "No account")) { ChipIcon(systemImage: "person", colours: ChipColours.blue) }
-            tile(String(localized: "Just the forecast")) { ChipIcon(fill: ChipColours.grey.fill) { ThreeCircles() } }
+            tile(String(localized: "No ads")) { ChipIcon(systemImage: "nosign", colours: ChipColours.brandYellow) }
+            tile(String(localized: "No tracking")) { ChipIcon(systemImage: "eye.slash", colours: ChipColours.brandCoral) }
+            tile(String(localized: "No account")) { ChipIcon(systemImage: "person", colours: ChipColours.brandCyan) }
+            tile(String(localized: "Just the forecast")) { ChipIcon(fill: ChipColours.blue.fill) { ThreeCircles() } }
         }
     }
 
@@ -293,7 +474,24 @@ private struct MountainGlyph: View {
 nonisolated enum AboutText {
     /// The app name with the trademark sign, shown once on About (to-do #43). Never ®.
     static let appName = "Weather Consensus™"
-    static let tagline = String(localized: "Many forecasts. One answer.")
+    static let tagline = String(localized: "The forecast that keeps score.", comment: "About hero tagline")
+    static let howItWorksHead = String(localized: "How it works", comment: "About, How it works strip heading")
+    static let gatherTitle = String(localized: "Gather", comment: "About, How it works strip, step 1 title")
+    static let checkTitle = String(localized: "Check", comment: "About, How it works strip, step 2 title")
+    static let checkSubtitle = String(localized: "Against local stations", comment: "About, How it works strip, step 2 subtitle")
+    static let answerTitle = String(localized: "Answer", comment: "About, How it works strip, step 3 title")
+    static let answerSubtitle = String(localized: "With a Certainty %", comment: "About, How it works strip, step 3 subtitle")
+
+    /// "9 forecasts" (counted from the file, as Settings counts models).
+    static func gatherSubtitle(modelCount: Int?) -> String {
+        guard let modelCount, modelCount > 0 else {
+            return String(localized: "Many forecasts", comment: "About, How it works strip, step 1 fallback before a forecast loads")
+        }
+        if modelCount == 1 {
+            return String(localized: "1 forecast", comment: "About, How it works strip, step 1 subtitle for 1 model")
+        }
+        return String(localized: "\(modelCount) forecasts", comment: "About, How it works strip, step 1 subtitle; counted from the file")
+    }
     static let why = String(localized: "Most weather apps show you one computer model, wrapped in ads. Weather Consensus checks many forecasts against what really happened here, gives the most accurate ones the biggest say, and tells you how sure it is.",
                             comment: "About, Why it exists")
     static let deliveredBy = String(localized: "Open-Meteo, under CC\u{00A0}BY\u{00A0}4.0")

@@ -12,8 +12,12 @@ nonisolated enum ChipColours {
     static let violet = (fill: RGB(0xECE8FB), ink: RGB(0x5B3FC4))
     static let sky = (fill: RGB(0xE0F1FF), ink: RGB(0x1F6FC0))
     static let grey = (fill: RGB(0xEEF3FA), ink: Palette.ink)
+    /// Brand colour family from the three-circle AppMark (yellow, coral, cyan), paired with navy ink (>= 5:1 contrast).
+    static let brandYellow = (fill: RGB(0xFFC531), ink: Palette.ink)
+    static let brandCoral = (fill: RGB(0xFF6B6B), ink: Palette.ink)
+    static let brandCyan = (fill: RGB(0x3FC8F0), ink: Palette.ink)
 
-    static let all = [blue, green, orange, violet, sky, grey]
+    static let all = [blue, green, orange, violet, sky, grey, brandYellow, brandCoral, brandCyan]
 }
 
 // `ThreeCircles` lives in `ForecastShared/Screens/DayParts.swift` so both the app and widgets share it.

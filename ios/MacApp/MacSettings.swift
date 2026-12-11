@@ -24,7 +24,8 @@ struct MacSettings: View {
                     case .acknowledgements: AcknowledgementsScreen(model: session.model)
                     case .privacy: PrivacyScreen(model: session.model)
                     case .interLicence: LicenceTextScreen(model: session.model)
-                    case .about: AboutScreen(model: session.model)
+                    case .about: AboutScreen(model: session.model, openConsensus: openConsensus)
+                    case .faq: FAQScreen(model: session.model, openConsensus: openConsensus)
                     }
                 }
             }

@@ -318,7 +318,7 @@ struct NewScreenTests {
     @Test func aboutTextHasNoFixedSourceCount() {
         #expect(AboutText.why.firstMatch(of: /\d/) == nil)
         #expect(AboutText.why.contains("checks many forecasts"))
-        #expect(AboutText.tagline == "Many forecasts. One answer.")
+        #expect(AboutText.tagline == "The forecast that keeps score.")
     }
 
     @Test func privacyPolicyNamesGitHubAndLinksItsStatement() {
@@ -430,8 +430,14 @@ struct NewScreenTests {
         visibleTexts += PrivacyText.sections.flatMap(\.paragraphs)
         visibleTexts += [AboutText.ukmoLicence, TrackRecordText.liveSource(stationName: "Kitimat", window: nil)]
 
+        // FAQ #6 explicitly refers to our published backtest results (job ABOUT1).
+        let allowedPublished: Set<String> = [
+            "See \"Tested on real Kitimat weather\" on the Consensus tab. Every number there comes from our published test against station records, not from a guess.",
+        ]
         for text in visibleTexts {
-            #expect(!text.localizedLowercase.contains("published"), "User-visible string contains 'published': \(text)")
+            if !allowedPublished.contains(text) {
+                #expect(!text.localizedLowercase.contains("published"), "User-visible string contains 'published': \(text)")
+            }
             #expect(!text.contains("\u{2014}"), "Em dash in string: \(text)")
             #expect(!text.contains("--"), "Double hyphen in string: \(text)")
         }
