@@ -26,6 +26,29 @@ Read 10 Dec 2026. Sources: a Gemini Deep Research report (owner, 10 Dec; kept ou
 
 Other screens *(report only)*: Map with up to 10 models and side-by-side compare of 2 or 4, Rain/Temp/Wind/Snow/Frost grids, Humidity, UV, Tides, Swell (Australia only), Sun, Moon, Space (aurora, Kp), "The Big Picture" plain-English regional briefing, share-as-picture, 43 languages. Small binaries and same-day web/iOS/Android releases suggest a web-wrapped app *(report, inferred)*.
 
+## Update: Bravo's own Help, How it works, Privacy and Terms pages
+
+Pasted by the owner 10 Dec 2026 from bravoweather.com (Privacy dated 12 Oct 2026, Terms dated 8 Oct 2026); summarised here, not re-fetched by the lead.
+
+- **Data route settled.** Its Terms say forecasts come from national agencies "reached through Open-Meteo", plus the Bureau of Meteorology directly for ACCESS-G (Australia only). A paid app on Open-Meteo means a commercial plan; the plan is not stated.
+- **No model of its own.** The Terms say Bravo "does not produce its own weather model". This sits oddly beside the App Store's "BravoCast is Bravo's AI machine-learning weather model".
+- **Against averaging.** Its How it works page argues an average "hides a spread from nothing to a downpour" and shows the raw grid instead. It names 12 models: ACCESS-G, IFS, AIFS, GFS, AIGFS, ICON, GEM, GSM (JMA), UM (Met Office), HGEFS (NOAA's hybrid AI ensemble mean), ARPEGE and GRAPES, each with its own horizon (4 to 16 days).
+- **Built from rented services.** Web app hosted on Vercel; accounts by Clerk; subscriptions by RevenueCat; analytics by Vercel and PostHog; ad measurement by Meta (website) and AppsFlyer (apps); alert email by Resend; alert rules in a database in Sydney; the regional "Big Picture" briefing written by OpenAI. Radar images from Rainbow.ai are fetched by its server.
+- **Alerts.** Once a day, email first, phone notification optional. One message per weather event, another when agreement strengthens, and one when it fades. The Terms say alerts are best effort and the absence of an alert is not confirmation that nothing is coming.
+- **Radar honesty.** Areas with no radar or a missing scan are drawn hatched, never as dry; the map states the scan's age and labels the next hour as predicted.
+- **Frost default +2 °C.** Models give screen temperature (1.2 m); on clear calm nights the ground runs 2 to 3 °C (4 to 5 °F) colder, so +2 °C at the screen is already ground frost. It shows the raw model value and states the offset instead of adjusting it.
+- **Gaps stay gaps.** A missing model is shown as missing, never counted as a dry forecast.
+- **Useful horizon.** Its Help says beyond about a week the models describe "a pattern rather than a day"; read the far end as a shape.
+- **Price.** Yearly US$29 or A$48, 14 days free.
+
+What this adds for us:
+- **Warning push wording (safety, small).** Say in the app and on the support page that warning notifications are best effort and that no notification does not mean no warning; ECCC stays the official source. Our app text does not say this today.
+- **Terms of use (with #21).** A plain "a forecast is a prediction, not a promise" section and an as-is clause. Their privacy page layout (what is collected, what is not, who else is involved, deleting) is a good model for ours.
+- **Refines idea 2 (agreement alerts).** One alert per event, plus "stronger" and "faded" follow-ups, matching our warning start, upgrade and end.
+- **Refines idea 3 (frost line).** Default +2 °C with the screen-versus-ground reason stated, raw values shown.
+- **Radar (#49), if we finish it.** No-coverage areas hatched, scan age shown, predicted frames labelled.
+- **Gaps (checked 10 Dec, lead):** our rain chance and amount already count only the sources present; a missing source is left out, never read as dry (`backend/wxc/consensus.py` precip_consensus, `horizon.py` line 60, `hourly.py` chance from available totals).
+
 ## Side by side with Weather Consensus
 
 | | Bravo | Weather Consensus |
@@ -63,5 +86,5 @@ Not worth copying: an undisclosed "AI" label, a paywall, tracking, a once-a-day 
 
 ## Open questions
 
-- Whether Bravo still uses Open-Meteo behind the scenes (the credit was dropped in October). Not knowable from outside; not our concern beyond noting it.
+- Settled 10 Dec: Bravo uses Open-Meteo (its Terms), plus the Bureau of Meteorology for ACCESS-G.
 - Exact model list and free/paid split change often; recheck before quoting anything in public.
