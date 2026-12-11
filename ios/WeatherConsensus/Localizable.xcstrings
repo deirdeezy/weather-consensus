@@ -2771,6 +2771,54 @@
     },
     "+%lld more" : {
       "comment" : "Widget alert strip: additional active alerts not shown"
+    },
+    "What each source says" : {
+      "comment" : "Day consensus sheet: card showing each source's raw forecast values"
+    },
+    "These are each source's own numbers before our habit fix, so they can differ from the consensus." : {
+      "comment" : "Day consensus sheet: explains that individual source numbers are raw model outputs before bias correction"
+    },
+    "Consensus %@" : {
+      "comment" : "Day consensus sheet: legend for the white diamond on the rain strip"
+    },
+    "%lld of 1 source says wet (%@ or more)" : {
+      "comment" : "Day consensus sheet: wet source count when 1 source reported rain. Values: count, threshold (1mm or 0.04in)"
+    },
+    "%lld of %lld sources say wet (%@ or more)" : {
+      "comment" : "Day consensus sheet: wet source count. Values: wet count, source count, threshold (1mm or 0.04in)"
+    },
+    "%@ to %@ %@" : {
+      "comment" : "Day consensus sheet: lowest to highest source precipitation amount. Values: min, max, unit (mm or in)"
+    },
+    "No source precipitation values" : {
+      "comment" : "VoiceOver, day consensus sheet: rain strip when no source has a precipitation value"
+    },
+    "%@. Range %@. Consensus %@." : {
+      "comment" : "VoiceOver, day consensus sheet: rain strip with wet count, source range and consensus amount"
+    },
+    "%@. Range %@." : {
+      "comment" : "VoiceOver, day consensus sheet: rain strip with wet count and source range when consensus amount is missing"
+    },
+    "Frost possible: %lld of 1 source at or below %@" : {
+      "comment" : "Day consensus sheet: frost count when 1 source reported a low at or below the frost threshold"
+    },
+    "Frost possible: %lld of %lld sources at or below %@" : {
+      "comment" : "Day consensus sheet: frost count when at least one source is at or below the frost threshold"
+    },
+    "Models give air temperature at about 1.5 m. On clear, calm nights the ground can be 2 to 3 °C colder, so 2 °C in the air can mean frost on the ground." : {
+      "comment" : "Day consensus sheet: explains why an air temperature near 2°C can still bring ground frost"
+    },
+    "Models give air temperature at about 5 ft. On clear, calm nights the ground can be 3.6 to 5.4 °F colder, so 35.6 °F in the air can mean frost on the ground." : {
+      "comment" : "Day consensus sheet: explains why an air temperature near 35.6°F can still bring ground frost"
+    },
+    "Source" : {
+      "comment" : "Day consensus sheet: source name column heading"
+    },
+    "%@: high %@, low %@, rain %@" : {
+      "comment" : "VoiceOver, day consensus sheet: one source's raw high, low and precipitation"
+    },
+    "High %@ · Low %@ · Rain %@" : {
+      "comment" : "Day consensus sheet, largest text: one source's high, low and rain"
     }
   },
   "version" : "1.0"
