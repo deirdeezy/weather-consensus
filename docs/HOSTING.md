@@ -131,6 +131,13 @@ Why: on 25 Nov 2026 the 19:37 UTC nightly got "Daily API request limit exceeded"
 - Retrying on the same runner is pointless for daily refusals: the address stays refused until Open-Meteo's daily reset (UTC midnight, `RateLimiter.swift`).
 - The hourly job has no retry: the next hourly run is already on a new runner, and sources not pulled are pulled then.
 
+### Nightly sky truth (added 11 Dec 2026)
+- `backend/scripts/sky_nightly.py` runs in `nightly.sh` after `publish_marine.py --restore` and before `save_data.sh`.
+- **Saved under `data/store/`**: `<place>/sky/truth.jsonl` (one line per `(date, source)`, ~150 bytes a line) and `<place>/sky/issued.jsonl` (leads 1 to 3 from `public/<place>.json`, 3 lines per place per night, ~100 bytes a line): estimated ~0.5 KB raw per place per day (~2 KB a day across four places, under 1 MB a year). Raw satellite values and observer rows are not saved.
+- **Calls per night**: about 2 S3 listings (`ABI-L2-ACMF`, `ABI-L2-DSRF`) and 2 HTTP range reads per daylit hour (one scan read serves all live places together), plus 1 ECCC `climate-hourly` call for Terrace A (`1068134`).
+- **GOES-18 source**: NOAA Open Data Dissemination program on AWS (`https://noaa-goes18.s3.amazonaws.com`), public, no account, no cost (`https://registry.opendata.aws/noaa-goes/`).
+- **Failure handling**: stops cleanly after `--max-minutes` (default 6) and records missing scans; if the script fails, `nightly.sh` prints a warning and carries on without failing the job or blocking Pages.
+
 ### Stale data
 Unchanged from Stage 1: `kitimat.json` sets `stale: true` after 6 hours without a new pull, and the app also checks the times itself (`docs/JSON_SCHEMA.md`). There is no failure alert for missed runs yet (see "What starts the runs"). Second route (home Mac or Google Cloud VM) is a plan, not built: switch only if the shadow run shows refusals above about 1 in 20.
 

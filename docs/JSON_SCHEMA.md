@@ -411,3 +411,9 @@ A scored place before its first scoring (added 4 Dec 2026): a place with a truth
 | `recovered` | Only on lines added later by `backend/scripts/eccc_backfill.py`: where the line came from. On lines from the MSC Datamart's dated folders (`--datamart`), `fetched_at` is the send time of the file read, at or after the issue's first file (never earlier), because we did not read it live. |
 
 Size: about 5.2 KB a line raw, 1.0 KB compressed (Kitimat, 30 Nov 2026 12:00 UTC issue).
+
+## Nightly sky truth and issued sky log (data branch only, not published; added 11 Dec 2026)
+Saved on the `data` branch by `backend/scripts/sky_nightly.py` for scoring sky rules (including "Cloudy with sunny breaks") on 2027 data. Neither file is published to Pages or read by the app.
+
+- `data/store/<place>/sky/truth.jsonl`: one JSON line per `(date, source)`, sorted and replaced on `(date, source)`. Fields: `date`, `source` (`"goes"` or `"observer"`), `cloud` (mean cloud %, 1 decimal), `cls` (`"clear"`, `"partly"`, `"cloudy"`), `sun` (boolean), `word` (`"sunny"`, `"partly"`, `"breaks"`, `"cloudy"`), `sun_dsr` (boolean or null), `hours` (sample count), `scans_missing` (integer). Raw satellite values and observer rows are not saved.
+- `data/store/<place>/sky/issued.jsonl`: one JSON line per `(issue_date, date)` for leads 1 to 3 from `public/<place>.json`, sorted and replaced on `(issue_date, date)`. Fields: `issue_date`, `date`, `lead` (1 to 3), `condition`, `sky_breaks` (boolean).

@@ -27,53 +27,15 @@ sys.path.insert(0, str(ROOT / "backend" / "scripts"))
 import sky_backtest as sb  # noqa: E402
 from wxc import openmeteo as om  # noqa: E402
 from wxc import sky  # noqa: E402
+from wxc.goes import DSR_RADIUS_KM, read_hour  # noqa: E402
 from wxc.refresh import api_id  # noqa: E402
 
 CACHE = sb.CACHE
 MID = (54.26, -128.60)      # middle of the four places, for the daylit-hour list
 MIN_ELEV = 5.0
-DSR_RADIUS_KM = 5
 
 
-# --- truth: every daylit hour -------------------------------------------------------
-
-def read_hour(day: dt.date, hour: int, pts, need_acm: bool) -> dict:
-    import h5py  # research extra
-
-    rec = {"time": f"{day.isoformat()}T{hour:02d}:00"}
-    for product, var in (("ABI-L2-ACMF", "ACM"), ("ABI-L2-DSRF", "DSR")):
-        if var == "ACM" and not need_acm:
-            continue
-        found = sb.list_scan(day, hour, product)
-        if found is None:
-            rec[f"{var}_missing"] = True
-            continue
-        key, size = found
-        with h5py.File(sb.RangeFile(f"{sb.BUCKET}/{key}", size), "r") as h5:
-            if h5[var].shape != (5424, 5424):
-                # Before about April 2024 DSRF was on a coarse (326 x 326) latitude-longitude grid:
-                # skipped (radiation is a 2026 check only).
-                rec[f"{var}_old_grid"] = True
-                continue
-            grid = sb.point_pixels(h5, pts)
-            r0, r1, c0, c1 = grid["_box"]
-            arr = h5[var][r0:r1, c0:c1]
-            scale = float(h5[var].attrs.get("scale_factor", [1.0])[0])
-            off = float(h5[var].attrs.get("add_offset", [0.0])[0])
-            fill = int(h5[var].attrs.get("_FillValue", [65535])[0])
-        out = {}
-        for p in pts:
-            if var == "ACM":
-                cells = grid[p["id"]][sb.RADIUS_KM]
-                pct, n = sky.mask_fraction([arr[r - r0, c - c0] for r, c in cells])
-                out[p["id"]] = {"pct": None if pct is None else round(pct, 1), "n": n, "of": len(cells)}
-            else:
-                cells = grid[p["id"]][DSR_RADIUS_KM]
-                vals = [int(arr[r - r0, c - c0]) for r, c in cells]
-                vals = [v * scale + off for v in vals if v != fill]
-                out[p["id"]] = {"wm2": round(sum(vals) / len(vals), 1) if vals else None, "n": len(vals)}
-        rec[var] = out
-    return rec
+# --- truth: every daylit hour (read_hour in wxc.goes) ------------------------------
 
 
 def cmd_goes_hours(args):

@@ -35,18 +35,18 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from wxc import consensus as cs  # noqa: E402
+from wxc import goes  # noqa: E402
 from wxc import openmeteo as om  # noqa: E402
 from wxc import sky  # noqa: E402
+from wxc.goes import BUCKET, RADII_KM, RADIUS_KM, RangeFile, list_scan, point_pixels  # noqa: E402
 from wxc.nowcast import sky_class  # noqa: E402
 from wxc.refresh import api_id  # noqa: E402
 
 CACHE = ROOT / "data" / "cache" / "sky"
 OUT = ROOT / "docs" / "research" / "sky_scoring"
-UA = "weather-consensus-research (public repo; sky backtest)"
+UA = goes.UA
 START = dt.date(2024, 1, 1)   # Previous Runs: "Most models are archived from January 2024" (docs)
 LEADS = (1, 2, 3)
-RADII_KM = (5, 10, 20)
-RADIUS_KM = 10                # the radius used in the tables (chosen on the airport check)
 SUN_PCT = 90.0                # GOES: sun seen when a scan's cloudy share is 90% or less
 MIN_PIXELS = 5               # the 5 km radius holds 7 or 8 pixels
 ECCC_ID = "1068134"           # Terrace A (CYXT), NAV CANADA staffed (MSC SWOB station list)
@@ -117,121 +117,7 @@ def eccc_days(terms: dict[str, str]) -> dict[dt.date, dict]:
     return days
 
 
-# --- truth 2: GOES-18 clear sky mask ----------------------------------------------
-
-BUCKET = "https://noaa-goes18.s3.amazonaws.com"
-
-
-class RangeFile:
-    """Read-only file over HTTP range requests with a block cache, enough for h5py."""
-
-    BLOCK = 64 * 1024  # measured: about 0.6 MB and 3 s a scan (512 KB blocks: 3.1 MB)
-
-    def __init__(self, url: str, size: int):
-        self.url, self.size, self.pos, self.cache = url, size, 0, {}
-
-    def _block(self, i):
-        if i not in self.cache:
-            a = i * self.BLOCK
-            b = min(self.size, a + self.BLOCK) - 1
-            req = urllib.request.Request(self.url, headers={"Range": f"bytes={a}-{b}", "User-Agent": UA})
-            for k in range(5):
-                try:
-                    with urllib.request.urlopen(req, timeout=60) as r:
-                        self.cache[i] = r.read()
-                    break
-                except Exception:
-                    if k == 4:
-                        raise
-                    time.sleep(2 + 2 * k)
-        return self.cache[i]
-
-    def read(self, n=-1):
-        if n is None or n < 0:
-            n = self.size - self.pos
-        n = max(0, min(n, self.size - self.pos))
-        out = bytearray()
-        while n > 0:
-            i, off = divmod(self.pos, self.BLOCK)
-            chunk = self._block(i)[off:off + n]
-            out += chunk
-            self.pos += len(chunk)
-            n -= len(chunk)
-        return bytes(out)
-
-    def readinto(self, b):
-        data = self.read(len(b))
-        b[:len(data)] = data
-        return len(data)
-
-    def seek(self, pos, whence=0):
-        self.pos = pos if whence == 0 else self.pos + pos if whence == 1 else self.size + pos
-        return self.pos
-
-    def tell(self):
-        return self.pos
-
-    def seekable(self):
-        return True
-
-    def readable(self):
-        return True
-
-
-def list_scan(day: dt.date, hour: int, product: str = "ABI-L2-ACMF") -> tuple[str, int] | None:
-    doy = day.timetuple().tm_yday
-    prefix = f"{product}/{day.year}/{doy:03d}/{hour:02d}/"
-    url = f"{BUCKET}/?list-type=2&prefix={prefix}"
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    for k in range(5):
-        try:
-            with urllib.request.urlopen(req, timeout=60) as r:
-                text = r.read().decode()
-            break
-        except Exception:
-            if k == 4:
-                raise
-            time.sleep(2 + 2 * k)
-    keys = re.findall(r"<Key>(.*?)</Key>.*?<Size>(\d+)</Size>", text)
-    if not keys:
-        return None
-    tag = f"_s{day.year}{doy:03d}{hour:02d}00"
-    first = [k for k in keys if tag in k[0]] or sorted(keys)
-    return first[0][0], int(first[0][1])
-
-
-_grid: dict = {}  # per process
-
-
-def point_pixels(h5, pts):
-    """Rows and columns within each radius of each point (the fixed grid never changes)."""
-    if not _grid:
-        proj = h5["goes_imager_projection"].attrs
-        lon0 = float(proj["longitude_of_projection_origin"][0])
-        H = float(proj["perspective_point_height"][0])
-        r_eq = float(proj["semi_major_axis"][0])
-        r_pol = float(proj["semi_minor_axis"][0])
-        xs, ys = h5["x"], h5["y"]
-        xsf, xof = float(xs.attrs["scale_factor"][0]), float(xs.attrs["add_offset"][0])
-        ysf, yof = float(ys.attrs["scale_factor"][0]), float(ys.attrs["add_offset"][0])
-        for p in pts:
-            x, y = sky.fixed_grid(p["lat"], p["lon"], lon0, H, r_eq, r_pol)
-            c0, r0 = round((x - xof) / xsf), round((y - yof) / ysf)
-            cells = {r: [] for r in RADII_KM}
-            for dr in range(-15, 16):
-                for dc in range(-15, 16):
-                    ll = sky.grid_latlon((c0 + dc) * xsf + xof, (r0 + dr) * ysf + yof, lon0, H, r_eq, r_pol)
-                    if ll is None:
-                        continue
-                    km = sky.km_between(p["lat"], p["lon"], *ll)
-                    for rad in RADII_KM:
-                        if km <= rad:
-                            cells[rad].append((r0 + dr, c0 + dc))
-            _grid[p["id"]] = cells
-        rows = [rc[0] for cells in _grid.values() for rc in cells[max(RADII_KM)]]
-        cols = [rc[1] for cells in _grid.values() for rc in cells[max(RADII_KM)]]
-        _grid["_box"] = (min(rows), max(rows) + 1, min(cols), max(cols) + 1)
-    return _grid
+# --- truth 2: GOES-18 clear sky mask (implementation in wxc.goes) -----------------
 
 
 def read_scan(day: dt.date, hour: int, pts) -> dict:

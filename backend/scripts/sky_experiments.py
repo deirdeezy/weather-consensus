@@ -21,14 +21,16 @@ import sky_backtest as sb
 import sky_models as sm
 from wxc import consensus as cs
 from wxc import sky
-from wxc.nowcast import sky_class
+from wxc import sky_truth as st
+from wxc.nowcast import hour_key as key  # noqa: F401
+from wxc.nowcast import sky_class  # noqa: F401
 
 CLS = ("clear", "partly", "cloudy")
 WORDS = ("sunny", "partly", "breaks", "cloudy")  # Sunny, Partly cloudy, Cloudy with sunny breaks, Cloudy
 TRAIN_END = dt.date(2025, 12, 31)
 VAL_START = dt.date(2025, 1, 1)
 TEST_START = dt.date(2026, 1, 1)
-SYNOPTIC = range(0, 24, 3)
+SYNOPTIC = st.SYNOPTIC
 SEED = 0
 
 # place, truth kind, truth point, fields point, cloud point
@@ -37,10 +39,6 @@ PLACES = [("terrace", "observer", "terrace-airport", "terrace-airport", "terrace
           ("mk-bay-marina", "goes", "mk-bay-marina", "kitimat", "mk-bay-marina"),
           ("lakelse-lake", "goes", "lakelse-lake", "terrace-airport", "lakelse-lake")]
 PRIMARY = ("terrace", "kitimat")
-
-
-def key(t: dt.datetime) -> str:
-    return t.strftime("%Y-%m-%dT%H:00")
 
 
 def days_range():
@@ -76,15 +74,20 @@ def goes_samples():
 
 
 def truth_days(kind, point, terms, acm, dsr, lat, lon, phase1=False):
-    """local day -> {cloud, sun, word, sun_dsr}."""
+    """local day -> {cloud, cls, sun, word, hours, sun_dsr}."""
     out = {}
+    pt_dsr = dsr.get(point)
     for day in days_range():
-        if phase1:
-            times = [dt.datetime.combine(day, dt.time(h)) for h in sky.DAY_HOURS_UTC]
-        elif kind == "observer":
-            times = sky.local_day_times(lat, lon, day, sm.MIN_ELEV, SYNOPTIC)
-        else:
-            times = sky.local_day_times(lat, lon, day, sm.MIN_ELEV)
+        if not phase1:
+            row = (
+                st.observer_day(terms, lat, lon, day, dsr=pt_dsr)
+                if kind == "observer"
+                else st.goes_day(acm.get(point, {}), lat, lon, day, dsr=pt_dsr)
+            )
+            if row is not None:
+                out[day] = row
+            continue
+        times = [dt.datetime.combine(day, dt.time(h)) for h in sky.DAY_HOURS_UTC]
         samples = []
         for t in times:
             if kind == "observer":
@@ -96,21 +99,9 @@ def truth_days(kind, point, terms, acm, dsr, lat, lon, phase1=False):
                 c = acm.get(point, {}).get(key(t))
                 if c is not None:
                     samples.append((c, c <= sb.SUN_PCT))
-        need = len(times) if phase1 else (2 if kind == "observer" else 3)
-        if len(samples) < need:
+        if len(samples) < len(times):
             continue
-        cloud = sum(c for c, _ in samples) / len(samples)
-        sun = any(s for _, s in samples)
-        cls = sky_class(cloud)
-        word = "sunny" if cls == "clear" else "partly" if cls == "partly" else ("breaks" if sun else "cloudy")
-        # radiation check: any scan with the sun 15 deg or higher at 0.6 of clear sky or more
-        ks = []
-        for t in sky.local_day_times(lat, lon, day, 15.0):
-            w = dsr.get(point, {}).get(key(t))
-            if w is not None:
-                ks.append(w / sky.clear_sky_ghi(sky.solar_elevation(lat, lon, t + dt.timedelta(minutes=5))))
-        out[day] = {"cloud": cloud, "cls": cls, "sun": sun, "word": word,
-                    "sun_dsr": (max(ks) >= 0.6) if ks else None}
+        out[day] = st.summarize_samples(samples, lat, lon, day, dsr=pt_dsr)
     return out
 
 
