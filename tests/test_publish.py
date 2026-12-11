@@ -441,3 +441,114 @@ def test_alerts_block_is_added_as_is_and_changes_nothing_else(tmp_path):
     assert ev[0]["url"] == advisory["url"] and ev[0]["colour"] == "yellow"
     validate(json.loads((out / f"{PLACE['id']}.json").read_text()), strict(SCHEMA))
     assert without_added(doc2) == without_added(before)
+
+
+# --- daily by_source (10 Dec 2026, additive) --------------------------------
+
+def test_day_by_source_uses_raw_values_pool_order_and_never_normal(tmp_path):
+    # Pass pulls in reverse pool order to verify pool order is enforced.
+    pulls = {m: {"daily": pb._daily_from_pull(pull(m)), "run_unix": RUN, "fetched_unix": NOW}
+             for m in reversed(POOL)}
+    doc = pb.build(PLACE, CFG, scores(), pulls, normal_table(), NOW)
+    validate(doc, strict(SCHEMA))
+
+    # Day 1: all three sources present in pool order, raw values (before habit_fix).
+    d1 = doc["days"][0]
+    T1 = dt.date(2026, 11, 26)
+    expected_d1 = []
+    for m in POOL:
+        daily = pulls[m]["daily"]
+        expected_d1.append({
+            "id": m,
+            "high": round(float(daily.at[T1, "tmax"]), 1),
+            "low": round(float(daily.at[T1, "tmin"]), 1),
+            "precip_mm": round(max(float(daily.at[T1, "pcp"]), 0.0), 1),
+        })
+    assert d1["by_source"] == expected_d1
+    assert [x["id"] for x in d1["by_source"]] == POOL
+    # Verify raw high differs from habit-fixed value (steady has habit_fix=0.5).
+    steady_raw = round(float(pulls["steady"]["daily"].at[T1, "tmax"]), 1)
+    assert d1["by_source"][0]["high"] == steady_raw
+
+    # Day 6+: "short" ended after day 5, so it is left out.
+    assert [x["id"] for x in doc["days"][5]["by_source"]] == ["steady", "middle"]
+
+    # Days 8 to 14: normal is in weights and top-level sources, never in by_source.
+    assert any(w["id"] == "normal" for w in doc["days"][7]["weights"])
+    assert {"id": "normal", "label": pb.NORMAL_LABEL} in doc["sources"]
+    for d in doc["days"]:
+        assert all(x["id"] != "normal" for x in d["by_source"])
+
+
+def test_day_by_source_rounding_floor_nulls_and_all_missing():
+    pulls = _pulls()
+    T1 = dt.date(2026, 11, 26)
+    # Rounding and negative precip floored at 0.
+    pulls["steady"]["daily"].loc[T1, ["tmax", "tmin", "pcp"]] = [2.14, -1.06, -0.3]
+    # Partial missing values stay null.
+    pulls["middle"]["daily"].loc[T1, ["tmax", "tmin", "pcp"]] = [np.nan, -2.56, np.nan]
+    # All three missing -> source left out for that day.
+    pulls["short"]["daily"].loc[T1, ["tmax", "tmin", "pcp"]] = [np.nan, np.nan, np.nan]
+
+    doc = pb.build(PLACE, CFG, scores(), pulls, None, NOW)
+    validate(doc, strict(SCHEMA))
+    d1 = doc["days"][0]
+    assert d1["by_source"] == [
+        {"id": "steady", "high": 2.1, "low": -1.1, "precip_mm": 0.0},
+        {"id": "middle", "high": None, "low": -2.6, "precip_mm": None},
+    ]
+    # Check precip_mm is +0.0 (not -0.0) when floored from negative.
+    assert json.dumps(d1["by_source"][0]["precip_mm"]) == "0.0"
+
+
+def test_day_by_source_excludes_late_source_and_leaves_existing_fields_unchanged():
+    pulls = _pulls()
+    pulls["middle"]["run_unix"] = RUN - (pb.LATE_RUN_H + 1) * 3600
+    doc = pb.build(PLACE, CFG, scores(), pulls, normal_table(), NOW)
+    validate(doc, strict(SCHEMA))
+    assert all("middle" not in {x["id"] for x in d["by_source"]} for d in doc["days"])
+    # Existing consensus day 1 fields still match the tested blend (not altered by by_source).
+    d1 = doc["days"][0]
+    assert set(d1) >= {"day", "date", "high", "low", "precip_mm", "precip_chance",
+                       "certainty", "tier", "weights", "source_counts", "normal", "by_source"}
+    assert d1["source_counts"]["high"] == len(d1["weights"]) == 2
+
+
+def test_day_by_source_present_for_all_place_kinds():
+    pulls = _pulls()
+    unverified = {**PLACE, "status": "catalogue", "truth": None}
+    town = {
+        **PLACE,
+        "status": "catalogue",
+        "town_blend": {
+            "airport": {"lat": 54.4686, "lon": -128.5783, "elevation_m": 217},
+            "town_station": {"network": "BC-ENV-AQ", "id": "E300350", "name": "Town Station"},
+        },
+    }
+    doc_station = pb.build(PLACE, CFG, scores(), pulls, normal_table(), NOW)
+    doc_unverified = pb.build(unverified, CFG, {}, pulls, None, NOW)
+    doc_town = pb.build(town, CFG, scores(), pulls, None, NOW)
+
+    for doc in (doc_station, doc_unverified, doc_town):
+        validate(doc, strict(SCHEMA))
+        assert doc["days"][0]["by_source"] == doc_station["days"][0]["by_source"]
+
+
+def test_day_by_source_schema_rules(tmp_path):
+    doc, text = run_publish(tmp_path)
+    on_disk = json.loads(text)
+    validate(on_disk)
+    validate(on_disk, strict(SCHEMA))
+
+    # Optional: file without by_source is still valid.
+    without = copy.deepcopy(on_disk)
+    for d in without["days"]:
+        d.pop("by_source", None)
+    validate(without)
+
+    # Negative precip_mm is refused by the schema.
+    bad = copy.deepcopy(on_disk)
+    bad["days"][0]["by_source"][0]["precip_mm"] = -0.1
+    with pytest.raises(jsonschema.ValidationError):
+        validate(bad)
+

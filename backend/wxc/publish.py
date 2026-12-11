@@ -257,6 +257,18 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             c = _certainty_pct(p)
         weights = sorted(((m, _r(x, 3)) for m, x in w.dropna().items()), key=lambda t: -t[1])
         shown.update(m for m, _ in weights)
+        by_source = []
+        for m in pool:
+            if m not in used:
+                continue
+            hi_m = _r(row["tmax"].get(m), 1)
+            lo_m = _r(row["tmin"].get(m), 1)
+            pcp_m = _r(row["pcp"].get(m), 1)
+            if pcp_m is not None:
+                pcp_m = max(0.0, pcp_m)
+            if hi_m is None and lo_m is None and pcp_m is None:
+                continue
+            by_source.append({"id": m, "high": hi_m, "low": lo_m, "precip_mm": pcp_m})
         days.append({
             "day": L,
             "date": T.isoformat(),
@@ -269,6 +281,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             "weights": [{"id": m, "weight": x} for m, x in weights],
             "source_counts": {"high": int(w.notna().sum()), "low": int(w_lo.notna().sum()),
                               "precip": int(w_pcp.notna().sum())},
+            "by_source": by_source,
         })
         if town:  # additive (to-do #71): which of this day's values are scored
             days[-1]["scored"] = {"high": tb.scored(place, L, "tmax"), "low": tb.scored(place, L, "tmin"),
