@@ -31,6 +31,7 @@ iOS weather app (SwiftUI) that blends up to 12 forecast sources, weights each by
 ## Locked decisions (do not reopen unless the owner asks)
 - Name: Weather Consensus. Feature: Consensus. Daily rating: Certainty (%). Tiers: High 75%+, Medium 50 to 74%, Low under 50%.
 - Certainty = chance the day's high lands within 2 deg C of our number. Shown as a ring and 10 dots.
+- Certainty also covers the weather word (owner, 11 Dec 2026): the chance the day's sky, rain or snow call comes true, scored against satellite and radar so places with no station get it too. Exact definition and how it combines with the high: pre-register in `docs/ALGORITHM.md`, show the owner history numbers before any UI change.
 - Tabs: Weather, Radar, Consensus, Marine, Places (owner decision, 3 Dec 2026). Menu (hamburger) on Weather opens Settings, with Licences and credits below the settings (owner, 29 Nov 2026).
 - Look: sky backgrounds, navy cards, Inter, coloured source bar (colour = source, length = weight). Living sky follows time of day and current weather; rough weather looks rich, never gloomy.
 - Algorithm: per place, per lead day, per variable. 30-day habit fix, weights from inverse 60-day squared error, guardrails 2% floor and 35% cap. Days 8 to 14: the deterministic models' archived 16-day runs plus the 1991 to 2020 normal as one more source, set by the horizon test (`backend/scripts/horizon.py`). Ensembles are pulled, stored and scored on every refresh but get no weight until 60+ days of our own track record and a backtest show they help.
