@@ -59,7 +59,8 @@ The exact hosts that appear in the app's network code are:
    - `marine/<area>.json` (marine forecast data)
    - The app adds no account ID, device ID, cookies, or location coordinates to these requests.
 2. **`api.open-meteo.com`** (`https://api.open-meteo.com/v1/forecast`, iPhone only): Contacted only when you choose a town outside the published catalogue or use your current location on iPhone. Sends the rounded grid point (`latitude` and `longitude` to 2 decimal places), daily weather fields (`temperature_2m_max`, `temperature_2m_min`, `precipitation_sum`), model IDs, `timezone=auto`, and `forecast_days=15`.
-3. **Apple Maps (`MKLocalSearch`, iPhone only):** Contacted through Apple's MapKit framework only when you explicitly submit a town search. Sends only the text you typed, filtered to localities.
+3. **Apple Maps (`MKLocalSearch`, iPhone only):** Apple Maps receives locality search text when you submit a town search and supplies the Radar tab’s base map.
+4. **Radar (iPhone only):** Opening Radar requests scan times and images from ECCC GeoMet (`geo.weather.gc.ca`), which receives your internet address, the map tile areas on screen and the scan time, without your place name, device location or a new permission.
 
 ### External links
 
@@ -71,7 +72,7 @@ If you tap a link in the app (such as an Environment and Climate Change Canada a
 - **Open-Meteo (`api.open-meteo.com`, iPhone point forecasts only):** Receives the rounded ~1 km coordinates, requested forecast parameters, and your device's IP address to return the forecast and operate its service. The in-app privacy text notes that Open-Meteo troubleshooting logs can include coordinates for up to 90 days; verify Open-Meteo's current retention terms at [Open-Meteo Terms and Privacy](https://open-meteo.com/en/terms) `(CHECK)`.
 - **Apple (MapKit, Location Services, App Store, and TestFlight):** Receives town search text when you submit an Apple Maps search, provides system Location Services when authorized, and handles optional App Store or TestFlight crash and analytics sharing under Apple's policies, including [Apple Maps Privacy](https://www.apple.com/legal/privacy/data/en/apple-maps/) `(CHECK)`.
 
-Neither Weather Consensus nor [SELLER NAME] can read or delete server logs held by GitHub, Open-Meteo, or Apple. To inquire about their records, contact those providers directly under their privacy policies.
+Neither Weather Consensus nor [SELLER NAME] can read or delete server logs held by GitHub, Open-Meteo, ECCC, or Apple. To inquire about their records, contact those providers directly under their privacy policies.
 
 ## No ads, no tracking, no account
 

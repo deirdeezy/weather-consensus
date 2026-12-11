@@ -162,6 +162,14 @@ private struct SourcesCard: View {
                 RowDivider()
                 creditRow(String(localized: "Normals")) { Paragraph(text: NormalText.source(forecast.normals)) }
             }
+            #if os(iOS)
+            RowDivider()
+            creditRow(String(localized: "Radar")) {
+                Paragraph(text: AcknowledgementText.radar)
+                Paragraph(text: AcknowledgementText.radarUS)
+                CardLink(title: AcknowledgementText.radarLicence, url: AcknowledgementText.ecccLicenceURL)
+            }
+            #endif
             if forecast?.fog != nil {
                 RowDivider()
                 creditRow(String(localized: "Fog and mist", comment: "About, Data and credits: label for Environment Canada's fog forecast")) {

@@ -87,6 +87,7 @@ nonisolated enum PrivacyText {
         Section(title: String(localized: "What the app downloads"), paragraphs: [
             publishedDownloads,
             widgetAndMarineDownloads,
+            String(localized: "Opening Radar loads the base map from Apple Maps and sends GeoMet the map tile areas on screen and the scan time, without sending your place name or device location or requiring location permission.")
         ]),
         Section(title: String(localized: "Place search and location"), paragraphs: [
             String(localized: "Typing filters the named-place list on your phone. Pressing Search on the keyboard or choosing Search Apple Maps sends the entered text to Apple. The app adds no location to the search. Apple processes Maps requests under its own policy."),
@@ -150,6 +151,10 @@ struct AcknowledgementsScreen: View {
             SectionCard(title: String(localized: "Environment and Climate Change Canada")) {
                 VStack(alignment: .leading, spacing: 8) {
                     Paragraph(text: AcknowledgementText.eccc)
+                    #if os(iOS)
+                    Paragraph(text: AcknowledgementText.radar)
+                    Paragraph(text: AcknowledgementText.radarUS)
+                    #endif
                     CardLink(title: String(localized: "ECCC Data Servers End-use Licence"), url: AcknowledgementText.ecccLicenceURL)
                 }
                 .padding(.vertical, 6)
@@ -182,6 +187,12 @@ nonisolated enum AcknowledgementText {
         licenceText?.split(separator: "\n").first.map(String.init)
             ?? "Copyright (c) 2016 The Inter Project Authors"
     }
+
+    #if os(iOS)
+    static let radar = String(localized: "Radar: Environment and Climate Change Canada")
+    static let radarUS = String(localized: "US radar data from NOAA.")
+    static let radarLicence = String(localized: "Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada.")
+    #endif
 
     static let interLicence = String(localized: "The Inter typeface is used under the SIL Open Font License, Version 1.1. The licence ships inside the app.")
     static let openMeteo = String(localized: "Weather data by Open-Meteo.com, under the Creative Commons Attribution 4.0 International licence (CC BY 4.0). Where local station records support it, each source is corrected and weighted. Other places show the average of the available forecasts.")

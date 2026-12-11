@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<!-- Rain layer excerpt from GeoMet GetCapabilities, recorded 10 December 2026 Pacific. -->
+<WMS_Capabilities xmlns="http://www.opengis.net/wms"><Capability><Layer><Layer>
+<Name>RADAR_1KM_RRAI</Name>
+<Dimension name="time" units="ISO8601" default="2026-12-11T02:36:00Z" nearestValue="0">2026-12-10T23:36:00Z/2026-12-11T02:36:00Z/PT6M</Dimension>
+</Layer></Layer></Capability></WMS_Capabilities>
