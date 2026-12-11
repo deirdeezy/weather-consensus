@@ -209,7 +209,7 @@ nonisolated enum FAQText {
                     id: "different",
                     question: String(localized: "How is this different from other weather apps?",
                                      comment: "FAQ question 1"),
-                    answer: String(localized: "Most apps show one forecast model or a private blend. Weather Consensus blends several public forecast models, checks each against what really happened at a local weather station, and gives the ones doing best lately the biggest say.",
+                    answer: String(localized: "Other apps pick a model. We make them compete. Adaptive Consensus™ puts the world's leading forecast models head to head, then custom tunes your forecast to your exact location.",
                                    comment: "FAQ answer 1")
                 ),
                 Item(

@@ -661,13 +661,13 @@
         }
       }
     },
-    "%@: %lld sources blend into one consensus. %@." : {
+    "%@: %lld models, adaptively tuned into one consensus. %@." : {
       "comment" : "VoiceOver label for the Consensus tab hero diagram: weekday, number of sources, Certainty",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@: %2$lld sources blend into one consensus. %3$@."
+            "value" : "%1$@: %2$lld models, adaptively tuned into one consensus. %3$@."
           }
         }
       }
@@ -974,7 +974,7 @@
     "Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada. Station observations (the real-time latest observation and the records we check forecasts against) and the 1991 to 2020 climate normals come from ECCC. Weather Consensus is not an official ECCC product, and ECCC does not endorse it." : {
 
     },
-    "Contains information licensed under the Open Government Licence – British Columbia. The current temperature and humidity blend readings from the BC Ministry of Environment's air monitoring stations near the place (the Province's unverified data) with the ECCC station. Weather Consensus is not an official Government of British Columbia product, and the Province does not endorse it." : {
+    "Contains information licensed under the Open Government Licence – British Columbia. The current temperature and humidity combine readings from the BC Ministry of Environment's air monitoring stations near the place (the Province's unverified data) with the ECCC station. Weather Consensus is not an official Government of British Columbia product, and the Province does not endorse it." : {
 
     },
     "Could not load the forecast." : {
@@ -1063,7 +1063,7 @@
     "Evening" : {
       "comment" : "Part of the day, 6 PM to midnight"
     },
-    "Every day blends several forecast sources, weighted by how well each has done here. The ring is the chance the high lands within %@ of our number." : {
+    "Every day is adaptively tuned from the world's leading forecast models, led by the ones that know this place best. The ring is the chance the high lands within %@ of our number." : {
       "comment" : "Weather tab, Certainty card. Value: the Certainty band in the chosen unit."
     },
     "Every source has quirks in %@. We correct them before they count, using the last 30 days of results." : {
@@ -1395,10 +1395,10 @@
     "Morning" : {
       "comment" : "Part of the day, 6 AM to noon"
     },
-    "Most weather apps show you one computer model, wrapped in ads. Weather Consensus checks many forecasts against what really happened here, gives the most accurate ones the biggest say, and tells you how sure it is." : {
+    "Other apps pick a model. We make them compete. Adaptive Consensus™ custom tunes every major forecast model to your exact location." : {
       "comment" : "About, Why it exists"
     },
-    "Most weather apps show you one computer model. We pull every major one, check each against what really happened in %@, and weigh them by track record into one consensus. Then we tell you how sure we are." : {
+    "Powered by Adaptive Consensus™. Every major forecast model competes for the sky over %@. The ones that know it best get your trust, and Certainty tells you how sure we are." : {
       "comment" : "Consensus tab hero text. The value is the place name."
     },
     "Météo-France" : {
@@ -1413,7 +1413,7 @@
     "New moon" : {
 
     },
-    "Each hour blends the same forecast sources as the days, with no habit fix and no Certainty." : {
+    "Each hour is tuned from the same forecast models as the days, with no habit fix and no Certainty." : {
       "comment" : "Hour by hour info popup: a beta, no accuracy claim"
     },
     "Newer: %@, %lld h ago" : {
@@ -1483,10 +1483,10 @@
     "Normals" : {
 
     },
-    "Not every model runs two weeks ahead, and each one's track record changes with the range, so the blend changes from day to day." : {
+    "Not every model runs two weeks ahead, and each one's track record changes with the range, so the tuning changes from day to day." : {
       "comment" : "Step 4 text under the day 1, 7 and 13 bars"
     },
-    "Not in today's blend" : {
+    "Not used today" : {
 
     },
     "Not recorded yet" : {
@@ -1598,7 +1598,7 @@
     "Opens the Weather tab" : {
 
     },
-    "Our forecasts are blended and bias-corrected from the original model data." : {
+    "Our forecasts are adaptively tuned and bias-corrected from the original model data." : {
       "comment" : "Data and credits, Delivered by: the change statement CC BY 4.0 asks for"
     },
     "Our own record" : {
@@ -2106,13 +2106,13 @@
     "Weight" : {
       "comment" : "Track record chart column: today's share in the consensus"
     },
-    "Weight is each source's share of today's consensus for %@, day %lld. It comes from the miss left after the habit fix (step 3), so a source with a steady habit can miss by more and still count. A dash: not in today's blend." : {
+    "Weight is each source's share of today's consensus for %@, day %lld. It comes from the miss left after the habit fix (step 3), so a source with a steady habit can miss by more and still count. A dash: not used today." : {
       "comment" : "Track record note under the chart. Values: highs/lows/rain, lead day.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Weight is each source's share of today's consensus for %1$@, day %2$lld. It comes from the miss left after the habit fix (step 3), so a source with a steady habit can miss by more and still count. A dash: not in today's blend."
+            "value" : "Weight is each source's share of today's consensus for %1$@, day %2$lld. It comes from the miss left after the habit fix (step 3), so a source with a steady habit can miss by more and still count. A dash: not used today."
           }
         }
       }
@@ -2355,13 +2355,13 @@
     "With no local scores, every model counts the same." : {
       "comment" : "At a place with no station: how the models are blended"
     },
-    "How 1 model was blended" : {
+    "How 1 model was used" : {
 
     },
-    "How %lld models were blended" : {
+    "How %lld models were combined" : {
       "comment" : "Heading over the model list at a place with no station"
     },
-    "Most weather apps show you one computer model. We pull every major one and blend them into one consensus. %@ has no weather station of its own, so here every model counts the same and nothing is checked locally." : {
+    "Other apps pick a model. We bring in every major one. %@ has no weather station of its own, so here every model counts the same and nothing is checked locally." : {
       "comment" : "Consensus tab hero text for a place with no station. The value is the place name."
     },
     "%@ has no weather station of its own, so the models' forecasts can't be checked against local readings here." : {
@@ -2382,7 +2382,7 @@
     "plain average" : {
       "comment" : "Small label under the hero diagram's bar at a place with no station"
     },
-    "There's no weather station here, so the forecast blends %@ as a plain average, without local scoring. Certainty can't be measured without a station, so each day's Certainty ring stays empty, with a dash." : {
+    "There's no weather station here, so the forecast is a plain average of %@, without local scoring. Certainty can't be measured without a station, so each day's Certainty ring stays empty, with a dash." : {
       "comment" : "Info at places without a station. Value: '9 models'"
     },
     "Certainty is the odds a day's high lands within %@ of our number. It's measured against a local weather station, so here each day's ring stays empty, with a dash." : {
@@ -2945,7 +2945,7 @@
     "How is this different from other weather apps?" : {
       "comment" : "FAQ question 1"
     },
-    "Most apps show one forecast model or a private blend. Weather Consensus blends several public forecast models, checks each against what really happened at a local weather station, and gives the ones doing best lately the biggest say." : {
+    "Other apps pick a model. We make them compete. Adaptive Consensus™ puts the world's leading forecast models head to head, then custom tunes your forecast to your exact location." : {
       "comment" : "FAQ answer 1"
     },
     "What is Certainty?" : {
@@ -3062,7 +3062,7 @@
     "Answer" : {
       "comment" : "About, How it works strip, step 3 title"
     },
-    "With a Certainty %" : {
+    "With Certainty" : {
       "comment" : "About, How it works strip, step 3 subtitle"
     },
     "Many forecasts" : {

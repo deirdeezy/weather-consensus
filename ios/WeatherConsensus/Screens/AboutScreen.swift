@@ -466,7 +466,7 @@ nonisolated enum AboutText {
     static let checkTitle = String(localized: "Check", comment: "About, How it works strip, step 2 title")
     static let checkSubtitle = String(localized: "Against local stations", comment: "About, How it works strip, step 2 subtitle")
     static let answerTitle = String(localized: "Answer", comment: "About, How it works strip, step 3 title")
-    static let answerSubtitle = String(localized: "With a Certainty %", comment: "About, How it works strip, step 3 subtitle")
+    static let answerSubtitle = String(localized: "With Certainty", comment: "About, How it works strip, step 3 subtitle")
 
     /// "9 forecasts" (counted from the file, as Settings counts models).
     static func gatherSubtitle(modelCount: Int?) -> String {
@@ -478,7 +478,7 @@ nonisolated enum AboutText {
         }
         return String(localized: "\(modelCount) forecasts", comment: "About, How it works strip, step 1 subtitle; counted from the file")
     }
-    static let why = String(localized: "Most weather apps show you one computer model, wrapped in ads. Weather Consensus checks many forecasts against what really happened here, gives the most accurate ones the biggest say, and tells you how sure it is.",
+    static let why = String(localized: "Other apps pick a model. We make them compete. Adaptive Consensus™ custom tunes every major forecast model to your exact location.",
                             comment: "About, Why it exists")
     static let deliveredBy = String(localized: "Open-Meteo, under CC\u{00A0}BY\u{00A0}4.0")
     /// The fog lines repeat Environment Canada's public forecast (licence: https://eccc-msc.github.io/open-data/licence/readme_en/,
@@ -514,7 +514,7 @@ nonisolated enum AboutText {
     static let madeIn = String(localized: "Made in Kitimat, BC", comment: "About footer")
 
     /// Open-Meteo's CC BY 4.0 asks us to "indicate if changes were made" (https://open-meteo.com/en/licence, read 29 Nov 2026).
-    static let changedFromOriginal = String(localized: "Our forecasts are blended and bias-corrected from the original model data.",
+    static let changedFromOriginal = String(localized: "Our forecasts are adaptively tuned and bias-corrected from the original model data.",
                                             comment: "Data and credits, Delivered by: the change statement CC BY 4.0 asks for")
     /// UK Met Office data via Open-Meteo are CC BY-SA 4.0, and derived products go out under the same or a compatible
     /// licence (https://open-meteo.com/en/docs/ukmo-api and https://open-meteo.com/en/licence, read 29 Nov 2026).

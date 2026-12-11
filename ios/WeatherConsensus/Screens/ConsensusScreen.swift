@@ -158,16 +158,16 @@ nonisolated enum ConsensusText {
 
     static func heroBody(placeName: String, consensusOnly: Bool) -> String {
         consensusOnly
-            ? String(localized: "Most weather apps show you one computer model. We pull every major one and blend them into one consensus. \(placeName) has no weather station of its own, so here every model counts the same and nothing is checked locally.",
+            ? String(localized: "Other apps pick a model. We bring in every major one. \(placeName) has no weather station of its own, so here every model counts the same and nothing is checked locally.",
                      comment: "Consensus tab hero text for a place with no station. The value is the place name.")
-            : String(localized: "Most weather apps show you one computer model. We pull every major one, check each against what really happened in \(placeName), and weigh them by track record into one consensus. Then we tell you how sure we are.",
+            : String(localized: "Powered by Adaptive Consensus™. Every major forecast model competes for the sky over \(placeName). The ones that know it best get your trust, and Certainty tells you how sure we are.",
                      comment: "Consensus tab hero text. The value is the place name.")
     }
 
-    /// VoiceOver for the hero diagram: "Wednesday: 9 sources blend into one consensus. Certainty 91 percent, High tier."
+    /// VoiceOver for the hero diagram: "Wednesday: 9 models, adaptively tuned into one consensus. Certainty 91 percent, High tier."
     static func diagramLabel(_ day: PlaceForecast.Day, noStation: Bool = false) -> String {
         let count = ConsensusFacts.shares(day).count
-        return String(localized: "\(ValueText.fullWeekday(day.date)): \(count) sources blend into one consensus. \(CertaintyText.ringLabel(day, noStation: noStation)).",
+        return String(localized: "\(ValueText.fullWeekday(day.date)): \(count) models, adaptively tuned into one consensus. \(CertaintyText.ringLabel(day, noStation: noStation)).",
                       comment: "VoiceOver label for the Consensus tab hero diagram: weekday, number of sources, Certainty")
     }
 
@@ -268,7 +268,7 @@ nonisolated enum ConsensusText {
 
     /// Under the three bars. A plain fact about the schema, then the normal's share on the last bar, from the file.
     static func shiftText(facts: ConsensusFacts) -> String {
-        let intro = String(localized: "Not every model runs two weeks ahead, and each one's track record changes with the range, so the blend changes from day to day.",
+        let intro = String(localized: "Not every model runs two weeks ahead, and each one's track record changes with the range, so the tuning changes from day to day.",
                            comment: "Step 4 text under the day 1, 7 and 13 bars")
         guard let last = facts.shiftDays.last,
               let normal = ConsensusFacts.shares(last).first(where: { $0.id == "normal" }) else { return intro }

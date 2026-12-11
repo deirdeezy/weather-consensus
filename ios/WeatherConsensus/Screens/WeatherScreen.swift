@@ -577,7 +577,7 @@ nonisolated enum NoStationText {
         let models = count == 1
             ? String(localized: "1 model", comment: "No-station info: the model count")
             : String(localized: "\(count) models", comment: "No-station info: the model count. Value: models in the file")
-        return String(localized: "There's no weather station here, so the forecast blends \(models) as a plain average, without local scoring. Certainty can't be measured without a station, so each day's Certainty ring stays empty, with a dash.",
+        return String(localized: "There's no weather station here, so the forecast is a plain average of \(models), without local scoring. Certainty can't be measured without a station, so each day's Certainty ring stays empty, with a dash.",
                       comment: "Info at places without a station. Value: '9 models'")
     }
 
@@ -602,8 +602,8 @@ nonisolated enum NoStationText {
     /// "HOW 8 MODELS WERE BLENDED".
     static func modelsHead(_ count: Int) -> String {
         (count == 1
-            ? String(localized: "How 1 model was blended")
-            : String(localized: "How \(count) models were blended", comment: "Heading over the model list at a place with no station"))
+            ? String(localized: "How 1 model was used")
+            : String(localized: "How \(count) models were combined", comment: "Heading over the model list at a place with no station"))
             .uppercased()
     }
 }

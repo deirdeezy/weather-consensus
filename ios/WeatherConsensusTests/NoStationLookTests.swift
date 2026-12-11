@@ -95,8 +95,8 @@ struct NoStationLookTests {
         #expect(ConsensusText.habitsText(placeName: "Kitimat", noStation: false) == ConsensusText.habitsText(placeName: "Kitimat"))
         #expect(ConsensusText.noStationWeightText.contains("every model counts the same"))
         #expect(ConsensusText.noStationSureText(.fahrenheit).contains("3.6\u{00A0}°F"))
-        #expect(NoStationText.modelsHead(8) == "HOW 8 MODELS WERE BLENDED")
-        #expect(NoStationText.modelsHead(1) == "HOW 1 MODEL WAS BLENDED")
+        #expect(NoStationText.modelsHead(8) == "HOW 8 MODELS WERE COMBINED")
+        #expect(NoStationText.modelsHead(1) == "HOW 1 MODEL WAS USED")
         // None of the no-station words carry a percentage.
         for text in [hero, ConsensusText.noStationWeightText, ConsensusText.noStationSureText(), NoStationText.body(8),
                      NoStationText.certaintyWhy, NoStationText.plainAverage, CertaintyText.noStationHead, CertaintyText.noStationNote] {
@@ -129,10 +129,10 @@ struct NoStationLookTests {
         let catalog = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let keys = Set(try #require(catalog["strings"] as? [String: Any]).keys)
         for key in ["No local weather station", "Explains what is different at a place with no weather station",
-                    "There's no weather station here, so the forecast blends %@ as a plain average, without local scoring. Certainty can't be measured without a station, so each day's Certainty ring stays empty, with a dash.",
+                    "There's no weather station here, so the forecast is a plain average of %@, without local scoring. Certainty can't be measured without a station, so each day's Certainty ring stays empty, with a dash.",
                     "The nearest place with a station is %@.", "No weather station here, so the Certainty rings stay empty.", "No weather station here, so no Certainty",
                     "Certainty not measured", "No weather station here to check against", "plain average",
-                    "How %lld models were blended", "Nearest place with a station", "No station here",
+                    "How %lld models were combined", "Nearest place with a station", "No station here",
                     "MODEL ESTIMATE", "TOMORROW, MODEL AVERAGE", "MODEL AVERAGE", "This hour"] {
             #expect(keys.contains(key), "\(key)")
         }

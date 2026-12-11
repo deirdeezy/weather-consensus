@@ -69,7 +69,7 @@ struct BrandTests {
             "Sources agree in part, so some change is possible.",
             "Sources disagree, so expect changes.",
             "%lld of %lld sources within %@ of our number. %@",
-            "Each hour blends the same forecast sources as the days, with no habit fix and no Certainty.",
+            "Each hour is tuned from the same forecast models as the days, with no habit fix and no Certainty.",
             "Loading",
             "Loading forecast",
             "Opens About",

@@ -17,17 +17,18 @@ struct AgreementBadge: View {
         let tier = Agreement.tier(percent)
         let spread = Agreement.circleSpread(percent: percent)
         let offsetScale = Self.tightOffsetScale + spread * (Self.apartOffsetScale - Self.tightOffsetScale)
-        HStack(spacing: 4) {
+        // Lead review: at 16 pt the glyph pushed "56%" to "5..." in the hour columns; 12 pt and a fixed-size number fit.
+        HStack(spacing: 3) {
             BrandCircles(offsetScale: offsetScale, referenceScale: Self.apartOffsetScale)
-                .frame(width: 16, height: 16)
+                .frame(width: 12, height: 12)
             Text(verbatim: ValueText.percent(percent))
                 .font(.inter(10.5, .extraBold, relativeTo: .caption2))
                 .foregroundStyle(Color(Palette.tierText(tier)))
                 .monospacedDigit()
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .fixedSize()
         }
-        .padding(.horizontal, 6)
+        .padding(.horizontal, 5)
         .padding(.vertical, 3)
         .background(Capsule().fill(DayPartLook.pill.color))
         .overlay(Capsule().strokeBorder(Color(Palette.tier(tier)).opacity(0.55)))
