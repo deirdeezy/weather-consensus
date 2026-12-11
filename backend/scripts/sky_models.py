@@ -7,6 +7,7 @@ app. Builds on backend/scripts/sky_backtest.py (phase 1) and its cache.
 Steps (each saves to the git-ignored data/cache/sky/ and resumes):
   uv run --with h5py python backend/scripts/sky_models.py goes-hours   # every daylit hour: cloud mask + radiation
   uv run python backend/scripts/sky_models.py fields                   # Open-Meteo Previous Runs, extra fields
+  uv run python backend/scripts/sky_models.py layers                   # Open-Meteo Single Runs, ECMWF IFS cloud layers
   uv run --with scikit-learn python backend/scripts/sky_models.py run  # experiments -> docs/research/sky_scoring/
 """
 from __future__ import annotations
@@ -134,6 +135,70 @@ def cmd_fields(args):
     print(om.usage_summary(), flush=True)
 
 
+# --- forecasts: Single Runs ECMWF IFS cloud layers (phase 3) ---------------------------
+
+LAYER_VARS = (
+    "cloud_cover",
+    "cloud_cover_low",
+    "cloud_cover_mid",
+    "cloud_cover_high",
+    "boundary_layer_height",
+    "visibility",
+    "sunshine_duration",
+    "shortwave_radiation",
+)
+LAYERS_START = dt.date(2024, 3, 14)   # Single Runs IFS archive start (open-meteo.com/en/docs/single-runs-api, checked 11 Dec 2026)
+LAYERS_MODEL = "ecmwf_ifs"
+
+
+def single_run_url(lat, lon, elevation, run_date: dt.date, model=LAYERS_MODEL,
+                   variables=LAYER_VARS, hours=96) -> str:
+    q = dict(latitude=lat, longitude=lon, elevation=elevation, models=model,
+             run=f"{run_date.isoformat()}T00:00", hourly=",".join(variables),
+             forecast_hours=hours, timezone="GMT")
+    return om.SINGLE_RUNS + "?" + urllib.parse.urlencode(q)
+
+
+def layers_jobs(first=LAYERS_START, last=None) -> list[tuple[str, str]]:
+    if last is None:
+        last = sb.end_date()
+    jobs = []
+    for p in sb.places():
+        day = first
+        while day <= last:
+            jobs.append((f"{p['id']}/{day.isoformat()}",
+                         single_run_url(p["lat"], p["lon"], p["elevation_m"], day)))
+            day += dt.timedelta(days=1)
+    return jobs
+
+
+def cmd_layers(args):
+    d = CACHE / "layers"
+    d.mkdir(parents=True, exist_ok=True)
+    jobs = [(n, u) for n, u in layers_jobs() if args.refresh or not (d / f"{n}.json").exists()]
+    cost = 1.0  # 8 variables and 4 days, under Open-Meteo's 10-variable, 2-week unit
+    est = len(jobs) * cost
+    print(f"{len(jobs)} calls, estimated {est:.0f} weighted calls", flush=True)
+    if args.estimate:
+        return
+    todo = jobs[:args.max_calls] if args.max_calls is not None else jobs
+    rem = len(jobs) - len(todo)
+    ledger = d / "usage.jsonl"
+    for name, url in todo:
+        n0 = len(om.usage)
+        data = om.get_json(url, log=lambda k, det: print("  ", name, k, det, flush=True))
+        out = d / f"{name}.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(data))
+        with open(ledger, "a") as f:
+            for u in om.usage[n0:]:
+                f.write(json.dumps({"at": dt.datetime.now(dt.timezone.utc).isoformat(), **u}) + "\n")
+        time.sleep(60 * cost / COST_PER_MIN)
+    if rem:
+        print(f"stopped at --max-calls {args.max_calls}; {rem} calls remain", flush=True)
+    print(om.usage_summary(), flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -142,13 +207,17 @@ def main():
     f = sub.add_parser("fields")
     f.add_argument("--refresh", action="store_true")
     f.add_argument("--estimate", action="store_true")
+    l = sub.add_parser("layers")
+    l.add_argument("--refresh", action="store_true")
+    l.add_argument("--estimate", action="store_true")
+    l.add_argument("--max-calls", type=int, default=2000)
     sub.add_parser("run")
     args = ap.parse_args()
     if args.cmd == "run":
         import sky_experiments  # noqa: PLC0415  (kept apart: needs scikit-learn)
         sky_experiments.main()
         return
-    {"goes-hours": cmd_goes_hours, "fields": cmd_fields}[args.cmd](args)
+    {"goes-hours": cmd_goes_hours, "fields": cmd_fields, "layers": cmd_layers}[args.cmd](args)
 
 
 if __name__ == "__main__":
