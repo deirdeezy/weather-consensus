@@ -15,6 +15,13 @@ nonisolated enum Agreement {
     /// Tiers reuse Certainty's thresholds (High 75% and up, Medium 50 to 74%, Low under 50%).
     static func tier(_ percent: Int) -> CertaintyTier { CertaintyTier(certainty: percent) }
 
+    /// Normalized spread for the 3-circle Consensus strength glyph:
+    /// `0` (fully overlapped) at 99% or above, `1` (clearly apart) at 50% or below, linear in between.
+    static func circleSpread(percent: Int) -> Double {
+        let clamped = min(max(percent, 50), 99)
+        return Double(99 - clamped) / Double(99 - 50)
+    }
+
     /// Rounded to 1 decimal like the published values, so the app recounts what the backend counted.
     static func tenth(_ x: Double) -> Double { (x * 10).rounded() / 10 }
 
@@ -113,16 +120,16 @@ nonisolated enum Agreement {
         }
     }
 
-    /// "7 of 9 models within 2° of our number. Models agree closely." The count is left out when the list is empty.
+    /// "7 of 9 sources within 2° of our number. Sources agree closely." The count is left out when the list is empty.
     static func line(_ detail: Detail, unit: TemperatureUnit) -> String {
         let verdict: String = switch Agreement.verdict(detail.percent) {
-        case .close: String(localized: "Models agree closely.", comment: "Model agreement popup: 75% or more of the models are within 2 degrees")
-        case .partly: String(localized: "Models agree in part, so some change is possible.", comment: "Model agreement popup: 50 to 74% of the models are within 2 degrees")
-        case .disagree: String(localized: "Models disagree, so expect changes.", comment: "Model agreement popup: under 50% of the models are within 2 degrees")
+        case .close: String(localized: "Sources agree closely.", comment: "Consensus strength popup: 75% or more of the sources are within 2 degrees")
+        case .partly: String(localized: "Sources agree in part, so some change is possible.", comment: "Consensus strength popup: 50 to 74% of the sources are within 2 degrees")
+        case .disagree: String(localized: "Sources disagree, so expect changes.", comment: "Consensus strength popup: under 50% of the sources are within 2 degrees")
         }
         guard detail.counted >= minModels else { return verdict }
-        return String(localized: "\(detail.within) of \(detail.counted) models within \(threshold(unit)) of our number. \(verdict)",
-                      comment: "Model agreement popup: how many models are within the distance, then a plain verdict. Values: count, total, '2°C' or '3.6°F', verdict sentence")
+        return String(localized: "\(detail.within) of \(detail.counted) sources within \(threshold(unit)) of our number. \(verdict)",
+                      comment: "Consensus strength popup: how many sources are within the distance, then a plain verdict. Values: count, total, '2°C' or '3.6°F', verdict sentence")
     }
 
     /// 2 deg C, or 3.6 deg F (the same distance), derived from `withinC`.
@@ -132,9 +139,9 @@ nonisolated enum Agreement {
         return "\(value.formatted(.number.precision(.fractionLength(0...1))))\(ValueText.nbsp)\(symbol)"
     }
 
-    /// VoiceOver for the badge: "Model agreement 78 percent, high".
+    /// VoiceOver for the badge: "Consensus strength 78 percent, high".
     static func spoken(_ percent: Int) -> String {
-        String(localized: "Model agreement \(percent) percent, \(ValueText.tier(tier(percent)).lowercased())",
-               comment: "VoiceOver, hour or day-part badge: model agreement percent and its tier (high, medium, low)")
+        String(localized: "Consensus strength \(percent) percent, \(ValueText.tier(tier(percent)).lowercased())",
+               comment: "VoiceOver, hour or day-part badge: Consensus strength percent and its tier (high, medium, low)")
     }
 }

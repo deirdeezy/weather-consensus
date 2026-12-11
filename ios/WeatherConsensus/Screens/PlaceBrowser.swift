@@ -43,8 +43,17 @@ struct PlaceBrowser: View {
                 if let message = places.catalogueNote { Paragraph(text: message) }
             }
         } right: {
-            SectionCard(title: String(localized: "Location")) {
-                Paragraph(text: String(localized: "For a town outside the catalogue or your current location, Open-Meteo receives an area rounded to about 1 km."))
+            SectionCard(
+                title: String(localized: "Location"),
+                info: CardInfo(
+                    title: String(localized: "Location"),
+                    accessibilityLabel: String(localized: "About location and Follow me", comment: "VoiceOver label for the info button beside Location on Places"),
+                    lines: [
+                        String(localized: "For a town outside the catalogue or your current location, Open-Meteo receives an area rounded to about 1 km."),
+                        String(localized: "Follow me checks your area when you open or return to the app."),
+                    ]
+                )
+            ) {
                 Button { places.requestFix(onSelection: openWeather) } label: {
                     Label("Use current location", systemImage: "location")
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -53,7 +62,6 @@ struct PlaceBrowser: View {
                     places.setFollowing($0, onSelection: openWeather)
                 }))
                     .frame(minHeight: 44)
-                Paragraph(text: String(localized: "Follow me checks your area when you open or return to the app."))
                 if let message = places.locationNote { Paragraph(text: message) }
             }
             SectionCard(title: String(localized: "Selected forecast")) {
@@ -62,6 +70,7 @@ struct PlaceBrowser: View {
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
             }
+            BrandSignOff()
         }
         .task { await places.loadCatalogue() }
         .tint(Color(Palette.link))

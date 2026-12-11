@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Pages pushed inside the Settings sheet.
 enum SettingsPage: String, Hashable {
-    case about, privacy, acknowledgements, interLicence, credits
+    case about, faq, privacy, acknowledgements, interLicence, credits
 }
 
 /// Settings, opened by the gear on the Weather tab, from the design canvas artboard `Settings.dc.html`.
@@ -47,7 +47,8 @@ struct SettingsScreen: View {
             }
             .navigationDestination(for: SettingsPage.self) { page in
                 switch page {
-                case .about: AboutScreen(model: model)
+                case .about: AboutScreen(model: model, openConsensus: { openTab(.consensus) })
+                case .faq: FAQScreen(model: model, openConsensus: { openTab(.consensus) })
                 case .privacy: PrivacyScreen(model: model)
                 case .acknowledgements: AcknowledgementsScreen(model: model)
                 case .interLicence: LicenceTextScreen(model: model)
