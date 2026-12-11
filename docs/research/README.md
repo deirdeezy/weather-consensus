@@ -24,6 +24,7 @@ Studies behind the build plan. Each report leads with its answer; scripts and ta
 | `BRAVO_WEATHER.md` | A similar multi-model app (Dec 2026): data, method, price, privacy, and ideas worth borrowing | |
 | `ECCC_CITYPAGE_DISCOVERY.md` | To-do #54: how to find new ECCC city page files without folder listings (MSC usage policy); no route passes yet, owner options | |
 | `WORLD_MODE.md` | Feasibility of $0 "world mode": nightly trust map on an always-on home Mac + direct phone calls to Open-Meteo | |
+| `BC_WIDE_STAGE1.md` | Any BC place, Stage 1: every place-file field, the one Open-Meteo call, the porting plan with parity tests, "Right now" station rule, alerts | `backend/scripts/parity_fixtures.py` (to be written) |
 | `CHATGPT_HANDOFF.md` | ChatGPT's tracker for the six studies, kept as a record | |
 
 Run any script from the repo root with `uv run python docs/research/<folder>/<script>.py`. Downloads go to the git-ignored `data/cache/`. Airport station reports (NAV CANADA) are internal validation only: never committed.
