@@ -149,7 +149,7 @@ struct ConditionIcon: View {
             ZStack(alignment: .topTrailing) {
                 Image(systemName: "sun.max.fill")
                     .foregroundStyle(Color(Self.sun))
-                    .scaleEffect(0.46, anchor: .topTrailing)
+                    .scaleEffect(0.56, anchor: .topTrailing)
                 Image(systemName: "cloud.fill")
                     .foregroundStyle(Color(Self.cloud))
                     .scaleEffect(0.92, anchor: .bottomLeading)

@@ -69,6 +69,7 @@ struct DayPartWordTests {
             case .sunny, .mostlySunny: "Clear"
             case .partly: "Partly cloudy"
             case .overcast: "Cloudy"
+            case .cloudyBreaks: "Cloudy with sunny breaks"
             }
         }
         for p in parts {
