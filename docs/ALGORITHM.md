@@ -391,6 +391,49 @@ Weather data by Open-Meteo.com (CC BY 4.0). Satellite data: NOAA GOES-18. Observ
 - **Pass rule** (lead 1, 2026): a candidate can replace the shipped rule only if four words right improves at 3 or more of the 4 places, the pooled paired bootstrap by week (1,000 draws) has a 95% interval above 0, no place gets worse by more than 1.0 point, and "right when it says sunny breaks" stays at 75% or more pooled. Leads 2 and 3 are reported, not required. L3 is research only (it tells us whether the inputs help) and is not a shipping candidate in this phase.
 - **Sources of the ideas**: a deep research report (Perplexity, 11 Dec 2026); the facts used above were checked at their sources as noted.
 
+## Weather-word Certainty (pre-registered 11 Dec 2026)
+Owner decision, 11 Dec 2026 (CLAUDE.md, locked decisions): Certainty also covers the weather word, the day's sky, rain or snow call. Written and committed before any number below was computed; nothing here changes the app. Script to come: `backend/scripts/word_certainty.py`, output `docs/research/word_certainty/`.
+
+**Scope.** Leads 1 to 3 (the only leads with cloud history in the cache, and the only leads with the sunny-breaks rule). Today and leads 4 to 14 are not tested. Places: the four with sky truth, Terrace, Kitimat, MK Bay Marina, Lakelse Lake.
+
+**The forecast word, rebuilt from history** (as `hourly.day_condition` and `sky.sunny_breaks` do in the app):
+- Inputs: Open-Meteo Previous Runs for the 9 models of `deterministic_pool`, leads 1 to 3, already in the git-ignored cache (no new download). Cloud at each place's own point (`data/cache/sky/om`). Precipitation from the phase 2 fields cache (`data/cache/sky/fields`), which has two points only: the Kitimat point for Kitimat and MK Bay Marina, the Terrace airport point for Terrace and Lakelse Lake (the app uses each place's own point).
+- Chance of precipitation: share of models with 1.0 mm or more over the climate day (06 to 06 UTC; a model needs 22 of 24 hours). 50% or more: a wet word.
+- Otherwise the sky word: median of the models' mean climate-day cloud (a model needs 20 of 24 hours), under 30% Sunny, 30 to 70% Partly cloudy, over 70% Cloudy; Cloudy becomes "Cloudy with sunny breaks" when `sky.sunny_breaks` says so with the shipped `sky_breaks_k`. At least 5 models, as the breaks rule.
+- Rain, snow and mixed are scored as one wet word. Why: the cache has no forecast snowfall or temperature at the sky points, and Kitimat Forest Ave reports no rain and snow split. The rain or snow choice is not tested here.
+
+**What "the word came true" means, per day** (PST day for the sky, ECCC climate day for precipitation):
+- Sky truth: GOES-18 clear sky mask within 10 km (6.2 mi), every daylit hour (sun 5 degrees or higher), at least 3 hours (`sky_truth.goes_day`, the truth the nightly job records). Day cloud = mean of the hours; sun seen = any hour 90% cloudy or less.
+- Precipitation truth: the station's daily total, wet at 1.0 mm (0.04 in) or more. Kitimat: Kitimat Forest Ave (1064324). Terrace: Terrace A (1068134). MK Bay Marina and Lakelse Lake have no station: the ECCC precipitation analysis (CaPA) is the planned source and is **not yet available**, so there the precipitation part is not scored.
+
+| Word shown | Came true when (station places) | No-station places |
+|---|---|---|
+| Sunny | satellite day cloud under 30%, and dry | cloud under 30% |
+| Partly cloudy | cloud 30 to 70%, and dry | cloud 30 to 70% |
+| Cloudy with sunny breaks | cloud over 70% with sun seen, and dry | cloud over 70% with sun seen |
+| Cloudy | cloud over 70%, no sun seen, and dry | cloud over 70%, no sun seen |
+| Rain, Snow, Mixed | station 1.0 mm or more | not scored (no truth yet) |
+
+These are the same four sky words the shipped sunny-breaks check scores (`shipped_check.md`), plus the dry requirement where a station exists. A day without its truth is left out.
+
+**Three candidate ratings.**
+- **W1, a separate word chance**: P(the word comes true), shown beside the high's Certainty.
+- **W2, joint**: P(the word comes true AND the high lands within 2 deg C of our number). Needs a station high and a forecast high: tested at Kitimat only (consensus high rebuilt by the backtest method, `consensus.temperature_consensus` on the pilot's Previous Runs, Jan 2024 to Oct 2026). Terrace has no forecast temperature history in the cache for 2024 and 2025, so W2 is not tested there (it would need a new Open-Meteo download; lead decision). MK Bay Marina and Lakelse Lake have no station high, so W2 does not exist there.
+- **W3, a word-led ring**: the ring shows P(the word comes true); the high's Certainty moves behind the i. Same estimate as W1, so the test numbers are the same; W1 against W3 is a display choice for the owner, not something this test can settle.
+
+**Estimate** (calibrated from past hit rates, like the current Certainty's check): the hit rate in cells, each shrunk toward the cell above it with 20 pseudo-days (fixed now, not tuned): lead (all places) > place and lead > word > model agreement > season. p = (hits + 20 x parent) / (days + 20) at each level; the final level is the estimate, kept within 1% to 99%.
+- Words: Sunny, Partly cloudy, Cloudy with sunny breaks, Cloudy, wet.
+- Model agreement: share of models whose own call equals the word's class (each model: wet at 1.0 mm or more, else its own climate-day cloud class; Cloudy with sunny breaks counts as cloudy). Bins: under 50%, 50 to 79%, 80% or more.
+- Seasons: Dec to Feb, Mar to May, Jun to Aug, Sep to Nov.
+- Tiers as the high: High 75%+, Medium 50 to 74%, Low under 50%.
+
+**Test.** Fit on days up to 31 Dec 2025 (cells frozen), test once on 1 Jan 2026 to the last day with every needed truth (station daily files end 23 Nov 2026; GOES 7 Dec 2026; Kitimat's forecast temperatures 30 Oct 2026).
+- Reference: climatology, the training hit rate of the same event per place, lead and calendar month (place and lead if the month has fewer than 20 training days).
+- **Pass rule**, per rating, leads 1 to 3 together: (1) reliability: in every 10-point bin with 100 or more test days, pooled over places, the observed hit rate is within 5 points of the mean predicted; (2) pooled Brier score lower than climatology's; (3) no place worse than climatology (Brier). Reported per place and pooled, and per lead (leads reported, not judged).
+- Thin data: any place, lead or bin with fewer than 60 test days is labelled thin; a place with fewer than 60 test days is not judged for (3).
+- If history is too short: a rating with fewer than 300 fit days or 300 test days pooled is reported as thin and not judged (expected only if a cache file is missing; the sky and precipitation caches run Jan 2024 to Dec 2026).
+- Reported, not judged: Terrace with the airport observer's sky terms instead of the satellite; hit rates by word and by tier.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
