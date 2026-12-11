@@ -169,8 +169,39 @@ struct MacWindowContent: View {
         .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.white.opacity(0.1)))
     }
 
+    /// The logo, app name and tagline at the top of the sidebar (owner, 10 Dec 2026: the Mac main screen showed
+    /// no branding). Clicking it opens About in Settings.
+    private var brandHeader: some View {
+        Button {
+            session.settingsPath = [.about]
+            openSettings()
+        } label: {
+            HStack(spacing: 10) {
+                BrandCircles().frame(width: 38, height: 38)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: "Weather Consensus")
+                        .font(.inter(16, .extraBold, relativeTo: .headline))
+                        .foregroundStyle(.white)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                    Text(verbatim: AboutText.tagline)
+                        .font(.inter(11.5, .regular, relativeTo: .caption))
+                        .foregroundStyle(Color(Palette.textSecondary))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 4).padding(.bottom, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(Text("About Weather Consensus", comment: "Mac sidebar brand header tooltip"))
+        .accessibilityHint(Text("Opens About", comment: "VoiceOver hint on the Settings brand header"))
+    }
+
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 12) {
+            brandHeader
+            Divider().overlay(Color.white.opacity(0.12))
             Text("Places")
                 .font(.inter(24, .extraBold, relativeTo: .title))
                 .tracking(-0.24)
