@@ -358,6 +358,25 @@ uv run python backend/scripts/sky_backtest.py score        # writes docs/researc
 ```
 Weather data by Open-Meteo.com (CC BY 4.0). Satellite data: NOAA GOES-18. Observations: Environment and Climate Change Canada.
 
+### Cloudy with sunny breaks (shipped 11 Dec 2026)
+- **Rule** (one place, one PST local day, one lead in 1 to 3; `backend/wxc/sky.py`, `breaks_count` and `sunny_breaks`):
+  1. Daylit hours: `sky.local_day_times(lat, lon, day, 5.0)` (sun 5 degrees or higher at HH:05, UTC hours of the PST day).
+  2. For each model in `config/sources.json` `deterministic_pool` (9 models) present in the publish inputs: its mean `cloud` over those hours. Skip a model with fewer than half of the hours present (`len(values) * 2 < len(hours)`).
+  3. If fewer than 5 models remain: no breaks.
+  4. `n` = number of models whose mean is 70% or less (`<= 70`).
+  5. Breaks = `days[].condition` is `"cloudy"` and `n >= k` for that place and lead (`config/places.json` `sky_breaks_k`). Leads 4 and later never get breaks; `today` is out of scope.
+- **Thresholds `k`** (fitted on 2024 to 2025 by `backend/scripts/sky_experiments.py`, `phase2_results.md`):
+
+| Place | Lead 1 | Lead 2 | Lead 3 |
+|---|---:|---:|---:|
+| `terrace` | 1 | 2 | 2 |
+| `kitimat` | 2 | 2 | 2 |
+| `mk-bay-marina` | 2 | 2 | 2 |
+| `lakelse-lake` | 2 | 3 | 3 |
+
+- **2026 test numbers, lead 1** (`docs/research/sky_scoring/OWNER_SUMMARY.md`): four words right with the rule: Terrace 73%, Kitimat 64%, MK Bay Marina 68%, Lakelse Lake 59%; right when it says sunny breaks: Terrace 80%, Kitimat 80%, MK Bay Marina 81%, Lakelse Lake 65%.
+- The app's cloudy class uses the 24-hour climate day, whereas the test used daylit hours, so the lead checks the shipped combination on history before release (`backend/scripts/sky_breaks_check.py`).
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).

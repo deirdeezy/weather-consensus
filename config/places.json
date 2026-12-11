@@ -1,5 +1,5 @@
 {
-  "_note": "Forecast point = truth station location, so forecasts and scoring match. Places with status 'later' are not live yet. Fields marked CONFIRM need the owner's answer. obs_station: the one station whose live observations the place shows (the now block); owner-approved per place, run by ECCC, within about 10 km (backend/wxc/obs.py). Places without it show no observations. nearby_stations: openly licensed stations blended into the now block (owner decision 28 Nov 2026; backend/wxc/bcair.py, backend/wxc/nowblend.py): BC air network, Open Government Licence - British Columbia. eccc_city_forecast: Environment Canada's public city forecast for the place (MSC Datamart citypage_weather site code), read for fog and mist mentions, every alert on the city page (the alerts block) and a shadow-only log of ECCC's forecast (backend/wxc/citypage.py, backend/wxc/eccc_shadow.py). Kitimat and MK Bay Marina use Kitimat's page; Terrace and Lakelse Lake use Terrace's (site list checked 30 Nov 2026: s0000756 Kitimat 54.05 N 128.65 W, s0000757 Terrace 54.52 N 128.60 W).",
+  "_note": "Forecast point = truth station location, so forecasts and scoring match. Places with status 'later' are not live yet. Fields marked CONFIRM need the owner's answer. obs_station: the one station whose live observations the place shows (the now block); owner-approved per place, run by ECCC, within about 10 km (backend/wxc/obs.py). Places without it show no observations. nearby_stations: openly licensed stations blended into the now block (owner decision 28 Nov 2026; backend/wxc/bcair.py, backend/wxc/nowblend.py): BC air network, Open Government Licence - British Columbia. eccc_city_forecast: Environment Canada's public city forecast for the place (MSC Datamart citypage_weather site code), read for fog and mist mentions, every alert on the city page (the alerts block) and a shadow-only log of ECCC's forecast (backend/wxc/citypage.py, backend/wxc/eccc_shadow.py). Kitimat and MK Bay Marina use Kitimat's page; Terrace and Lakelse Lake use Terrace's (site list checked 30 Nov 2026: s0000756 Kitimat 54.05 N 128.65 W, s0000757 Terrace 54.52 N 128.60 W). sky_breaks_k: minimum number of the 9 deterministic models with daylit mean cloud at 70% or less required to mark a cloudy day (leads 1 to 3) as 'Cloudy with sunny breaks' (source: docs/research/sky_scoring/phase2_results.md).",
   "places": [
     {
       "id": "kitimat",
@@ -19,6 +19,7 @@
         {"id": "E223616", "name": "Kitimat Haul Road", "lat": 54.029194, "lon": -128.70269, "elevation_m": 11},
         {"id": "E286269", "name": "Kitimat Yacht Club", "lat": 54.0, "lon": -128.692, "elevation_m": 2},
         {"id": "E282711", "name": "Kitimat Haisla Village", "lat": 53.973228, "lon": -128.650768, "elevation_m": 5}]},
+      "sky_breaks_k": {"1": 2, "2": 2, "3": 2},
       "status": "stage1"
     },
     {
@@ -35,6 +36,7 @@
         "town_station": {"network": "BC-ENV-AQ", "id": "E300350", "name": "Terrace Skeena Middle School"}
       },
       "eccc_city_forecast": {"site": "s0000757", "province": "BC", "name": "Terrace"},
+      "sky_breaks_k": {"1": 1, "2": 2, "3": 2},
       "status": "catalogue"
     },
     {
@@ -46,6 +48,7 @@
       "timezone": "America/Vancouver",
       "truth": null,
       "eccc_city_forecast": {"site": "s0000757", "province": "BC", "name": "Terrace"},
+      "sky_breaks_k": {"1": 2, "2": 3, "3": 3},
       "status": "catalogue"
     },
     {
@@ -58,6 +61,7 @@
       "truth": null,
       "comparison_station": {"id": "E282711", "name": "Kitimat Haisla Village"},
       "eccc_city_forecast": {"site": "s0000756", "province": "BC", "name": "Kitimat"},
+      "sky_breaks_k": {"1": 2, "2": 2, "3": 2},
       "status": "catalogue"
     }
   ]

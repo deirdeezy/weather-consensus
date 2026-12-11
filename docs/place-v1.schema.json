@@ -104,6 +104,10 @@
             "description": "Optional (added 29 Nov 2026, beta, unverified: see verification). On a wet day (condition rain, snow or mixed from snowfall data): the share of precip_mm falling as snow, 0 to 1, the median over the wet sources of each source's snowfall (cm / 0.7 = water mm) over its precipitation, the same number that picks the condition. Absent on dry days and when no source has snowfall data.",
             "type": "number", "minimum": 0, "maximum": 1
           },
+          "sky_breaks": {
+            "description": "Optional (added 11 Dec 2026, beta, unverified: see verification). Only true, only when condition is cloudy on leads 1 to 3 and at least k of the 9 deterministic models show a sunny spell in daylight. Absent otherwise.",
+            "type": "boolean", "const": true
+          },
           "scored": {
             "description": "Optional (added 4 Dec 2026, to-do #71). Present only at a town blend place (truth_station.town_correction). Which of this day's values come from the place's track record (habit fix and weights); false means a plain average of the sources. certainty is null on any day whose high is not scored. Absent: every value is scored when truth_station is set, none when it is null.",
             "type": "object", "required": ["high", "low", "precip"],

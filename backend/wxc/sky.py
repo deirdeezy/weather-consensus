@@ -29,7 +29,7 @@ import datetime as dt
 import math
 import statistics
 
-from .nowcast import sky_class
+from .nowcast import hour_key, sky_class
 
 DAY_HOURS_UTC = (18, 21)
 CLASSES3 = ("clear", "partly", "cloudy")
@@ -261,3 +261,43 @@ def local_day_times(lat: float, lon: float, day: dt.date, min_elev: float = 5.0,
         if t.hour in hours and solar_elevation(lat, lon, t + dt.timedelta(minutes=5)) >= min_elev:
             out.append(t)
     return out
+
+
+# --- "Cloudy with sunny breaks" (shipped 11 Dec 2026) ------------------------------
+
+BREAKS_MIN_ELEV = 5.0
+BREAKS_MIN_MODELS = 5
+BREAKS_MAX_CLOUD = 70.0
+
+
+def breaks_count(sources: dict, day: dt.date, lat: float, lon: float, models) -> tuple[int, int]:
+    """Count how many deterministic models show a sunny spell in daylight.
+
+    Returns (n, used) for one PST day: n is the number of models in `models`
+    whose mean daylit cloud (sun >= 5 deg at HH:05) is 70% or less, and used is
+    how many models had at least half of the daylit hours present.
+    """
+    hours = local_day_times(lat, lon, day, BREAKS_MIN_ELEV)
+    if not hours:
+        return 0, 0
+    keys = [hour_key(t) for t in hours]
+    n = 0
+    used = 0
+    for m in models:
+        src = sources.get(m)
+        if not src:
+            continue
+        cloud = src.get("cloud") or {}
+        vals = [cloud[k] for k in keys if k in cloud and cloud[k] is not None]
+        if len(vals) * 2 < len(keys):
+            continue
+        used += 1
+        if sum(vals) / len(vals) <= BREAKS_MAX_CLOUD:
+            n += 1
+    return n, used
+
+
+def sunny_breaks(condition: str | None, n: int, used: int, k: int | None,
+                 min_models: int = BREAKS_MIN_MODELS) -> bool:
+    """True when a cloudy day has at least k of >= min_models models showing sun."""
+    return condition == "cloudy" and k is not None and used >= min_models and n >= k

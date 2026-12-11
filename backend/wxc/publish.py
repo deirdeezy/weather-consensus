@@ -61,7 +61,7 @@ from . import consensus as cs
 from . import eccc
 from . import horizon as hz
 from . import hourly as hr
-from . import bcair, citypage, nowblend, nowcast, obs
+from . import bcair, citypage, nowblend, nowcast, obs, sky
 from . import townblend as tb
 from .daily import CLIMATE_DAY_OFFSET_H
 from .refresh import _write_json, iso, load_state, refusal_logger
@@ -357,7 +357,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         inputs = {**hourly_inputs, "hourly_scores": {}} if unverified or town else hourly_inputs
         if (unverified or town) and hourly_inputs.get("store") is not None:
             nowcast.fill_earlier_hours(hourly_inputs["store"], place["id"], inputs["sources"], now)
-        add_beta(doc, inputs, hourly_scores, now, issue, station_block if station_block is not None else now_block)
+        add_beta(doc, inputs, hourly_scores, now, issue, station_block if station_block is not None else now_block,
+                 place=place, cfg=cfg)
         if ((now_block or {}).get("blend") or {}).get("status") == "blended":
             doc["verification"]["unverified"].append("now.blend")
     if fog is not None:
@@ -369,19 +370,29 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
 
 VERIFICATION_NOTE = ("Beta. Not yet checked against station history. No accuracy claim is made "
                      "for these values (docs/BUILD_PLAN.md).")
-BETA_BLOCKS = ["days.condition", "days.snow_share", "today", "hourly", "blocks", "now.condition"]
+BETA_BLOCKS = ["days.condition", "days.snow_share", "days.sky_breaks", "today", "hourly", "blocks", "now.condition"]
 
 
-def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, now_block) -> None:
+def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, now_block,
+             place: dict | None = None, cfg: dict | None = None) -> None:
     """Additive beta fields (28 Nov 2026), all unverified."""
     srcs = inputs["sources"]
     b = hr.build(srcs, scores, inputs.get("hourly_scores") or {}, now, issue, now_block, doc["days"],
                  wind_bias_kmh=inputs.get("wind_bias_kmh"))
+    k_by_lead = (place or {}).get("sky_breaks_k") or {}
+    models = (cfg or {}).get("deterministic_pool") or []
+    lat, lon = doc["place"]["lat"], doc["place"]["lon"]
     for d in doc["days"]:
-        dc = hr.day_condition(srcs, dt.date.fromisoformat(d["date"]), d["precip_chance"], d["high"], d["low"])
+        day = dt.date.fromisoformat(d["date"])
+        dc = hr.day_condition(srcs, day, d["precip_chance"], d["high"], d["low"])
         d["condition"] = dc["class"]
         if dc.get("snow_share") is not None:
             d["snow_share"] = dc["snow_share"]
+        k = k_by_lead.get(str(d["day"]))
+        if 1 <= d["day"] <= 3 and k is not None and models:
+            n_brk, used = sky.breaks_count(srcs, day, lat, lon, models)
+            if sky.sunny_breaks(d["condition"], n_brk, used, k):
+                d["sky_breaks"] = True
     meta = {"method": hr.PLAIN_METHOD if hr.is_plain(scores) else hr.METHOD, "verified": False}
     doc["today"] = b["today"]
     doc["hourly"] = {"from": b["hourly"][0]["time"], "step_h": 1, **meta, **hr._columns(b["hourly"])}
