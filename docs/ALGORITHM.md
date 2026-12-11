@@ -164,6 +164,87 @@ Owner decision, 30 Nov 2026: ECCC's 5 AM forecast for Kitimat that day named sno
 - Before our ledger (from 1 Nov 2026, issues recovered from the MSC Datamart's 30 dated days): ECCC alone against the same station at the ledger's own slot times (13:00 and 01:00 UTC), summarised apart as `before_ledger` in `eccc_shadow.json`. No Consensus to compare, so these never enter the paired numbers or the verdict date.
 - Known differences, not corrected: ECCC's chance is for 0.2 mm or more, ours for 1 mm or more; ECCC's night low covers 18:00 to 06:00 local, five hours of which fall in the previous climate day; ECCC states amounts only above a threshold.
 
+## Sky scoring (research, 10 Dec 2026; no app change)
+Owner priority, 10 Dec 2026: say from records which models are right about sun at each place, as we already do for highs, lows and precipitation. Trigger: for Kitimat on 11 Dec, 7 of our 9 models showed overcast, GFS cleared mid-afternoon and JMA showed about 50%, while The Weather Network said "cloudy with sunny breaks". Script `backend/scripts/sky_backtest.py`, logic `backend/wxc/sky.py` (tests `tests/test_sky.py`), saved output `docs/research/sky_scoring/results.md` and `results.json` (every number below comes from them). Nothing here changes the app; the sky words stay Beta.
+
+### Answer first
+- **Truth exists for every place.** Terrace and Lakelse Lake: the Terrace airport observer's sky reports in ECCC's hourly archive. Kitimat and MK Bay Marina: the GOES-18 satellite clear-sky mask within 10 km (6.2 mi), checked against that observer first.
+- **Our median beats "always cloudy" everywhere and matches or beats every single model at three places** (at Kitimat, DWD ICON edges it). Day 1, three classes right: Terrace 77% (always cloudy 54%), Kitimat 79% (69%), MK Bay 81% (69%), Lakelse Lake 76% (54%, observer). Miss 11 to 14 cloud points (% of sky).
+- **Models differ a lot.** Best for sky here: ECMWF AIFS, ECMWF IFS, DWD ICON, UK Met Office. Worst: ECCC GEM, JMA and CMA, which under-forecast cloud by 16 to 23 points at Kitimat. Those three are usually the "minority showing breaks".
+- **Our median's main miss is partly cloudy days.** It called them cloudy most of the time: right on 57 of 132 at Kitimat and 138 of 308 at Terrace (day 1).
+- **A minority showing breaks does mean more sun, by how many models.** Day 1, sun seen on days when 0, 1, 2, 3 or 4 of 9 models showed 70% cloud or less: Kitimat (satellite) 11%, 21%, 29%, 49%, 61%; Terrace (observer) 13%, 47%, 66%, 76%, 88%. With 2 models (as on 11 Dec), Kitimat saw sun on 29% of such days: "sunny breaks possible" would be wrong more often than right there.
+- **Weighting sky by track record helps a little, only with a habit fix.** The daily temperature method applied to sky, out of sample: Terrace day 1 miss 11.3 to 10.4 points, three classes 76.9% to 78.3%; Kitimat 12.2 to 12.1, 79.0% to 81.5%. Weights without the habit fix were worse than the median at every satellite-scored place (Kitimat 12.2 to 12.8).
+
+### Truth sources checked (10 Dec 2026)
+| Source | What it gives | History, lag | Licence | Verdict |
+|---|---|---|---|---|
+| ECCC climate-hourly, Terrace A (1068134, CYXT) | The observer's sky term every 3 hours (00, 03 ... 21 UTC): Clear (0 tenths), Mainly clear (1 to 4), Mostly cloudy (5 to 9), Cloudy (10); the weather (Rain, Snow, Fog ...) instead when there is any. ECCC glossary, https://climate.weather.gc.ca/glossary_e.html | 2013 on; about a day late | Open Government Licence – Canada ("Hourly Climate Observations", https://open.canada.ca/data/en/dataset/df2e6e1a-6057-4c4d-a509-94aa57705a8c), the archive the owner accepted for Terrace's weights on 4 Dec 2026. A NAV CANADA staffed station (MSC SWOB station list), so the rows stay in the git-ignored cache and only scores are committed | **Truth for Terrace and Lakelse Lake** (airport 6 km from Terrace town, 9 km from Lakelse Lake) |
+| SWOB real-time, Terrace A | Hourly cloud layers (amount, base, type) | About 30 days kept | "Observational data provided by NAV CANADA. All rights reserved." | Not usable: rights, and too short |
+| SWOB real-time, Kitimat Forest Ave | No cloud, sunshine or radiation element (checked live) | | ECCC | Nothing to score sky with |
+| Terrace METAR via the Iowa Environmental Mesonet | Hourly cloud layers | 2023 on, private cache | NAV CANADA, internal validation only (owner decision 27 Nov 2026) | Used once, internally: the ECCC sky term matches it 90% of the time at the stated UTC hour and 72% an hour either side, so the archive's UTC times are right |
+| GOES-18 ABI Clear Sky Mask (ABI-L2-ACMF), NOAA open data on AWS | Clear, probably clear, probably cloudy or cloudy for each 2 km (1.2 mi) pixel, every 10 minutes | 11 May 2022 on (bucket listing); about 15 minutes late | NOAA open data, use as desired, attribution requested (https://registry.opendata.aws/noaa-goes/) | **Truth for Kitimat and MK Bay Marina**; checked below |
+| GOES-18 Cloud Cover Layers (CCLF) | Total cloud per 10 km pixel | May 2023 on | NOAA | Not used: its quality flags drop most clear hours (`docs/research/GOES_CLOUD.md`) |
+| ERA5 via the Open-Meteo archive | Hourly cloud, 25 km grid | 1940 on, 5 days late (docs) | CC BY 4.0 | A model, not truth: a reference row only |
+
+### Method
+- **Daytime sky**: the two synoptic hours that are daylit all year at 54.5 N, 18 and 21 UTC (10:00 and 13:00 PST, 11:00 and 14:00 PDT). Model and truth are sampled at the same two hours; a day counts only when both are present.
+- **Observer cloud %**: the middle of each term's tenths range: Clear 0, Mainly clear 25, Mostly cloudy 70, Cloudy 100. Steady rain, snow, drizzle or fog: 100 (sky covered or hidden). Showers only: 75. Blowing snow, smoke or haze alone: no value. The day's truth is the mean of the two hours. **Sun seen**: Clear, Mainly clear or Mostly cloudy at either hour (9 tenths or less). Limit: "Mostly cloudy" spans 50 to 90%, across the app's 70% line, so a single term cannot settle partly vs cloudy.
+- **Satellite cloud %**: the share of probably cloudy and cloudy pixels within 10 km of the forecast point, from the first full-disk scan of the hour; at least half the pixels valid. **Sun seen**: either scan 90% cloudy or less. One scan day (10 Apr 2025) would not decode; 17 of 2,146 scans were missing from the archive.
+- **Forecasts**: Open-Meteo Previous Runs `cloud_cover_previous_day1..3` (the value predicted 24, 48 and 72 hours before), 1 Jan 2024 to 8 Dec 2026, for the 9 deterministic models at each place's point and at the airport point. Records start with each model's archive: most January 2024, UK Met Office August 2024, IFS cloud January 2025, AIFS February 2025. A day is scored when at least 5 models are present. Our median = the median of the models' daytime means, as the app's day condition.
+- **Scores**: three classes right (clear under 30%, partly 30 to 70%, cloudy over 70%, the app's rule), miss = mean absolute error in cloud points, bias, and the sun call (a forecast shows sun when its daytime cloud is 70% or less) against sun seen. Each model is also compared with our median on exactly its own days.
+- **Open-Meteo use**: 50 calls, 1,073 weighted calls in all (headers logged), once, from a development machine.
+
+### Does the satellite agree with the observer? (Terrace airport, same hours)
+| Truth candidate | Pairs | 3 classes right | Always cloudy, same pairs | Miss (points) | Sun seen agrees |
+|---|---:|---:|---:|---:|---:|
+| GOES mask 5 km, per scan | 2,111 | 67% | 47% | 15.6 | 74% |
+| GOES mask 10 km, per scan | 2,111 | 68% | 47% | 14.6 | 74% |
+| GOES mask 20 km, per scan | 2,111 | 65% | 47% | 14.5 | 73% |
+| GOES mask 10 km, day mean | 1,052 | 75% | 54% | 12.9 | 72% |
+| ERA5 reanalysis, day mean | 1,062 | 70% | | 13.4 | 62% |
+
+The satellite is useful but not as good as an observer: day means agree on the class 3 days in 4, and it beats ERA5. It reads 3.6 points cloudier and sees sun less often: sun was seen on 41% of days by satellite at Kitimat and 61% by the Terrace observer, partly because the observer counts 9 tenths as "Mostly cloudy". So Kitimat's numbers are a weaker kind of evidence than Terrace's, and the two truths' sun rates are not comparable with each other.
+
+### Results, lead day 1 (days 2 and 3 in `results.md`)
+| Place (truth) | Days | Median 3 classes | Always cloudy | Median miss | Best models by miss | Worst |
+|---|---:|---:|---:|---:|---|---|
+| Terrace (observer) | 1,048 | 77% | 54% | 11.4 | AIFS 11.3, IFS 12.9, ICON 13.5, UKMO 14.0 | GEM 23.2, CMA 19.1, JMA 17.5 |
+| Lakelse Lake (observer, 9 km) | 1,048 | 76% | 54% | 11.5 | AIFS 11.3, IFS 12.9, ICON 13.6, UKMO 13.8 | GEM 24.0, CMA 19.1 |
+| Kitimat (satellite) | 1,042 | 79% | 69% | 12.1 | AIFS 11.9, ICON 11.9, IFS 12.3, GFS 12.9 | GEM 26.5, JMA 22.5, CMA 22.3 |
+| MK Bay Marina (satellite) | 1,042 | 81% | 69% | 11.4 | ICON 11.6, UKMO 11.7, IFS 11.9, AIFS 11.9 | GEM 26.1, JMA 22.4, CMA 22.2 |
+
+- Compared on each model's own days, our median matched or beat every model on both scores at Terrace, Lakelse Lake and MK Bay (for example Terrace: AIFS 72% vs median 79%, IFS 75% vs 83%). At Kitimat, DWD ICON edged it (81% vs 79%, miss 11.9 vs 12.1) and IFS tied on classes (81%). No single model should replace the median.
+- Bias at Kitimat, day 1: GEM -22.9, CMA -17.3, JMA -16.2 points (too little cloud); GFS +5.3; IFS, ICON and UKMO within 1 point.
+- Days 2 and 3: the median's three classes fall to 75% and 72% at Terrace, 78% and 76% at Kitimat. The model order stays about the same.
+- Seasons, Kitimat day 1: winter 84% (always cloudy 69%), spring 77% (75%), summer 77% (58%), autumn 79% (74%). Spring and autumn barely beat "always cloudy" at Kitimat.
+
+### Minority breaks: when a few models show sun
+Days whose median was cloudy but at least one model was at 70% or less, day 1:
+
+| Place (truth) | Minority days, sun seen | No model showing breaks, sun seen | Median partly or clear, sun seen |
+|---|---|---|---|
+| Terrace (observer) | 213 of 346 (62%) | 40 of 301 (13%) | 389 of 401 (97%) |
+| Kitimat (satellite) | 110 of 348 (32%) | 34 of 318 (11%) | 329 of 376 (88%) |
+| MK Bay Marina (satellite) | 110 of 352 (31%) | 29 of 316 (9%) | 330 of 374 (88%) |
+
+- More models showing breaks means more sun, steadily (counts above in Answer first; full tables in `results.md`).
+- Who the minority is matters. At Kitimat the minority was mostly GEM (216 days, sun on 31%), JMA (183, 33%) and CMA (150, 35%), the three that under-forecast cloud. When a better-scored model was in the minority, sun followed more often but on few days: ICON 15 of 22, IFS 10 of 14, UKMO 15 of 27. GFS: 5 of 13.
+
+### Proposals (not built; owner decision)
+1. **Weight sky by track record, per place and lead, with a habit fix**: the daily method as is (30-day habit fix, inverse 60-day squared error, 2% floor, 35% cap) on the daytime cloud. Out of sample it beat the median slightly at the observer places (Terrace day 1 miss 11.3 to 10.4, three classes 77% to 78%; day 3 13.0 to 12.0) and about tied at the satellite places (Kitimat day 1 12.2 to 12.1, three classes 79% to 82%; Lakelse Lake by satellite 14.5 to 13.0). Weights without the habit fix lost to the median at every satellite place, so ship both or neither. Before building: pre-register this test, run it on the hours the app shows (not only 18 and 21 UTC), and run the nightly scoring on the same truths.
+2. **"Sunny breaks possible"**: only from a scored, habit-fixed count, not from raw model votes. Raw, the line would have been right on 62% of minority days at Terrace but only 29 to 32% at Kitimat and MK Bay, because the raw minority there is mostly the three low-cloud models. Proposed rule to test next: after each model's habit fix, show "sunny breaks possible" when the median is cloudy and the weighted share of models at 70% or less reaches a threshold set so the line is right on at least half the days at each place and lead. Kitimat's satellite numbers above (raw: 3 models 49%, 4 models 61%) suggest the threshold will land around 3 or 4 of 9 there.
+3. **Fix the partly cloudy miss first**: the median calls most partly cloudy days cloudy. The habit fix lowers the cloudy models' bias; check its effect on partly cloudy days in the same test.
+4. **Licence before use in the app**: Terrace's sky truth is the same OGL – Canada archive the owner accepted on 4 Dec 2026 for Terrace's daily weights; confirm it covers the hourly sky terms too. The satellite needs only the NOAA credit.
+
+### Reproduce
+```
+uv run python backend/scripts/sky_backtest.py truth        # ECCC climate-hourly, Terrace A (3 calls)
+uv run --with h5py python backend/scripts/sky_backtest.py goes --workers 24   # 2,146 scans, about 0.6 MB each
+uv run python backend/scripts/sky_backtest.py forecasts    # Open-Meteo, about 1,073 weighted calls, once
+uv run python backend/scripts/sky_backtest.py score        # writes docs/research/sky_scoring/
+```
+Weather data by Open-Meteo.com (CC BY 4.0). Satellite data: NOAA GOES-18. Observations: Environment and Climate Change Canada.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
