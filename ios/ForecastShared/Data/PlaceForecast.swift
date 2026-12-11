@@ -224,6 +224,8 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         var snowShare: Double? = nil
         /// A town blend's day (to-do #71): which values are scored. Nil everywhere else.
         var scored: DayScored? = nil
+        /// Each deterministic source's raw numbers for the day (10 Dec 2026). Nil in older files.
+        var bySource: [SourceValues]? = nil
 
         /// False on a day whose high the file marks as a plain average (a town blend's days 8 to 14): no Certainty,
         /// an empty ring. True when the file says nothing (every value scored at a station place, as before).
@@ -247,6 +249,28 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
             case normal
             case snowShare = "snow_share"
             case scored
+            case bySource = "by_source"
+        }
+    }
+
+    /// One deterministic source's raw numbers for a day (`by_source`, added 10 Dec 2026).
+    /// Values are raw model outputs before any habit fix, for display only.
+    nonisolated struct SourceValues: Codable, Equatable, Sendable, Identifiable {
+        let id: String
+        let high: Double?
+        let low: Double?
+        let precipMM: Double?
+
+        init(id: String, high: Double? = nil, low: Double? = nil, precipMM: Double? = nil) {
+            self.id = id
+            self.high = high
+            self.low = low
+            self.precipMM = precipMM
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case id, high, low
+            case precipMM = "precip_mm"
         }
     }
 
@@ -417,12 +441,13 @@ extension PlaceForecast.Day {
     nonisolated var withoutCertainty: Self {
         Self(day: day, date: date, high: high, low: low, precipMM: precipMM, precipChance: precipChance,
              certainty: nil, tier: nil, weights: weights, conditionRaw: conditionRaw, normal: normal, snowShare: snowShare,
-             scored: scored)
+             scored: scored, bySource: bySource)
     }
 
     /// As the synthesized decoder, plus one rule: Certainty is about the high, so a day with no high
     /// shows no Certainty and no tier, whatever the file says (docs/JSON_SCHEMA.md; files from before
-    /// 27 Nov 2026 could have both). The beta condition (28 Nov 2026) and snow share (29 Nov 2026) are read leniently.
+    /// 27 Nov 2026 could have both). The beta condition (28 Nov 2026), snow share (29 Nov 2026) and
+    /// per-source values (10 Dec 2026) are read leniently.
     nonisolated init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let high = try c.decodeIfPresent(Double.self, forKey: .high)
@@ -439,7 +464,8 @@ extension PlaceForecast.Day {
                   conditionRaw: c.lenient(String.self, .conditionRaw),
                   normal: c.lenient(DayNormal.self, .normal),
                   snowShare: c.lenient(Double.self, .snowShare),
-                  scored: c.lenient(PlaceForecast.DayScored.self, .scored))
+                  scored: c.lenient(PlaceForecast.DayScored.self, .scored),
+                  bySource: c.lenient([PlaceForecast.SourceValues].self, .bySource))
     }
 }
 
