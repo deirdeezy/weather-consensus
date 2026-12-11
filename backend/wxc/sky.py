@@ -210,3 +210,37 @@ def minority_breaks(day_rows, min_models: int = 5) -> dict:
             d["days"] += 1
             d["sun"] += sun
     return out
+
+
+# --- sun position and clear-sky radiation (phase 2) ---------------------------------
+
+def solar_elevation(lat: float, lon: float, when: dt.datetime) -> float:
+    """Sun elevation in degrees at a UTC time (NOAA general solar position
+    equations, https://gml.noaa.gov/grad/solcalc/solareqns.PDF; about 0.5 deg)."""
+    doy = when.timetuple().tm_yday
+    hour = when.hour + when.minute / 60 + when.second / 3600
+    g = 2 * math.pi / 365 * (doy - 1 + (hour - 12) / 24)
+    eqtime = 229.18 * (0.000075 + 0.001868 * math.cos(g) - 0.032077 * math.sin(g)
+                       - 0.014615 * math.cos(2 * g) - 0.040849 * math.sin(2 * g))
+    decl = (0.006918 - 0.399912 * math.cos(g) + 0.070257 * math.sin(g) - 0.006758 * math.cos(2 * g)
+            + 0.000907 * math.sin(2 * g) - 0.002697 * math.cos(3 * g) + 0.00148 * math.sin(3 * g))
+    tst = hour * 60 + eqtime + 4 * lon
+    ha = math.radians(tst / 4 - 180)
+    la = math.radians(lat)
+    cz = math.sin(la) * math.sin(decl) + math.cos(la) * math.cos(decl) * math.cos(ha)
+    return 90 - math.degrees(math.acos(max(-1.0, min(1.0, cz))))
+
+
+def daylit_hours(lat: float, lon: float, day: dt.date, min_elev: float = 5.0) -> list[int]:
+    """UTC hours of a UTC date whose sun elevation at HH:05 is min_elev degrees or more
+    (the full-disk scans start at about HH:00 and take 10 minutes)."""
+    return [h for h in range(24)
+            if solar_elevation(lat, lon, dt.datetime.combine(day, dt.time(h, 5))) >= min_elev]
+
+
+def clear_sky_ghi(elev_deg: float) -> float:
+    """Haurwitz clear-sky global horizontal irradiance, W/m2 (0 below the horizon)."""
+    if elev_deg <= 0:
+        return 0.0
+    cz = math.sin(math.radians(elev_deg))
+    return 1098.0 * cz * math.exp(-0.057 / cz)

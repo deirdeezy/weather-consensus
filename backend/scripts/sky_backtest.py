@@ -178,9 +178,9 @@ class RangeFile:
         return True
 
 
-def list_scan(day: dt.date, hour: int) -> tuple[str, int] | None:
+def list_scan(day: dt.date, hour: int, product: str = "ABI-L2-ACMF") -> tuple[str, int] | None:
     doy = day.timetuple().tm_yday
-    prefix = f"ABI-L2-ACMF/{day.year}/{doy:03d}/{hour:02d}/"
+    prefix = f"{product}/{day.year}/{doy:03d}/{hour:02d}/"
     url = f"{BUCKET}/?list-type=2&prefix={prefix}"
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     for k in range(5):

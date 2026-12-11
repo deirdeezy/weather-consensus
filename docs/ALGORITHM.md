@@ -236,6 +236,39 @@ Days whose median was cloudy but at least one model was at 70% or less, day 1:
 3. **Fix the partly cloudy miss first**: the median calls most partly cloudy days cloudy. The habit fix lowers the cloudy models' bias; check its effect on partly cloudy days in the same test.
 4. **Licence before use in the app**: Terrace's sky truth is the same OGL – Canada archive the owner accepted on 4 Dec 2026 for Terrace's daily weights; confirm it covers the hourly sky terms too. The satellite needs only the NOAA credit.
 
+### Phase 2: how far above the median? (pre-registered 11 Dec 2026, before any phase 2 result)
+Lead session request, 11 Dec 2026: sky is now top priority; find out how far above our median sky accuracy can go, especially on partly cloudy days. Research only, no app change. Written and committed before any model below was fitted or scored. Honest note: phase 1 already reported the median and the weights over all of 2024 to 2026, so 2026's aggregate median score is known; no phase 2 method has been fitted or scored on it.
+
+**Split.** Fit and choose everything (settings, thresholds) on 1 Jan 2024 to 31 Dec 2025. Settings are chosen by fitting on 2024 and scoring 2025, then refitted on 2024 and 2025. Report only 1 Jan to 8 Dec 2026. Separate models per place and lead day (1 to 3).
+
+**Places and truth.**
+- Terrace: the airport observer, every daylit synoptic hour (00, 03 ... 21 UTC with the sun 5 degrees or higher at HH:05). Forecast fields at the airport point. A day needs 2 or more observer hours.
+- Kitimat: the GOES-18 cloud mask within 10 km, every daylit hour. Fields at the Kitimat point. A day needs 3 or more scans.
+- Also reported, secondary: MK Bay Marina (satellite at MK Bay; Kitimat-point fields plus MK Bay's own cloud) and Lakelse Lake (satellite at Lakelse; airport-point fields plus Lakelse's own cloud).
+- Day cloud = mean of the day's samples (observer terms as in phase 1). Classes 30% and 70% as the app. Sun seen = any sample with sun (observer: 9 tenths or less; satellite: 90% or less). Four words truth: clear; partly; cloudy with sun seen; cloudy without.
+- Continuity: the phase 1 target (18 and 21 UTC only) is also reported for the median and the best method.
+- Second sun truth (a check only, no tuning): GOES-18 downward shortwave radiation (ABI-L2-DSRF, same 2 km grid, mean within 5 km) over the Haurwitz clear-sky value, at scans with the sun 15 degrees or higher; sun = any such scan at 0.6 or more. No value on days without such a scan (mid November to late January).
+
+**Forecast fields** (Open-Meteo Previous Runs, leads 1 to 3, all 9 models, over the day's daylit hours): cloud cover; sunshine duration; shortwave and direct radiation; precipitation; 2 m humidity; 10 m wind direction and speed; sea-level pressure, and the same pressure at Prince George (GFS, ICON, GEM) for a coast-to-interior difference (outflow vs onshore flow). Checked live 11 Dec 2026: Previous Runs has no low, mid or high cloud for any model and refuses pressure-level fields, so those are not available for history.
+
+**Features.** Each model's daytime mean cloud (missing: that day's median of the other models); the models' median, mean, minimum, maximum and spread; how many models are at 70% or less; the median of each model's lowest daytime hour; the median sunshine fraction, shortwave over clear-sky, direct over shortwave, precipitation, humidity, wind speed; the vector-mean wind direction (sine and cosine); the pressure difference; day of year (sine and cosine); the number of models present.
+
+**Methods, simplest first.**
+- Baselines: always cloudy; our median (the app's rule); monthly climatology (2024 and 2025 class shares by month) for probability scores.
+- (a) Track-record weights with habit fix: the daily method on daytime cloud (phase 1 proposal 1), trailing windows.
+- (b1) Multinomial logistic regression (scikit-learn, standardized features), C from 0.01, 0.1, 1.
+- (b2) Gradient boosting (scikit-learn HistGradientBoostingClassifier, learning rate 0.05, depth 3, missing values native, per-model raw fields added), 100, 200 or 400 rounds.
+- (c) Analogs: the k nearest training days on standardized per-model cloud, the models' median, minimum and maximum, sunshine fraction and season; probabilities = the neighbours' class shares; k from 15, 30, 60.
+- The same (b1), (b2) and (c) for sun seen (yes or no), against two baselines: the median at 70% or less, and "k or more models at 70% or less" with k set on training years.
+
+**Metrics (2026 only).** Three classes right, confusion table, recall per class (partly cloudy first), multiclass Brier score, reliability tables for P(cloudy) and P(sun seen), Brier for sun seen, and a 95% bootstrap interval (days resampled, 1,000 times) for each method's hit rate minus the median's.
+
+**Decision rule.** A method beats the median if its 2026 lead day 1 hit rate is higher with the bootstrap interval above zero at both Terrace and Kitimat. Recommend the simplest method that does; if none does, say so.
+
+**Words.** Four words: Sunny (clear), Partly cloudy, Cloudy with sunny breaks (cloudy, sun seen), Cloudy (cloudy, no sun). Rules: (1) median class, cloudy always "Cloudy"; (2) median class, "Cloudy with sunny breaks" when k or more models are at 70% or less (k set on training years); (3) best model's class, "Cloudy with sunny breaks" when P(sun seen) is θ or more (θ set on training years to maximise four-word accuracy). Report 2026 four-word accuracy and, for "sunny breaks", the share of days it was said on which sun was seen.
+
+**Compute.** Time feature building, training and one day's prediction, and say where each could run.
+
 ### Reproduce
 ```
 uv run python backend/scripts/sky_backtest.py truth        # ECCC climate-hourly, Terrace A (3 calls)
