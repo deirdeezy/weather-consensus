@@ -304,3 +304,46 @@ def single_run_url(lat, lon, elevation, model, run_iso, forecast_days=16,
     q = dict(latitude=lat, longitude=lon, elevation=elevation, hourly=",".join(variables),
              models=model, run=run_iso, forecast_days=forecast_days, timezone="GMT")
     return SINGLE_RUNS + "?" + urllib.parse.urlencode(q)
+
+
+def point_models(cfg: dict) -> list[str]:
+    """Open-Meteo model ids for the deterministic pool, in config order."""
+    from . import refresh
+
+    return [refresh.api_id(cfg, m) for m in cfg["deterministic_pool"]]
+
+
+def point_url(lat: str, lon: str, issue_date: dt.date, models: list[str]) -> str:
+    """One multi-model live forecast URL for any point (already-rounded lat/lon strings)."""
+    end_date = issue_date + dt.timedelta(days=15)
+    q = {
+        "latitude": lat,
+        "longitude": lon,
+        "hourly": ",".join(MAIN_VARIABLES),
+        "models": ",".join(models),
+        "start_hour": f"{issue_date.isoformat()}T06:00",
+        "end_hour": f"{end_date.isoformat()}T06:00",
+        "timezone": "GMT",
+    }
+    return FORECAST + "?" + urllib.parse.urlencode(q)
+
+
+def split_point_reply(reply: dict, models_by_source: dict[str, str]) -> dict[str, dict]:
+    """Split a multi-model Open-Meteo reply into per-source hourly dicts.
+
+    models_by_source maps each source id to its Open-Meteo model id suffix.
+    A model whose temperature_2m key is missing or entirely null is omitted.
+    """
+    hourly = reply.get("hourly") or {}
+    times = list(hourly.get("time") or [])
+    out: dict[str, dict] = {}
+    for source_id, model_id in models_by_source.items():
+        temps = hourly.get(f"temperature_2m_{model_id}")
+        if temps is None or all(v is None for v in temps):
+            continue
+        series: dict = {"time": list(times)}
+        for var in MAIN_VARIABLES:
+            vals = hourly.get(f"{var}_{model_id}")
+            series[var] = list(vals) if vals is not None else [None] * len(times)
+        out[source_id] = series
+    return out
