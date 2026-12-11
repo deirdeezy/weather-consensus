@@ -16,6 +16,7 @@ Codex works on this repo as a builder. The project lead (a Claude Code session) 
 - Backend: `uv run pytest -q` must pass. Any algorithm change also needs `uv run python backend/scripts/backtest.py` before and after.
 - App: build and test with `xcodebuild ... -derivedDataPath .build/dd` (inside this folder, never `~/Library`). Mac tests run with `CODE_SIGNING_ALLOWED=NO`. If the iPhone simulator cannot run in your sandbox, say so; the lead runs those tests.
 - New UI text goes in the String Catalog. No em dashes or double hyphens as punctuation anywhere.
+- Never call the forecast a "blend" (blends, blended) in anything users see: it sounds like equal weight. Say "weighs", "weighted" or "consensus" (owner, 10 Dec 2026). No explainer sentences under titles; put an i button that opens them.
 - No personal details in any file, commit or message: no names, emails (other than the noreply address), home folder paths, usernames or device names. The repo is public.
 - No live network calls to weather APIs unless the brief allows them. Never spend money or change any account setting.
 

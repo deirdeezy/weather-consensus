@@ -14,6 +14,7 @@ iOS weather app (SwiftUI) that blends up to 12 forecast sources, weights each by
 - Bullets and short headers. Numbered steps with exact menu paths for any setup.
 - No filler. Max 1 or 2 clarifying questions; otherwise state assumptions and proceed.
 - Never use an em dash or a double hyphen as punctuation.
+- Never call the forecast a "blend" in user-facing text (sounds like equal weight); say weighs, weighted or consensus.
 - Metric and imperial for technical values in explanations.
 
 ## Rules
