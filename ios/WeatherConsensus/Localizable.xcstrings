@@ -1351,7 +1351,7 @@
     "Manage places" : {
       "comment" : "Weather place menu: last row, switches to the Places tab"
     },
-    "Many forecasts in. One consensus out." : {
+    "Many forecasts in.\nOne consensus out." : {
       "comment" : "Consensus tab hero title. Never a fixed number of sources."
     },
     "Many forecasts. One answer." : {

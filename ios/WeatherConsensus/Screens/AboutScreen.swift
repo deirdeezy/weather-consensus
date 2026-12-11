@@ -235,27 +235,28 @@ private struct HowItWorksStrip: View {
         if horizontal {
             HStack(alignment: .center, spacing: 12) {
                 badge
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: title)
-                        .font(.inter(15, .bold, relativeTo: .subheadline))
+                        .font(.inter(18, .extraBold, relativeTo: .headline))
                         .foregroundStyle(.white)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(verbatim: subtitle)
-                        .font(.inter(13, .regular, relativeTo: .caption))
+                        .font(.inter(12, .regular, relativeTo: .caption))
                         .foregroundStyle(Color(Palette.textSecondary))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
             }
         } else {
-            VStack(spacing: 6) {
-                badge
+            // Owner, 10 Dec 2026: the step names must stand out from the line under them.
+            VStack(spacing: 4) {
+                badge.padding(.bottom, 4)
                 Text(verbatim: title)
-                    .font(.inter(14, .bold, relativeTo: .subheadline))
+                    .font(.inter(18, .extraBold, relativeTo: .headline))
                     .foregroundStyle(.white)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(verbatim: subtitle)
-                    .font(.inter(12.5, .regular, relativeTo: .caption))
+                    .font(.inter(12, .regular, relativeTo: .caption))
                     .foregroundStyle(Color(Palette.textSecondary))
                     .fixedSize(horizontal: false, vertical: true)
             }

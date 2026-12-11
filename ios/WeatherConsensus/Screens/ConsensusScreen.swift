@@ -153,7 +153,7 @@ nonisolated struct ConsensusFacts: Sendable {
 /// Words for the Consensus tab. Plain explanation plus values from the file; no fixed source count.
 nonisolated enum ConsensusText {
     static let heroCaps = String(localized: "Weather Consensus").uppercased()
-    static let heroTitle = String(localized: "Many forecasts in. One consensus out.",
+    static let heroTitle = String(localized: "Many forecasts in.\nOne consensus out.",
                                   comment: "Consensus tab hero title. Never a fixed number of sources.")
 
     static func heroBody(placeName: String, consensusOnly: Bool) -> String {

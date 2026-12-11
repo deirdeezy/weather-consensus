@@ -261,12 +261,28 @@ struct DayRow: View {
                 HStack(spacing: 5) {
                     dateLabel.frame(minWidth: 44, alignment: .leading)
                     if day.condition != nil { ConditionIcon(condition: day.condition, cloudPct: detail.cloud, rate: detail.rate) }
-                    VStack(alignment: .leading, spacing: 2) {
-                        if let condition = day.condition { conditionWord(condition) }
-                        else if day.day == 0 && !day.hasDailyValues { missingCondition }
-                        HStack(spacing: 8) {
+                    // Owner, 10 Dec 2026: Fog belongs beside the condition word ("Cloudy  Fog"), not with the
+                    // rain amount. When the two do not fit on one line, Fog falls back under it with the amount.
+                    ViewThatFits(in: .horizontal) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            if let condition = day.condition {
+                                HStack(spacing: 8) {
+                                    Text(verbatim: ConditionText.day(condition))
+                                        .font(.inter(13, .bold, relativeTo: .footnote))
+                                        .lineLimit(1)
+                                        .fixedSize()
+                                    if !fog.isEmpty { fogMark }
+                                }
+                            } else if day.day == 0 && !day.hasDailyValues { missingCondition }
                             rowAmount
-                            if !fog.isEmpty { fogMark }
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            if let condition = day.condition { conditionWord(condition) }
+                            else if day.day == 0 && !day.hasDailyValues { missingCondition }
+                            HStack(spacing: 8) {
+                                rowAmount
+                                if !fog.isEmpty { fogMark }
+                            }
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
