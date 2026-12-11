@@ -22,6 +22,11 @@ from wxc import sky  # noqa: E402
 from wxc.nowcast import sky_class  # noqa: E402
 
 
+# sky_backtest.places() keeps only the location keys, so read k from the config here.
+K_BY_PLACE = {p["id"]: p.get("sky_breaks_k") or {}
+              for p in __import__("json").loads((ROOT / "config" / "places.json").read_text())["places"]}
+
+
 def word_of(cls: str, breaks: bool) -> str:
     if cls == "clear":
         return "sunny"
@@ -51,11 +56,11 @@ def eval_place_lead(place_id: str, kind: str, point: str, cpoint: str, lead: int
                     models: list[str], terms: dict, acm: dict, dsr: dict, pts: dict) -> dict:
     """Evaluate (a) daylit median + count vs (b) 24-hour climate-day median + sunny_breaks."""
     lat, lon = pts[place_id]["lat"], pts[place_id]["lon"]
-    k = pts[place_id]["sky_breaks_k"][str(lead)]
+    k = K_BY_PLACE[place_id][str(lead)]
     truth = se.truth_days(kind, point, terms, acm, dsr, lat, lon)
     cloud = {m: se.load_series(sb.CACHE / "om" / f"{cpoint}__{m}.json", ["cloud_cover"], [lead]) for m in models}
 
-    exp_rows, ship_rows = [], []
+    exp_rows, ship_rows, before_rows = [], [], []
     for day in se.days_range():
         if day < se.TEST_START or day not in truth:
             continue
@@ -94,8 +99,10 @@ def eval_place_lead(place_id: str, kind: str, point: str, cpoint: str, lead: int
         tw, tsun = truth[day]["word"], bool(truth[day]["sun"])
         exp_rows.append((word_a, tw, tsun))
         ship_rows.append((word_b, tw, tsun))
+        before_rows.append((word_of(cls_b, False), tw, tsun))
 
-    return {"experiment": _summarize(exp_rows), "shipped": _summarize(ship_rows)}
+    return {"experiment": _summarize(exp_rows), "shipped": _summarize(ship_rows),
+            "before": _summarize(before_rows)}
 
 
 def _pct(x: float | None) -> str:
@@ -114,7 +121,8 @@ def main() -> None:
     for place_id, kind, point, _, cpoint in se.PLACES:
         for lead in (1, 2, 3):
             res = eval_place_lead(place_id, kind, point, cpoint, lead, models, terms, acm, dsr, pts)
-            for label, key in (("Experiment (daylit)", "experiment"), ("Shipped (24h dry)", "shipped")):
+            for label, key in (("App before (24h, no breaks)", "before"), ("Experiment (daylit)", "experiment"),
+                               ("Shipped (24h dry)", "shipped")):
                 s = res[key]
                 seen = f"{s['sun_seen']} ({_pct(s['sun_pct'])})"
                 print(f"| {place_id} | {lead} | {label} | {s['n']} | {_pct(s['acc'])} | {s['said']} | {seen} |")

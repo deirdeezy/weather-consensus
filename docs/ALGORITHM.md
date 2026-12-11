@@ -375,7 +375,7 @@ Weather data by Open-Meteo.com (CC BY 4.0). Satellite data: NOAA GOES-18. Observ
 | `lakelse-lake` | 2 | 3 | 3 |
 
 - **2026 test numbers, lead 1** (`docs/research/sky_scoring/OWNER_SUMMARY.md`): four words right with the rule: Terrace 73%, Kitimat 64%, MK Bay Marina 68%, Lakelse Lake 59%; right when it says sunny breaks: Terrace 80%, Kitimat 80%, MK Bay Marina 81%, Lakelse Lake 65%.
-- The app's cloudy class uses the 24-hour climate day, whereas the test used daylit hours, so the lead checks the shipped combination on history before release (`backend/scripts/sky_breaks_check.py`).
+- **Shipped combination checked before release** (`backend/scripts/sky_breaks_check.py`, output `docs/research/sky_scoring/shipped_check.md`): the app's cloudy class uses the 24-hour climate day, the research used daylit hours, so the shipped rule was scored on the same 2026 test days. The script reproduces the research rule's numbers exactly. Four words right, lead 1, before (the app's old three words) and after: Terrace 60.7% to 72.7%, Kitimat 55.7% to 63.6%, MK Bay Marina 56.6% to 65.4%, Lakelse Lake 54.3% to 58.1%; leads 2 and 3 gain 5 to 9 points everywhere. Right when it says sunny breaks, lead 1: 78%, 79%, 82%, 65%. Sky only: wet days show rain or snow and are not in this score.
 
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
