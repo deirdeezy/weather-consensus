@@ -1065,7 +1065,7 @@ nonisolated struct DaySourceSpread: Equatable, Sendable {
         let high = ValueText.temperature(item.high, in: units.temperature)
         let low = ValueText.temperature(item.low, in: units.temperature)
         let rain = ValueText.precipitation(item.precipMM, in: units.rain)
-        return String(localized: "\(name): high \(high), low \(low), rain \(rain)",
+        return String(localized: "\(name): high \(high), low \(low), precipitation \(rain)",
                       comment: "VoiceOver, day consensus sheet: one source's raw high, low and precipitation")
     }
 }
@@ -1081,15 +1081,14 @@ private struct DaySourcesCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
+            // Owner rule (10 Dec 2026): no explainer text under a title; the notes sit behind an i.
+            HStack(alignment: .center, spacing: 4) {
                 Text("What each source says", comment: "Day consensus sheet: card showing each source's raw forecast values")
                     .font(.inter(16, .extraBold, relativeTo: .headline))
                     .accessibilityAddTraits(.isHeader)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(verbatim: DaySourceSpread.rawNumbersNote)
-                    .font(.inter(12.5, .regular, relativeTo: .caption))
-                    .foregroundStyle(Color(Palette.textSecondary))
-                    .fixedSize(horizontal: false, vertical: true)
+                infoButton
+                Spacer(minLength: 0)
             }
 
             if !spread.rainMarks.isEmpty {
@@ -1107,6 +1106,43 @@ private struct DaySourcesCard: View {
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.ink).opacity(0.35)))
     }
 
+    @State private var showsInfo = false
+
+    private var infoButton: some View {
+        Button { showsInfo = true } label: {
+            Image(systemName: "info.circle")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color(Palette.textSecondary))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -12)
+        .accessibilityLabel(Text("About these numbers", comment: "VoiceOver, day consensus sheet: the i button beside What each source says"))
+        .popover(isPresented: $showsInfo) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("What each source says", comment: "Day consensus sheet: card showing each source's raw forecast values")
+                    .font(.inter(17, .extraBold, relativeTo: .headline))
+                    .accessibilityAddTraits(.isHeader)
+                Text(verbatim: DaySourceSpread.rawNumbersNote)
+                    .font(.inter(15, .regular, relativeTo: .body))
+                    .foregroundStyle(Color(Palette.textBody))
+                    .fixedSize(horizontal: false, vertical: true)
+                if spread.frostLine(unit: units.temperature) != nil {
+                    Text(verbatim: DaySourceSpread.frostNote(unit: units.temperature))
+                        .font(.inter(15, .regular, relativeTo: .body))
+                        .foregroundStyle(Color(Palette.textBody))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(16)
+            .frame(idealWidth: 300, maxWidth: 340, alignment: .leading)
+            .presentationBackground(Color(Palette.card))
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+
     private var rainSection: some View {
         let big = dynamicTypeSize.isAccessibilitySize
         let headerLayout = big
@@ -1114,7 +1150,7 @@ private struct DaySourcesCard: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         return VStack(alignment: .leading, spacing: 6) {
             headerLayout {
-                Text("Rain", comment: "Day consensus sheet: rain spread heading")
+                Text("Precipitation", comment: "Day consensus sheet: precipitation spread heading (rain plus melted snow)")
                     .font(.inter(13.5, .bold, relativeTo: .subheadline))
                 if !big { Spacer(minLength: 4) }
                 if let consensus = spread.consensusPrecipMM {
@@ -1157,10 +1193,6 @@ private struct DaySourcesCard: View {
                     .font(.inter(13.5, .bold, relativeTo: .subheadline))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(verbatim: DaySourceSpread.frostNote(unit: units.temperature))
-                .font(.inter(12, .regular, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
-                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.top, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1186,7 +1218,7 @@ private struct DaySourcesCard: View {
                                     .font(.inter(13, .bold, relativeTo: .footnote))
                                     .fixedSize(horizontal: false, vertical: true)
                             }
-                            Text(verbatim: String(localized: "High \(high) · Low \(low) · Rain \(rain)",
+                            Text(verbatim: String(localized: "High \(high) · Low \(low) · Precip. \(rain)",
                                                   comment: "Day consensus sheet, largest text: one source's high, low and rain"))
                                 .font(.inter(12.5, .regular, relativeTo: .caption))
                                 .foregroundStyle(Color(Palette.textSecondary))
@@ -1207,7 +1239,7 @@ private struct DaySourcesCard: View {
                             .gridColumnAlignment(.trailing)
                         Text("Low")
                             .gridColumnAlignment(.trailing)
-                        Text("Rain")
+                        Text("Precip.", comment: "Day consensus sheet: column heading for each source's precipitation (rain plus melted snow)")
                             .gridColumnAlignment(.trailing)
                     }
                     .font(.inter(11, .semibold, relativeTo: .caption2))

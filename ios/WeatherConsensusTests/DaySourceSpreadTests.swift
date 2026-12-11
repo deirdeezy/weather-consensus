@@ -267,8 +267,8 @@ struct DaySourceSpreadTests {
             "Models give air temperature at about 1.5\u{00A0}m. On clear, calm nights the ground can be 2 to 3\u{00A0}°C colder, so 2\u{00A0}°C in the air can mean frost on the ground.",
             "Models give air temperature at about 5\u{00A0}ft. On clear, calm nights the ground can be 3.6 to 5.4\u{00A0}°F colder, so 35.6\u{00A0}°F in the air can mean frost on the ground.",
             "Source",
-            "%@: high %@, low %@, rain %@",
-            "High %@ · Low %@ · Rain %@",
+            "%@: high %@, low %@, precipitation %@",
+            "High %@ · Low %@ · Precip. %@",
         ] {
             #expect(keys.contains(required), "Missing catalog key: \(required)")
         }

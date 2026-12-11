@@ -2850,6 +2850,9 @@
     "+%lld more" : {
       "comment" : "Widget alert strip: additional active alerts not shown"
     },
+    "Precip." : {
+      "comment" : "Day consensus sheet: column heading for each source's precipitation (rain plus melted snow)"
+    },
     "What each source says" : {
       "comment" : "Day consensus sheet: card showing each source's raw forecast values"
     },
@@ -2892,11 +2895,11 @@
     "Source" : {
       "comment" : "Day consensus sheet: source name column heading"
     },
-    "%@: high %@, low %@, rain %@" : {
-      "comment" : "VoiceOver, day consensus sheet: one source's raw high, low and precipitation"
+    "%@: high %@, low %@, precipitation %@" : {
+      "comment" : "VoiceOver, day consensus sheet: one source's raw high, low and precipitation (rain plus melted snow)"
     },
-    "High %@ · Low %@ · Rain %@" : {
-      "comment" : "Day consensus sheet, largest text: one source's high, low and rain"
+    "High %@ · Low %@ · Precip. %@" : {
+      "comment" : "Day consensus sheet, largest text: one source's high, low and precipitation"
     },
     "Next 7 days" : {
       "comment" : "Share card header: subtitle for the 7-day forecast image"
