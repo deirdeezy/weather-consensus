@@ -8,7 +8,7 @@ Weather Consensus is an iPhone and Mac weather app by [SELLER NAME] that brings 
 
 ## How forecasts and Certainty work
 
-For published places with a local weather station, Weather Consensus gathers the latest runs from multiple deterministic weather models, subtracts each model's average error over the last 30 days (its habit fix), and weights each model by how closely it matched local station records over the last 60 days, with guardrails so no single model takes over or drops out completely. From day 8 onward, the 1991 to 2020 local climate normal joins as one more source so the forecast blends smoothly toward seasonal norms as models lose skill further out. For places without a local station record, or for searched towns and current-location points on iPhone, the app shows an equal-weight average of the available models instead.
+For published places with a local weather station, Weather Consensus gathers the latest runs from multiple deterministic weather models, subtracts each model's average error over the last 30 days (its habit fix), and weights each model by how closely it matched local station records over the last 60 days, with guardrails so no single model takes over or drops out completely. From day 8 onward, the 1991 to 2020 local climate normal joins as one more source so the forecast leans smoothly toward seasonal norms as models lose skill further out. For places without a local station record, or for searched towns and current-location points on iPhone, the app shows an equal-weight average of the available models instead.
 
 Certainty is the estimated chance that the day's high temperature will land within 2 °C (3.6 °F) of the Consensus high, shown as a ring and 10 dots. It is calculated from how close the Consensus has recently been at that lead day, adjusted for how much the models agree or disagree today. Certainty is grouped into three tiers: High (75% and up), Medium (50 to 74%), and Low (under 50%). Places without a local station record leave the Certainty ring empty.
 
@@ -16,7 +16,7 @@ Certainty is the estimated chance that the day's high temperature will land with
 
 ### Why does a number differ from another weather app?
 
-Most weather apps show a single forecast model or a proprietary blend and may use different station readings, elevation adjustments, or day boundaries. Weather Consensus blends multiple public models, corrects each model's recent local bias where station records exist, and computes daily highs, lows, and precipitation on the Environment and Climate Change Canada climate day (06:00 UTC to 06:00 UTC). Tap any day on the Weather tab or open the Consensus tab to see which models contributed and how much weight each one received.
+Most weather apps show a single forecast model or an undisclosed mix of models and may use different station readings, elevation adjustments, or day boundaries. Weather Consensus weighs multiple public models by how well each has done locally, corrects each model's recent local bias where station records exist, and computes daily highs, lows, and precipitation on the Environment and Climate Change Canada climate day (06:00 UTC to 06:00 UTC). Tap any day on the Weather tab or open the Consensus tab to see which models contributed and how much weight each one received.
 
 ### What does "Beta" mean?
 
