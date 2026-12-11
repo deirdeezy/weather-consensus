@@ -244,3 +244,20 @@ def clear_sky_ghi(elev_deg: float) -> float:
         return 0.0
     cz = math.sin(math.radians(elev_deg))
     return 1098.0 * cz * math.exp(-0.057 / cz)
+
+
+PST_OFFSET_H = 8  # Pacific standard time; a local day runs 08 UTC to 08 UTC
+
+
+def local_day_times(lat: float, lon: float, day: dt.date, min_elev: float = 5.0,
+                    hours=range(24)) -> list[dt.datetime]:
+    """Daylit UTC hours (sun min_elev or higher at HH:05) of one local (PST) day,
+    optionally only those whose UTC hour is in `hours` (for example the
+    observer's synoptic hours)."""
+    start = dt.datetime.combine(day, dt.time(0)) + dt.timedelta(hours=PST_OFFSET_H)
+    out = []
+    for k in range(24):
+        t = start + dt.timedelta(hours=k)
+        if t.hour in hours and solar_elevation(lat, lon, t + dt.timedelta(minutes=5)) >= min_elev:
+            out.append(t)
+    return out

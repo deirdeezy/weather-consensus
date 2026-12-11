@@ -1,5 +1,6 @@
 """Sky scoring helpers (backend/wxc/sky.py)."""
 import datetime as dt
+import math
 import sys
 from pathlib import Path
 
@@ -117,3 +118,27 @@ def test_minority_breaks():
     # every scored day, by how many models show breaks
     assert mb["by_count"] == {"2": {"days": 1, "sun": 1}, "1": {"days": 1, "sun": 0},
                               "0": {"days": 1, "sun": 0}, "9": {"days": 1, "sun": 1}}
+
+
+def test_solar_elevation():
+    # Kitimat, summer solstice, local solar noon about 20:30 UTC: 90 - 54.05 + 23.44 = 59.4 deg
+    assert sky.solar_elevation(54.05, -128.63, dt.datetime(2026, 6, 21, 20, 30)) == pytest.approx(59.4, abs=0.6)
+    # winter solstice noon: about 12.5 deg; midnight: below the horizon
+    assert sky.solar_elevation(54.05, -128.63, dt.datetime(2026, 12, 21, 20, 30)) == pytest.approx(12.5, abs=0.6)
+    assert sky.solar_elevation(54.05, -128.63, dt.datetime(2026, 12, 21, 8, 30)) < 0
+
+
+def test_daylit_hours_and_local_day():
+    winter = sky.daylit_hours(54.05, -128.63, dt.date(2026, 12, 21))
+    assert winter == [18, 19, 20, 21, 22, 23]
+    summer = sky.local_day_times(54.05, -128.63, dt.date(2026, 6, 21))
+    # the local day runs 08 UTC to 08 UTC, so its evening hours fall on the next UTC date
+    assert summer[0] == dt.datetime(2026, 6, 21, 13) and summer[-1] == dt.datetime(2026, 6, 22, 4)
+    syn = sky.local_day_times(54.47, -128.58, dt.date(2026, 6, 21), hours=range(0, 24, 3))
+    assert [t.hour for t in syn] == [15, 18, 21, 0, 3]
+
+
+def test_clear_sky_ghi():
+    assert sky.clear_sky_ghi(0) == 0 and sky.clear_sky_ghi(-5) == 0
+    assert sky.clear_sky_ghi(90) == pytest.approx(1098 * math.exp(-0.057), rel=1e-9)
+    assert 0 < sky.clear_sky_ghi(10) < sky.clear_sky_ghi(30)

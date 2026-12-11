@@ -8,7 +8,7 @@ Studies behind the build plan. Each report leads with its answer; scripts and ta
 | `NOW_STATIONS.md` | Which nearby stations can feed "now", and how to blend them | `now_stations/` |
 | `HOURLY_TESTS.md` | Does the hourly beta beat the raw median? Rain-chance calibration, station wind fit | `hourly_tests/` |
 | `GOES_CLOUD.md` | Is GOES-18 cloud good enough to verify sky conditions? | `goes_cloud/` |
-| [Sky scoring](../ALGORITHM.md) ("Sky scoring" section; [owner summary](sky_scoring/OWNER_SUMMARY.md)) | Which models are right about cloud and sun at each place, and is "sunny breaks possible" earned? | `backend/scripts/sky_backtest.py`, output in `sky_scoring/` |
+| [Sky scoring](../ALGORITHM.md) ("Sky scoring" section; [owner summary](sky_scoring/OWNER_SUMMARY.md)) | Which models are right about cloud and sun at each place, is "sunny breaks possible" earned, and how far above the median can sky accuracy go (phase 2, tested on 2026)? | `backend/scripts/sky_backtest.py`, `sky_models.py`, `sky_experiments.py`; output in `sky_scoring/` |
 | `GOES_CLOUD_MODELS.md` | Archived model cloud and derived conditions against GOES and the station | `goes_cloud/` |
 | [Daily condition verification](../handoff/41-overall-weather.md) | Can independent observations verify the issued daily word and wind? | [Scorer, preliminary pilot and pre-registration](overall_weather/) |
 | `RAIN_CHANCE.md` | Better chance of rain for days 10 to 14 | `rain_chance/` |

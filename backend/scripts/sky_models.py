@@ -50,6 +50,11 @@ def read_hour(day: dt.date, hour: int, pts, need_acm: bool) -> dict:
             continue
         key, size = found
         with h5py.File(sb.RangeFile(f"{sb.BUCKET}/{key}", size), "r") as h5:
+            if h5[var].shape != (5424, 5424):
+                # Before about April 2024 DSRF was on a coarse (326 x 326) latitude-longitude grid:
+                # skipped (radiation is a 2026 check only).
+                rec[f"{var}_old_grid"] = True
+                continue
             grid = sb.point_pixels(h5, pts)
             r0, r1, c0, c1 = grid["_box"]
             arr = h5[var][r0:r1, c0:c1]

@@ -269,6 +269,86 @@ Lead session request, 11 Dec 2026: sky is now top priority; find out how far abo
 
 **Compute.** Time feature building, training and one day's prediction, and say where each could run.
 
+### Phase 2 results (test year 2026; run 11 Dec 2026)
+Script `backend/scripts/sky_experiments.py` (run by `sky_models.py run`), saved output `docs/research/sky_scoring/phase2_results.md` and `phase2_results.json`; every number below comes from them. Test days: 1 Jan to 7 Dec 2026, 341 per place and lead (7 Dec was the last full day in the cache, one day short of the plan's 8 Dec).
+
+**Answer first**
+- **The pre-registered rule is not met.** At Kitimat two methods clear it at day 1 (gradient boosting 84.8% vs median 80.6%, interval +0.6 to +7.6; logistic 84.2%, +0.3 to +6.5). At Terrace none does: the best, logistic and analogs, reach 85.0% vs 83.3%, interval -1.5 to +5.0. So the app's median stays the cloud rule for now.
+- **How far above the median, day 1 (three classes right):** Terrace +1.7 points (85.0 vs 83.3), Kitimat +4.2 (84.8 vs 80.6), MK Bay +3.5 (logistic 87.1 vs 83.6), Lakelse Lake +8.2 (analogs 86.2 vs 78.0, satellite truth). Day 2 is smaller; by day 3 nothing clearly beats the median, and weights plus habit fix fall below it at Kitimat (78.0 vs 80.6, interval -5.3 to -0.3).
+- **Partly cloudy days are still the hard part.** Only at Terrace does a method find more of them without a large cost: logistic 70 of 86 vs the median's 52 (cloudy days right fall from 180 to 172 of 201). At the satellite places the statistical methods win by calling more days cloudy, and find fewer partly days: Kitimat boosting 13 of 51 vs the median's 23. Weights plus habit fix is the one method that finds more partly days there (Kitimat 30 of 51, MK Bay 30 of 49) while holding the hit rate.
+- **The big gain is "was the sun seen?" and the words.** Day 1 sun seen right: Terrace logistic 90.9% (Brier 0.067) vs the median rule 69.2% and the count rule 88.6%; Kitimat 83.9% vs 69.8% and 82.1%. Four words right (Sunny, Partly cloudy, Cloudy with sunny breaks, Cloudy) rise from about 55 to 60% to 65 to 74%.
+- **Compute is tiny.** The whole run (features, every fit and setting, all predictions) took 22 seconds on a development Mac. No always-on computer is needed.
+
+**More truth (checked 11 Dec 2026)**
+- Every daylight hour: done. Terrace uses every daylit synoptic hour (sun 5 degrees or higher); the satellite places use every daylit hour, 11,730 hour records read from GOES-18 (6 hour reads failed, on 10 Apr 2025 and one hour on 10 Apr 2026).
+- Second "sun seen" truth: GOES-18 downward shortwave radiation (ABI-L2-DSRF, NOAA open data, https://registry.opendata.aws/noaa-goes/) on the same 2 km grid from about April 2024; earlier files use a coarser latitude and longitude grid and were skipped. It agrees with the main truth on 2026 days with the sun 15 degrees or higher: Terrace 90.3% (308 days), Kitimat 84.3% (312), MK Bay 84.7% (314), Lakelse Lake 80.3% (310). Radiation sees sun more often (Terrace 79.9% vs 73.4%; Lakelse Lake 77.7% vs 62.6%). Used as a check only.
+- Open-Meteo's satellite radiation API (https://open-meteo.com/en/docs/satellite-radiation-api) covers the Americas from GOES-19 only since 7 Apr 2025: too short for a 2024 to 2025 training split, so not used.
+- No radiation or sunshine sensor near Kitimat or MK Bay: within 100 km (62 mi) the MSC SWOB station list (https://dd.weather.gc.ca/today/observations/doc/swob-xml_station_list.csv) has only Kitimat Forest Ave (no radiation element) and Terrace A; the BC air monitoring station file (https://envistaweb.env.gov.bc.ca/aqo/csv/bc_air_monitoring_stations.csv) has no solar column.
+- Forecast fields: Previous Runs (https://open-meteo.com/en/docs/previous-runs-api) has no low, mid or high cloud for any model and refuses pressure-level fields (850 and 700 hPa humidity), so those were not tested. JMA has no radiation or sunshine; UKMO and Météo-France are partial; IFS is gappy. Cost: 21 requests, 3,380 weighted calls (headers logged, as estimated before the pull), plus 19 for probes; under the 10,000 a day limit.
+
+**Day 1 test results** (days 2 and 3, confusion tables and reliability tables in `phase2_results.md`)
+
+| Place (truth) | Median | (a) Weights + habit fix | (b1) Logistic | (b2) Boosting | (c) Analogs | Partly right: median / best |
+|---|---:|---:|---:|---:|---:|---|
+| Terrace (observer) | 83.3% | 84.2% | 85.0% | 83.0% | 85.0% | 52 / 70 of 86 (logistic) |
+| Kitimat (satellite) | 80.6% | 83.6% | 84.2%* | 84.8%* | 84.8% | 23 / 30 of 51 (weights) |
+| MK Bay Marina (satellite) | 83.6% | 85.3% | 87.1% | 84.2% | 86.5% | 25 / 30 of 49 (weights) |
+| Lakelse Lake (satellite) | 78.0% | 82.4%* | 84.2%* | 85.9%* | 86.2%* | 20 / 20 of 35 (weights; the rest fewer) |
+
+\* bootstrap interval of the gain over the median above zero. Always cloudy: Terrace 58.9%, Kitimat 66.3%, MK Bay 67.4%, Lakelse Lake 72.1%. Three-class Brier (lower is better), day 1: Terrace analogs 0.214 vs monthly climatology 0.578; Kitimat analogs 0.211 vs 0.515.
+
+- 2026 was an easier year than 2024 and 2025 for the median: on phase 1's target (18 and 21 UTC only) the 2026 median scores Terrace 82.7% and Kitimat 79.4%, against 77% and 79% over all three years. The phase 2 numbers are not comparable with phase 1's 77% and 79% directly.
+- On phase 1's target the best method gains more at the satellite places (Kitimat logistic 86.8% vs 79.4%; Lakelse Lake analogs 84.4% vs 77.1%) and nothing at Terrace (boosting 81.8% vs 82.7%).
+
+**Sun seen, day 1**
+
+| Place | Median at 70% or less | Count rule (k models at 70% or less) | Logistic | Logistic vs radiation |
+|---|---:|---:|---:|---:|
+| Terrace | 69.2% | 88.6% (k 1) | 90.9% | 89.3% |
+| Kitimat | 69.8% | 82.1% (k 2) | 83.9% | 85.3% |
+| MK Bay Marina | 70.7% | 83.6% (k 2) | 87.4% | 86.6% |
+| Lakelse Lake | 71.6% | 78.0% (k 2) | 82.1% | 81.6% |
+
+The median rule misses because the median is cloudy on many days with a sunny spell. The probabilities are usable as stated: at Terrace, days given P(sun seen) 0.9 or more by boosting saw sun 98% of the time, and days under 0.1 saw it 2% (all reliability tables in the output). Day 3 logistic: Terrace 88.0%, Kitimat 80.6%, MK Bay 82.4%, Lakelse Lake 77.1%.
+
+**Words, day 1 (four words right; "sunny breaks" said, and sun seen on those days)**
+
+| Place | Median, cloudy = "Cloudy" | Median + count rule | Best model + P(sun) threshold |
+|---|---|---|---|
+| Terrace | 60.4% | 72.7% (k 1; said 112, right 89, 79.5%) | 73.9% (boosting, θ 0.65; said 77, right 69, 89.6%) |
+| Kitimat | 56.6% | 64.2% (k 2; said 70, right 56, 80.0%) | 65.4% (logistic, θ 0.4; said 135, right 95, 70.4%) |
+| MK Bay Marina | 58.9% | 68.0% (k 2; said 70, right 57, 81.4%) | 71.8% (analogs, θ 0.5; said 100, right 90, 90.0%) |
+| Lakelse Lake | 55.4% | 58.9% (k 2; said 74, right 48, 64.9%) | 66.9% (analogs, θ 0.45; said 113, right 88, 77.9%) |
+
+- "Cloudy with sunny breaks" earns its place: both rules beat never saying it, by 3 to 13 points.
+- The simple count rule takes most of the gain at Terrace and Kitimat and is right about 80% of the times it speaks there. The model rule adds 1 to 8 points; at Kitimat it says "sunny breaks" nearly twice as often and is right less often (70%).
+- θ and k were set on 2025 (fit on 2024) and checked on 2026 only, as registered.
+
+**Compute** (development Mac, whole run): features 6.2 s, every method and setting 10.4 s, predicting 12,276 place, lead and day rows 0.21 s; 22.3 s in all.
+- Nightly fitting fits in a GitHub Actions job with seconds to spare; the hourly refresh would add well under a second.
+- The truth for nightly scoring is about 24 satellite scans a place a day at about 3 s and 0.6 MB each (2 products), about a minute or two in Actions. Reading 3 years for this study took about 2 hours, once.
+- The app could run the prediction, but the fitted models would still be built on the server and published; simpler to publish the words and P(sun) in the place JSON.
+- The always-on Mac is not needed for any of this.
+- Live use would add forecast variables (sunshine duration, radiation, humidity, wind, pressure) to the refresh calls; over 10 variables a call counts as more than one Open-Meteo call, so count it before building.
+
+**Honest notes**
+- While the satellite reads were still running, debug runs printed some 2026 Terrace numbers on partial data. Changes after that were crash fixes only (a number-type cast, skipping empty test sets); no feature, setting, threshold or method changed.
+- Settings and thresholds were chosen on 2025 after fitting on 2024 (inside the training years), then refitted on 2024 and 2025, as registered.
+- Kitimat, MK Bay and Lakelse Lake use satellite truth, which is weaker than an observer (75% class agreement at Terrace, above). One test year; 341 days per place.
+
+**Recommendation (proposal, not built; owner decision)**
+1. **Words first.** Add "Cloudy with sunny breaks" with the count rule per place and lead (k set on history; on 2026 day 1 it lifts four words right by 3 to 12 points and is right about 80% of the times it is said at Terrace, Kitimat and MK Bay). Then test a calibrated P(sun seen) model as its replacement on 2027 data.
+2. **Cloud class:** keep the median. Weights plus habit fix is the best candidate (partly cloudy days, days 1 and 2) but did not pass the registered rule and hurts day 3 at Kitimat.
+3. **Re-test before any public accuracy claim:** run the same pre-registered test on the first months of 2027 with the nightly truth stored by the app's own job.
+
+### Reproduce (phase 2)
+```
+uv run --with h5py python backend/scripts/sky_models.py goes-hours --workers 24   # every daylit hour, cloud mask and radiation, about 2 hours once
+uv run python backend/scripts/sky_models.py fields --estimate   # weighted-call count before pulling
+uv run python backend/scripts/sky_models.py fields              # Open-Meteo Previous Runs, 3,380 weighted calls once
+uv run --with scikit-learn==1.10.0 python backend/scripts/sky_models.py run   # writes phase2_results.md and .json, about 22 s
+```
+
 ### Reproduce
 ```
 uv run python backend/scripts/sky_backtest.py truth        # ECCC climate-hourly, Terrace A (3 calls)
