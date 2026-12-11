@@ -286,12 +286,12 @@ struct NewScreenTests {
 
     @Test func noStationInfoUsesTheFooterCount() {
         #expect(NoStationText.title == "No local weather station")
-        #expect(NoStationText.body(9) == "There's no weather station here, so the forecast blends 9 models as a plain average, without local scoring. Certainty can't be measured without a station, so each day's Certainty ring stays empty, with a dash.")
-        #expect(NoStationText.body(1).contains("blends 1 model as"))
+        #expect(NoStationText.body(9) == "There's no weather station here, so the forecast is a plain average of 9 models, without local scoring. Certainty can't be measured without a station, so each day's Certainty ring stays empty, with a dash.")
+        #expect(NoStationText.body(1).contains("a plain average of 1 model,"))
     }
 
     @Test func creditsSayTheDataWereChangedAndShareAlike() {
-        #expect(AboutText.changedFromOriginal == "Our forecasts are blended and bias-corrected from the original model data.")
+        #expect(AboutText.changedFromOriginal == "Our forecasts are adaptively tuned and bias-corrected from the original model data.")
         #expect(AboutText.ukmoLicence.contains("CC\(nbsp)BY\u{2011}SA\(nbsp)4.0"))
         #expect(AboutText.ccBySAURL.absoluteString == "https://creativecommons.org/licenses/by-sa/4.0/")
         #expect(AboutText.appName == "Weather Consensus™")
@@ -317,8 +317,8 @@ struct NewScreenTests {
 
     @Test func aboutTextHasNoFixedSourceCount() {
         #expect(AboutText.why.firstMatch(of: /\d/) == nil)
-        #expect(AboutText.why.contains("checks many forecasts"))
-        #expect(AboutText.tagline == "Many forecasts. One answer.")
+        #expect(AboutText.why.contains("We make them compete"))
+        #expect(AboutText.tagline == "The forecast that keeps score.")
     }
 
     @Test func privacyPolicyNamesGitHubAndLinksItsStatement() {
@@ -430,8 +430,14 @@ struct NewScreenTests {
         visibleTexts += PrivacyText.sections.flatMap(\.paragraphs)
         visibleTexts += [AboutText.ukmoLicence, TrackRecordText.liveSource(stationName: "Kitimat", window: nil)]
 
+        // FAQ #6 explicitly refers to our published backtest results (job ABOUT1).
+        let allowedPublished: Set<String> = [
+            "See \"Tested on real Kitimat weather\" on the Consensus tab. Every number there comes from our published test against station records, not from a guess.",
+        ]
         for text in visibleTexts {
-            #expect(!text.localizedLowercase.contains("published"), "User-visible string contains 'published': \(text)")
+            if !allowedPublished.contains(text) {
+                #expect(!text.localizedLowercase.contains("published"), "User-visible string contains 'published': \(text)")
+            }
             #expect(!text.contains("\u{2014}"), "Em dash in string: \(text)")
             #expect(!text.contains("--"), "Double hyphen in string: \(text)")
         }

@@ -146,7 +146,7 @@ struct ConsensusScreenTests {
         let facts = try facts()
         #expect(!ConsensusText.heroTitle.contains { $0.isNumber })
         let body = ConsensusText.heroBody(placeName: facts.placeName, consensusOnly: false)
-        #expect(body.contains("what really happened in Kitimat"))
+        #expect(body.contains("the sky over Kitimat"))
         #expect(!body.contains { $0.isNumber })
         let borrowed = ConsensusText.heroBody(placeName: "Lakelse Lake", consensusOnly: true)
         #expect(borrowed.contains("Lakelse Lake has no weather station"))
@@ -158,7 +158,7 @@ struct ConsensusScreenTests {
 
     @Test func diagramLabelReadsSourcesAndCertainty() throws {
         let day = try Fixture.forecast().days[0]
-        #expect(ConsensusText.diagramLabel(day) == "Wednesday: 9 sources blend into one consensus. Certainty 91 percent, High tier.")
+        #expect(ConsensusText.diagramLabel(day) == "Wednesday: 9 models, adaptively tuned into one consensus. Certainty 91 percent, High tier.")
     }
 
     @Test func homeworkUsesTheTruthStationAndScoreDate() throws {

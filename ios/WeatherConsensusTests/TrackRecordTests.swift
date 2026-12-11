@@ -121,7 +121,7 @@ struct TrackRecordTests {
         let gfs = try #require(rows.first { $0.id == "gfs_seamless" })
         #expect(gfs.weight == nil && gfs.miss == 2.82)
         #expect(TrackRecordText.rowLabel(gfs, .high, units: metric, basis: .archive)
-                == "NOAA GFS: average miss 2.8\u{00A0}degrees Celsius over 59 days. Not in today's blend")
+                == "NOAA GFS: average miss 2.8\u{00A0}degrees Celsius over 59 days. Not used today")
     }
 
     @Test func tooFewDaysGoesLastWithItsCount() throws {

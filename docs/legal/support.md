@@ -16,7 +16,7 @@ Certainty is the estimated chance that the day's high temperature will land with
 
 ### Why does a number differ from another weather app?
 
-Most weather apps show a single forecast model or an undisclosed mix of models and may use different station readings, elevation adjustments, or day boundaries. Weather Consensus weighs multiple public models by how well each has done locally, corrects each model's recent local bias where station records exist, and computes daily highs, lows, and precipitation on the Environment and Climate Change Canada climate day (06:00 UTC to 06:00 UTC). Tap any day on the Weather tab or open the Consensus tab to see which models contributed and how much weight each one received.
+Most weather apps show a single forecast model or an undisclosed mix of models and may use different station readings, elevation adjustments, or day boundaries. Other apps pick a model. We make them compete: Adaptive Consensus™ puts the world's leading forecast models head to head, corrects each model's recent local bias where station records exist, and computes daily highs, lows, and precipitation on the Environment and Climate Change Canada climate day (06:00 UTC to 06:00 UTC). Tap any day on the Weather tab or open the Consensus tab to see which models contributed and how much weight each one received.
 
 ### What does "Beta" mean?
 

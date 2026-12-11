@@ -291,7 +291,7 @@ struct PlaceTitlePill: View {
     }
 }
 
-/// Shown when there is no forecast at all yet: a spinner while loading, otherwise why, and how to retry.
+/// Shown when there is no forecast at all yet: animated brand circles while loading, otherwise why, and how to retry.
 struct NoForecastView: View {
     let model: ForecastScreenModel
     let style: SkyStyle
@@ -299,18 +299,16 @@ struct NoForecastView: View {
     var body: some View {
         VStack(spacing: 14) {
             if model.isLoading {
-                ProgressView().tint(Color(style.headerInk))
+                BrandLoader(
+                    caption: String(localized: "Loading forecast", comment: "Shown under BrandLoader while the first forecast loads"),
+                    captionColor: Color(style.headerInk)
+                )
             } else {
                 Card {
-                    VStack(spacing: 8) {
-                        Image(systemName: "icloud.slash").font(.system(size: 30)).accessibilityHidden(true)
-                        Text("No forecast yet").font(.inter(18, .extraBold, relativeTo: .headline))
-                        Text(model.problemNote ?? String(localized: "Pull down to try again."))
-                            .font(.inter(14, .regular, relativeTo: .subheadline))
-                            .foregroundStyle(Color(Palette.textBody))
-                            .multilineTextAlignment(.center)
-                    }
-                    .frame(maxWidth: .infinity)
+                    BrandEmptyState(
+                        title: String(localized: "No forecast yet"),
+                        message: model.problemNote ?? String(localized: "Pull down to try again.")
+                    )
                 }
                 .frame(maxWidth: 420)
                 .padding(24)
@@ -508,11 +506,15 @@ struct SourceLine: View {
     @ViewBuilder
     private func parts(_ count: Int) -> some View {
         Button(action: openCredits) {
-            Text(verbatim: FooterText.brand)
-                .foregroundStyle(Color(Palette.link))
-                .underline()   // white links read as links (to-do #86)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
+            HStack(spacing: 6) {
+                BrandCircles()
+                    .frame(width: 16, height: 16)
+                Text(verbatim: FooterText.brand)
+                    .foregroundStyle(Color(Palette.link))
+                    .underline()   // white links read as links (to-do #86)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: FooterText.creditsLabel(count)))
@@ -575,7 +577,7 @@ nonisolated enum NoStationText {
         let models = count == 1
             ? String(localized: "1 model", comment: "No-station info: the model count")
             : String(localized: "\(count) models", comment: "No-station info: the model count. Value: models in the file")
-        return String(localized: "There's no weather station here, so the forecast blends \(models) as a plain average, without local scoring. Certainty can't be measured without a station, so each day's Certainty ring stays empty, with a dash.",
+        return String(localized: "There's no weather station here, so the forecast is a plain average of \(models), without local scoring. Certainty can't be measured without a station, so each day's Certainty ring stays empty, with a dash.",
                       comment: "Info at places without a station. Value: '9 models'")
     }
 
@@ -600,8 +602,8 @@ nonisolated enum NoStationText {
     /// "HOW 8 MODELS WERE BLENDED".
     static func modelsHead(_ count: Int) -> String {
         (count == 1
-            ? String(localized: "How 1 model was blended")
-            : String(localized: "How \(count) models were blended", comment: "Heading over the model list at a place with no station"))
+            ? String(localized: "How 1 model was used")
+            : String(localized: "How \(count) models were combined", comment: "Heading over the model list at a place with no station"))
             .uppercased()
     }
 }

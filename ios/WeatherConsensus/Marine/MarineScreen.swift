@@ -109,6 +109,7 @@ struct MarineScreen: View {
                 }
             }
             footer(now: now).id("footer")
+            BrandSignOff()
         }
     }
 
@@ -149,10 +150,21 @@ struct MarineScreen: View {
     @ViewBuilder
     private var banners: some View {
         if loading && doc == nil {
-            ProgressView("Loading marine data").marineBanner()
+            BrandLoader(
+                caption: String(localized: "Loading marine data"),
+                size: 28,
+                captionColor: Color(Palette.textBody),
+                axis: .horizontal
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .marineBanner()
         } else if doc == nil {
-            Label("Marine data unavailable. The official links below still work.", systemImage: "icloud.slash")
-                .marineBanner()
+            Card {
+                BrandEmptyState(
+                    title: "",
+                    message: String(localized: "Marine data unavailable. The official links below still work.")
+                )
+            }
         } else if cached {
             Label("Showing saved marine data. Could not refresh.", systemImage: "icloud.slash").marineBanner()
         }
@@ -208,11 +220,12 @@ extension View {
     }
 }
 
-/// A navy card with an icon, a title, an optional Beta pill and something on the right (a level pill).
+/// A navy card with an icon, a title, an optional Beta pill, an optional info button and something on the right.
 struct MarineCard<Content: View>: View {
     let title: LocalizedStringKey
     let icon: String
     var beta = false
+    var info: CardInfo? = nil
     var trailing: AnyView? = nil
     @ViewBuilder var content: Content
 
@@ -230,6 +243,7 @@ struct MarineCard<Content: View>: View {
                         .accessibilityAddTraits(.isHeader)
                         .fixedSize(horizontal: false, vertical: true)
                     if beta { BetaPill() }
+                    if let info { CardInfoButton(info: info) }
                     Spacer(minLength: 0)
                     if let trailing { trailing }
                 }

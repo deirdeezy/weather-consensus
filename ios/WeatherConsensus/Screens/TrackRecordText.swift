@@ -291,7 +291,7 @@ nonisolated enum TrackRecordText {
                           comment: "VoiceOver: track record row. Values: source, miss with unit, days.")
         if basis == .archive && !row.isConsensus {
             text += ". " + (row.weight.map { String(localized: "Weight today \(ValueText.share($0))") }
-                            ?? String(localized: "Not in today's blend"))
+                            ?? String(localized: "Not used today"))
         }
         return text
     }
@@ -320,7 +320,7 @@ nonisolated enum TrackRecordText {
 
     static func weightNote(_ variable: TrackVariable, lead: Int) -> String {
         let what = variableShort(variable).lowercased()
-        return String(localized: "Weight is each source's share of today's consensus for \(what), day \(lead). It comes from the miss left after the habit fix (step 3), so a source with a steady habit can miss by more and still count. A dash: not in today's blend.",
+        return String(localized: "Weight is each source's share of today's consensus for \(what), day \(lead). It comes from the miss left after the habit fix (step 3), so a source with a steady habit can miss by more and still count. A dash: not used today.",
                       comment: "Track record note under the chart. Values: highs/lows/rain, lead day.")
     }
 

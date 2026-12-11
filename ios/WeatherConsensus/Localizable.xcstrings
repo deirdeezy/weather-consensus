@@ -101,44 +101,44 @@
       "extractionState" : "manual",
       "comment" : "Weather warning notifications."
     },
-    "Model agreement" : {
-      "comment" : "Title of the popup that opens from the agreement badge\nCaption over the row of agreement badges under the Next 24 hours windows"
+    "Consensus strength" : {
+      "comment" : "Title of the popup that opens from the Consensus strength badge\nCaption over the row of Consensus strength badges under the Next 24 hours windows"
     },
-    "Shows which models agree" : {
-      "comment" : "VoiceOver hint on the model agreement badge"
+    "Shows how closely the sources agree" : {
+      "comment" : "VoiceOver hint on the Consensus strength badge"
     },
-    "Agreement shows how closely the models match each other. It is not a measure of accuracy." : {
-      "comment" : "Model agreement popup footnote: not an accuracy, not Certainty"
+    "Consensus strength shows how closely the forecast sources match each other. It is not a measure of accuracy." : {
+      "comment" : "Consensus strength popup footnote: not an accuracy, not Certainty"
     },
-    "Model" : {
-      "comment" : "Model agreement popup: column heading"
+    "Source" : {
+      "comment" : "Consensus strength popup: column heading"
     },
     "Temp" : {
-      "comment" : "Model agreement popup: temperature column heading"
+      "comment" : "Consensus strength popup: temperature column heading"
     },
     "Our number" : {
-      "comment" : "Model agreement popup: the published value the models are compared with"
+      "comment" : "Consensus strength popup: our forecast value the sources are compared with"
     },
-    "Models agree closely." : {
-      "comment" : "Model agreement popup: 75% or more of the models are within 2 degrees"
+    "Sources agree closely." : {
+      "comment" : "Consensus strength popup: 75% or more of the sources are within 2 degrees"
     },
-    "Models agree in part, so some change is possible." : {
-      "comment" : "Model agreement popup: 50 to 74% of the models are within 2 degrees"
+    "Sources agree in part, so some change is possible." : {
+      "comment" : "Consensus strength popup: 50 to 74% of the sources are within 2 degrees"
     },
-    "Models disagree, so expect changes." : {
-      "comment" : "Model agreement popup: under 50% of the models are within 2 degrees"
+    "Sources disagree, so expect changes." : {
+      "comment" : "Consensus strength popup: under 50% of the sources are within 2 degrees"
     },
-    "%lld of %lld models within %@ of our number. %@" : {
-      "comment" : "Model agreement popup: how many models are within the distance, then a plain verdict. Values: count, total, '2°C' or '3.6°F', verdict sentence"
+    "%lld of %lld sources within %@ of our number. %@" : {
+      "comment" : "Consensus strength popup: how many sources are within the distance, then a plain verdict. Values: count, total, '2°C' or '3.6°F', verdict sentence"
     },
-    "Model agreement %lld percent, %@" : {
-      "comment" : "VoiceOver, hour or day-part badge: model agreement percent and its tier (high, medium, low)"
+    "Consensus strength %lld percent, %@" : {
+      "comment" : "VoiceOver, hour or day-part badge: Consensus strength percent and its tier (high, medium, low)"
     },
     "Within %@ of our number." : {
-      "comment" : "VoiceOver, agreement popup row: this model agrees"
+      "comment" : "VoiceOver, Consensus strength popup row: this source agrees"
     },
     "%@: %@, rain %@. %@" : {
-      "comment" : "VoiceOver, agreement popup row: model, temperature, rain, whether within the distance"
+      "comment" : "VoiceOver, Consensus strength popup row: source, temperature, rain, whether within the distance"
     },
     "%@, %@" : {
       "comment" : "Tomorrow row spoken heading and date"
@@ -661,13 +661,13 @@
         }
       }
     },
-    "%@: %lld sources blend into one consensus. %@." : {
+    "%@: %lld models, adaptively tuned into one consensus. %@." : {
       "comment" : "VoiceOver label for the Consensus tab hero diagram: weekday, number of sources, Certainty",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@: %2$lld sources blend into one consensus. %3$@."
+            "value" : "%1$@: %2$lld models, adaptively tuned into one consensus. %3$@."
           }
         }
       }
@@ -974,7 +974,7 @@
     "Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada. Station observations (the real-time latest observation and the records we check forecasts against) and the 1991 to 2020 climate normals come from ECCC. Weather Consensus is not an official ECCC product, and ECCC does not endorse it." : {
 
     },
-    "Contains information licensed under the Open Government Licence – British Columbia. The current temperature and humidity blend readings from the BC Ministry of Environment's air monitoring stations near the place (the Province's unverified data) with the ECCC station. Weather Consensus is not an official Government of British Columbia product, and the Province does not endorse it." : {
+    "Contains information licensed under the Open Government Licence – British Columbia. The current temperature and humidity combine readings from the BC Ministry of Environment's air monitoring stations near the place (the Province's unverified data) with the ECCC station. Weather Consensus is not an official Government of British Columbia product, and the Province does not endorse it." : {
 
     },
     "Could not load the forecast." : {
@@ -1063,7 +1063,7 @@
     "Evening" : {
       "comment" : "Part of the day, 6 PM to midnight"
     },
-    "Every day blends several forecast sources, weighted by how well each has done here. The ring is the chance the high lands within %@ of our number." : {
+    "Every day is adaptively tuned from the world's leading forecast models, led by the ones that know this place best. The ring is the chance the high lands within %@ of our number." : {
       "comment" : "Weather tab, Certainty card. Value: the Certainty band in the chosen unit."
     },
     "Every source has quirks in %@. We correct them before they count, using the last 30 days of results." : {
@@ -1395,10 +1395,10 @@
     "Morning" : {
       "comment" : "Part of the day, 6 AM to noon"
     },
-    "Most weather apps show you one computer model, wrapped in ads. Weather Consensus checks many forecasts against what really happened here, gives the most accurate ones the biggest say, and tells you how sure it is." : {
+    "Other apps pick a model. We make them compete. Adaptive Consensus™ custom tunes every major forecast model to your exact location." : {
       "comment" : "About, Why it exists"
     },
-    "Most weather apps show you one computer model. We pull every major one, check each against what really happened in %@, and weigh them by track record into one consensus. Then we tell you how sure we are." : {
+    "Powered by Adaptive Consensus™. Every major forecast model competes for the sky over %@. The ones that know it best get your trust, and Certainty tells you how sure we are." : {
       "comment" : "Consensus tab hero text. The value is the place name."
     },
     "Météo-France" : {
@@ -1413,8 +1413,8 @@
     "New moon" : {
 
     },
-    "New. Each hour blends the same sources as the days." : {
-      "comment" : "Hourly card note: a beta, no accuracy claim"
+    "Each hour is tuned from the same forecast models as the days, with no habit fix and no Certainty." : {
+      "comment" : "Hour by hour info popup: a beta, no accuracy claim"
     },
     "Newer: %@, %lld h ago" : {
       "comment" : "Now card, values from a newer record. Values: list of values, whole hours since that record",
@@ -1483,10 +1483,10 @@
     "Normals" : {
 
     },
-    "Not every model runs two weeks ahead, and each one's track record changes with the range, so the blend changes from day to day." : {
+    "Not every model runs two weeks ahead, and each one's track record changes with the range, so the tuning changes from day to day." : {
       "comment" : "Step 4 text under the day 1, 7 and 13 bars"
     },
-    "Not in today's blend" : {
+    "Not used today" : {
 
     },
     "Not recorded yet" : {
@@ -1598,7 +1598,7 @@
     "Opens the Weather tab" : {
 
     },
-    "Our forecasts are blended and bias-corrected from the original model data." : {
+    "Our forecasts are adaptively tuned and bias-corrected from the original model data." : {
       "comment" : "Data and credits, Delivered by: the change statement CC BY 4.0 asks for"
     },
     "Our own record" : {
@@ -2106,13 +2106,13 @@
     "Weight" : {
       "comment" : "Track record chart column: today's share in the consensus"
     },
-    "Weight is each source's share of today's consensus for %@, day %lld. It comes from the miss left after the habit fix (step 3), so a source with a steady habit can miss by more and still count. A dash: not in today's blend." : {
+    "Weight is each source's share of today's consensus for %@, day %lld. It comes from the miss left after the habit fix (step 3), so a source with a steady habit can miss by more and still count. A dash: not used today." : {
       "comment" : "Track record note under the chart. Values: highs/lows/rain, lead day.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Weight is each source's share of today's consensus for %1$@, day %2$lld. It comes from the miss left after the habit fix (step 3), so a source with a steady habit can miss by more and still count. A dash: not in today's blend."
+            "value" : "Weight is each source's share of today's consensus for %1$@, day %2$lld. It comes from the miss left after the habit fix (step 3), so a source with a steady habit can miss by more and still count. A dash: not used today."
           }
         }
       }
@@ -2355,13 +2355,13 @@
     "With no local scores, every model counts the same." : {
       "comment" : "At a place with no station: how the models are blended"
     },
-    "How 1 model was blended" : {
+    "How 1 model was used" : {
 
     },
-    "How %lld models were blended" : {
+    "How %lld models were combined" : {
       "comment" : "Heading over the model list at a place with no station"
     },
-    "Most weather apps show you one computer model. We pull every major one and blend them into one consensus. %@ has no weather station of its own, so here every model counts the same and nothing is checked locally." : {
+    "Other apps pick a model. We bring in every major one. %@ has no weather station of its own, so here every model counts the same and nothing is checked locally." : {
       "comment" : "Consensus tab hero text for a place with no station. The value is the place name."
     },
     "%@ has no weather station of its own, so the models' forecasts can't be checked against local readings here." : {
@@ -2382,7 +2382,7 @@
     "plain average" : {
       "comment" : "Small label under the hero diagram's bar at a place with no station"
     },
-    "There's no weather station here, so the forecast blends %@ as a plain average, without local scoring. Certainty can't be measured without a station, so each day's Certainty ring stays empty, with a dash." : {
+    "There's no weather station here, so the forecast is a plain average of %@, without local scoring. Certainty can't be measured without a station, so each day's Certainty ring stays empty, with a dash." : {
       "comment" : "Info at places without a station. Value: '9 models'"
     },
     "Certainty is the odds a day's high lands within %@ of our number. It's measured against a local weather station, so here each day's ring stays empty, with a dash." : {
@@ -2920,6 +2920,183 @@
           }
         }
       }
+    },
+    "Questions and answers" : {
+      "comment" : "Questions and answers screen title and entry row"
+    },
+    "Search questions and answers" : {
+      "comment" : "Search field prompt on the Questions and answers screen"
+    },
+    "No matching questions" : {
+      "comment" : "Shown on Questions and answers when a search matches nothing"
+    },
+    "The forecast" : {
+      "comment" : "FAQ topic heading"
+    },
+    "Warnings" : {
+      "comment" : "FAQ topic heading"
+    },
+    "Places, widgets and units" : {
+      "comment" : "FAQ topic heading"
+    },
+    "Privacy and data" : {
+      "comment" : "FAQ topic heading"
+    },
+    "How is this different from other weather apps?" : {
+      "comment" : "FAQ question 1"
+    },
+    "Other apps pick a model. We make them compete. Adaptive Consensus™ puts the world's leading forecast models head to head, then custom tunes your forecast to your exact location." : {
+      "comment" : "FAQ answer 1"
+    },
+    "What is Certainty?" : {
+      "comment" : "FAQ question 2"
+    },
+    "The chance that the day's high lands within 2 °C (3.6 °F) of our number, shown as a ring and 10 dots. High is 75% and up, Medium 50 to 74%, Low under 50%. It never shows 100%, because no forecast is a sure thing." : {
+      "comment" : "FAQ answer 2"
+    },
+    "Why is the Certainty ring empty at some places?" : {
+      "comment" : "FAQ question 3"
+    },
+    "Certainty needs a record of how our forecast did against a local station. Places without one, including searched towns and your current location, show a plain average of the models with no Certainty." : {
+      "comment" : "FAQ answer 3"
+    },
+    "How do you decide which forecasts count more?" : {
+      "comment" : "FAQ question 4"
+    },
+    "Each source's usual error over the last 30 days is taken out first (its habit). Then each source is weighted by how close it came over the last 60 days. No source drops below 2% or goes above 35%, so one model never takes over." : {
+      "comment" : "FAQ answer 4"
+    },
+    "Why does the forecast lean toward normal after a week?" : {
+      "comment" : "FAQ question 5"
+    },
+    "From day 8, the 1991 to 2020 normal for the date joins as one more source. Models lose skill further out, and the normal keeps the far days sensible." : {
+      "comment" : "FAQ answer 5"
+    },
+    "How accurate is it?" : {
+      "comment" : "FAQ question 6"
+    },
+    "See \"Tested on real Kitimat weather\" on the Consensus tab. Every number there comes from our published test against station records, not from a guess." : {
+      "comment" : "FAQ answer 6"
+    },
+    "What does Beta mean?" : {
+      "comment" : "FAQ question 7"
+    },
+    "Parts marked Beta are new and not yet scored against station records, so we make no accuracy claim for them." : {
+      "comment" : "FAQ answer 7"
+    },
+    "Where do warnings come from?" : {
+      "comment" : "FAQ question 8"
+    },
+    "Environment and Climate Change Canada (ECCC). We show them as issued, with ECCC's link." : {
+      "comment" : "FAQ answer 8"
+    },
+    "Can I rely on warning notifications?" : {
+      "comment" : "FAQ question 9"
+    },
+    "Notifications can arrive late or not at all. No notification does not mean no warning. ECCC is the official source: check weather.gc.ca before you go out." : {
+      "comment" : "FAQ answer 9"
+    },
+    "How do I get warning notifications?" : {
+      "comment" : "FAQ question 10"
+    },
+    "In Settings, under Notifications, turn on the places you want. You need to be signed in to iCloud. You can choose the warning colours and whether to hear when a warning ends." : {
+      "comment" : "FAQ answer 10"
+    },
+    "How do I add a place?" : {
+      "comment" : "FAQ question 11"
+    },
+    "Open the Places tab and search for a town, or use your current location. Turn on Place search and location in Settings first if it is off." : {
+      "comment" : "FAQ answer 11"
+    },
+    "Why is my widget behind?" : {
+      "comment" : "FAQ question 12"
+    },
+    "iOS decides how often widgets refresh. Opening the app updates them. A widget shows Stale when its data is old." : {
+      "comment" : "FAQ answer 12"
+    },
+    "How do I change units?" : {
+      "comment" : "FAQ question 13"
+    },
+    "Settings, under Units: °C or °F, mm or in, km/h or mph, kPa or inHg." : {
+      "comment" : "FAQ answer 13"
+    },
+    "Can I use Marine to navigate?" : {
+      "comment" : "FAQ question 14"
+    },
+    "No. Marine is for trip planning only. Use official charts, forecasts and warnings on the water." : {
+      "comment" : "FAQ answer 14"
+    },
+    "Do you track me?" : {
+      "comment" : "FAQ question 15"
+    },
+    "No ads, no tracking, no account. Your places are saved on this device." : {
+      "comment" : "FAQ answer 15"
+    },
+    "Is my location sent anywhere?" : {
+      "comment" : "FAQ question 16"
+    },
+    "Only if you use current location or search. The app then asks Open-Meteo for the forecast at a point rounded to about 1 km (0.6 mi), and town search goes to Apple Maps. Nothing is sent to us." : {
+      "comment" : "FAQ answer 16"
+    },
+    "Where does the data come from?" : {
+      "comment" : "FAQ question 17"
+    },
+    "Forecast models from national weather agencies, delivered by Open-Meteo.com. Station readings, warnings and normals from Environment and Climate Change Canada, and nearby station data from the Government of British Columbia. See Data and credits for every source and licence." : {
+      "comment" : "FAQ answer 17"
+    },
+    "The forecast that keeps score." : {
+      "comment" : "About hero tagline"
+    },
+    "How it works" : {
+      "comment" : "About, How it works strip heading"
+    },
+    "Gather" : {
+      "comment" : "About, How it works strip, step 1 title"
+    },
+    "Check" : {
+      "comment" : "About, How it works strip, step 2 title"
+    },
+    "Against local stations" : {
+      "comment" : "About, How it works strip, step 2 subtitle"
+    },
+    "Answer" : {
+      "comment" : "About, How it works strip, step 3 title"
+    },
+    "With Certainty" : {
+      "comment" : "About, How it works strip, step 3 subtitle"
+    },
+    "Many forecasts" : {
+      "comment" : "About, How it works strip, step 1 fallback before a forecast loads"
+    },
+    "1 forecast" : {
+      "comment" : "About, How it works strip, step 1 subtitle for 1 model"
+    },
+    "%lld forecasts" : {
+      "comment" : "About, How it works strip, step 1 subtitle; counted from the file"
+    },
+    "Loading" : {
+      "comment" : "VoiceOver fallback label for BrandLoader when no caption is set"
+    },
+    "Loading forecast" : {
+      "comment" : "Shown under BrandLoader while the first forecast loads"
+    },
+    "Opens About" : {
+      "comment" : "VoiceOver hint on the Settings brand header"
+    },
+    "About Hour by hour" : {
+      "comment" : "VoiceOver label for the info button beside Hour by hour"
+    },
+    "About location and Follow me" : {
+      "comment" : "VoiceOver label for the info button beside Location on Places"
+    },
+    "How to read the wind bars" : {
+      "comment" : "VoiceOver label for the info button beside Next days on Marine"
+    },
+    "Radar coverage" : {
+      "comment" : "Title of the info popup beside the radar scan time"
+    },
+    "About radar coverage" : {
+      "comment" : "VoiceOver label for the info button beside the radar scan time"
     }
   },
   "version" : "1.0"

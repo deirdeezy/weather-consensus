@@ -243,7 +243,7 @@ struct BetaDisplayTests {
     }
 
     @Test func noAccuracyClaimInTheBetaText() {
-        let texts = ["New. Each hour blends the same sources as the days.", ConditionText.day(.rain),
+        let texts = [HourlyText.infoBody, ConditionText.day(.rain),
                      String(localized: "Today, observed so far and forecast"), BetaText.title, BetaText.body]
         let claim = try! Regex(#"(?i)accura|verified|tested|checked against|reliable|precise"#)
         for t in texts { #expect(t.firstMatch(of: claim) == nil, "\(t)") }

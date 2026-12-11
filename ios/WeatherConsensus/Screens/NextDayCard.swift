@@ -149,7 +149,7 @@ struct NextDayCard: View {
         let details = parts.map(agreement)
         if details.contains(where: { $0 != nil }) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Model agreement", comment: "Caption over the row of agreement badges under the Next 24 hours windows")
+                Text("Consensus strength", comment: "Caption over the row of Consensus strength badges under the Next 24 hours windows")
                     .font(.inter(11.5, .semibold, relativeTo: .caption2))
                     .foregroundStyle(Color(Palette.textSecondary))
                     .padding(.horizontal, 4)

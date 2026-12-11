@@ -12,8 +12,12 @@ nonisolated enum ChipColours {
     static let violet = (fill: RGB(0xECE8FB), ink: RGB(0x5B3FC4))
     static let sky = (fill: RGB(0xE0F1FF), ink: RGB(0x1F6FC0))
     static let grey = (fill: RGB(0xEEF3FA), ink: Palette.ink)
+    /// Brand colour family from the three-circle AppMark (yellow, coral, cyan), paired with navy ink (>= 5:1 contrast).
+    static let brandYellow = (fill: RGB(0xFFC531), ink: Palette.ink)
+    static let brandCoral = (fill: RGB(0xFF6B6B), ink: Palette.ink)
+    static let brandCyan = (fill: RGB(0x3FC8F0), ink: Palette.ink)
 
-    static let all = [blue, green, orange, violet, sky, grey]
+    static let all = [blue, green, orange, violet, sky, grey, brandYellow, brandCoral, brandCyan]
 }
 
 // `ThreeCircles` lives in `ForecastShared/Screens/DayParts.swift` so both the app and widgets share it.
@@ -44,22 +48,80 @@ extension ChipIcon where Glyph == AnyView {
     }
 }
 
+/// Short explanation shown behind a card's `i` button (owner rule, 10 Dec 2026).
+nonisolated struct CardInfo: Equatable, Sendable {
+    let title: String
+    let accessibilityLabel: String
+    let lines: [String]
+}
+
+/// Small `i` button beside a card title or heading, opening a short navy popover.
+/// Matches the app's existing `info.circle` style (`NowCard`, `ForecastCard`) with a 44 pt tap area.
+struct CardInfoButton: View {
+    let info: CardInfo
+
+    @State private var showing = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let compact = !dynamicTypeSize.isAccessibilitySize
+        Button { showing = true } label: {
+            Image(systemName: "info.circle")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color(Palette.textSecondary))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: info.accessibilityLabel))
+        .popover(isPresented: $showing) {
+            VStack(alignment: .leading, spacing: 8) {
+                if !info.title.isEmpty {
+                    Text(verbatim: info.title)
+                        .font(.inter(17, .extraBold, relativeTo: .headline))
+                        .accessibilityAddTraits(.isHeader)
+                }
+                ForEach(info.lines, id: \.self) { line in
+                    Text(verbatim: line)
+                        .font(.inter(15, .regular, relativeTo: .body))
+                        .foregroundStyle(Color(Palette.textBody))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(16)
+            .frame(idealWidth: 300, maxWidth: 340, alignment: .leading)
+            .presentationBackground(Color(Palette.card))
+            .presentationCompactAdaptation(.popover)
+        }
+        .padding(.horizontal, compact ? -12 : 0)
+        .padding(.vertical, compact ? -12 : 0)
+    }
+}
+
 /// A navy card with a caps heading inside it, then rows split by hairlines. The canvas puts the heading on
 /// the page background; here it sits inside the card so it keeps its contrast on every sky.
 struct SectionCard<Content: View>: View {
     let title: String
+    var info: CardInfo? = nil
     @ViewBuilder let content: Content
 
     var body: some View {
         Card(padding: EdgeInsets(top: 14, leading: 14, bottom: 6, trailing: 14)) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: title.uppercased())
-                    .font(.inter(12.5, .extraBold, relativeTo: .caption))
-                    .tracking(0.9)
-                    .foregroundStyle(Color(Palette.textSecondary))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.bottom, 4)
+                HStack(spacing: 6) {
+                    Text(verbatim: title.uppercased())
+                        .font(.inter(12.5, .extraBold, relativeTo: .caption))
+                        .tracking(0.9)
+                        .foregroundStyle(Color(Palette.textSecondary))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    if let info {
+                        CardInfoButton(info: info)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.bottom, 4)
                 content
             }
         }

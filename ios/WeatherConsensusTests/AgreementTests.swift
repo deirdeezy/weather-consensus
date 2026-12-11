@@ -112,6 +112,22 @@ struct AgreementTests {
 
     // MARK: the popup's text
 
+    @Test func circleSpreadIsOverlappedAt99ApartAt50AndLinearInBetween() {
+        #expect(Agreement.circleSpread(percent: 100) == 0)
+        #expect(Agreement.circleSpread(percent: 99) == 0)
+        #expect(Agreement.circleSpread(percent: 50) == 1)
+        #expect(Agreement.circleSpread(percent: 49) == 1)
+        #expect(Agreement.circleSpread(percent: 0) == 1)
+        let mid = Agreement.circleSpread(percent: 75)
+        #expect(abs(mid - Double(99 - 75) / 49.0) < 1e-12)
+        // Strictly linear step between 50 and 99.
+        let step = 1.0 / 49.0
+        for p in 50..<99 {
+            let diff = Agreement.circleSpread(percent: p) - Agreement.circleSpread(percent: p + 1)
+            #expect(abs(diff - step) < 1e-12, "step at \(p)")
+        }
+    }
+
     @Test func theLineChoiceFollowsTheTier() {
         func line(_ percent: Int, within: Int, of total: Int, unit: TemperatureUnit = .celsius) -> String {
             let models = (0..<total).map {
@@ -120,16 +136,16 @@ struct AgreementTests {
             return Agreement.line(.init(title: "t", percent: percent, published: 5, publishedPrecipMM: 0, models: models), unit: unit)
         }
         let high = line(78, within: 7, of: 9)
-        #expect(high.contains("7 of 9 models within 2\u{00A0}°C of our number."))
-        #expect(high.hasSuffix("Models agree closely."))
-        #expect(line(56, within: 5, of: 9).hasSuffix("Models agree in part, so some change is possible."))
-        #expect(line(33, within: 3, of: 9).hasSuffix("Models disagree, so expect changes."))
+        #expect(high.contains("7 of 9 sources within 2\u{00A0}°C of our number."))
+        #expect(high.hasSuffix("Sources agree closely."))
+        #expect(line(56, within: 5, of: 9).hasSuffix("Sources agree in part, so some change is possible."))
+        #expect(line(33, within: 3, of: 9).hasSuffix("Sources disagree, so expect changes."))
         #expect(line(78, within: 7, of: 9, unit: .fahrenheit).contains("within 3.6\u{00A0}°F"))
     }
 
     @Test func noListMeansNoCount() {
         let none = Agreement.Detail(title: "t", percent: 90, published: 5, publishedPrecipMM: nil, models: [])
-        #expect(Agreement.line(none, unit: .celsius) == "Models agree closely.")
+        #expect(Agreement.line(none, unit: .celsius) == "Sources agree closely.")
     }
 
     @Test func theTextNeverSaysCertaintyOrAccuracyAsAClaim() {
@@ -138,9 +154,9 @@ struct AgreementTests {
             #expect(!text.localizedCaseInsensitiveContains("certain"))
             #expect(!text.localizedCaseInsensitiveContains("accura"))
         }
-        #expect(Agreement.spoken(78) == "Model agreement 78 percent, high")
-        #expect(Agreement.spoken(60) == "Model agreement 60 percent, medium")
-        #expect(Agreement.spoken(10) == "Model agreement 10 percent, low")
+        #expect(Agreement.spoken(78) == "Consensus strength 78 percent, high")
+        #expect(Agreement.spoken(60) == "Consensus strength 60 percent, medium")
+        #expect(Agreement.spoken(10) == "Consensus strength 10 percent, low")
     }
 
     // MARK: the list

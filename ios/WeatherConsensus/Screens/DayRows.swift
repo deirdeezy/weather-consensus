@@ -57,7 +57,7 @@ struct ForecastCard: View {
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(Text("What the Certainty rings mean"))
                                 .popover(isPresented: $showsCertaintyInfo) {
-                                    Group {
+                                    VStack(alignment: .leading, spacing: 12) {
                                         if forecast.place.consensusOnly {
                                             // No station: say why the rings are empty, never a Certainty example.
                                             NoStationInfo(forecast: forecast)
@@ -66,6 +66,13 @@ struct ForecastCard: View {
                                                 showsCertaintyInfo = false
                                                 openConsensus()
                                             }, asCard: false)
+                                        }
+                                        // Owner rule (10 Dec 2026): explainers sit behind the i, not under the title.
+                                        if let last = DayRowText.lastScoredDay(forecast) {
+                                            Text(verbatim: CertaintyText.scoredDaysLine(last: last))
+                                                .font(.inter(14, .regular, relativeTo: .subheadline))
+                                                .foregroundStyle(Color(Palette.textBody))
+                                                .fixedSize(horizontal: false, vertical: true)
                                         }
                                     }
                                     .foregroundStyle(.white)
@@ -91,9 +98,6 @@ struct ForecastCard: View {
                             .accessibilityLabel(Text(verbatim: ForecastShareText.shareLabel))
                         }
                     }
-                    Text("Tap a day for details").font(.inter(12.5, .regular, relativeTo: .caption))
-                        .foregroundStyle(Color(Palette.textSecondary))
-                        .accessibilityHidden(true)
                     if let now {
                         Label {
                             Text(verbatim: Freshness(forecast: forecast, now: now).headerText)
@@ -104,24 +108,6 @@ struct ForecastCard: View {
                         .font(.inter(12.5, .semibold, relativeTo: .caption))
                         .foregroundStyle(Color(Palette.textSecondary))
                         .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if forecast.place.consensusOnly {
-                        Label {
-                            Text(verbatim: CertaintyText.noStationLine)
-                        } icon: {
-                            NoStationInfoGlyph(size: 12)
-                        }
-                        .labelStyle(TightLabel())
-                        .font(.inter(12.5, .semibold, relativeTo: .caption))
-                        .foregroundStyle(Color(Palette.textSecondary))
-                        .fixedSize(horizontal: false, vertical: true)
-                    }
-                    // A town blend (to-do #71): the empty rings past the scored days are explained once, here.
-                    if let last = DayRowText.lastScoredDay(forecast) {
-                        Text(verbatim: CertaintyText.scoredDaysLine(last: last))
-                            .font(.inter(12.5, .semibold, relativeTo: .caption))
-                            .foregroundStyle(Color(Palette.textSecondary))
-                            .fixedSize(horizontal: false, vertical: true)
                     }
                     // The rows' sky conditions are new and not yet scored (to-do #58), as the widgets say.
                     if DayRowText.conditionsAreBeta(days) {
