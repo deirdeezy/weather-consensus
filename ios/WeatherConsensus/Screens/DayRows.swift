@@ -651,57 +651,85 @@ struct DayPanel: View {
         }
     }
 
-    /// One line: the ring with its %, the tier and odds in a few words, and the Consensus button.
+    /// One line: the ring with its %, the tier and odds in a few words, and the Consensus button. When the words do
+    /// not fit beside the button on one line each (narrow screens, larger text), the button moves under them
+    /// (owner screenshot, 10 Dec 2026: the note was squeezed into a narrow column).
     private var certaintyLine: some View {
-        let big = dynamicTypeSize.isAccessibilitySize
-        let layout = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
-                         : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
-        return layout {
-            HStack(spacing: 10) {
-                CertaintyBadge(day: day, noStation: emptyRing)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: emptyRing ? CertaintyText.noStationHead : DayRowText.certaintyHead(day))
-                        .font(.inter(14, .extraBold, relativeTo: .subheadline))
-                    Text(verbatim: noStation ? CertaintyText.noStationNote
-                                   : emptyRing ? CertaintyText.notScoredNote : DayRowText.certaintyNote(units.temperature))
-                        .font(.inter(12, .regular, relativeTo: .caption))
-                        .foregroundStyle(Color(Palette.textSecondary))
-                        .fixedSize(horizontal: false, vertical: true)
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                stackedCertainty
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: 10) {
+                        certaintySummary
+                        Spacer(minLength: 0)
+                        consensusButton
+                    }
+                    stackedCertainty
                 }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(CertaintyText.ringLabel(day, noStation: noStation))
-            if !big { Spacer(minLength: 0) }
-            Button { showsConsensus = true } label: {
-                HStack(spacing: 6) {
-                    #if os(iOS)
-                    Image(uiImage: ConsensusGlyph.image).resizable().scaledToFit().frame(width: 18)
-                        .accessibilityHidden(true)
-                    #else
-                    ThreeCircles().frame(width: 18, height: 18)
-                        .accessibilityHidden(true)
-                    #endif
-                    Text("Consensus")
-                }
-                .font(.inter(13.5, .bold, relativeTo: .subheadline))
-                .foregroundStyle(Color(Palette.link))
-                .padding(.horizontal, 12)
-                .frame(minHeight: 36)
-                .overlay(Capsule().strokeBorder(Color(Palette.link).opacity(0.5)))
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint(Text("Shows how the sources reached this day's forecast"))
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(Palette.ink).opacity(0.35)))
     }
 
+    private var stackedCertainty: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            certaintySummary
+            consensusButton
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var certaintySummary: some View {
+        HStack(spacing: 10) {
+            CertaintyBadge(day: day, noStation: emptyRing)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: emptyRing ? CertaintyText.noStationHead : DayRowText.certaintyHead(day))
+                    .font(.inter(14, .extraBold, relativeTo: .subheadline))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: noStation ? CertaintyText.noStationNote
+                               : emptyRing ? CertaintyText.notScoredNote : DayRowText.certaintyNote(units.temperature))
+                    .font(.inter(12, .regular, relativeTo: .caption))
+                    .foregroundStyle(Color(Palette.textSecondary))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(CertaintyText.ringLabel(day, noStation: noStation))
+    }
+
+    private var consensusButton: some View {
+        Button { showsConsensus = true } label: {
+            HStack(spacing: 6) {
+                #if os(iOS)
+                Image(uiImage: ConsensusGlyph.image).resizable().scaledToFit().frame(width: 18)
+                    .accessibilityHidden(true)
+                #else
+                ThreeCircles().frame(width: 18, height: 18)
+                    .accessibilityHidden(true)
+                #endif
+                Text("Consensus")
+            }
+            .font(.inter(13.5, .bold, relativeTo: .subheadline))
+            .foregroundStyle(Color(Palette.link))
+            .padding(.horizontal, 12)
+            .frame(minHeight: 36)
+            .overlay(Capsule().strokeBorder(Color(Palette.link).opacity(0.5)))
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text("Shows how the sources reached this day's forecast"))
+    }
+
     private func fact(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
+            // A one-word label ("Precipitation") shrinks a little rather than break mid-word at large text sizes.
             Text(verbatim: label).font(.inter(11.5, .regular, relativeTo: .caption2))
                 .foregroundStyle(Color(Palette.textSecondary))
+                .lineLimit(label.contains(" ") ? nil : 1)
+                .minimumScaleFactor(label.contains(" ") ? 1 : 0.7)
             Text(verbatim: value).font(.inter(15, .extraBold, relativeTo: .subheadline))
                 .lineLimit(1).minimumScaleFactor(0.8)
         }
