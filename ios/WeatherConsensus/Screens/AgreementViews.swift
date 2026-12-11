@@ -1,57 +1,31 @@
 import SwiftUI
 
 // Consensus strength on the Next 24 hours parts and the Hour by hour tiles (to-do #93, renamed 10 Dec 2026).
-// A small badge (a ring in the logo's yellow, coral and cyan that fills to the %, plus the %) that opens a popup
-// with the breakdown. It says how closely the sources match each other, never how right they are: the word
-// Certainty and any accuracy claim stay out of it.
+// A small badge (a ring in the tier colour with the number inside) that opens a popup with the breakdown. It says
+// how closely the sources match each other, never how right they are: the word Certainty and any accuracy claim
+// stay out of it.
 
-/// The badge itself (owner's pick, 10 Dec 2026, option 4 "brand ring"): a 16 pt ring whose arc, in the three logo
-/// colours, runs round as far as the %, then "78%" in white, on the same navy as the Next 24 hours pills.
-/// Replaces the tiny logo circles, which were too small to read.
+/// The badge itself (owner's pick, 10 Dec 2026, option 1 "big ring"): a 30 pt ring in the tier colour (green,
+/// amber, red) that runs round as far as the %, with the number inside, on the same navy as the Next 24 hours pills.
+/// Replaces the tiny logo circles (too small to read) and the logo-colour ring (the tier colour reads faster).
 struct AgreementBadge: View {
     let percent: Int
 
     var body: some View {
-        HStack(spacing: 4) {
-            BrandRing(percent: percent)
-                .frame(width: 16, height: 16)
-                .accessibilityHidden(true)
-            Text(verbatim: ValueText.percent(percent))
+        ZStack {
+            CertaintyRing(certainty: percent, tier: Agreement.tier(percent), lineWidth: 3)
+            Text(verbatim: "\(percent)")
                 .font(.inter(11, .extraBold, relativeTo: .caption2))
                 .foregroundStyle(.white)
                 .monospacedDigit()
                 .lineLimit(1)
-                .fixedSize()
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 4)
         }
-        .padding(.leading, 3)
-        .padding(.trailing, 6)
-        .padding(.vertical, 3)
-        .background(Capsule().fill(DayPartLook.pill.color))
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.22)))
-    }
-}
-
-/// A ring that fills clockwise from the top to `percent`, the filled part split evenly into the logo's yellow,
-/// coral and cyan. The unfilled part is a faint track.
-struct BrandRing: View {
-    let percent: Int
-    var lineWidth: CGFloat = 2.8
-
-    private static let colours = [BrandCircles.yellow, BrandCircles.coral, BrandCircles.cyan]
-
-    var body: some View {
-        let filled = min(max(Double(percent), 0), 100) / 100
-        let inset = lineWidth / 2
-        ZStack {
-            Circle().inset(by: inset)
-                .stroke(Color.white.opacity(0.18), lineWidth: lineWidth)
-            ForEach(0..<3, id: \.self) { i in
-                Circle().inset(by: inset)
-                    .trim(from: filled * Double(i) / 3, to: filled * Double(i + 1) / 3)
-                    .stroke(Color(Self.colours[i]), style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))
-            }
-        }
-        .rotationEffect(.degrees(-90))
+        .frame(width: 30, height: 30)
+        .padding(3)
+        .background(Circle().fill(DayPartLook.pill.color))
+        .overlay(Circle().strokeBorder(Color.white.opacity(0.22)))
     }
 }
 
