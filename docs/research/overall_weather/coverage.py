@@ -2,7 +2,6 @@
 import argparse
 from collections import Counter
 import csv
-import io
 import json
 from pathlib import Path
 from urllib.parse import urlencode
@@ -14,14 +13,14 @@ SKY = {"Clear", "Mainly Clear", "Mostly Cloudy", "Cloudy"}
 
 
 def counts(raw, station):
-    rows = list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))))
-    if not rows or {r["Climate ID"] for r in rows} != {station}:
+    rows = [f["properties"] for f in json.loads(raw)["features"]]
+    if not rows or {r["CLIMATE_IDENTIFIER"] for r in rows} != {station}:
         raise ValueError("unexpected station or empty response")
-    if any(r["Year"] != "2026" or int(r["Month"]) != 7 for r in rows):
+    if any(r["LOCAL_YEAR"] != 2026 or r["LOCAL_MONTH"] != 7 for r in rows):
         raise ValueError("unexpected month")
-    wx = Counter(r["Weather"] or "" for r in rows)
-    return dict(rows=len(rows), wind=sum(bool(r["Wind Spd (km/h)"]) for r in rows),
-                gauge=sum(bool(r["Precip. Amount (mm)"]) for r in rows),
+    wx = Counter(r["WEATHER_ENG_DESC"] or "" for r in rows)
+    return dict(rows=len(rows), wind=sum(r["WIND_SPEED"] is not None for r in rows),
+                gauge=sum(r["PRECIP_AMOUNT"] is not None for r in rows),
                 named_sky=sum(wx[w] for w in SKY),
                 rain_reports=sum(n for w, n in wx.items() if "Rain" in w))
 
@@ -38,12 +37,13 @@ def main(cache, download):
         p = json.loads(meta.read_bytes())["properties"]
         if p["CLIMATE_IDENTIFIER"] != station or p["ENG_STN_OPERATOR_ACRONYM"] != operator:
             raise ValueError("station/operator mismatch")
-        path = cache / f"{station}-202607.csv"
+        # GeoMet climate-hourly (the bulk CSV page returned HTML instead of data on 10 Dec 2026).
+        path = cache / f"{station}-202607.json"
         if download and not path.exists():
-            params = urlencode(dict(format="csv", stationID=p["STN_ID"], Year=2026, Month=7,
-                                    Day=1, timeframe=1))
-            url = "https://climate.weather.gc.ca/climate_data/bulk_data_e.html?" + params
-            with urlopen(url, timeout=45) as response:
+            params = urlencode({"f": "json", "CLIMATE_IDENTIFIER": station, "LOCAL_YEAR": 2026,
+                                "LOCAL_MONTH": 7, "limit": 1000})
+            url = "https://api.weather.gc.ca/collections/climate-hourly/items?" + params
+            with urlopen(url, timeout=60) as response:
                 raw = response.read()
             counts(raw, station)
             path.write_bytes(raw)
