@@ -702,13 +702,8 @@ struct DayPanel: View {
     private var consensusButton: some View {
         Button { showsConsensus = true } label: {
             HStack(spacing: 6) {
-                #if os(iOS)
-                Image(uiImage: ConsensusGlyph.image).resizable().scaledToFit().frame(width: 18)
-                    .accessibilityHidden(true)
-                #else
-                ThreeCircles().frame(width: 18, height: 18)
-                    .accessibilityHidden(true)
-                #endif
+                // The brand logo in its own colours (owner, 10 Dec 2026), not the one-colour tab glyph.
+                BrandCircles().frame(width: 22, height: 22)
                 Text("Consensus")
             }
             .font(.inter(13.5, .bold, relativeTo: .subheadline))

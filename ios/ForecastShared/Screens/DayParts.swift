@@ -24,14 +24,15 @@ struct CertaintyRing: View {
     }
 }
 
-/// The three-circle mark, small, in the canvas colours (Settings "How Consensus works", About tile, widgets).
+/// The three-circle mark, small, in the brand colours (Settings "How Consensus works", About tile, share image,
+/// widgets). Owner, 10 Dec 2026: the old canvas red, blue and green were missed in the branding pass.
 struct ThreeCircles: View {
     var monochrome = false
 
     var body: some View {
         Canvas { context, size in
             let scale = min(size.width / 28, size.height / 22)
-            let colours = [RGB(0xFF5A5F), RGB(0x4C8DFF), RGB(0x3DD68C)]
+            let colours = [BrandCircles.yellow, BrandCircles.coral, BrandCircles.cyan]
             for (index, centre) in [(9.0, 8.0), (19.0, 8.0), (14.0, 15.0)].enumerated() {
                 let rect = CGRect(x: (centre.0 - 6.2) * scale, y: (centre.1 - 6.2) * scale,
                                   width: 12.4 * scale, height: 12.4 * scale)
