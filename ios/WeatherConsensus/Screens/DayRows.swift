@@ -12,6 +12,8 @@ struct ForecastCard: View {
     var openConsensus: (() -> Void)? = nil
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.unitChoice) private var units
+    @Environment(\.livingSky) private var livingSky
     @ForecastColumns private var wide
     @State private var showsCertaintyInfo = false
     @State private var rowsWidth: CGFloat = 0
@@ -34,15 +36,13 @@ struct ForecastCard: View {
         let clock = now ?? Date.now
         let days = forecast.upcomingDays(at: clock)
         let names = SourceNames(forecast)
+        let shareable = !ForecastShareText.days(from: forecast).isEmpty
         // At accessibility sizes the hint goes under the heading, so "14-day forecast" never breaks mid-word.
         let stacked = dynamicTypeSize.isAccessibilitySize
-        let headerLayout = stacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
         Card(padding: EdgeInsets(top: 16, leading: 12, bottom: 8, trailing: 12)) {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 3) {
-                    headerLayout {
+                    HStack(alignment: .center, spacing: 8) {
                         HStack(spacing: 2) {
                             Text("14-day forecast").font(.inter(18, .extraBold, relativeTo: .headline))
                                 .accessibilityAddTraits(.isHeader)
@@ -76,12 +76,24 @@ struct ForecastCard: View {
                                 }
                             }
                         }
-                        .frame(height: 24)
-                        if !stacked { Spacer(minLength: 8) }
-                        Text("Tap a day for details").font(.inter(12.5, .regular, relativeTo: .caption))
-                            .foregroundStyle(Color(Palette.textSecondary))
-                            .accessibilityHidden(true)
+                        Spacer(minLength: 8)
+                        if shareable {
+                            let shareItem = ForecastShareImage(forecast: forecast, units: units,
+                                                               now: clock, livingSky: livingSky)
+                            ShareLink(item: shareItem, preview: SharePreview(shareItem.previewTitle)) {
+                                Image(systemName: "square.and.arrow.up")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(Color(Palette.textSecondary))
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(verbatim: ForecastShareText.shareLabel))
+                        }
                     }
+                    Text("Tap a day for details").font(.inter(12.5, .regular, relativeTo: .caption))
+                        .foregroundStyle(Color(Palette.textSecondary))
+                        .accessibilityHidden(true)
                     if let now {
                         Label {
                             Text(verbatim: Freshness(forecast: forecast, now: now).headerText)
@@ -725,6 +737,9 @@ struct DayConsensusSheet: View {
                     certaintyBox
                     sourcesSection
                 }
+                if let spread = DaySourceSpread(day: day) {
+                    DaySourcesCard(spread: spread, names: names)
+                }
             }
             .padding(20)
             .padding(.top, 8)
@@ -887,3 +902,481 @@ private struct TightLabel: LabelStyle {
         }
     }
 }
+
+/// What each deterministic source says for one day: rain spread, frost count, and raw values.
+/// Shown in `DayConsensusSheet` only when `bySource` has at least two sources.
+nonisolated struct DaySourceSpread: Equatable, Sendable {
+    static let minSources = 2
+    static let wetThresholdMM = 1.0
+    static let frostThresholdC = 2.0
+    static let minStripScaleMM = 5.0
+
+    nonisolated struct RainMark: Equatable, Sendable, Identifiable {
+        let id: String
+        let mm: Double
+    }
+
+    let sources: [PlaceForecast.SourceValues]
+    /// Consensus precipitation amount from the day, mm (for the white diamond on the rain strip).
+    let consensusPrecipMM: Double?
+
+    /// Nil when the day has no `bySource` or fewer than two sources.
+    init?(day: PlaceForecast.Day) {
+        guard let list = day.bySource, list.count >= Self.minSources else { return nil }
+        self.sources = list
+        self.consensusPrecipMM = day.precipMM.map { max(0, $0) }
+    }
+
+    /// Sources that reported a precipitation amount, in source order, floored at 0.
+    var rainMarks: [RainMark] {
+        sources.compactMap { item in
+            guard let mm = item.precipMM else { return nil }
+            return RainMark(id: item.id, mm: max(0, mm))
+        }
+    }
+
+    var rainTotal: Int { rainMarks.count }
+    var wetCount: Int { rainMarks.filter { $0.mm >= Self.wetThresholdMM }.count }
+    var minRainMM: Double? { rainMarks.map(\.mm).min() }
+    var maxRainMM: Double? { rainMarks.map(\.mm).max() }
+
+    /// Right edge of the rain strip: the largest source amount (or consensus if larger), at least 5 mm.
+    var rainScaleMaxMM: Double {
+        max(Self.minStripScaleMM, maxRainMM ?? 0, consensusPrecipMM ?? 0)
+    }
+
+    /// Horizontal position on the rain strip, 0 to 1.
+    func rainFraction(for mm: Double) -> Double {
+        min(1, max(0, mm / rainScaleMaxMM))
+    }
+
+    /// Sources that reported a low temperature.
+    var lows: [Double] { sources.compactMap(\.low) }
+    var lowTotal: Int { lows.count }
+    /// Sources with a low at or below 2 deg C (35.6 deg F), inclusive.
+    var frostCount: Int { lows.filter { $0 <= Self.frostThresholdC }.count }
+    var showsFrost: Bool { frostCount > 0 }
+
+    static let rawNumbersNote = String(
+        localized: "These are each source's own numbers before our habit fix, so they can differ from the consensus.",
+        comment: "Day consensus sheet: explains that individual source numbers are raw model outputs before bias correction"
+    )
+
+    static func wetThresholdText(_ unit: RainUnit) -> String {
+        switch unit {
+        case .millimetres: "1\u{00A0}mm"
+        case .inches: "0.04\u{00A0}in"
+        }
+    }
+
+    /// "7 of 9 sources say wet (1 mm or more)" (or 0.04 in in inches). Nil when no source has rain data.
+    func rainCountText(unit: RainUnit) -> String? {
+        guard rainTotal > 0 else { return nil }
+        let threshold = Self.wetThresholdText(unit)
+        if rainTotal == 1 {
+            return String(localized: "\(wetCount) of 1 source says wet (\(threshold) or more)",
+                          comment: "Day consensus sheet: wet source count when 1 source reported rain. Values: count, threshold (1mm or 0.04in)")
+        }
+        return String(localized: "\(wetCount) of \(rainTotal) sources say wet (\(threshold) or more)",
+                      comment: "Day consensus sheet: wet source count. Values: wet count, source count, threshold (1mm or 0.04in)")
+    }
+
+    private static func rangeNumber(_ mm: Double, in unit: RainUnit) -> String {
+        switch unit {
+        case .millimetres:
+            let tenths = (mm * 10).rounded() / 10
+            return (tenths == 0 ? 0 : tenths).formatted(.number.precision(.fractionLength(0...1)))
+        case .inches:
+            if mm == 0 { return "0" }
+            let hundredths = Int((mm / 25.4 * 100).rounded())
+            if hundredths == 0 { return "<0.01" }
+            return (Double(hundredths) / 100).formatted(.number.precision(.fractionLength(2)))
+        }
+    }
+
+    /// "0.4 to 18 mm" or "0.02 to 0.71 in" (a single value such as "0 mm" when min and max match).
+    func rainRangeText(unit: RainUnit) -> String? {
+        guard let minMM = minRainMM, let maxMM = maxRainMM else { return nil }
+        let low = Self.rangeNumber(minMM, in: unit)
+        let high = Self.rangeNumber(maxMM, in: unit)
+        let symbol = unit == .millimetres ? "mm" : "in"
+        if low == high {
+            return "\(low)\u{00A0}\(symbol)"
+        }
+        return String(localized: "\(low) to \(high)\u{00A0}\(symbol)",
+                      comment: "Day consensus sheet: lowest to highest source precipitation amount. Values: min, max, unit (mm or in)")
+    }
+
+    /// Right-end axis label for the rain strip ("18 mm", "5 mm", "0.71 in", "0.20 in").
+    func rainScaleMaxText(unit: RainUnit) -> String {
+        let symbol = unit == .millimetres ? "mm" : "in"
+        return "\(Self.rangeNumber(rainScaleMaxMM, in: unit))\u{00A0}\(symbol)"
+    }
+
+    /// Combined line under the rain strip: "7 of 9 sources say wet (1 mm or more) · 0.4 to 18 mm".
+    func rainSummaryLine(unit: RainUnit) -> String? {
+        guard let count = rainCountText(unit: unit), let range = rainRangeText(unit: unit) else { return nil }
+        return "\(count) · \(range)"
+    }
+
+    /// One VoiceOver label for the rain strip: count, range and our consensus amount.
+    func rainStripLabel(unit: RainUnit) -> String {
+        guard let count = rainCountText(unit: unit), let range = rainRangeText(unit: unit) else {
+            return String(localized: "No source precipitation values",
+                          comment: "VoiceOver, day consensus sheet: rain strip when no source has a precipitation value")
+        }
+        if let consensus = consensusPrecipMM {
+            let ourAmount = ValueText.precipitation(consensus, in: unit)
+            return String(localized: "\(count). Range \(range). Consensus \(ourAmount).",
+                          comment: "VoiceOver, day consensus sheet: rain strip with wet count, source range and consensus amount")
+        }
+        return String(localized: "\(count). Range \(range).",
+                      comment: "VoiceOver, day consensus sheet: rain strip with wet count and source range when consensus amount is missing")
+    }
+
+    static func frostThresholdText(_ unit: TemperatureUnit) -> String {
+        unit == .celsius ? "2\u{00A0}°C" : "35.6\u{00A0}°F"
+    }
+
+    /// "Frost possible: 5 of 9 sources at or below 2 °C" (or 35.6 °F). Nil when no source is at or below 2 °C.
+    func frostLine(unit: TemperatureUnit) -> String? {
+        guard showsFrost else { return nil }
+        let threshold = Self.frostThresholdText(unit)
+        if lowTotal == 1 {
+            return String(localized: "Frost possible: \(frostCount) of 1 source at or below \(threshold)",
+                          comment: "Day consensus sheet: frost count when 1 source reported a low at or below the frost threshold")
+        }
+        return String(localized: "Frost possible: \(frostCount) of \(lowTotal) sources at or below \(threshold)",
+                      comment: "Day consensus sheet: frost count when at least one source is at or below the frost threshold")
+    }
+
+    static func frostNote(unit: TemperatureUnit) -> String {
+        switch unit {
+        case .celsius:
+            String(localized: "Models give air temperature at about 1.5\u{00A0}m. On clear, calm nights the ground can be 2 to 3\u{00A0}°C colder, so 2\u{00A0}°C in the air can mean frost on the ground.",
+                   comment: "Day consensus sheet: explains why an air temperature near 2°C can still bring ground frost")
+        case .fahrenheit:
+            String(localized: "Models give air temperature at about 5\u{00A0}ft. On clear, calm nights the ground can be 3.6 to 5.4\u{00A0}°F colder, so 35.6\u{00A0}°F in the air can mean frost on the ground.",
+                   comment: "Day consensus sheet: explains why an air temperature near 35.6°F can still bring ground frost")
+        }
+    }
+
+    static func sourceRowLabel(name: String, item: PlaceForecast.SourceValues, units: UnitChoice) -> String {
+        let high = ValueText.temperature(item.high, in: units.temperature)
+        let low = ValueText.temperature(item.low, in: units.temperature)
+        let rain = ValueText.precipitation(item.precipMM, in: units.rain)
+        return String(localized: "\(name): high \(high), low \(low), precipitation \(rain)",
+                      comment: "VoiceOver, day consensus sheet: one source's raw high, low and precipitation")
+    }
+}
+
+/// "What each source says" card in `DayConsensusSheet`: rain spread strip, frost call when applicable,
+/// habit-fix note, and a plain list of each source's raw high, low and rain.
+private struct DaySourcesCard: View {
+    let spread: DaySourceSpread
+    let names: SourceNames
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.unitChoice) private var units
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            // Owner rule (10 Dec 2026): no explainer text under a title; the notes sit behind an i.
+            HStack(alignment: .center, spacing: 4) {
+                Text("What each source says", comment: "Day consensus sheet: card showing each source's raw forecast values")
+                    .font(.inter(16, .extraBold, relativeTo: .headline))
+                    .accessibilityAddTraits(.isHeader)
+                    .fixedSize(horizontal: false, vertical: true)
+                infoButton
+                Spacer(minLength: 0)
+            }
+
+            if !spread.rainMarks.isEmpty {
+                rainSection
+            }
+
+            if let frostLine = spread.frostLine(unit: units.temperature) {
+                frostSection(frostLine)
+            }
+
+            sourcesList
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.ink).opacity(0.35)))
+    }
+
+    @State private var showsInfo = false
+
+    private var infoButton: some View {
+        Button { showsInfo = true } label: {
+            Image(systemName: "info.circle")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color(Palette.textSecondary))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -12)
+        .accessibilityLabel(Text("About these numbers", comment: "VoiceOver, day consensus sheet: the i button beside What each source says"))
+        .popover(isPresented: $showsInfo) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("What each source says", comment: "Day consensus sheet: card showing each source's raw forecast values")
+                    .font(.inter(17, .extraBold, relativeTo: .headline))
+                    .accessibilityAddTraits(.isHeader)
+                Text(verbatim: DaySourceSpread.rawNumbersNote)
+                    .font(.inter(15, .regular, relativeTo: .body))
+                    .foregroundStyle(Color(Palette.textBody))
+                    .fixedSize(horizontal: false, vertical: true)
+                if spread.frostLine(unit: units.temperature) != nil {
+                    Text(verbatim: DaySourceSpread.frostNote(unit: units.temperature))
+                        .font(.inter(15, .regular, relativeTo: .body))
+                        .foregroundStyle(Color(Palette.textBody))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(16)
+            .frame(idealWidth: 300, maxWidth: 340, alignment: .leading)
+            .presentationBackground(Color(Palette.card))
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+
+    private var rainSection: some View {
+        let big = dynamicTypeSize.isAccessibilitySize
+        let headerLayout = big
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        return VStack(alignment: .leading, spacing: 6) {
+            headerLayout {
+                Text("Precipitation", comment: "Day consensus sheet: precipitation spread heading (rain plus melted snow)")
+                    .font(.inter(13.5, .bold, relativeTo: .subheadline))
+                if !big { Spacer(minLength: 4) }
+                if let consensus = spread.consensusPrecipMM {
+                    HStack(spacing: 5) {
+                        Rectangle()
+                            .fill(Color.white)
+                            .frame(width: 6, height: 6)
+                            .rotationEffect(.degrees(45))
+                        Text(verbatim: String(localized: "Consensus \(ValueText.precipitation(consensus, in: units.rain))",
+                                              comment: "Day consensus sheet: legend for the white diamond on the rain strip"))
+                            .font(.inter(12, .semibold, relativeTo: .caption))
+                            .foregroundStyle(Color(Palette.textSecondary))
+                            .monospacedDigit()
+                    }
+                }
+            }
+            .accessibilityHidden(true)
+
+            RainSpreadStrip(spread: spread)
+
+            if let summary = spread.rainSummaryLine(unit: units.rain) {
+                Text(verbatim: summary)
+                    .font(.inter(12.5, .semibold, relativeTo: .caption))
+                    .foregroundStyle(Color(Palette.textBody))
+                    .monospacedDigit()
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(true) // the strip's VoiceOver label reads count, range and consensus
+            }
+        }
+    }
+
+    private func frostSection(_ headline: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "snowflake")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Color(Palette.rain))
+                    .accessibilityHidden(true)
+                Text(verbatim: headline)
+                    .font(.inter(13.5, .bold, relativeTo: .subheadline))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.top, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.12)).frame(height: 1) }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var sourcesList: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(spread.sources) { item in
+                        let name = names.name(for: item.id)
+                        let high = ValueText.temperature(item.high, in: units.temperature)
+                        let low = ValueText.temperature(item.low, in: units.temperature)
+                        let rain = ValueText.precipitation(item.precipMM, in: units.rain)
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 8) {
+                                Circle().fill(Color(Palette.source(item.id))).frame(width: 9, height: 9)
+                                    .accessibilityHidden(true)
+                                Text(verbatim: name)
+                                    .font(.inter(13, .bold, relativeTo: .footnote))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Text(verbatim: String(localized: "High \(high) · Low \(low) · Precip. \(rain)",
+                                                  comment: "Day consensus sheet, largest text: one source's high, low and rain"))
+                                .font(.inter(12.5, .regular, relativeTo: .caption))
+                                .foregroundStyle(Color(Palette.textSecondary))
+                                .monospacedDigit()
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(verbatim: DaySourceSpread.sourceRowLabel(name: name, item: item, units: units)))
+                    }
+                }
+            } else {
+                Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
+                    GridRow {
+                        Color.clear.frame(width: 9, height: 1)
+                        Text("Source", comment: "Day consensus sheet: source name column heading")
+                            .gridColumnAlignment(.leading)
+                        Text("High")
+                            .gridColumnAlignment(.trailing)
+                        Text("Low")
+                            .gridColumnAlignment(.trailing)
+                        Text("Precip.", comment: "Day consensus sheet: column heading for each source's precipitation (rain plus melted snow)")
+                            .gridColumnAlignment(.trailing)
+                    }
+                    .font(.inter(11, .semibold, relativeTo: .caption2))
+                    .foregroundStyle(Color(Palette.textSecondary))
+                    .accessibilityHidden(true)
+
+                    ForEach(spread.sources) { item in
+                        let name = names.name(for: item.id)
+                        GridRow {
+                            Circle().fill(Color(Palette.source(item.id))).frame(width: 9, height: 9)
+                                .accessibilityHidden(true)
+                            Text(verbatim: name)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Text(verbatim: ValueText.temperature(item.high, in: units.temperature))
+                                .fixedSize(horizontal: true, vertical: false)
+                            Text(verbatim: ValueText.temperature(item.low, in: units.temperature))
+                                .foregroundStyle(Color(Palette.textSecondary))
+                                .fixedSize(horizontal: true, vertical: false)
+                            Text(verbatim: ValueText.precipitation(item.precipMM, in: units.rain))
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                        .font(.inter(12.5, .regular, relativeTo: .caption))
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel(Text(verbatim: DaySourceSpread.sourceRowLabel(name: name, item: item, units: units)))
+                    }
+                }
+                .monospacedDigit()
+            }
+        }
+        .padding(.top, 10)
+        .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.12)).frame(height: 1) }
+    }
+}
+
+/// Horizontal strip from 0 to `spread.rainScaleMaxMM` (at least 5 mm): one short vertical tick per source
+/// in its colour, and a white diamond for our consensus amount.
+private struct RainSpreadStrip: View {
+    let spread: DaySourceSpread
+    @Environment(\.unitChoice) private var units
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        VStack(spacing: 4) {
+            GeometryReader { proxy in
+                let inset: CGFloat = 7
+                let usable = max(proxy.size.width - inset * 2, 0)
+                ZStack(alignment: .leading) {
+                    Color.clear.frame(width: proxy.size.width, height: 24)
+                    Capsule()
+                        .fill(Color.white.opacity(contrast == .increased ? 0.28 : 0.14))
+                        .frame(width: usable, height: 6)
+                        .offset(x: inset)
+                    ForEach(spread.rainMarks) { mark in
+                        let x = inset + usable * CGFloat(spread.rainFraction(for: mark.mm))
+                        RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                            .fill(Color(Palette.source(mark.id)))
+                            .frame(width: 3, height: 16)
+                            .offset(x: x - 1.5)
+                    }
+                    if let consensus = spread.consensusPrecipMM {
+                        let x = inset + usable * CGFloat(spread.rainFraction(for: consensus))
+                        Rectangle()
+                            .fill(Color.white)
+                            .overlay(Rectangle().stroke(Color(Palette.cardInner), lineWidth: 1))
+                            .frame(width: 9, height: 9)
+                            .rotationEffect(.degrees(45))
+                            .offset(x: x - 4.5)
+                    }
+                }
+            }
+            .frame(height: 24)
+
+            HStack {
+                Text(verbatim: "0")
+                Spacer()
+                Text(verbatim: spread.rainScaleMaxText(unit: units.rain))
+            }
+            .font(.inter(10.5, .semibold, relativeTo: .caption2))
+            .foregroundStyle(Color(Palette.textSecondary))
+            .monospacedDigit()
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: spread.rainStripLabel(unit: units.rain)))
+    }
+}
+
+#if DEBUG
+#Preview("Day consensus sheet, SAMPLE wet and frosty") {
+    let sources: [PlaceForecast.Source] = [
+        .init(id: "ukmo_seamless", label: "UK Met Office"),
+        .init(id: "ecmwf_ifs", label: "ECMWF IFS"),
+        .init(id: "gem_seamless", label: "ECCC GEM"),
+        .init(id: "icon_seamless", label: "DWD ICON"),
+        .init(id: "ecmwf_aifs025_single", label: "ECMWF AIFS"),
+        .init(id: "gfs_seamless", label: "NOAA GFS"),
+        .init(id: "jma_seamless", label: "JMA"),
+        .init(id: "cma_grapes_global", label: "CMA"),
+        .init(id: "meteofrance_seamless", label: "Météo-France"),
+    ]
+    let bySource: [PlaceForecast.SourceValues] = [
+        .init(id: "ukmo_seamless", high: 5.4, low: 1.2, precipMM: 12.4),
+        .init(id: "ecmwf_ifs", high: 5.8, low: 0.6, precipMM: 9.8),
+        .init(id: "gem_seamless", high: 4.9, low: -0.4, precipMM: 18.0),
+        .init(id: "icon_seamless", high: 6.1, low: 2.0, precipMM: 7.5),
+        .init(id: "ecmwf_aifs025_single", high: 5.5, low: 1.8, precipMM: 11.2),
+        .init(id: "gfs_seamless", high: 6.4, low: 2.8, precipMM: 4.6),
+        .init(id: "jma_seamless", high: 5.2, low: 2.4, precipMM: 2.1),
+        .init(id: "cma_grapes_global", high: 6.0, low: 3.1, precipMM: 0.4),
+        .init(id: "meteofrance_seamless", high: 5.7, low: 2.6, precipMM: 0.8),
+    ]
+    let weights: [PlaceForecast.Weight] = [
+        .init(id: "ukmo_seamless", weight: 0.165),
+        .init(id: "ecmwf_aifs025_single", weight: 0.149),
+        .init(id: "icon_seamless", weight: 0.145),
+        .init(id: "gem_seamless", weight: 0.144),
+        .init(id: "ecmwf_ifs", weight: 0.102),
+        .init(id: "meteofrance_seamless", weight: 0.093),
+        .init(id: "gfs_seamless", weight: 0.089),
+        .init(id: "jma_seamless", weight: 0.068),
+        .init(id: "cma_grapes_global", weight: 0.045),
+    ]
+    let day = PlaceForecast.Day(
+        day: 2,
+        date: LocalDate("2026-12-12")!,
+        high: 5.6,
+        low: 1.4,
+        precipMM: 8.2,
+        precipChance: 78,
+        certainty: 84,
+        tier: "High",
+        weights: weights,
+        conditionRaw: "rain",
+        bySource: bySource
+    )
+    DayConsensusSheet(day: day, names: SourceNames(sources: sources, placeName: "SAMPLE Kitimat"))
+        .background(Color(Palette.card))
+}
+#endif
