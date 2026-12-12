@@ -220,7 +220,12 @@ def condition(now_block: dict, fc: dict | None, *, station_values=None) -> tuple
         falling, falling_basis = fc.get("wet"), ("forecast" if fc.get("wet") is not None else None)
     phase = phase_basis = None
     if falling:
-        if station_values is not None and (phase := _station_phase(station_values)):
+        if (station_values is not None and pn.get("wet_bulb") is not None
+                and pn.get("wet_bulb_from") == "minute"):
+            # The gauge station's own wet-bulb this minute (12 Dec 2026: the blend of
+            # nearby stations ran 0.8 deg C warmer than Forest Ave in heavy snow).
+            phase, phase_basis = phase_from_share(p1.hour_share(pn["wet_bulb"])), "measured"
+        elif station_values is not None and (phase := _station_phase(station_values)):
             phase_basis = "measured"
         elif fc.get("p1") is not None:
             phase, phase_basis = phase_from_share(fc["p1"]), "forecast"

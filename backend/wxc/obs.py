@@ -267,6 +267,11 @@ def precip_now(minutes: list[dict], hourly: dict | None, now: int) -> dict | Non
     else:
         falling = (gauge is not None and gauge >= FALLING_GAUGE_MM) or tipped
     wb, wb_from = _flagged(m, "wetblb_temp"), "minute"
+    if wb is None:  # the gauge station's own newest air and humidity, not an hour-old record
+        ta, rh = _num_flagged(m, "air_temp"), _num_flagged(m, "rel_hum")
+        if ta is not None and rh is not None:
+            from .phase import wet_bulb
+            wb, wb_from = float(wet_bulb(ta, rh)), "minute"
     if wb is None and hourly:
         wb, wb_from = _flagged(hourly, "wetblb_temp"), "hourly"
     if wb is None:

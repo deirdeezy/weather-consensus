@@ -309,3 +309,27 @@ def test_publish_p1_uses_final_station_values(tmp_path, monkeypatch):
     assert now["station_values"]["temp"] > 5
     assert now["condition"]["class"] == "snow" and now["basis"]["phase"] == "measured"
     assert now["basis"]["temp"] == "blended"
+
+
+def test_p1_now_phase_prefers_the_gauge_stations_own_minute_wet_bulb():
+    # 12 Dec 2026, Kitimat: heavy snow; Forest Ave 0.3 deg C at 100% while the station
+    # blend said 1.4 deg C and 97%.
+    block = {"precip_now": {"falling": True, "phase": "mixed", "wet_bulb": 0.3,
+                            "wet_bulb_from": "minute"}}
+    cond, basis = nc.condition(block, {"wet": True, "p1": 0.5, "cloud": 100},
+                               station_values={"temp": 1.4, "humidity": 97})
+    assert cond["class"] == "snow" and basis["phase"] == "measured"
+    block["precip_now"]["wet_bulb_from"] = "hourly"  # an hour-old record: use the blend
+    cond, _ = nc.condition(block, {"wet": True, "p1": 0.5, "cloud": 100},
+                           station_values={"temp": 1.4, "humidity": 97})
+    assert cond["class"] == "mixed"
+
+
+def test_precip_now_computes_wet_bulb_from_minute_air_and_humidity():
+    from wxc import obs
+    now = 1_765_584_600
+    t = dt.datetime.fromtimestamp(now, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    m = {"date_tm-value": t, "pcpn_amt_pst10mts": 0.4, "pcpn_amt_pst10mts-data_flag": 1,
+         "air_temp": 0.3, "air_temp-qa": 100, "rel_hum": 100, "rel_hum-qa": 100}
+    pn = obs.precip_now([m], None, now)
+    assert pn["wet_bulb_from"] == "minute" and abs(pn["wet_bulb"] - 0.3) < 0.3
