@@ -486,13 +486,13 @@ function renderMarineOfficialCard(area, bulletin, now, extendedOpen) {
 
 // MARK: Wind chart SVG (mirrors MarineWindChart.swift)
 
-export function renderMarineWindChartSvg(hours, timeZone, markers = []) {
+export function renderMarineWindChartSvg(hours, timeZone, markers = [], width = 377) {
   if (!hours.length) return "";
-  const W = 460;
   const gutter = 30;
-  const arrowY = 12;
-  const ktY = 28;
-  const plotTop = 36;
+  const W = Math.max(gutter + hours.length, width);
+  const arrowY = 9;
+  const ktY = 31;
+  const plotTop = 38;
   const plotH = 116;
   const plotBot = plotTop + plotH;
   const rainTop = plotBot + 6;
@@ -515,10 +515,11 @@ export function renderMarineWindChartSvg(hours, timeZone, markers = []) {
   const yOf = (kt) => plotTop + inset + (plotH - 2 * inset) * (1 - kt / scaleTop);
   const xOf = (i) => gutter + col * (i + 0.5);
 
+  const gradientID = markers.length > 1 ? "trip" : "hours";
   const svgParts = [];
 
   // Direction arrows & knot labels
-  svgParts.push(`<text x="0" y="${ktY}" fill="#EEF2F8" font-size="9.5" font-weight="600">kt</text>`);
+  svgParts.push(`<text x="0" y="${ktY}" fill="#EEF2F8" font-size="10" font-weight="600">kt</text>`);
   for (let i = 0; i < n; i++) {
     if (i % step !== 0) continue;
     const h = hours[i];
@@ -533,7 +534,7 @@ export function renderMarineWindChartSvg(hours, timeZone, markers = []) {
     if (k != null) {
       const st = marineStrengthForKnots(k);
       const fill = st.rank > 0 ? st.fill : "#FFFFFF";
-      svgParts.push(`<text x="${x.toFixed(1)}" y="${ktY}" text-anchor="middle" fill="${fill}" font-size="11" font-weight="700">${k}</text>`);
+      svgParts.push(`<text x="${x.toFixed(1)}" y="${ktY}" text-anchor="middle" fill="${fill}" font-size="12" font-weight="700">${k}</text>`);
     }
   }
 
@@ -541,7 +542,7 @@ export function renderMarineWindChartSvg(hours, timeZone, markers = []) {
   for (let k = 0; k <= scaleTop; k += gridStep) {
     const y = yOf(k);
     svgParts.push(`<line x1="${gutter}" y1="${y.toFixed(1)}" x2="${W}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,${k === 0 ? 0.35 : 0.12})" stroke-width="1"/>`);
-    svgParts.push(`<text x="${gutter - 5}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#EEF2F8" font-size="9.5" font-weight="600">${k}</text>`);
+    svgParts.push(`<text x="${gutter - 5}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#EEF2F8" font-size="10" font-weight="600">${k}</text>`);
   }
 
   // ECCC wind level bands & dashed lines (Strong 20 kt, Gale 34 kt, etc.)
@@ -554,7 +555,7 @@ export function renderMarineWindChartSvg(hours, timeZone, markers = []) {
     svgParts.push(`<rect x="${gutter}" y="${topY.toFixed(1)}" width="${W - gutter}" height="${Math.max(0, ly - topY).toFixed(1)}" fill="${level.fill}" opacity="0.10"/>`);
     svgParts.push(`<line x1="${gutter}" y1="${ly.toFixed(1)}" x2="${W}" y2="${ly.toFixed(1)}" stroke="${level.fill}" stroke-opacity="0.9" stroke-width="1.2" stroke-dasharray="4 3"/>`);
     svgParts.push(`<rect x="${W - 76}" y="${(ly + 2).toFixed(1)}" width="74" height="14" rx="4" fill="#18386B" opacity="0.9"/>`);
-    svgParts.push(`<text x="${W - 39}" y="${(ly + 12).toFixed(1)}" text-anchor="middle" fill="${level.fill}" font-size="9.5" font-weight="700">${esc(level.name)}</text>`);
+    svgParts.push(`<text x="${W - 39}" y="${(ly + 12).toFixed(1)}" text-anchor="middle" fill="${level.fill}" font-size="10" font-weight="700">${esc(level.name)}</text>`);
   }
 
   // Wind filled area & line
@@ -568,8 +569,8 @@ export function renderMarineWindChartSvg(hours, timeZone, markers = []) {
     const lineD = windPts.map((p, idx) => `${idx === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
     const baseY = yOf(0).toFixed(1);
     const areaD = `M ${windPts[0].x.toFixed(1)} ${baseY} ${windPts.map((p) => `L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ")} L ${windPts[windPts.length - 1].x.toFixed(1)} ${baseY} Z`;
-    svgParts.push(`<defs><linearGradient id="mwind-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${PALETTE.windTint}" stop-opacity="0.38"/><stop offset="100%" stop-color="${PALETTE.windTint}" stop-opacity="0.06"/></linearGradient></defs>`);
-    svgParts.push(`<path d="${areaD}" fill="url(#mwind-grad)"/>`);
+    svgParts.push(`<defs><linearGradient id="mwind-grad-${gradientID}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${PALETTE.windTint}" stop-opacity="0.38"/><stop offset="100%" stop-color="${PALETTE.windTint}" stop-opacity="0.06"/></linearGradient></defs>`);
+    svgParts.push(`<path d="${areaD}" fill="url(#mwind-grad-${gradientID})"/>`);
     svgParts.push(`<path d="${lineD}" fill="none" stroke="${PALETTE.windTint}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`);
   } else if (windPts.length === 1) {
     svgParts.push(`<circle cx="${windPts[0].x.toFixed(1)}" cy="${windPts[0].y.toFixed(1)}" r="3.5" fill="${PALETTE.windTint}"/>`);
@@ -604,11 +605,11 @@ export function renderMarineWindChartSvg(hours, timeZone, markers = []) {
     const by = yOf(scaleTop) + 2;
     svgParts.push(`<line x1="${mx.toFixed(1)}" y1="${yOf(scaleTop).toFixed(1)}" x2="${mx.toFixed(1)}" y2="${yOf(0).toFixed(1)}" stroke="${color}" stroke-width="1.5"/>`);
     svgParts.push(`<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="15" rx="7.5" fill="${color}"/>`);
-    svgParts.push(`<text x="${(bx + bw / 2).toFixed(1)}" y="${(by + 11).toFixed(1)}" text-anchor="middle" fill="#10294F" font-size="9.5" font-weight="800">${esc(m.label)}</text>`);
+    svgParts.push(`<text x="${(bx + bw / 2).toFixed(1)}" y="${(by + 11).toFixed(1)}" text-anchor="middle" fill="#10294F" font-size="10" font-weight="800">${esc(m.label)}</text>`);
   });
 
   // Rain bars
-  svgParts.push(`<text x="0" y="${rainTop + rainH - 3}" fill="#EEF2F8" font-size="9.5" font-weight="600">Rain</text>`);
+  svgParts.push(`<text x="0" y="${rainTop + rainH - 3}" fill="#EEF2F8" font-size="10" font-weight="600">Rain</text>`);
   for (let i = 0; i < n; i++) {
     const mm = hours[i].rain;
     if (mm != null && mm >= 0.1) {
@@ -619,12 +620,13 @@ export function renderMarineWindChartSvg(hours, timeZone, markers = []) {
   }
 
   // Time axis
-  const every = [1, 2, 3, 4, 6, 12, 24].find((e) => e * col >= 48) ?? 24;
+  const labelWidth = 44;
+  const every = [1, 2, 3, 4, 6, 12, 24].find((e) => e * col >= labelWidth + 6) ?? 24;
   for (let i = 0; i < n; i++) {
     const hr = localHourOf(hours[i].time, timeZone);
     if (hr % every === 0) {
-      const x = Math.min(W - 20, Math.max(gutter + 20, xOf(i)));
-      svgParts.push(`<text x="${x.toFixed(1)}" y="${timeY}" text-anchor="middle" fill="#F2F6FB" font-size="10" font-weight="600">${esc(formatHour(hours[i].time, timeZone))}</text>`);
+      const x = Math.min(W - labelWidth / 2, Math.max(gutter + labelWidth / 2, xOf(i)));
+      svgParts.push(`<text x="${x.toFixed(1)}" y="${timeY}" text-anchor="middle" fill="#F2F6FB" font-size="11" font-weight="600">${esc(formatHour(hours[i].time, timeZone))}</text>`);
     }
   }
 
@@ -642,7 +644,7 @@ function renderChartKey() {
 
 // MARK: Next hours card
 
-function renderMarineHoursCard(area, doc, hours, now, units) {
+function renderMarineHoursCard(area, doc, hours, now, units, chart) {
   const shown = hours.slice(0, 24);
   let inner = "";
   if (!shown.length) {
@@ -679,7 +681,7 @@ function renderMarineHoursCard(area, doc, hours, now, units) {
         </div>
         ${subParts.length ? `<div class="marine-range-sub">${esc(subParts.join(" · "))}</div>` : ""}
       </div>
-      ${renderMarineWindChartSvg(shown, area.timeZone, [{ date: now, label: "Now", colour: PALETTE.nowMarker }])}
+      ${chart(shown, area.timeZone, [{ date: now, label: "Now", colour: PALETTE.nowMarker }])}
       ${renderChartKey()}
       <div class="marine-rain-line">${esc(rainLine)}</div>
       <div class="marine-note">Model wind at the ${esc(area.buoyName)} grid point. Shore terrain can change it.</div>`;
@@ -822,7 +824,7 @@ function toLocalInputValue(date, tz) {
   return `${parts.year}-${parts.month}-${parts.day}T${hr}:${parts.minute}`;
 }
 
-function renderMarineTripCard(area, doc, now, launch, back) {
+function renderMarineTripCard(area, doc, now, launch, back, chart) {
   const valid = back > launch;
   const freshHours = marineFreshHours(doc, now);
   const tripHours = valid
@@ -869,7 +871,7 @@ function renderMarineTripCard(area, doc, now, launch, back) {
       : "";
 
     const chartHtml = tripHours.length
-      ? `${renderMarineWindChartSvg(tripHours, area.timeZone, [
+      ? `${chart(tripHours, area.timeZone, [
           { date: launch, label: "Launch", colour: "#FFFFFF" },
           { date: back, label: "Return", colour: "#FFFFFF" },
         ])}${renderChartKey()}`
@@ -1059,7 +1061,7 @@ export function renderMarineDetailsBody(area, doc) {
 
 // MARK: Full Marine Page
 
-export function renderMarinePage(state, sky) {
+export function renderMarinePage(state, sky, chart = renderMarineWindChartSvg) {
   const area = DOUGLAS_CHANNEL;
   const doc = state.marineDoc ?? null;
   const now = state.now;
@@ -1081,7 +1083,7 @@ export function renderMarinePage(state, sky) {
         <div class="place-pill-text"><h1>${esc(area.name)}</h1></div>
       </div>
       <button type="button" class="place-info-btn" style="color:${sky.headerInk};background:${sky.headerBackdrop}" data-action="open-marine-details" aria-label="Marine sources and details">
-        ${uiIcon("info", 20)}
+        ${uiIcon("info-bold", 20)}
       </button>
     </header>
     ${bannerHtml}
@@ -1090,11 +1092,11 @@ export function renderMarinePage(state, sky) {
       <div class="marine-col">
         ${renderMarineNowCard(area, doc?.buoy ?? null, now, units)}
         ${renderMarineOfficialCard(area, doc?.official ?? null, now, Boolean(state.marineExtendedOpen))}
-        ${renderMarineHoursCard(area, doc, hours, now, units)}
+        ${renderMarineHoursCard(area, doc, hours, now, units, chart)}
       </div>
       <div class="marine-col">
         ${renderMarineDaysCard(area, hours, now, units)}
-        ${renderMarineTripCard(area, doc, now, launch, back)}
+        ${renderMarineTripCard(area, doc, now, launch, back, chart)}
         ${renderMarineTideCard(area)}
         ${renderMarineFishingCard(area, doc?.buoy ?? null, launch, now, units, state.marineSpecies)}
       </div>

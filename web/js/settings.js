@@ -22,6 +22,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   windUnit: "kilometresPerHour",
   pressureUnit: "kilopascals",
   livingSky: true,
+  expandedPlaces: true,
 });
 
 export function normalizeSettings(raw) {
@@ -39,6 +40,7 @@ export function normalizeSettings(raw) {
     pressureUnit: PRESSURE_UNITS.includes(src.pressureUnit)
       ? src.pressureUnit
       : DEFAULT_SETTINGS.pressureUnit,
+    expandedPlaces: src.expandedPlaces !== false,
     livingSky: typeof src.livingSky === "boolean" ? src.livingSky : DEFAULT_SETTINGS.livingSky,
   };
 }

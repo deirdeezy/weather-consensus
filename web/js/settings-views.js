@@ -3,9 +3,10 @@
 // Mirrors ios/MacApp/MacSettings.swift, SettingsScreen.swift, SettingsCards.swift,
 // SettingsParts.swift, AboutScreen.swift, FAQScreen.swift and PrivacyScreen.swift.
 
-import { brandCirclesSvg, consensusRingsSvg, uiIcon } from "../icons/weather-icons.js";
+import { brandCirclesSvg, uiIcon } from "../icons/weather-icons.js";
 import { normalizeSettings, unitsFromSettings } from "./settings.js";
 import { NBSP, MISSING, certaintyBand } from "./format.js";
+import { renderSkyLayerSvg } from "./sky.js";
 import { esc, safeCreditUrl } from "./render.js";
 
 export const ABOUT_URLS = Object.freeze({
@@ -134,7 +135,7 @@ export const FAQ_GROUPS = [
         id: "warning-setup",
         question: "How do I get warning notifications?",
         answer:
-          "In Settings, under Notifications, turn on the places you want. You need to be signed in to iCloud. You can choose the warning colours and whether to hear when a warning ends.",
+          "Warning notifications are available in the app. This website shows warnings on the Weather tab.",
       },
     ],
   },
@@ -146,13 +147,13 @@ export const FAQ_GROUPS = [
         id: "add-place",
         question: "How do I add a place?",
         answer:
-          "Open the Places tab and search for a town, or use your current location. Turn on Place search and location in Settings first if it is off.",
+          "Search for a town under Places, or use your current location. Turn on Place search and location in Settings first if it is off.",
       },
       {
         id: "widget-behind",
         question: "Why is my widget behind?",
         answer:
-          "iOS decides how often widgets refresh. Opening the app updates them. A widget shows Stale when its data is old.",
+          "Widgets are available in the app. The operating system decides how often they refresh. Opening the app updates them. A widget shows Stale when its data is old.",
       },
       {
         id: "change-units",
@@ -179,7 +180,7 @@ export const FAQ_GROUPS = [
       {
         id: "tracking",
         question: "Do you track me?",
-        answer: "No ads, no tracking, no account. Your places are saved on this device.",
+        answer: "No ads, no tracking, no account. Your places stay in this browser.",
         action: "privacy",
       },
       {
@@ -217,16 +218,25 @@ export const WEB_PRIVACY_SECTIONS = [
   {
     title: "In short",
     paragraphs: [
-      "There are no accounts, ads, cookies, analytics or tracking. This website asks for your location only when you click Use current location or turn on Follow me. Your exact position stays in your browser; only a point rounded to about 1 km (0.6 mi) is sent to Open-Meteo for the forecast.",
+      "There are no accounts, ads, cookies, analytics or tracking. This website asks for your location only when you click Use current location or turn on Follow me. Your exact position stays in your browser.",
     ],
     links: [],
   },
   {
     title: "In this browser",
     paragraphs: [
-      "Weather Consensus saves only your chosen units, living sky preference, selected place and saved places in this browser's local storage. Nothing in local storage is sent to any server. Clearing site data in your browser removes it.",
+      "Weather Consensus uses local storage for your settings, selected and saved places, Follow me preference, station list and cached forecasts for rounded areas. Clearing site data in your browser removes it.",
     ],
     links: [],
+  },
+  {
+    title: "Search and current location",
+    paragraphs: [
+      "Typing filters the places list in this browser. Pressing Return or choosing Search Open-Meteo sends your search to Open-Meteo.",
+      "For a town outside the catalogue or your current location, Open-Meteo receives a grid point rounded to about 1 km (0.6 mi). The browser finds the nearest station and requests readings from Environment and Climate Change Canada by station ID.",
+      "Follow me checks your location when you return to the website, at most once every 15 minutes. Switch Follow me off under Places to stop new fixes.",
+    ],
+    links: [{ title: "Open-Meteo privacy", url: "https://open-meteo.com/en/terms" }],
   },
   {
     title: "What this site fetches",
@@ -287,7 +297,7 @@ function renderUnitSegments(title, settingKey, options, selected) {
   </div>`;
 }
 
-function renderAppMarkSvg(size = 112) {
+function renderAppMarkSvg(size) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 1024 1024" aria-hidden="true" class="about-app-mark">
     <defs>
       <clipPath id="about-mark-clip"><rect x="0" y="0" width="1024" height="1024" rx="229" ry="229"/></clipPath>
@@ -325,6 +335,22 @@ function renderSettingsRoot(state) {
         </div>
         <span class="set-chev">${uiIcon("chevron-right", 14)}</span>
       </button>
+
+      <section class="set-section-card">
+        <div class="set-section-head">PLACES</div>
+        <button type="button" class="set-row" data-action="open-places-from-settings">
+          ${renderChip("pin-circle", "blue")}
+          <div class="set-row-copy">
+            <div class="set-row-title">${esc(forecast?.place.name ?? "Places")}</div>
+            ${forecast ? `<div class="set-row-sub">${!forecast.place.consensusOnly && forecast.place.truthStation ? "Station-checked" : "Consensus only"}</div>` : ""}
+          </div>
+          <span class="set-chev">${uiIcon("chevron-right", 14)}</span>
+        </button>
+        <label class="set-places-toggle">
+          Place search and location <span class="beta-pill">Beta</span>
+          <input type="checkbox" class="set-switch" data-action="toggle-places" ${settings.expandedPlaces ? "checked" : ""}>
+        </label>
+      </section>
 
       <section class="set-section-card">
         <div class="set-section-head">UNITS</div>
@@ -366,28 +392,9 @@ function renderSettingsRoot(state) {
 
     <div class="set-col">
       <section class="set-section-card">
-        <div class="set-section-head">NOTIFICATIONS</div>
-        <div class="set-row is-static">
-          ${renderChip("sun-small", "orange")}
-          <div class="set-row-copy">
-            <div class="set-row-title">Morning summary</div>
-            <div class="set-row-sub">Available in the app</div>
-          </div>
-        </div>
-        <div class="row-divider"></div>
-        <div class="set-row is-static">
-          ${renderChip("bell", "orange")}
-          <div class="set-row-copy">
-            <div class="set-row-title">Warning notifications</div>
-            <div class="set-row-sub">Available in the app</div>
-          </div>
-        </div>
-      </section>
-
-      <section class="set-section-card">
         <div class="set-section-head">CONSENSUS</div>
         <button type="button" class="set-row" data-action="open-consensus-from-settings">
-          ${renderChip("", "grey", consensusRingsSvg(18))}
+          ${renderChip("", "grey", brandCirclesSvg(17))}
           <div class="set-row-copy"><div class="set-row-title">How Consensus works</div></div>
           <span class="set-chev">${uiIcon("chevron-right", 14)}</span>
         </button>
@@ -420,7 +427,7 @@ function renderSettingsRoot(state) {
           ${renderChip("shield", "green")}
           <div class="set-row-copy">
             <div class="set-row-title">No ads, no tracking, no account</div>
-            <div class="set-row-sub">Your places and settings stay in this browser</div>
+            <div class="set-row-sub">Your places stay in this browser</div>
           </div>
         </div>
       </section>
@@ -463,7 +470,11 @@ function renderAboutScreen(state) {
   return `<div class="set-columns">
     <div class="set-col">
       <div class="about-hero">
-        ${renderAppMarkSvg(112)}
+        <svg class="about-ridges" viewBox="0 694 1024 330" preserveAspectRatio="none" aria-hidden="true">
+          <path fill="#1D4588" d="M0 862L150 752 262 820 420 694 560 802 690 718 820 810 1024 704V1024H0Z"/>
+          <path fill="#163873" d="M0 936L180 842 330 904 500 818 660 908 820 846 1024 926V1024H0Z"/>
+        </svg>
+        ${renderAppMarkSvg(120)}
         <h4 class="about-hero-name">Weather Consensus™</h4>
         <div class="about-hero-tag">The forecast that keeps score.</div>
         <div class="about-hero-ver">Web</div>
@@ -504,7 +515,7 @@ function renderAboutScreen(state) {
         <div class="about-promise-tile">${renderChip("nosign", "brandYellow")}<span>No ads</span></div>
         <div class="about-promise-tile">${renderChip("eye-slash", "brandCoral")}<span>No tracking</span></div>
         <div class="about-promise-tile">${renderChip("user", "brandCyan")}<span>No account</span></div>
-        <div class="about-promise-tile">${renderChip("", "blue", consensusRingsSvg(18))}<span>Just the forecast</span></div>
+        <div class="about-promise-tile">${renderChip("", "blue", brandCirclesSvg(17))}<span>Just the forecast</span></div>
       </div>
 
       <section class="set-section-card">
@@ -536,7 +547,7 @@ function renderAboutScreen(state) {
         </button>
       </section>
 
-      <div class="set-sky-note">${uiIcon("mountain", 34)} <span>Made in Kitimat, BC</span></div>
+      <div class="brand-signoff">${uiIcon("mountain", 40)} <span>Made in Kitimat, BC</span></div>
     </div>
   </div>`;
 }
@@ -612,9 +623,9 @@ function renderPrivacyScreen() {
   </section>`;
 
   return `<div class="set-columns">
-    <div class="set-col">${WEB_PRIVACY_SECTIONS.slice(0, 2).map(renderSec).join("")}</div>
+    <div class="set-col">${WEB_PRIVACY_SECTIONS.slice(0, 3).map(renderSec).join("")}</div>
     <div class="set-col">
-      ${WEB_PRIVACY_SECTIONS.slice(2).map(renderSec).join("")}
+      ${WEB_PRIVACY_SECTIONS.slice(3).map(renderSec).join("")}
       <div class="set-sky-note">Last updated 11 December 2026 (web)</div>
     </div>
   </div>`;
@@ -643,7 +654,7 @@ function renderCreditsScreen(state) {
   </div>`);
   rows.push(`<div class="credit-row">
     <div class="credit-row-label">UK Met Office</div>
-    <p class="set-para">UK Met Office data are used under CC${NBSP}BY\u2011SA${NBSP}4.0. Forecasts that include them are shared under the same licence.</p>
+    <p class="set-para">UK Met Office data are used under CC${NBSP}BY-SA${NBSP}4.0. Forecasts that include them are shared under the same licence.</p>
     ${renderCardLink("CC BY-SA 4.0", ABOUT_URLS.ccBySA)}
   </div>`);
 
@@ -698,7 +709,7 @@ function renderCreditsScreen(state) {
     .map((c) => {
       const link = safeCreditUrl(c.licenceURL || c.url);
       return `<div class="credit-stmt">
-        <p class="set-para">${esc(c.text)}</p>
+        <p class="set-para">${esc(c.text.replace(/Open\u2011Meteo/g, "Open-Meteo"))}</p>
         ${link && c.licence ? renderCardLink(c.licence, link) : ""}
       </div>`;
     })
@@ -784,7 +795,7 @@ const PAGE_TITLES = {
   interLicence: "SIL Open Font License",
 };
 
-export function renderSettingsSheet(state) {
+export function renderSettingsSheet(state, sky) {
   const stack = state.settingsStack?.length ? state.settingsStack : ["root"];
   const current = stack[stack.length - 1];
   const canBack = stack.length > 1;
@@ -801,11 +812,12 @@ export function renderSettingsSheet(state) {
 
   return `<div class="modal-backdrop" data-action="close-modal">
     <div class="modal-sheet is-wide settings-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      ${sky ? `<div class="settings-sky" aria-hidden="true" style="background:${sky.backgroundCss}">${renderSkyLayerSvg(sky, 390, "settings")}</div>` : ""}
       <div class="modal-head">
         <div class="modal-head-left">
           ${
             canBack
-              ? `<button type="button" class="modal-back-btn" data-action="back-settings" aria-label="Back">${uiIcon("chevron-left", 16)} <span>Back</span></button>`
+              ? `<button type="button" class="modal-back-btn" data-action="back-settings" aria-label="Back">${uiIcon("chevron-left", 16)}</button>`
               : ""
           }
           <h3 id="modal-title">${esc(title)}</h3>
@@ -813,9 +825,6 @@ export function renderSettingsSheet(state) {
         <button type="button" class="modal-close-btn" data-action="close-modal" aria-label="Close">${uiIcon("close", 18)}</button>
       </div>
       <div class="modal-body settings-body">${bodyHtml}</div>
-      <div class="modal-foot">
-        <button type="button" class="modal-done-btn" data-action="close-modal">Done</button>
-      </div>
     </div>
   </div>`;
 }

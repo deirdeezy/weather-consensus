@@ -30,7 +30,7 @@ import {
   fogIsCurrent,
 } from "../../web/js/format.js";
 import { skyStyleFor, CALM_SKY, renderSkyLayerSvg } from "../../web/js/sky.js";
-import { renderWeatherPage } from "../../web/js/render.js";
+import { renderWeatherPage, renderCreditsFooter } from "../../web/js/render.js";
 import {
   renderConsensusPage,
   renderTestedCard,
@@ -46,6 +46,7 @@ import {
   marineWarningsVerified,
   peakKnotsInLines,
   renderMarinePage,
+  renderMarineWindChartSvg,
   renderMarineDetailsBody,
 } from "../../web/js/marine.js";
 import {
@@ -250,6 +251,17 @@ test("Consensus page renders station-checked, track-record, backtest and no-stat
 
 // MARK: 4. Marine page & Marine details
 
+test("Marine charts adjust label density while keeping the plot and type heights fixed", () => {
+  const hours = Array.from({ length: 24 }, (_, hour) => ({
+    time: new Date(Date.UTC(2026, 11, 12, hour)), wind: 12, direction: 90,
+  }));
+  for (const [width, labels] of [[260, 8], [377, 12], [580, 24]]) {
+    const chart = renderMarineWindChartSvg(hours, "UTC", [], width);
+    assert.ok(chart.includes(`viewBox="0 0 ${width} 196"`));
+    assert.equal(chart.match(/font-size="12"/g).length, labels);
+  }
+});
+
 test("Marine page decodes and renders fixtures, wind levels, warnings safety rule and details", () => {
   for (const rel of [
     "ios/WeatherConsensusTests/Fixtures/fixture-marine-douglas-channel.json",
@@ -311,6 +323,51 @@ test("Marine page decodes and renders fixtures, wind levels, warnings safety rul
   assert.equal(peakKnotsInLines(["Wind southeast 15 knots increasing to gales 35 to 45 this evening."]), 45);
 });
 
+test("the source pill keeps both links and a real space before Open-Meteo.com", () => {
+  const forecast = decodeForecast(readJson("ios/WeatherConsensusTests/Fixtures/fixture-kitimat-normals-fog-2026-11-29T1616Z.json"));
+  const html = renderCreditsFooter(forecast);
+  assert.doesNotMatch(html, /credits-list|<li[ >]|Weather data by|Contains information/);
+  assert.match(html, /data-action="open-credits"/);
+  assert.match(html, /href="https:\/\/open-meteo.com\/"/);
+  assert.match(html, /9 models via <a /);
+  assert.match(html.replace(/<[^>]+>/g, "").replace(/\s+/g, " "), /9 models via Open-Meteo\.com/);
+});
+
+test("a provider name with a nonbreaking hyphen displays with the ordinary Inter hyphen", () => {
+  const forecast = decodeForecast(readJson("ios/WeatherConsensusTests/Fixtures/fixture-kitimat-normals-fog-2026-11-29T1616Z.json"));
+  forecast.credits[0].text = "Weather data by Open\u2011Meteo.com";
+  const sheet = renderSettingsSheet({ forecast, settingsStack: ["root", "credits"] });
+  assert.match(sheet, /Weather data by Open-Meteo\.com/);
+  assert.doesNotMatch(sheet, /\u2011/);
+});
+
+test("Data and credits preserves all four published Kitimat statements and licence links", () => {
+  const raw = readJson("ios/WeatherConsensusTests/Fixtures/fixture-kitimat-normals-fog-2026-11-29T1616Z.json");
+  // The November fixture predates the fourth statement in publish.py.
+  raw.credits.push({
+    text: "Forecasts are a consensus of Open-Meteo model data. Temperatures are bias-corrected where station history supports it. Forecast data including UK Met Office inputs are shared under CC BY-SA 4.0.",
+    licence: "CC BY-SA 4.0", licence_url: "https://creativecommons.org/licenses/by-sa/4.0/",
+    url: "https://open-meteo.com/en/docs/ukmo-api",
+  });
+  const forecast = decodeForecast(raw);
+  const html = renderSettingsSheet({ forecast, settingsStack: ["root", "credits"] });
+  const statements = html.split("LICENCE STATEMENTS")[1];
+  assert.equal(statements.match(/class="credit-stmt"/g).length, 4);
+  for (const credit of raw.credits) {
+    assert.ok(statements.includes(credit.text));
+    assert.ok(statements.includes(credit.licence_url));
+  }
+  assert.doesNotMatch(html, /\u2011/);
+});
+
+test("Weather has ridges behind the reading and ends at the pill", () => {
+  const forecast = decodeForecast(readJson("ios/WeatherConsensusTests/Fixtures/fixture-kitimat-normals-fog-2026-11-29T1616Z.json"));
+  const html = renderWeatherPage({ forecast, now: new Date("2026-11-29T16:30:00Z") }, CALM_SKY);
+  assert.ok(html.includes('class="now-ridges"'));
+  assert.ok(!html.includes("brand-signoff"));
+  assert.ok(html.indexOf("humidity-bar") < html.indexOf("Dew point"));
+});
+
 // MARK: 5. Settings, About, FAQ, Privacy, Credits, Acknowledgements, Inter licence
 
 test("Settings, About, FAQ, Privacy, Credits, Acknowledgements and Inter licence render cleanly", () => {
@@ -335,11 +392,11 @@ test("Settings, About, FAQ, Privacy, Credits, Acknowledgements and Inter licence
     }
   }
 
-  // Settings notifications rows show "Available in the app"
   const rootHtml = renderSettingsSheet({ ...baseState, settingsStack: ["root"] });
-  assert.ok(rootHtml.includes("Morning summary"));
-  assert.ok(rootHtml.includes("Warning notifications"));
-  assert.ok(rootHtml.includes("Available in the app"));
+  assert.ok(rootHtml.includes("Place search and location"));
+  assert.ok(rootHtml.includes("Station-checked"));
+  assert.ok(!rootHtml.includes("NOTIFICATIONS"));
+  assert.equal(rootHtml.match(/data-action="open-consensus-from-settings"/g).length, 2);
 
   // Web icon credit in Licences and credits
   const creditsHtml = renderSettingsSheet({ ...baseState, settingsStack: ["root", "credits"] });
@@ -379,6 +436,17 @@ test("living sky changes with time of day and weather, and turns calm when off",
   assert.ok(renderSkyLayerSvg({ time: "day", weather: "rain" }).includes("sky-rain-a"));
   assert.ok(renderSkyLayerSvg({ time: "day", weather: "snow" }).includes("sky-snow-a"));
   assert.ok(renderSkyLayerSvg({ time: "night", weather: "clear" }).includes("sky-moon-mask"));
+});
+
+test("the main sky repeats at the Mac scale cap and the Settings moon has its own mask", () => {
+  const clouds = { time: "night", weather: "cloudy" };
+  for (const [width, count] of [[390, 1], [624, 1], [625, 2], [1120, 2], [1920, 4]]) {
+    assert.equal(renderSkyLayerSvg(clouds, width).match(/sky-clouds-a/g).length, count);
+  }
+  assert.match(renderSkyLayerSvg(clouds, 1120), /viewBox="0 0 700 520"/);
+  const moon = renderSkyLayerSvg({ time: "night", weather: "clear" }, 390, "settings");
+  assert.match(moon, /id="settings-moon-mask"/);
+  assert.match(moon, /url\(#settings-moon-mask\)/);
 });
 
 test("fog credit under Next 24 hours only appears when fog is current", () => {

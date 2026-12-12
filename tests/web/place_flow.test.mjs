@@ -18,11 +18,12 @@ test("search, select, save, reload offline, and choose a published place by loca
   const events = {};
   let fixCount = 0, offline = false;
   const calls = [];
-  const original = new Map(["document", "window", "navigator", "fetch"].map(k =>
+  const original = new Map(["document", "window", "navigator", "fetch", "localStorage"].map(k =>
     [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   function install(key, value) { Object.defineProperty(globalThis, key, {value, configurable: true}); }
   const query = "?now=2026-12-12T00:00:00Z";
   install("window", {location: {search: query}, localStorage, addEventListener() {}});
+  install("localStorage", localStorage);
   install("document", {documentElement: {lang: "en", style: {setProperty() {}}}, getElementById: id => nodes.get(id),
     addEventListener: (type, listener) => { events[type] = listener; }});
   install("navigator", {geolocation: {getCurrentPosition(ok) {
@@ -58,6 +59,21 @@ test("search, select, save, reload offline, and choose a published place by loca
     await import("../../web/js/app.js?first");
     await until(/<h1>Kitimat<\/h1>/);
     assert.equal(fixCount, 0);
+    const modal = nodes.get("modal-root");
+    click("open-beta");
+    assert.match(modal.innerHTML, /What Beta means/);
+    events.keydown({key: "Escape"});
+    click("open-settings");
+    const setPlaces = checked => events.change({target: {dataset: {action: "toggle-places"}, checked}});
+    setPlaces(false);
+    assert.match(app.innerHTML, /class="search-field" hidden/);
+    assert.match(app.innerHTML, /class="sidebar-footer" hidden/);
+    assert.equal(JSON.parse(values.get("wxc_settings_v1")).expandedPlaces, false);
+    setPlaces(true);
+    click("open-places-from-settings");
+    assert.equal(modal.innerHTML, "");
+    assert.doesNotMatch(app.innerHTML, /class="(search-field|sidebar-footer)" hidden/);
+    assert.equal(fixCount, 0);
     const input = {id: "place-search", value: " Smithers "};
     events.input({target: input});
     assert.equal(calls.length, 2);
@@ -68,9 +84,15 @@ test("search, select, save, reload offline, and choose a published place by loca
     click("select-place", id);
     await until(/<h1>Smithers, Canada<\/h1>/);
     assert.match(app.innerHTML, /Local track record unavailable/);
+    assert.doesNotMatch(app.innerHTML, /place-pill-time">Local track record unavailable/);
     assert.match(app.innerHTML, /place-info-btn is-no-station/);
     assert.match(app.innerHTML, /Observed at Smithers Airport Auto, .+? km \(.+? mi\) away/);
-    assert.match(app.innerHTML, /Weather data by Open-Meteo.com/);
+    assert.doesNotMatch(app.innerHTML, /Weather data by Open-Meteo.com/);
+    click("open-credits");
+    assert.match(modal.innerHTML, /Weather data by Open-Meteo.com/);
+    click("back-settings");
+    events.keydown({key: "Escape"});
+    assert.equal(modal.innerHTML, "");
     click("toggle-save", id);
     assert.deepEqual(JSON.parse(values.get("wxc_point_choices_v1")), [
       {id, name: "Smithers, Canada", lat: 54.78, lon: -127.18, timeZone: "America/Vancouver"}]);

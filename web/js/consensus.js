@@ -638,7 +638,7 @@ function renderWeightStep(forecast) {
           )
           .join("")}
       </div>
-      <p class="cons-note">${esc(shiftText)}</p>`;
+      <p class="cons-note shift-note">${esc(shiftText)}</p>`;
   }
 
   return renderStepCard(4, "We weight by track record", text, `${day1Html}${shiftHtml}`);
@@ -813,7 +813,7 @@ export function renderConsensusPage(state, sky) {
       <div class="consensus-col">
         <header class="place-header">
           <div class="place-pill" style="color:${sky.headerInk};background:${sky.headerBackdrop}">
-            <span class="place-pill-pin">${uiIcon("pin", 22)}</span>
+            <span class="place-pill-pin">${uiIcon("pin", 20)}</span>
             <div class="place-pill-text">
               <h1>${esc(place.name)}</h1>
             </div>
