@@ -58,3 +58,4 @@
 {"date":"2026-12-08","source":"goes","cloud":91.7,"cls":"cloudy","sun":true,"word":"breaks","sun_dsr":null,"hours":6,"scans_missing":0}
 {"date":"2026-12-09","source":"goes","cloud":100.0,"cls":"cloudy","sun":false,"word":"cloudy","sun_dsr":null,"hours":6,"scans_missing":0}
 {"date":"2026-12-10","source":"goes","cloud":96.4,"cls":"cloudy","sun":true,"word":"breaks","sun_dsr":null,"hours":6,"scans_missing":0}
+{"date":"2026-12-11","source":"goes","cloud":47.9,"cls":"partly","sun":true,"word":"partly","sun_dsr":null,"hours":6,"scans_missing":0}
