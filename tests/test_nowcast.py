@@ -267,3 +267,45 @@ def test_now_is_scored_against_the_hour_nearest_the_issue(tmp_path):
 
 def test_no_log_yet_scores_nothing(tmp_path):
     assert nc.score(tmp_path, "kitimat", NOW) is None
+
+
+@pytest.mark.parametrize("falling,values,word,basis", [
+    (True, {"temp": .3, "humidity": 98}, "snow", "measured"),
+    (None, {"temp": 1., "dew_point": 1.}, "mixed", "measured"),
+    (True, {"temp": 3., "humidity": 100}, "rain", "measured"),
+    (True, {"temp": .3}, "snow", "forecast"),
+    (None, {}, "snow", "forecast"),
+])
+def test_p1_now_falling_and_phase_have_independent_bases(falling, values, word, basis):
+    s = src(3., 1. if falling is None else 0., 100)
+    s["rh"] = dict.fromkeys(s["temp"], 98)
+    station = {**values, "precip_now": {"falling": falling, "phase": "rain"}}
+    out = nc.with_condition(station, {"a": s}, NOW, fixes={"a": 3.})
+    assert out["condition"]["class"] == out["condition"]["phase"] == word
+    assert out["basis"]["condition"] == out["basis"]["phase"] == basis
+    assert out["basis"]["falling"] == ("forecast" if falling is None else "measured")
+    assert out["precip_now"] == station["precip_now"]
+    assert nc.with_condition(station, {"a": s}, NOW)["condition"]["class"] == "rain"
+
+
+def test_publish_p1_uses_final_station_values(tmp_path, monkeypatch):
+    import test_nowblend as tb
+    store = tb.kitimat_store(tmp_path)
+    original = tb.nb.run
+
+    def cold_stations(*args):
+        result = original(*args)
+        result["values"] = {"temp": .3, "humidity": 98, "dew_point": 0.}
+        return result
+
+    monkeypatch.setattr(tb.nb, "run", cold_stations)
+    path = store / "kitimat" / "now.json"
+    station = json.loads(path.read_text())
+    station["precip_now"] = block(True, "rain")["precip_now"]
+    path.write_text(json.dumps(station))
+    doc = tb.publish(tmp_path, store, now_only=True)
+    tb.tp.validate(doc, tb.tp.strict(tb.tp.SCHEMA))
+    now = doc["now"]
+    assert now["station_values"]["temp"] > 5
+    assert now["condition"]["class"] == "snow" and now["basis"]["phase"] == "measured"
+    assert now["basis"]["temp"] == "blended"

@@ -101,7 +101,7 @@
             "$ref": "#/$defs/condition"
           },
           "snow_share": {
-            "description": "Optional (added 29 Nov 2026, beta, unverified: see verification). On a wet day (condition rain, snow or mixed from snowfall data): the share of precip_mm falling as snow, 0 to 1, the median over the wet sources of each source's snowfall (cm / 0.7 = water mm) over its precipitation, the same number that picks the condition. Absent on dry days and when no source has snowfall data.",
+            "description": "Optional (added 29 Nov 2026, beta, unverified: see verification). The share of precip_mm falling as snow sets the wet day's condition before rounding. P1 uses precipitation-weighted hourly phases with daily habit fixes. The fallback uses the median snow share of wet sources. Absent on dry days or without a usable share.",
             "type": "number", "minimum": 0, "maximum": 1
           },
           "sky_breaks": {
@@ -326,7 +326,7 @@
           }
         },
         "condition": {
-          "description": "Added 28 Nov 2026. Current condition: precipitation and its phase measured (precip_now), cloud from the forecast's current hour (provisional: median of the sources) until there is an observed cloud source. Which part is which: basis. Not shown in the app yet (backend/wxc/nowcast.py).",
+          "description": "Added 28 Nov 2026. Current condition uses measured precipitation first and forecast cloud. With daily fixes, phase uses station wet-bulb first, then the forecast hour's P1 phase. See basis for each value.",
           "type": "object",
           "required": ["class", "falling", "phase", "cloud_pct", "method"],
           "properties": {

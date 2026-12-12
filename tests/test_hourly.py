@@ -303,3 +303,84 @@ def test_now_log_records_the_published_hours_with_each_source(tmp_path):
     i = doc["hourly"]["time"].index(first["valid"])
     assert first["temp"] == doc["hourly"]["temp"][i] and first["condition"] == doc["hourly"]["condition"][i]
     assert set(first["by_source"]) == set(tp.CFG["deterministic_pool"])
+
+
+@pytest.mark.parametrize("tw,word", [(.3, "snow"), (.5, "snow"), (1., "mixed"), (1.5, "rain"), (2., "rain")])
+def test_p1_wet_bulb_thresholds(tw, word):
+    from wxc import phase
+    assert hr.phase_from_share(phase.hour_share(tw)) == word
+
+
+def test_p1_kitimat_and_plain_place():
+    srcs = {m: source(temp=.3, precip=1.2 if m in "abc" else 0., rh=98) for m in "abcde"}
+    p1 = build(srcs=srcs)
+    plain = hr.build(srcs, hr.PLAIN, {}, NOW, ISSUE, None, [])
+    for result, word in ((p1, "snow"), (plain, "rain")):
+        assert result["hourly"][0]["precip_chance"] == 60
+        assert result["hourly"][0]["condition"] == word
+        assert result["today"]["condition"] == word
+        assert result["blocks"][0]["condition"] == word
+
+
+def test_p1_daily_fixes_only_for_phase_independent_of_display_temperature():
+    srcs = {m: source(temp=t, precip=1., rh=rh) for m, t, rh in
+            [("a", 1., 99), ("b", 3., 10), ("c", 20., 99)]}
+    sc = scores({"a": 1., "b": 3.})
+    lead = sc["leads"]["1"]
+    lead["tmax"]["sources"]["a"]["habit_fix"] = 6.
+    lead["tmin"]["sources"]["b"]["habit_fix"] = 1.
+    lead["tmax"]["sources"]["b"]["habit_fix"] = None
+    # Mean of -2 and +2, RH 99. The unfixed model contributes only to RH and precipitation.
+    hs = {"sources": {m: {"1": {"bias": [-5.] * 24}} for m in srcs}}
+    b = hr.build(srcs, sc, hs, NOW, ISSUE, now_block(temp=10.), [])
+    assert b["hourly"][0]["temp"] > 5.
+    assert b["hourly"][0]["condition"] == "snow"
+    assert b["hourly"][26]["condition"] == "rain"  # lead 2 has zero fixes
+
+
+def test_p1_published_day_uses_median_amount_and_only_that_leads_fixes():
+    srcs = {m: source(temp=lambda t: .3 if t.hour == 6 else 4., rh=98,
+                      precip=lambda t, m=m: 3. if t.hour == 6 else (10. if m == "a" else 1.) if t.hour == 5 else .09)
+            for m in "abc"}
+    sc = scores()
+    del sc["leads"]["2"]
+    doc = {"place": {"lat": 54., "lon": -128.}, "days": [
+        {"day": i, "date": str(ISSUE + dt.timedelta(days=i)), "precip_chance": chance, "high": 4., "low": .3}
+        for i, chance in [(1, 50), (2, 80), (3, 40)]]}
+    pb.add_beta(doc, {"sources": srcs}, sc, NOW, ISSUE, None)
+    first, second, dry = doc["days"]
+    assert (first["condition"], first["snow_share"]) == ("mixed", .75)
+    assert (second["condition"], second["snow_share"]) == ("rain", 0.)
+    assert dry["condition"] == "partly" and "snow_share" not in dry
+
+
+def test_p1_equal_hours_and_missing_humidity():
+    srcs = {"a": source(temp=lambda t: .3 if t.hour < 12 else 4., rh=98, precip=.08)}
+    day = ISSUE + dt.timedelta(days=1)
+    assert hr.day_condition(srcs, day, 60, 4., .3, fixes={"a": 0.})["snow_share"] == .5
+    srcs["a"]["rh"].clear()
+    assert hr.day_condition(srcs, day, 60, 4., .3, fixes={"a": 0.})["snow_share"] == 0.
+
+
+def test_p1_partial_scoring_keeps_plain_temperatures_and_catalogue_keeps_p0(tmp_path):
+    import test_publish as tp
+    store = tp.make_store(tmp_path)
+    for path in (store / tp.PLACE["id"] / "2026-11-25").glob("*.json"):
+        rec = json.loads(path.read_text())
+        h = rec["response"]["hourly"]
+        for k, value in (("temperature_2m", 3.), ("relative_humidity_2m", 98),
+                         ("precipitation", 1.), ("snowfall", 0.)):
+            h[k] = [value] * len(h["time"])
+        path.write_text(json.dumps(rec))
+    sc = tp.scores()
+    for s in sc["leads"]["1"]["tmax"]["sources"].values():
+        s["habit_fix"] = 3.  # test fixture shares the high and low source maps
+    (store / tp.PLACE["id"] / "scores.json").write_text(json.dumps(sc))
+    for place, word, share in [({**tp.PLACE, "light": True}, "snow", 1.),
+                               ({**tp.PLACE, "status": "catalogue", "truth": None}, "rain", 0.)]:
+        doc = pb.publish(place, tp.CFG, store, tmp_path / "out", now=tp.NOW, echo=lambda *a: None)
+        tp.validate(doc, tp.strict(tp.SCHEMA))
+        assert doc["hourly"]["method"] == hr.PLAIN_METHOD
+        assert doc["hourly"]["temp"] == [3.] * 48
+        assert doc["hourly"]["condition"][0] == doc["today"]["condition"] == word
+        assert doc["days"][0]["condition"] == word and doc["days"][0]["snow_share"] == share

@@ -2,16 +2,15 @@
 
 "Now" comes from measurements first. The station's values stay as they are
 (backend/wxc/obs.py). The current condition:
-- precipitation falling now and its phase: measured (obs.precip_now: weighing
-  gauge, tipping bucket, wet-bulb);
+- precipitation falling now: measured first (obs.precip_now). Where daily
+  fixes exist, phase uses P1 on the final station values, then the forecast;
 - cloud: the forecast's current hour until there is an observed cloud
   source (GOES, docs/research/HOURLY_AND_CONDITIONS.md);
 - class: rain, snow or mixed when precipitation falls; otherwise clear (cloud
   under 30%), partly cloudy (30 to 70%) or cloudy (over 70%).
 `basis` in the published block says, for every value, "measured" or
 "forecast". The app does not show it yet. When the station's minute records
-are missing, precipitation and phase also come from the forecast, and
-`basis` says so.
+are missing, the forecast supplies the falling flag independently of phase.
 
 Forecast values here are provisional (method MEDIAN_V0): the median of the
 sources' newest runs, raw (no habit fix, no weights). On the research data
@@ -42,6 +41,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from . import phase as p1
 from . import swob_archive as sa
 from .retention import pull_paths, read_pull
 from .refresh import EXTRA_DIR, _write_json, iso, load_state
@@ -199,9 +199,19 @@ STATION_VALUES = ("temp", "dew_point", "humidity", "wind_kmh", "wind_dir_deg", "
                   "high_so_far", "low_so_far", "precip_so_far_mm")
 
 
-def condition(now_block: dict, fc: dict | None) -> tuple[dict, dict]:
+def _station_phase(values):
+    from .nowblend import humidity
+    t, rh = values.get("temp"), values.get("humidity")
+    if rh is None:
+        rh = humidity(t, values.get("dew_point"))
+    if t is None or rh is None:
+        return None
+    return phase_from_share(p1.hour_share(p1.wet_bulb(t, rh)))
+
+
+def condition(now_block: dict, fc: dict | None, *, station_values=None) -> tuple[dict, dict]:
     """(condition, basis) for the now block. fc is forecast_hour() for the
-    current hour, or None."""
+    current hour, or None. Pass final station values only for P1 places."""
     pn = now_block.get("precip_now") or {}
     fc = fc or {}
     if pn.get("falling") is not None:
@@ -210,7 +220,11 @@ def condition(now_block: dict, fc: dict | None) -> tuple[dict, dict]:
         falling, falling_basis = fc.get("wet"), ("forecast" if fc.get("wet") is not None else None)
     phase = phase_basis = None
     if falling:
-        if falling_basis == "measured" and pn.get("phase"):
+        if station_values is not None and (phase := _station_phase(station_values)):
+            phase_basis = "measured"
+        elif fc.get("p1") is not None:
+            phase, phase_basis = phase_from_share(fc["p1"]), "forecast"
+        elif falling_basis == "measured" and pn.get("phase"):
             phase, phase_basis = pn["phase"], "measured"
         elif fc.get("phase"):
             phase, phase_basis = fc["phase"], "forecast"
@@ -235,18 +249,23 @@ def condition(now_block: dict, fc: dict | None) -> tuple[dict, dict]:
     return cond, {k: v for k, v in basis.items() if v is not None}
 
 
-def now_forecast(sources: dict, now: int) -> dict:
+def now_forecast(sources: dict, now: int, fixes=None) -> dict:
     """forecast_hour() for the hour nearest `now` (cloud is instant at the
     hour; precipitation is the hour ending then)."""
     t = dt.datetime.fromtimestamp(now + 1800, dt.timezone.utc).replace(minute=0, second=0, microsecond=0)
     fc = forecast_hour(sources, hour_key(t))
+    if fixes:
+        # A gauge can report precipitation even when the forecast hour is dry.
+        fc["p1"], _ = p1.forecast_hour(sources, hour_key(t), fixes)
     fc["hour"] = t.strftime("%Y-%m-%dT%H:00:00Z")
     return fc
 
 
-def with_condition(now_block: dict, sources: dict, now: int) -> dict:
+def with_condition(now_block: dict, sources: dict, now: int, *, fixes=None, station_values=None) -> dict:
     """A copy of the now block with "condition" and "basis" added (nothing changed)."""
-    cond, basis = condition(now_block, now_forecast(sources, now) if sources else None)
+    fc = now_forecast(sources, now, fixes) if sources else None
+    values = station_values if station_values is not None else now_block
+    cond, basis = condition(now_block, fc, station_values=values if fixes else None)
     return {**now_block, "condition": cond, "basis": basis}
 
 

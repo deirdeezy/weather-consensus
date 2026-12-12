@@ -18,12 +18,13 @@ import pandas as pd
 
 import snow_depth as sd
 from wxc import consensus as cs, daily, eccc, hourly, openmeteo as om
+from wxc.phase import BOUNDS, MIN_MM, hour_share, weighted_share, wet_bulb
 
 CACHE = sd.CACHE.parent / "snow_phase"
 OUT = sd.OUT.parent / "snow_phase"
 PLACES = {sd.KITIMAT: "Kitimat", sd.TERRACE_A: "Terrace A"}
 RH = "relative_humidity_2m"
-SWEEP = {"P1_cold": (0., 1.), "P1": (.5, 1.5), "P1_warm": (1., 2.)}
+SWEEP = {"P1_cold": (0., 1.), "P1": BOUNDS, "P1_warm": (1., 2.)}
 DAY = dt.timedelta(days=1)
 
 
@@ -150,17 +151,6 @@ def truth(cid, obs):
     return labels
 
 
-def wet_bulb(t, rh):
-    """Tw (deg C), Stull (2011), Wet-Bulb Temperature from Relative Humidity
-    and Air Temperature, Journal of Applied Meteorology and Climatology 50(11),
-    eq. (1), doi:10.1175/JAMC-D-11-0143.1. Approximate range -20 to 50 deg C,
-    RH 5 to 99%, except very cold, dry air. Use the supplied RH without clipping.
-    """
-    return (t * np.arctan(.151977 * np.sqrt(rh + 8.313659)) + np.arctan(t + rh)
-            - np.arctan(rh - 1.676331) + .00391838 * rh**1.5 * np.arctan(.023101 * rh)
-            - 4.686035)
-
-
 def habit_fix(hi, lo, obs, lead):
     """Same minimum history as temperature_stats and available halves as hourly.daily_fix."""
     a = cs._trailing(hi.sub(obs.tmax, axis=0), lead, cs.BIAS_DAYS, 10)
@@ -174,11 +164,9 @@ def p0(shares, temp):
                       for s, t in zip(shares.median(axis=1), temp)], index=shares.index)
 
 
-def p1(tw, mm, dates, low=.5, high=1.5):
-    phase = pd.Series(np.where(tw <= low, 1., np.where(tw >= high, 0., .5)), index=tw.index)
-    weight = mm.where(mm >= .1, 0.)
-    weight = weight.where(weight.groupby(dates).transform("sum") > 0, 1.).where(tw.notna())
-    share = (phase * weight).groupby(dates).sum() / weight.groupby(dates).sum()
+def p1(tw, mm, dates, low=BOUNDS[0], high=BOUNDS[1]):
+    hours = pd.Series([(hour_share(t, low, high), p) for t, p in zip(tw, mm)], index=tw.index)
+    share = hours.groupby(dates).agg(weighted_share)
     return share.map(hourly.phase_from_share, na_action="ignore")
 
 
@@ -245,7 +233,7 @@ def replay(cid, winter, obs, frames, models, lead):
     mm = hours("precipitation").median(axis=1)
     tw = wet_bulb(tc, rh)
     out["tw_hours"] = tw.notna().groupby(dates).sum()
-    out["wet_hours"] = (mm >= .1).groupby(dates).sum()
+    out["wet_hours"] = (mm >= MIN_MM).groupby(dates).sum()
     for name, bounds in SWEEP.items():
         out[name] = p1(tw, mm, dates, *bounds)
     missing = out[out.truth.isin(["snow", "rain"]) & out[["P0", *SWEEP]].isna().any(axis=1)]

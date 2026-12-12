@@ -32,8 +32,9 @@ Methods:
   block), as the daily chance (1 mm or more in the day).
 - Cloud, humidity and wind speed: the median of the sources (no weights can be
   checked yet; the median beat the mean for cloud against GOES, small sample).
-  Wind direction: the sources' vector average. Snow share: snowfall in cm / 0.7
-  = water mm, over the hour's precipitation, median of the wet sources.
+  Wind direction: the sources' vector average. Snow share: P1 wet-bulb from
+  daily-corrected temperatures and median humidity (wxc.phase). Without P1,
+  snowfall in cm / 0.7 = water mm, over precipitation, median of wet sources.
 - Condition: rain, snow or mixed when the chance is 50% or more (snow share
   0.8 or more snow, 0.2 or less rain, between mixed; no snowfall data:
   temperature 0 deg C or below snow, 2.0 or above rain, between mixed);
@@ -54,7 +55,7 @@ Methods:
   models' 10 m wind, which runs high at a sheltered station (unverified).
 - Day condition: over the climate day (the same 24 hours as the high, low and
   precipitation): rain, snow or mixed when the day's chance of 1 mm or more is
-  50% or more (snow share of the day's totals, median of the wet sources;
+  50% or more (P1 weighted hour shares, else median share of wet sources;
   no snowfall data, as in pulls saved before 28 Nov 2026: the mean of the
   high and low, 0 deg C or below snow, 2.0 or above rain, between mixed);
   otherwise the median of the sources' mean cloud that day.
@@ -71,6 +72,7 @@ import numpy as np
 import pandas as pd
 
 from . import consensus as cs
+from . import phase
 from .daily import CLIMATE_DAY_OFFSET_H
 from .nowcast import hour_key, sky_class
 from .refresh import _write_json, iso
@@ -325,6 +327,18 @@ def daily_fix(scores: dict, L: int, m: str):
     return sum(xs) / len(xs) if xs else None
 
 
+def phase_fixes(sources, scores, lead):
+    """Today uses lead 1, as in daily_fix. A zero fix counts."""
+    if is_plain(scores):
+        return {}
+    return {m: b for m in sources if (b := daily_fix(scores, lead, m)) is not None}
+
+
+def _period_share(hours, fallback):
+    share = phase.weighted_share(hours)
+    return _median(fallback) if share is None else share
+
+
 def hour_fix(hscores: dict, m: str, L: int, hour: int):
     cell = ((hscores.get("sources") or {}).get(m) or {}).get(str(min(max(L, 1), 7))) or {}
     b = (cell.get("bias") or [None] * 24)[hour]
@@ -382,7 +396,8 @@ def _amount(vals: dict, scores: dict, L: int):
     return float(sum(vals[m] * w[m] for m in w.index))
 
 
-def hour_values(sources: dict, t: dt.datetime, issue: dt.date, scores: dict, hscores: dict) -> dict:
+def hour_values(sources: dict, t: dt.datetime, issue: dt.date, scores: dict, hscores: dict,
+                phase_scores=None) -> dict:
     key = hour_key(t)
     L = _lead(t, issue)
     precs = {m: s["precip"][key] for m, s in sources.items() if key in s["precip"]}
@@ -395,12 +410,15 @@ def hour_values(sources: dict, t: dt.datetime, issue: dt.date, scores: dict, hsc
     winds = [s["wind"].get(key) for s in sources.values()]
     dirs = [s["wind_dir"].get(key) for s in sources.values()]
     temp, temp_by_source = blend_parts(sources, key, t, L, scores, hscores)
+    fixes = phase_fixes(sources, scores if phase_scores is None else phase_scores, L)
+    p1 = phase.forecast_hour(sources, key, fixes)
     return {
         "temp": temp,
         "temp_by_source": temp_by_source,
         "precip_mm": _amount(precs, scores, L),
         "chance": (len(wet_src) / len(precs)) if precs else None,
-        "snow_share": _median(shares),
+        "snow_share": p1[0] if p1[0] is not None else _median(shares),
+        "p1": p1,
         "cloud": _median([s["cloud"].get(key) for s in sources.values()]),
         "rh": _median([s["rh"].get(key) for s in sources.values()]),
         "wind": _median(winds),
@@ -508,7 +526,7 @@ def _columns(entries: list[dict]) -> dict:
 
 
 def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
-          now_block: dict | None, days: list[dict], wind_bias_kmh=None) -> dict:
+          now_block: dict | None, days: list[dict], wind_bias_kmh=None, phase_scores=None) -> dict:
     """{"hourly", "blocks", "today", "day_conditions"} for publish.build.
     days: the published days (for the chance and high/low of each day)."""
     _WEIGHTS.clear()
@@ -517,7 +535,7 @@ def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
     vals = {}
     for k in range(BLOCKS_TO_H):
         t = base + dt.timedelta(hours=k)
-        vals[t] = hour_values(sources, t, issue, scores, hscores)
+        vals[t] = hour_values(sources, t, issue, scores, hscores, phase_scores)
 
     hourly = [_hour_entry(vals[base + dt.timedelta(hours=k)], base + dt.timedelta(hours=k), offset, obs_t, wind_bias_kmh)
               for k in range(HOURS)]
@@ -554,7 +572,7 @@ def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
                 src_precip[m] = _r(max(total, 0.0))
         blocks.append({
             "time": ts[0].strftime("%Y-%m-%dT%H:00:00Z"),
-            "condition": condition_of(chance, _median(shares), temp, cloud),
+            "condition": condition_of(chance, _period_share([v["p1"] for v in vs], shares), temp, cloud),
             "temp": _r(temp),
             "feels_like": _r(feels_like(temp, corrected_wind(mid["wind"], wind_bias_kmh), mid["rh"])),
             "precip_chance": None if chance is None else int(round(100 * chance)),
@@ -568,22 +586,23 @@ def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
         })
 
     return {"hourly": hourly, "blocks": blocks,
-            "today": today_block(sources, scores, hscores, now, issue, now_block, offset, obs_t),
+            "today": today_block(sources, scores, hscores, now, issue, now_block, offset, obs_t, phase_scores),
             "nudge": {"offset": _r(offset, 2), "observed_at": None if obs_t is None else obs_t.strftime("%Y-%m-%dT%H:%M:%SZ")}}
 
 
-def today_block(sources, scores, hscores, now, issue, now_block, offset, obs_t) -> dict:
+def today_block(sources, scores, hscores, now, issue, now_block, offset, obs_t, phase_scores=None) -> dict:
     start = dt.datetime.combine(issue, dt.time(0)) - dt.timedelta(hours=CLIMATE_DAY_OFFSET_H)
     end = start + dt.timedelta(hours=24)
     hour0 = dt.datetime.fromtimestamp(now - now % 3600, dt.timezone.utc).replace(tzinfo=None)
     # No station, so no "so far": the high and low span the whole climate day from the forecast
     # (to-do #75; publish fills the day's earlier hours from the day before's saved pulls).
     t = start if is_plain(scores) else hour0
-    rest, totals, snows = [], {}, {}
+    rest, totals, snows, phases = [], {}, {}, []
     while t < end:
-        v = hour_values(sources, t, issue, scores, hscores)
+        v = hour_values(sources, t, issue, scores, hscores, phase_scores)
         rest.append((t, nudged(v["temp"], t, offset, obs_t), v))
         if t >= dt.datetime.fromtimestamp(now, dt.timezone.utc).replace(tzinfo=None):
+            phases.append(v["p1"])
             for m, p in v["precip_by_source"].items():
                 totals[m] = totals.get(m, 0.0) + p
                 sn = v["snow_by_source"].get(m)
@@ -605,7 +624,7 @@ def today_block(sources, scores, hscores, now, issue, now_block, offset, obs_t) 
     chance = len(wet) / len(totals) if totals else None
     shares = [min(1.0, snows[m] / 0.7 / totals[m]) for m in wet if m in snows and totals[m] > 0]
     cloud = _median([_median([s["cloud"].get(hour_key(t)) for t, _, _ in rest]) for s in sources.values()])
-    cond = (phase_from_share(_median(shares), hi_f) if chance is not None and chance >= 0.5
+    cond = (phase_from_share(_period_share(phases, shares), hi_f) if chance is not None and chance >= 0.5
             else sky_class(cloud))
     return {
         "date": issue.isoformat(),
@@ -624,7 +643,7 @@ def today_block(sources, scores, hscores, now, issue, now_block, offset, obs_t) 
     }
 
 
-def day_condition(sources: dict, date: dt.date, chance_pct, high, low) -> dict:
+def day_condition(sources: dict, date: dt.date, chance_pct, high, low, fixes=None) -> dict:
     """The day's general weather over its climate day (module docstring)."""
     start = dt.datetime.combine(date, dt.time(0)) - dt.timedelta(hours=CLIMATE_DAY_OFFSET_H)
     keys = [hour_key(start + dt.timedelta(hours=k)) for k in range(24)]
@@ -640,7 +659,8 @@ def day_condition(sources: dict, date: dt.date, chance_pct, high, low) -> dict:
     cloud = _median(clouds)
     share = None
     if chance_pct is not None and chance_pct >= 50:
-        share = _median(shares)
+        hours = [phase.forecast_hour(sources, k, fixes) for k in keys] if fixes else []
+        share = _period_share(hours, shares)
         if share is not None:
             cls = phase_from_share(share)
         elif high is not None and low is not None:  # no snowfall data: the day's mean temperature
@@ -649,7 +669,6 @@ def day_condition(sources: dict, date: dt.date, chance_pct, high, low) -> dict:
             cls = None
     else:
         cls = sky_class(cloud)
-    # snow_share: the same median the class came from, only on a wet day with
-    # snowfall data (published as days[].snow_share, beta, 29 Nov 2026).
+    # Classify before rounding the wet day's share for publication.
     return {"class": cls, "cloud_pct": None if cloud is None else int(round(cloud)),
             "sources": len(clouds), "snow_share": None if share is None else round(share, 2)}

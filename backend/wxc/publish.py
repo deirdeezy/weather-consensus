@@ -378,8 +378,9 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         inputs = {**hourly_inputs, "hourly_scores": {}} if unverified or partial else hourly_inputs
         if (unverified or partial) and hourly_inputs.get("store") is not None:
             nowcast.fill_earlier_hours(hourly_inputs["store"], place["id"], inputs["sources"], now)
+        # A town or light place can have daily phase fixes even with plain hourly temperatures.
         add_beta(doc, inputs, hourly_scores, now, issue, station_block if station_block is not None else now_block,
-                 place=place, cfg=cfg)
+                 place=place, cfg=cfg, phase_scores=scores if partial else hourly_scores)
         if ((now_block or {}).get("blend") or {}).get("status") == "blended":
             doc["verification"]["unverified"].append("now.blend")
     if fog is not None:
@@ -395,11 +396,13 @@ BETA_BLOCKS = ["days.condition", "days.snow_share", "days.sky_breaks", "today", 
 
 
 def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, now_block,
-             place: dict | None = None, cfg: dict | None = None) -> None:
+             place: dict | None = None, cfg: dict | None = None, phase_scores=None) -> None:
     """Additive beta fields (28 Nov 2026), all unverified."""
     srcs = inputs["sources"]
+    if phase_scores is None:
+        phase_scores = scores
     b = hr.build(srcs, scores, inputs.get("hourly_scores") or {}, now, issue, now_block, doc["days"],
-                 wind_bias_kmh=inputs.get("wind_bias_kmh"))
+                 wind_bias_kmh=inputs.get("wind_bias_kmh"), phase_scores=phase_scores)
     k_by_lead = (place or {}).get("sky_breaks_k") or {}
     models = (cfg or {}).get("deterministic_pool") or []
     lat, lon = doc["place"]["lat"], doc["place"]["lon"]
@@ -408,7 +411,8 @@ def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, no
     shadow = sky_in.get("shadow")
     for d in doc["days"]:
         day = dt.date.fromisoformat(d["date"])
-        dc = hr.day_condition(srcs, day, d["precip_chance"], d["high"], d["low"])
+        fixes = hr.phase_fixes(srcs, phase_scores, d["day"])
+        dc = hr.day_condition(srcs, day, d["precip_chance"], d["high"], d["low"], fixes=fixes)
         d["condition"] = dc["class"]
         if dc.get("snow_share") is not None:
             d["snow_share"] = dc["snow_share"]
@@ -768,10 +772,12 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
     used: dict = {}
     sources = nowcast.load_sources(store, pid, cfg["deterministic_pool"], now)
     now_block = obs.load_now(store, place)
-    now_station = nowcast.with_condition(now_block, sources, now) if now_block else None
     hscores = hr.load_scores(store, pid)
     sky_in = sky_inputs(store, pid, issue_date_at(now))
-    blended = nowblend.run(place, store, now_station, sources, scores, hscores, now, issue_date_at(now))
+    blended = nowblend.run(place, store, now_block, sources, scores, hscores, now, issue_date_at(now))
+    now_station = nowcast.with_condition(
+        now_block, sources, now, fixes=hr.phase_fixes(sources, scores, 1),
+        station_values=(blended or {}).get("values")) if now_block else None
     now_pub = nowblend.apply(now_station, blended) if blended else now_station
     doc = build(place, cfg, scores, pulls, load_normal(store, place), now,
                 now_pub, backtest, used_out=used,

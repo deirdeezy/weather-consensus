@@ -628,9 +628,15 @@ Pass (all four):
 
 If it passes, the app and website use P1 for the hourly and daily rain or snow word and the snow amount's phase, and "now" uses the station's measured wet-bulb with the same thresholds when something is falling. The thresholds are fixed here; a threshold sweep is report only and is not used to choose. If it fails, nothing ships.
 
+### Result and what shipped
+
+**P1 passed all four checks.** Across both winters at leads 1 to 3, Kitimat snow hits rose from 21.79% to 61.54% (78 trials). False snow stayed at 0.00% (90 trials). At Terrace A, hits rose from 42.59% to 87.96% and false snow from 0.00% to 0.89%. [Full results](research/snow_phase/results.md)
+
+Published hours, three-hour blocks, today and daily words and snow shares use P1 where a model has a daily fix. Only corrected models contribute temperature. Humidity and precipitation use all available models. Today and now use lead 1. When precipitation is falling, now uses the final station temperature and humidity or dew point, then the nearest forecast hour's P1 phase. Where P1 is unavailable, P0 remains. Searched places keep P0. The test measured daily phase only.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
 - Places other than Kitimat.
-- Wind, gusts, snow vs rain, hourly values, conditions: shipped as an unverified beta from 28 Nov 2026 (above); backtests pending (docs/BUILD_PLAN.md).
+- Wind, gusts, hourly values and conditions beyond the daily phase test above remain in beta (docs/BUILD_PLAN.md).
 - The current condition's rules (gauge thresholds, wet-bulb phase) and the provisional median strip (`median_v0`): logged on every publish and scored nightly against the station from 28 Nov 2026 (`backend/wxc/nowcast.py`); not shown in the app until verified.
