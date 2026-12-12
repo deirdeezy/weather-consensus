@@ -579,6 +579,8 @@ Pass (ship S1 in Python, Swift and the website together): the primary interval i
 
 Report only (no pass rule): how often day 3 to 5 precipitation amounts miss station truth by 10 mm or more, wet days only, and whether that miss has a lasting habit (bias) by amount; and the 16 Dec 2026 Kitimat case (forecasts saved 12 Dec) scored against Kitimat Forest Ave precipitation and snow on ground, Terrace A and the HRDPA archive.
 
+Results, first attempt (11 Dec 2026, `backend/scripts/snow_depth.py`, `docs/research/snow_depth/results.md`): **not run as registered, no verdict.** 78 BC stations meet the 80% rule (`stations.csv`); their archived runs (precipitation, snowfall and temperature, leads 1 to 5, both winters with the 60-day warm-up) cost about 373 weighted Open-Meteo calls a station, about 28,700 for the 77 not yet cached, against the run's cap of 2,000. Only 24 of the 78 keep ECCC's 06 to 06 UTC day (ECCC glossary, https://climate.weather.gc.ca/glossary_e.html: "the climatological day begins at the 0601 UTC observations"); the volunteer sites total morning to morning. Rules unchanged; the lead chooses how to proceed. Pipeline check at Terrace A alone (one station, not the test): mean absolute error S0 2.38 cm, S1 2.61, S2 2.24 on 455 scored days; S1 minus S0 +0.23 cm, interval -0.10 to +0.61; big misses S0 9.7%, S1 10.3%. Archive gaps: ECMWF AIFS has no snowfall, NOAA GFS none in winter 2024-25. Kitimat (report only, snow on the ground rise and station water) and day 3 to 5 precipitation misses at Terrace A: in the results file.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).

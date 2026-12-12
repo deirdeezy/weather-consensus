@@ -26,6 +26,7 @@ Studies behind the build plan. Each report leads with its answer; scripts and ta
 | `WORLD_MODE.md` | Feasibility of $0 "world mode": nightly trust map on an always-on home Mac + direct phone calls to Open-Meteo | |
 | `BC_WIDE_STAGE1.md` | Any BC place, Stage 1: every place-file field, the one Open-Meteo call, the porting plan with parity tests, "Right now" station rule, alerts | `backend/scripts/parity_fixtures.py` (to be written) |
 | `BC_TRUTH_SOURCES.md` | Open truth for sky, rain, snow, fog and feel at any BC point with no station; methods for places with no history; ranked next steps | |
+| `snow_depth/` | Snow depth from each model's own snowfall (pre-registered 12 Dec 2026): not run as registered (78 qualifying stations need about 28,700 weighted Open-Meteo calls, cap 2,000); Terrace A pipeline check and Kitimat report-only | `backend/scripts/snow_depth.py` |
 | `CHATGPT_HANDOFF.md` | ChatGPT's tracker for the six studies, kept as a record | |
 
 Run any script from the repo root with `uv run python docs/research/<folder>/<script>.py`. Downloads go to the git-ignored `data/cache/`. Airport station reports (NAV CANADA) are internal validation only: never committed.
