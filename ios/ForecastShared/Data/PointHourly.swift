@@ -7,7 +7,6 @@ import Foundation
 /// Mirrors `build()`, `hour_values()`, `feels_like()`, `wind_chill()`, `dew_point()`,
 /// `humidex()`, `vector_dir()`, `agreement()`, `by_source()`, `_columns()` and
 /// `today_block()` in `backend/wxc/hourly.py`, and `load_sources()` in `backend/wxc/nowcast.py`.
-/// Conditions, snow share and sky breaks are left to later pieces.
 nonisolated enum PointHourly {
     static let hours = 48
     static let blockHours = 3
@@ -39,6 +38,7 @@ nonisolated enum PointHourly {
         let method: String
         let verified: Bool
         let time: [String]
+        let condition: [String?]
         let temp: [Double?]
         let feelsLike: [Double?]
         let precipChance: [Int?]
@@ -52,7 +52,7 @@ nonisolated enum PointHourly {
         enum CodingKeys: String, CodingKey {
             case from
             case stepH = "step_h"
-            case method, verified, time, temp
+            case method, verified, time, condition, temp
             case feelsLike = "feels_like"
             case precipChance = "precip_chance"
             case precipMM = "precip_mm"
@@ -80,6 +80,7 @@ nonisolated enum PointHourly {
         let precipRestMM: Double?
         let precipMM: Double?
         let precipChanceRest: Int?
+        let condition: String?
         let verified: Bool
 
         enum CodingKeys: String, CodingKey {
@@ -90,6 +91,7 @@ nonisolated enum PointHourly {
             case precipRestMM = "precip_rest_mm"
             case precipMM = "precip_mm"
             case precipChanceRest = "precip_chance_rest"
+            case condition
             case verified
         }
     }
@@ -117,11 +119,13 @@ nonisolated enum PointHourly {
         let tempBySource: [String: Double]
         let precipMM: Double?
         let chance: Double?
+        let snowShare: Double?
         let cloud: Double?
         let rh: Double?
         let wind: Double?
         let windDir: Int?
         let precipBySource: [String: Double]
+        let snowBySource: [String: Double]
     }
 
     private struct SourcePair {
@@ -131,6 +135,7 @@ nonisolated enum PointHourly {
 
     private struct Entry {
         let time: String
+        let condition: String?
         let temp: Double?
         let feelsLike: Double?
         let precipChance: Int?
@@ -324,9 +329,11 @@ nonisolated enum PointHourly {
         tempValues.reserveCapacity(sources.count)
 
         var precipBySource: [String: Double] = [:]
+        var snowBySource: [String: Double] = [:]
         var precipValues: [Double] = []
         precipValues.reserveCapacity(sources.count)
         var wetCount = 0
+        var snowShares: [Double?] = []
 
         var clouds: [Double?] = []
         var rhs: [Double?] = []
@@ -345,6 +352,12 @@ nonisolated enum PointHourly {
             if let p = src.precip[key] {
                 precipBySource[src.id] = p
                 precipValues.append(p)
+                if let sn = src.snowfall[key] {
+                    snowBySource[src.id] = sn
+                    if p >= wetHourMM && p > 0 {
+                        snowShares.append(min(1.0, sn / PointConditions.snowWaterRatio / p))
+                    }
+                }
                 if p >= wetHourMM {
                     wetCount += 1
                 }
@@ -390,11 +403,13 @@ nonisolated enum PointHourly {
             tempBySource: tempBySource,
             precipMM: precipMM,
             chance: chance,
+            snowShare: median(snowShares),
             cloud: median(clouds),
             rh: median(rhs),
             wind: median(winds),
             windDir: vectorDir(dirs: dirs, speeds: winds),
-            precipBySource: precipBySource
+            precipBySource: precipBySource,
+            snowBySource: snowBySource
         )
     }
 
@@ -419,6 +434,12 @@ nonisolated enum PointHourly {
 
         return Entry(
             time: isoHour(tUnix, calendar: calendar),
+            condition: PointConditions.conditionOf(
+                chance: v.chance,
+                snowShare: v.snowShare,
+                temp: v.temp,
+                cloud: v.cloud
+            ),
             temp: roundedTemp,
             feelsLike: PointDays.roundHalfToEven(feelsLike(t: v.temp, windKMH: v.wind, rh: v.rh), decimals: 1),
             precipChance: v.chance.map { Int((100.0 * $0).rounded(.toNearestOrEven)) },
@@ -436,12 +457,22 @@ nonisolated enum PointHourly {
         let temp: Double? = temps.isEmpty ? nil : temps.reduce(0.0, +) / Double(temps.count)
 
         var totals: [String: Double] = [:]
+        var snows: [String: Double] = [:]
         for v in vs {
             for (m, p) in v.precipBySource {
                 totals[m, default: 0.0] += p
+                if let sn = v.snowBySource[m] {
+                    snows[m, default: 0.0] += sn
+                }
             }
         }
         let wetCount = totals.values.reduce(0) { $0 + ($1 >= wetHourMM ? 1 : 0) }
+        var blockShares: [Double?] = []
+        for (m, total) in totals where total >= wetHourMM {
+            if let sn = snows[m], total > 0 {
+                blockShares.append(min(1.0, sn / PointConditions.snowWaterRatio / total))
+            }
+        }
         let chance: Double? = totals.isEmpty ? nil : Double(wetCount) / Double(totals.count)
 
         let amounts = vs.compactMap(\.precipMM)
@@ -480,6 +511,12 @@ nonisolated enum PointHourly {
         let roundedTemp = PointDays.roundHalfToEven(temp, decimals: 1)
         return Entry(
             time: isoHour(ts[0], calendar: calendar),
+            condition: PointConditions.conditionOf(
+                chance: chance,
+                snowShare: median(blockShares),
+                temp: temp,
+                cloud: cloud
+            ),
             temp: roundedTemp,
             feelsLike: PointDays.roundHalfToEven(feelsLike(t: temp, windKMH: mid.wind, rh: mid.rh), decimals: 1),
             precipChance: chance.map { Int((100.0 * $0).rounded(.toNearestOrEven)) },
@@ -510,6 +547,7 @@ nonisolated enum PointHourly {
             method: plainMethod,
             verified: false,
             time: entries.map(\.time),
+            condition: entries.map(\.condition),
             temp: entries.map(\.temp),
             feelsLike: entries.map(\.feelsLike),
             precipChance: entries.map(\.precipChance),
@@ -536,7 +574,9 @@ nonisolated enum PointHourly {
 
         var temps: [Double] = []
         var restAmounts: [Double] = []
+        var restKeys: [String] = []
         var totals: [String: Double] = [:]
+        var snows: [String: Double] = [:]
 
         var tUnix = startUnix
         while tUnix < endUnix {
@@ -545,12 +585,18 @@ nonisolated enum PointHourly {
             if let temp = v.temp {
                 temps.append(temp)
             }
-            if tUnix >= hour0Unix, let p = v.precipMM {
-                restAmounts.append(p)
+            if tUnix >= hour0Unix {
+                restKeys.append(key)
+                if let p = v.precipMM {
+                    restAmounts.append(p)
+                }
             }
             if tUnix >= nowUnix {
                 for (m, p) in v.precipBySource {
                     totals[m, default: 0.0] += p
+                    if let sn = v.snowBySource[m] {
+                        snows[m, default: 0.0] += sn
+                    }
                 }
             }
             tUnix += 3600
@@ -561,6 +607,23 @@ nonisolated enum PointHourly {
         let restMM: Double? = restAmounts.isEmpty ? nil : max(restAmounts.reduce(0.0, +), 0.0)
         let wetCount = totals.values.reduce(0) { $0 + ($1 >= wetDayMM ? 1 : 0) }
         let chance: Double? = totals.isEmpty ? nil : Double(wetCount) / Double(totals.count)
+
+        var todayShares: [Double?] = []
+        for (m, total) in totals where total >= wetDayMM {
+            if let sn = snows[m], total > 0 {
+                todayShares.append(min(1.0, sn / PointConditions.snowWaterRatio / total))
+            }
+        }
+        let sourceClouds: [Double?] = sources.map { src in
+            median(restKeys.map { src.cloud[$0] })
+        }
+        let cloud = median(sourceClouds)
+        let cond: String?
+        if let chance, chance >= 0.5 {
+            cond = PointConditions.phaseFromShare(median(todayShares), temp: high)
+        } else {
+            cond = PointConditions.skyClass(cloud)
+        }
 
         return Today(
             date: issueDateString,
@@ -576,6 +639,7 @@ nonisolated enum PointHourly {
             precipRestMM: PointDays.roundHalfToEven(restMM, decimals: 1),
             precipMM: PointDays.roundHalfToEven(restMM, decimals: 1),
             precipChanceRest: chance.map { Int((100.0 * $0).rounded(.toNearestOrEven)) },
+            condition: cond,
             verified: false
         )
     }

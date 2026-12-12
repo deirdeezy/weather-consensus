@@ -46,6 +46,9 @@ nonisolated enum PointDays {
         let weights: [PlaceForecast.Weight]
         let sourceCounts: SourceCounts
         let bySource: [PlaceForecast.SourceValues]
+        let condition: String?
+        let snowShare: Double?
+        let skyBreaks: Bool?
 
         var id: Int { day }
 
@@ -56,6 +59,9 @@ nonisolated enum PointDays {
             case certainty, tier, weights
             case sourceCounts = "source_counts"
             case bySource = "by_source"
+            case condition
+            case snowShare = "snow_share"
+            case skyBreaks = "sky_breaks"
         }
     }
 
@@ -77,10 +83,16 @@ nonisolated enum PointDays {
     }
 
     /// Build `days`, `sources`, and `newest_run_at` for an unverified point from `PointRequest.split` output.
+    ///
+    /// When `latitude`, `longitude`, and `skyBreaksK` are provided, `skyBreaks` is evaluated for lead days 1 to 3;
+    /// when `skyBreaksK` is nil, `skyBreaks` is never set.
     static func build(
         sources: [String: PointRequest.SourceSeries],
         runs: [String: Int],
-        issuedAt: Date
+        issuedAt: Date,
+        latitude: Double? = nil,
+        longitude: Double? = nil,
+        skyBreaksK: [String: Int]? = nil
     ) -> Result {
         let nowUnix = Int(floor(issuedAt.timeIntervalSince1970))
         var calendar = Calendar(identifier: .gregorian)
@@ -115,6 +127,9 @@ nonisolated enum PointDays {
             guard let newestRun else { return false }
             return newestRun - pull.runUnix <= maxLagSeconds
         }
+
+        let hourlySources = PointConditions.loadHourlySources(sources: sources, runs: runs, issuedAt: issuedAt)
+        let cloudBySource = Dictionary(uniqueKeysWithValues: hourlySources.map { ($0.id, $0.cloud) })
 
         var shown = Set<String>()
         var days: [Day] = []
@@ -176,13 +191,40 @@ nonisolated enum PointDays {
                 bySource.append(PlaceForecast.SourceValues(id: pull.id, high: hiM, low: loM, precipMM: pcpM))
             }
 
+            let roundedHigh = roundHalfToEven(hi, decimals: 1)
+            let roundedLow = roundHalfToEven(lo, decimals: 1)
+            let chancePct = pct(pop)
+            let dc = PointConditions.dayCondition(
+                sources: hourlySources,
+                date: dateString,
+                chancePct: chancePct,
+                high: roundedHigh,
+                low: roundedLow
+            )
+            var skyBreaks: Bool? = nil
+            if lead >= 1 && lead <= SkyBreaks.maxLeadDay,
+               let lat = latitude,
+               let lon = longitude,
+               let k = skyBreaksK?[String(lead)] {
+                let counts = SkyBreaks.breaksCount(
+                    cloudBySource: cloudBySource,
+                    day: dateString,
+                    lat: lat,
+                    lon: lon,
+                    models: pool
+                )
+                if SkyBreaks.sunnyBreaks(condition: dc.conditionClass, n: counts.n, used: counts.used, k: k) {
+                    skyBreaks = true
+                }
+            }
+
             days.append(Day(
                 day: lead,
                 date: dateString,
-                high: roundHalfToEven(hi, decimals: 1),
-                low: roundHalfToEven(lo, decimals: 1),
+                high: roundedHigh,
+                low: roundedLow,
                 precipMM: mm.flatMap { roundHalfToEven(max($0, 0.0), decimals: 1) },
-                precipChance: pct(pop),
+                precipChance: chancePct,
                 certainty: nil,
                 tier: nil,
                 weights: weights,
@@ -191,7 +233,10 @@ nonisolated enum PointDays {
                     low: tminValues.count,
                     precip: pcpValues.count
                 ),
-                bySource: bySource
+                bySource: bySource,
+                condition: dc.conditionClass,
+                snowShare: dc.snowShare,
+                skyBreaks: skyBreaks
             ))
         }
 

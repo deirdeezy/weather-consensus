@@ -4,8 +4,6 @@ import Testing
 
 /// Parity checks between Swift `PointHourly` and Python `backend/wxc/hourly.py` (`build()` with `hr.PLAIN`)
 /// on saved multi-model Open-Meteo replies in `tests/fixtures/parity/`.
-///
-/// Conditions (`condition`), snow share and sky breaks are left to later pieces and excluded here.
 struct ParityHourlyTests {
     private static let tempTolerance = 0.05 + 1e-9
     private static let windTolerance = 0.1 + 1e-9
@@ -91,6 +89,7 @@ struct ParityHourlyTests {
         #expect(actual.method == expected.method, "\(context) method")
         #expect(actual.verified == expected.verified, "\(context) verified")
         #expect(actual.time == expected.time, "\(context) time")
+        #expect(actual.condition == expected.condition, "\(context) condition")
         #expect(actual.precipChance == expected.precipChance, "\(context) precip_chance")
         #expect(actual.cloudPct == expected.cloudPct, "\(context) cloud_pct")
         #expect(actual.agreement == expected.agreement, "\(context) agreement")
@@ -166,6 +165,7 @@ struct ParityHourlyTests {
             Self.expectDoubleClose(at.precipRestMM, et.precipRestMM, tolerance: Self.precipRoundingStepTolerance, context: "\(stem) today precip_rest_mm")
             Self.expectDoubleClose(at.precipMM, et.precipMM, tolerance: Self.precipRoundingStepTolerance, context: "\(stem) today precip_mm")
             #expect(at.precipChanceRest == et.precipChanceRest, "\(stem) today precip_chance_rest")
+            #expect(at.condition == et.condition, "\(stem) today condition")
             #expect(at.verified == et.verified, "\(stem) today verified")
         }
     }

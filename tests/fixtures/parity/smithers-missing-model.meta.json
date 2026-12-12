@@ -13,5 +13,10 @@
     "jma_seamless": 1796947200,
     "cma_grapes_global": 1796947200,
     "meteofrance_seamless": 1796947200
+  },
+  "sky_breaks_k": {
+    "1": 2,
+    "2": 3,
+    "3": 3
   }
 }

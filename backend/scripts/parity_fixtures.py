@@ -7,6 +7,7 @@ Run from the repo root:
     uv run python backend/scripts/parity_fixtures.py daily
     uv run python backend/scripts/parity_fixtures.py days
     uv run python backend/scripts/parity_fixtures.py hourly
+    uv run python backend/scripts/parity_fixtures.py conditions
 """
 from __future__ import annotations
 
@@ -28,6 +29,7 @@ from wxc import nowcast  # noqa: E402
 from wxc import openmeteo as om  # noqa: E402
 from wxc import publish  # noqa: E402
 from wxc import refresh  # noqa: E402
+from wxc import sky  # noqa: E402
 
 PARITY_DIR = ROOT / "tests" / "fixtures" / "parity"
 SOURCES_PATH = ROOT / "config" / "sources.json"
@@ -70,6 +72,10 @@ def days_expected_path_for(reply_path: Path) -> Path:
 
 def hourly_expected_path_for(reply_path: Path) -> Path:
     return reply_path.with_name(f"{reply_path.stem}.hourly.expected.json")
+
+
+def conditions_expected_path_for(reply_path: Path) -> Path:
+    return reply_path.with_name(f"{reply_path.stem}.conditions.expected.json")
 
 
 def make_missing_model_variant(directory: Path = PARITY_DIR) -> Path:
@@ -230,6 +236,101 @@ def build_hourly_expected(reply: dict, meta: dict, cfg: dict) -> dict:
     return expected
 
 
+def _build_pulls(reply: dict, meta: dict, cfg: dict) -> tuple[int, dict[str, dict]]:
+    issued_at = dt.datetime.fromisoformat(meta["issued_at"])
+    now_unix = int(issued_at.timestamp())
+    runs = meta.get("runs") or {}
+    sources = om.split_point_reply(reply, models_by_source(cfg))
+    pulls: dict[str, dict] = {}
+    for source_id, series in sources.items():
+        daily_df = dy.hourly_to_daily(
+            series["time"],
+            series["temperature_2m"],
+            series.get("precipitation"),
+            hour_ending_rain=False,
+        )
+        pulls[source_id] = {
+            "daily": daily_df,
+            "run_unix": int(runs.get(source_id, now_unix)),
+            "fetched_unix": now_unix,
+        }
+    return now_unix, pulls
+
+
+def _build_hourly_sources(reply: dict, meta: dict, cfg: dict, now_unix: int) -> dict[str, dict]:
+    runs = meta.get("runs") or {}
+    split = om.split_point_reply(reply, models_by_source(cfg))
+    out: dict[str, dict] = {}
+    for source_id, series in split.items():
+        src = {
+            "run_unix": int(runs.get(source_id, now_unix)),
+            "temp": nowcast._series(series, "temperature_2m"),
+            "precip": nowcast._series(series, "precipitation"),
+        }
+        for key, var in nowcast.EXTRA_SERIES.items():
+            src[key] = nowcast._series(series, var)
+        out[source_id] = src
+    newest = max((s["run_unix"] for s in out.values()), default=None)
+    return {
+        m: s for m, s in out.items()
+        if newest is not None and newest - s["run_unix"] <= nowcast.LATE_RUN_H * 3600
+    }
+
+
+def _day_condition_summary(day: dict) -> dict:
+    return {
+        k: day[k]
+        for k in ("day", "date", "condition", "snow_share", "sky_breaks")
+        if k in day
+    }
+
+
+def build_conditions_expected(reply: dict, meta: dict, cfg: dict) -> dict:
+    now_unix, pulls = _build_pulls(reply, meta, cfg)
+    sources = _build_hourly_sources(reply, meta, cfg, now_unix)
+    lat = float(meta["lat"])
+    lon = float(meta["lon"])
+    base_place = {
+        "id": "point",
+        "name": meta.get("name", "Smithers"),
+        "lat": lat,
+        "lon": lon,
+        "elevation_m": reply.get("elevation"),
+        "timezone": "America/Vancouver",
+    }
+    place_with_k = publish.as_plain(
+        {**base_place, **({"sky_breaks_k": meta["sky_breaks_k"]} if meta.get("sky_breaks_k") else {})}
+    )
+    place_without_k = publish.as_plain(base_place)
+
+    hourly_inputs = {"sources": sources, "hourly_scores": {}}
+    doc = publish.build(place_with_k, cfg, {}, pulls, None, now_unix, hourly_inputs=hourly_inputs)
+    doc_no_k = publish.build(place_without_k, cfg, {}, pulls, None, now_unix, hourly_inputs=hourly_inputs)
+
+    models = cfg.get("deterministic_pool") or []
+    sky_rows = []
+    for d in doc["days"]:
+        day = dt.date.fromisoformat(d["date"])
+        n_brk, used = sky.breaks_count(sources, day, lat, lon, models)
+        sky_rows.append({
+            "day": d["day"],
+            "date": d["date"],
+            "daylit_hours": sky.daylit_hours(lat, lon, day),
+            "local_day_hours": [nowcast.hour_key(t) for t in sky.local_day_times(lat, lon, day)],
+            "breaks_n": n_brk,
+            "breaks_used": used,
+        })
+
+    return {
+        "hourly": doc["hourly"]["condition"],
+        "blocks": doc["blocks"]["condition"] if "blocks" in doc else None,
+        "today": doc["today"]["condition"],
+        "days": [_day_condition_summary(d) for d in doc["days"]],
+        "days_without_k": [_day_condition_summary(d) for d in doc_no_k["days"]],
+        "sky": sky_rows,
+    }
+
+
 def run_request(make_variants: bool = False, directory: Path = PARITY_DIR) -> list[Path]:
     if make_variants:
         make_missing_model_variant(directory)
@@ -288,6 +389,19 @@ def run_hourly(directory: Path = PARITY_DIR) -> list[Path]:
     return written
 
 
+def run_conditions(directory: Path = PARITY_DIR) -> list[Path]:
+    cfg = load_sources_config()
+    written: list[Path] = []
+    for reply_path in reply_files(directory):
+        meta = json.loads(meta_path_for(reply_path).read_text())
+        reply = json.loads(reply_path.read_text())
+        expected = build_conditions_expected(reply, meta, cfg)
+        out_path = conditions_expected_path_for(reply_path)
+        out_path.write_text(_dump_compact(expected))
+        written.append(out_path)
+    return written
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Generate parity fixtures and expected outputs.")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -308,6 +422,7 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("days", help="Generate .days.expected.json for parity replies.")
     sub.add_parser("hourly", help="Generate .hourly.expected.json for parity replies.")
+    sub.add_parser("conditions", help="Generate .conditions.expected.json for parity replies.")
 
     args = ap.parse_args(argv)
     if args.command == "request":
@@ -327,6 +442,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "hourly":
         written = run_hourly()
+        for p in written:
+            print(f"wrote {p.relative_to(ROOT)}")
+        return 0
+    if args.command == "conditions":
+        written = run_conditions()
         for p in written:
             print(f"wrote {p.relative_to(ROOT)}")
         return 0
