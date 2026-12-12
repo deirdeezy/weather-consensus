@@ -48,6 +48,6 @@
     "ncep_hgefs025_ensemble_mean": {"label": "NOAA HGEFS", "members": 1, "days": 10, "meta_path": "ncep_hgefs025_ensemble_mean", "api": "forecast", "_note": "Ensemble mean only, recorded from 12 Dec 2026 (pre-registered test, docs/ALGORITHM.md). Open-Meteo serves it on the live forecast API, not the Ensemble API, so api is forecast: pulled with forecast_url and its metadata read on the api host (model list https://github.com/open-meteo/open-meteo-website/blob/main/src/routes/en/docs/options.ts; metadata fetchMeta('ncep_hgefs025_ensemble_mean', 'forecast') in .../docs/model-updates/+page.svelte, checked 12 Dec 2026). 10 days, updated every 6 hours (https://open-meteo.com/en/docs/gfs-api)."}
   },
   "candidate": {
-    "ncep_aigfs025": "NOAA AI-GFS. Strong in testing, archive only from Jan 2026. Not yet decided. Meta path ncep_aigfs025."
+    "ncep_aigfs025": "NOAA AI-GFS. Tested 12 Dec 2026 (docs/ALGORITHM.md, backend/scripts/pool_add.py): did not pass (worse rain at Kitimat, days 8 to 14 rain and sky words). Not in the pool. Meta path ncep_aigfs025."
   }
 }
