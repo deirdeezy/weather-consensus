@@ -294,4 +294,132 @@ struct PointNetworkTests {
         let peak = await stub.maxInFlightMeta
         #expect(peak >= 1 && peak <= PointForecast.maxMetaConcurrency)
     }
+
+    private static let stationsDirectory: URL = URL(filePath: #filePath)
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .appending(path: "tests/fixtures/stations", directoryHint: .isDirectory)
+
+    private actor SWOBStub {
+        private let hourlyStatus: Int
+        private let hourlyData: Data
+        private let minuteStatus: Int
+        private let minuteData: Data
+        private(set) var requests: [URLRequest] = []
+
+        init(hourlyStatus: Int = 200, hourlyData: Data, minuteStatus: Int = 200, minuteData: Data) {
+            self.hourlyStatus = hourlyStatus
+            self.hourlyData = hourlyData
+            self.minuteStatus = minuteStatus
+            self.minuteData = minuteData
+        }
+
+        func handle(_ request: URLRequest) async throws -> (Data, URLResponse) {
+            requests.append(request)
+            let url = request.url!
+            let isMinute = url.query()?.contains("_is-minutely_obs-value=true") == true
+            if isMinute {
+                return (minuteData, PointNetworkTests.httpResponse(url: url, statusCode: minuteStatus))
+            }
+            return (hourlyData, PointNetworkTests.httpResponse(url: url, statusCode: hourlyStatus))
+        }
+    }
+
+    private static func smithersStationLoader(store: ForecastStore) throws -> NearestStation.Loader {
+        let list = NearestStation.StationList(
+            version: 1,
+            source: "GeoMet swob-stations",
+            fetchedAt: "2026-12-12T00:00:00Z",
+            stations: [
+                NearestStation.Station(
+                    id: "1077501",
+                    name: "SMITHERS AIRPORT AUTO",
+                    lat: 54.824275,
+                    lon: -127.189264,
+                    elevationM: 520.197,
+                    network: "CA"
+                ),
+            ]
+        )
+        let data = try JSONEncoder().encode(list)
+        return NearestStation.Loader(store: store) { _ in data }
+    }
+
+    @Test func stationQueryIsNotRepeatedWithinTenMinutes() async throws {
+        let reply = try Self.smithersReply()
+        let hourlyData = try Data(contentsOf: Self.stationsDirectory.appending(path: "swob-smithers-hourly.json"))
+        let minuteData = try Data(contentsOf: Self.stationsDirectory.appending(path: "swob-smithers-minute.json"))
+        let swob = SWOBStub(hourlyData: hourlyData, minuteData: minuteData)
+        let omStub = StubServer(forecastReplies: [.init(statusCode: 200, headers: nil, data: reply)])
+        let store = makeTemporaryStore()
+        let stationLoader = try Self.smithersStationLoader(store: store)
+        let cache = PointNow.Cache()
+        let point = try #require(ForecastChoice.cell(name: "Smithers", latitude: 54.78, longitude: -127.17))
+        let t0 = ISO8601DateFormatter().date(from: "2026-12-12T00:00:00Z")!
+
+        // First load queries hourly + minute (2 SWOB requests).
+        let first = try await PointForecast.load(
+            point,
+            now: t0,
+            transport: { url in try await omStub.handle(url) },
+            sleep: { _ in },
+            stationLoader: stationLoader,
+            swobTransport: { req in try await swob.handle(req) },
+            nowCache: cache
+        )
+        #expect(first.now?.station?.id == "1077501")
+        #expect(await swob.requests.count == 2)
+
+        // Second load 5 minutes later reuses the cached SWOB reply (no new SWOB requests).
+        let second = try await PointForecast.load(
+            point,
+            now: t0.addingTimeInterval(5 * 60),
+            transport: { url in try await omStub.handle(url) },
+            sleep: { _ in },
+            stationLoader: stationLoader,
+            swobTransport: { req in try await swob.handle(req) },
+            nowCache: cache
+        )
+        #expect(second.now?.station?.id == "1077501")
+        #expect(await swob.requests.count == 2)
+
+        // Third load 11 minutes later queries again (2 more SWOB requests).
+        let third = try await PointForecast.load(
+            point,
+            now: t0.addingTimeInterval(11 * 60),
+            transport: { url in try await omStub.handle(url) },
+            sleep: { _ in },
+            stationLoader: stationLoader,
+            swobTransport: { req in try await swob.handle(req) },
+            nowCache: cache
+        )
+        #expect(third.now?.station?.id == "1077501")
+        #expect(await swob.requests.count == 4)
+    }
+
+    @Test func failedStationQueryStillShowsForecastWithoutNowBlock() async throws {
+        let reply = try Self.smithersReply()
+        let swob = SWOBStub(hourlyStatus: 503, hourlyData: Data(), minuteStatus: 503, minuteData: Data())
+        let omStub = StubServer(forecastReplies: [.init(statusCode: 200, headers: nil, data: reply)])
+        let store = makeTemporaryStore()
+        let stationLoader = try Self.smithersStationLoader(store: store)
+        let cache = PointNow.Cache()
+        let point = try #require(ForecastChoice.cell(name: "Smithers", latitude: 54.78, longitude: -127.17))
+        let t0 = ISO8601DateFormatter().date(from: "2026-12-12T00:00:00Z")!
+
+        let forecast = try await PointForecast.load(
+            point,
+            now: t0,
+            transport: { url in try await omStub.handle(url) },
+            sleep: { _ in },
+            stationLoader: stationLoader,
+            swobTransport: { req in try await swob.handle(req) },
+            nowCache: cache
+        )
+
+        #expect(forecast.days.count == 14)
+        #expect(forecast.now == nil)
+        #expect(await swob.requests.count == 2)  // 1 initial attempt + 1 retry on 503
+    }
 }

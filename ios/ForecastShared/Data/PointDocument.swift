@@ -28,9 +28,16 @@ nonisolated enum PointDocument {
         return LocalDate.of(shifted, in: .gmt)
     }
 
-    /// Credits for a point forecast: Open-Meteo CC BY 4.0 plus the "changes made" notice,
-    /// carrying the UK Met Office CC BY-SA 4.0 share-alike credit when `ukmo_seamless` is used.
-    static func credits(for usedModels: Set<String>) -> [PlaceForecast.Credit] {
+    static let ecccCredit = PlaceForecast.Credit(
+        text: "Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada.",
+        licence: "ECCC Data Servers End-use Licence",
+        url: "https://eccc-msc.github.io/open-data/licence/readme_en/",
+        licenceURL: "https://eccc-msc.github.io/open-data/licence/readme_en/"
+    )
+
+    /// Credits for a point forecast: Open-Meteo CC BY 4.0, ECCC when a station `now` block is included,
+    /// plus the "changes made" notice carrying the UK Met Office CC BY-SA 4.0 share-alike credit when `ukmo_seamless` is used.
+    static func credits(for usedModels: Set<String>, hasNow: Bool = false) -> [PlaceForecast.Credit] {
         let openMeteo = PlaceForecast.Credit(
             text: "Weather data by Open-Meteo.com",
             licence: "CC BY 4.0",
@@ -54,7 +61,7 @@ nonisolated enum PointDocument {
                 licenceURL: "https://creativecommons.org/licenses/by/4.0/"
             )
         }
-        return [openMeteo, derived]
+        return hasNow ? [openMeteo, ecccCredit, derived] : [openMeteo, derived]
     }
 
     /// Build a full plain-place JSON document directly from a multi-model Open-Meteo reply.
@@ -68,7 +75,8 @@ nonisolated enum PointDocument {
         runs: [String: Int] = [:],
         issuedAt: Date = .now,
         fetchedAt: Date? = nil,
-        skyBreaksK: [String: Int]? = nil
+        skyBreaksK: [String: Int]? = nil,
+        nowBlock: PointNow.NowPayload? = nil
     ) throws -> Data {
         let replyMeta = try JSONDecoder().decode(ReplyMeta.self, from: replyData)
         let split = try PointRequest.split(replyData)
@@ -86,7 +94,8 @@ nonisolated enum PointDocument {
             runs: runs,
             issuedAt: issuedAt,
             fetchedAt: fetchedAt,
-            skyBreaksK: skyBreaksK
+            skyBreaksK: skyBreaksK,
+            nowBlock: nowBlock
         )
     }
 
@@ -102,7 +111,8 @@ nonisolated enum PointDocument {
         runs: [String: Int] = [:],
         issuedAt: Date = .now,
         fetchedAt: Date? = nil,
-        skyBreaksK: [String: Int]? = nil
+        skyBreaksK: [String: Int]? = nil,
+        nowBlock: PointNow.NowPayload? = nil
     ) throws -> Data {
         let daysResult = PointDays.build(
             sources: sources,
@@ -115,11 +125,14 @@ nonisolated enum PointDocument {
         guard !daysResult.sources.isEmpty else {
             throw LoadProblem.unreadable("No model values available")
         }
+        // Owner rule (11 Dec 2026): nudge hourly forecast only when the station is within 10 km.
+        let hourlyNow: PointNow.NowPayload? = (nowBlock?.shouldNudgeHourly == true) ? nowBlock : nil
         let hourlyResult = PointHourly.build(
             sources: sources,
             runs: runs,
             issuedAt: issuedAt,
-            days: daysResult
+            days: daysResult,
+            nowBlock: hourlyNow
         )
 
         let nowUnix = Int(floor(issuedAt.timeIntervalSince1970))
@@ -134,6 +147,8 @@ nonisolated enum PointDocument {
 
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
+
+        let unverified = nowBlock != nil ? betaUnverified + ["now.condition"] : betaUnverified
 
         let payload = DocumentPayload(
             schemaVersion: schemaVersion,
@@ -156,13 +171,14 @@ nonisolated enum PointDocument {
             units: UnitsPayload(temperature: "degC", precipitation: "mm", chance: "percent"),
             sources: daysResult.sources,
             days: daysResult.days.map(DayPayload.init),
-            credits: credits(for: usedModels),
+            credits: credits(for: usedModels, hasNow: nowBlock != nil),
+            now: nowBlock,
             today: TodayPayload(hourlyResult.today),
             hourly: hourlyResult.hourly,
             blocks: hourlyResult.blocks,
             verification: VerificationPayload(
                 verified: [],
-                unverified: betaUnverified,
+                unverified: unverified,
                 conditionsVerified: [],
                 dayConditionHours: dayConditionHours,
                 note: betaVerificationNote
@@ -389,6 +405,7 @@ nonisolated enum PointDocument {
         let sources: [PlaceForecast.Source]
         let days: [DayPayload]
         let credits: [PlaceForecast.Credit]
+        let now: PointNow.NowPayload?
         let today: TodayPayload
         let hourly: PointHourly.Series
         let blocks: PointHourly.Series?
@@ -405,7 +422,7 @@ nonisolated enum PointDocument {
             case staleAfterHours = "stale_after_hours"
             case weightsAsOf = "weights_as_of"
             case scoresComputedAt = "scores_computed_at"
-            case units, sources, days, credits, today, hourly, blocks, verification
+            case units, sources, days, credits, now, today, hourly, blocks, verification
         }
 
         func encode(to encoder: any Encoder) throws {
@@ -424,6 +441,9 @@ nonisolated enum PointDocument {
             try c.encode(sources, forKey: .sources)
             try c.encode(days, forKey: .days)
             try c.encode(credits, forKey: .credits)
+            if let now {
+                try c.encode(now, forKey: .now)
+            }
             try c.encode(today, forKey: .today)
             try c.encode(hourly, forKey: .hourly)
             if let blocks {

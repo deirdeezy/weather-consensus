@@ -40,6 +40,11 @@ if ! py backend/scripts/publish_marine.py --state-dir data/store/marine --restor
   marine=1
 fi
 
+if [ -f data/store/stations/bc.json ]; then
+  mkdir -p public/stations
+  cp data/store/stations/bc.json public/stations/bc.json
+fi
+
 bash backend/ci/save_data.sh "Now $start" || exit 1
 
 { echo "## Now only $start"; py backend/scripts/refusals.py --since "$start"; } >> "$summary"

@@ -9,6 +9,7 @@ Run from the repo root:
     uv run python backend/scripts/parity_fixtures.py hourly
     uv run python backend/scripts/parity_fixtures.py conditions
     uv run python backend/scripts/parity_fixtures.py document
+    uv run python backend/scripts/parity_fixtures.py now
 """
 from __future__ import annotations
 
@@ -27,13 +28,60 @@ sys.path.insert(0, str(ROOT / "backend"))
 from wxc import daily as dy  # noqa: E402
 from wxc import hourly as hr  # noqa: E402
 from wxc import nowcast  # noqa: E402
+from wxc import obs  # noqa: E402
 from wxc import openmeteo as om  # noqa: E402
 from wxc import publish  # noqa: E402
 from wxc import refresh  # noqa: E402
 from wxc import sky  # noqa: E402
 
+import stations as stations_script  # noqa: E402
+
 PARITY_DIR = ROOT / "tests" / "fixtures" / "parity"
+STATIONS_DIR = ROOT / "tests" / "fixtures" / "stations"
 SOURCES_PATH = ROOT / "config" / "sources.json"
+
+NOW_FIXTURE_TIME = "2026-12-12T00:00:00Z"
+NOW_FIXTURES: list[dict] = [
+    {
+        "tag": "smithers",
+        "climate_id": "1077501",
+        "name": "SMITHERS AIRPORT AUTO",
+        "lat": 54.78,
+        "lon": -127.17,
+        "forecast_reply": "smithers-2026-12-11.json",
+    },
+    {
+        "tag": "kitimat",
+        "climate_id": "1064324",
+        "name": "KITIMAT FOREST AVE",
+        "lat": 54.05,
+        "lon": -128.63,
+        "forecast_reply": None,
+    },
+]
+
+BC_TEST_POINTS: list[dict] = [
+    {"name": "Smithers", "lat": 54.78, "lon": -127.17},
+    {"name": "Kitimat", "lat": 54.05, "lon": -128.63},
+    {"name": "Terrace", "lat": 54.52, "lon": -128.61},
+    {"name": "Lakelse Lake", "lat": 54.40, "lon": -128.52},
+    {"name": "Prince Rupert", "lat": 54.31, "lon": -130.32},
+    {"name": "Prince George", "lat": 53.92, "lon": -122.75},
+    {"name": "Vancouver", "lat": 49.28, "lon": -123.12},
+    {"name": "Victoria", "lat": 48.43, "lon": -123.37},
+    {"name": "Kelowna", "lat": 49.89, "lon": -119.50},
+    {"name": "Kamloops", "lat": 50.67, "lon": -120.33},
+    {"name": "Whistler", "lat": 50.12, "lon": -122.95},
+    {"name": "Tofino", "lat": 49.15, "lon": -125.91},
+    {"name": "Nanaimo", "lat": 49.17, "lon": -123.94},
+    {"name": "Campbell River", "lat": 50.02, "lon": -125.24},
+    {"name": "Fort St. John", "lat": 56.25, "lon": -120.85},
+    {"name": "Dawson Creek", "lat": 55.76, "lon": -120.24},
+    {"name": "Fort Nelson", "lat": 58.81, "lon": -122.70},
+    {"name": "Cranbrook", "lat": 49.51, "lon": -115.77},
+    {"name": "Nelson", "lat": 49.49, "lon": -117.29},
+    {"name": "Williams Lake", "lat": 52.14, "lon": -122.14},
+]
 
 
 def _dump_compact(obj) -> str:
@@ -438,6 +486,114 @@ def run_document(directory: Path = PARITY_DIR) -> list[Path]:
     return written
 
 
+def build_now_expected(
+    spec: dict,
+    stations_dir: Path = STATIONS_DIR,
+    parity_dir: Path = PARITY_DIR,
+) -> dict:
+    tag = spec["tag"]
+    cid = spec["climate_id"]
+    now_dt = dt.datetime.fromisoformat(NOW_FIXTURE_TIME.replace("Z", "+00:00"))
+    now_unix = int(now_dt.timestamp())
+
+    hourly_payload = json.loads((stations_dir / f"swob-{tag}-hourly.json").read_text())
+    minute_payload = json.loads((stations_dir / f"swob-{tag}-minute.json").read_text())
+
+    feats = [
+        f for f in hourly_payload.get("features", []) or []
+        if isinstance(f, dict) and isinstance(f.get("properties"), dict)
+    ]
+    feats = [
+        f for f in feats
+        if str(f["properties"].get("clim_id-value")) == cid
+        and f["properties"].get("_is-minutely_obs-value") is not True
+    ]
+    newest = max(feats, key=lambda f: str(f["properties"].get("date_tm-value")))
+    geometry = newest.get("geometry")
+
+    mrecs = [
+        f["properties"] for f in minute_payload.get("features", []) or []
+        if isinstance(f, dict) and isinstance(f.get("properties"), dict)
+    ]
+    mrecs = [
+        p for p in mrecs
+        if str(p.get("clim_id-value")) == cid
+        and p.get("_is-minutely_obs-value") is True
+        and p.get("data_pvdr-value") == obs.ECCC_PROVIDER
+        and obs._time(p) is not None
+    ]
+    minute = max(mrecs, key=obs._time) if mrecs else None
+
+    place = {"lat": spec["lat"], "lon": spec["lon"]}
+    station = {"network": "ECCC", "climate_id": cid, "name": spec["name"]}
+    block = obs.build_now(
+        [f["properties"] for f in feats],
+        geometry,
+        place,
+        station,
+        now_unix,
+        minute,
+        mrecs,
+    )
+    assert block is not None, f"build_now returned None for {tag}"
+
+    sources: dict = {}
+    if spec.get("forecast_reply"):
+        cfg = load_sources_config()
+        reply_path = parity_dir / spec["forecast_reply"]
+        reply = json.loads(reply_path.read_text())
+        meta = json.loads(meta_path_for(reply_path).read_text())
+        sources = _build_hourly_sources(reply, meta, cfg, now_unix)
+
+    return nowcast.with_condition(block, sources, now_unix)
+
+
+def build_nearest_expected(stations_dir: Path = STATIONS_DIR) -> dict:
+    raw = json.loads((stations_dir / "swob-stations-west.json").read_text())
+    now_dt = dt.datetime.fromisoformat(NOW_FIXTURE_TIME.replace("Z", "+00:00"))
+    doc = stations_script.stations_from_geomet(raw, now=int(now_dt.timestamp()))
+    rows = doc["stations"]
+    points: list[dict] = []
+    for pt in BC_TEST_POINTS:
+        best_station = None
+        best_km = None
+        for row in rows:
+            km = obs.distance_km(pt["lat"], pt["lon"], row["lat"], row["lon"])
+            if best_km is None or km < best_km or (km == best_km and row["id"] < best_station["id"]):
+                best_station = row
+                best_km = km
+        assert best_station is not None and best_km is not None
+        points.append({
+            "name": pt["name"],
+            "lat": pt["lat"],
+            "lon": pt["lon"],
+            "station_id": best_station["id"],
+            "station_name": best_station["name"],
+            "distance_km": round(best_km, 3),
+            "within_max_km": best_km <= obs.MAX_KM,
+        })
+    return {
+        "max_km": obs.MAX_KM,
+        "station_count": len(rows),
+        "points": points,
+    }
+
+
+def run_now(stations_dir: Path = STATIONS_DIR, parity_dir: Path = PARITY_DIR) -> list[Path]:
+    written: list[Path] = []
+    for spec in NOW_FIXTURES:
+        expected = build_now_expected(spec, stations_dir=stations_dir, parity_dir=parity_dir)
+        out_path = stations_dir / f"{spec['tag']}.now.expected.json"
+        out_path.write_text(_dump_compact(expected))
+        written.append(out_path)
+
+    nearest_expected = build_nearest_expected(stations_dir=stations_dir)
+    nearest_path = stations_dir / "stations.nearest.expected.json"
+    nearest_path.write_text(_dump_compact(nearest_expected))
+    written.append(nearest_path)
+    return written
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Generate parity fixtures and expected outputs.")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -460,6 +616,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("hourly", help="Generate .hourly.expected.json for parity replies.")
     sub.add_parser("conditions", help="Generate .conditions.expected.json for parity replies.")
     sub.add_parser("document", help="Generate .document.expected.json for parity replies.")
+    sub.add_parser("now", help="Generate .now.expected.json and stations.nearest.expected.json.")
 
     args = ap.parse_args(argv)
     if args.command == "request":
@@ -489,6 +646,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "document":
         written = run_document()
+        for p in written:
+            print(f"wrote {p.relative_to(ROOT)}")
+        return 0
+    if args.command == "now":
+        written = run_now()
         for p in written:
             print(f"wrote {p.relative_to(ROOT)}")
         return 0

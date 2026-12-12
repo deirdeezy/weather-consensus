@@ -209,7 +209,10 @@ nonisolated enum PointForecast {
         _ point: ForecastChoice,
         now: Date = .now,
         transport: Transport? = nil,
-        sleep: @escaping Sleep = { try await Task.sleep(for: $0) }
+        sleep: @escaping Sleep = { try await Task.sleep(for: $0) },
+        stationLoader: NearestStation.Loader? = nil,
+        swobTransport: PointNow.RequestTransport? = nil,
+        nowCache: PointNow.Cache = PointNow.sharedCache
     ) async throws -> (data: Data, forecast: PlaceForecast) {
         let (cell, endpoint) = try requestURL(for: point, now: now)
         let ownedSession: URLSession?
@@ -228,11 +231,48 @@ nonisolated enum PointForecast {
         }
         defer { ownedSession?.finishTasksAndInvalidate() }
 
+        // Only run live station lookup when either a stationLoader was explicitly injected
+        // or we are on the live network path (transport == nil).
+        let activeStationLoader: NearestStation.Loader? = stationLoader ?? (transport == nil ? .live() : nil)
+
         async let forecastFetch = fetchForecastData(url: endpoint, transport: activeTransport, sleep: sleep)
         async let runsFetch = fetchRuns(transport: activeTransport, now: now)
+        async let stationMatchFetch: NearestStation.Match? = {
+            guard let activeStationLoader else { return nil }
+            return await activeStationLoader.nearest(to: cell.latitude, longitude: cell.longitude, now: now)
+        }()
 
         let data = try await forecastFetch
         let runs = await runsFetch
+        let stationMatch = await stationMatchFetch
+
+        let split: [String: PointRequest.SourceSeries]
+        do {
+            split = try PointRequest.split(data)
+        } catch let problem as LoadProblem {
+            throw problem
+        } catch {
+            throw LoadProblem.unreadable(error.localizedDescription)
+        }
+        guard !split.isEmpty else {
+            throw LoadProblem.unreadable("No model values available")
+        }
+
+        var nowBlock: PointNow.NowPayload? = nil
+        if let stationMatch {
+            nowBlock = await PointNow.fetch(
+                station: stationMatch.station,
+                placeLatitude: cell.latitude,
+                placeLongitude: cell.longitude,
+                now: now,
+                sources: split,
+                runs: runs,
+                cache: nowCache,
+                transport: swobTransport,
+                sleep: sleep
+            )
+        }
+
         let document: Data
         do {
             document = try PointDocument.build(
@@ -245,7 +285,8 @@ nonisolated enum PointForecast {
                 runs: runs,
                 issuedAt: now,
                 fetchedAt: now,
-                skyBreaksK: nil
+                skyBreaksK: nil,
+                nowBlock: nowBlock
             )
         } catch let problem as LoadProblem {
             throw problem
@@ -260,8 +301,19 @@ nonisolated enum PointForecast {
         _ point: ForecastChoice,
         now: Date = .now,
         transport: Transport? = nil,
-        sleep: @escaping Sleep = { try await Task.sleep(for: $0) }
+        sleep: @escaping Sleep = { try await Task.sleep(for: $0) },
+        stationLoader: NearestStation.Loader? = nil,
+        swobTransport: PointNow.RequestTransport? = nil,
+        nowCache: PointNow.Cache = PointNow.sharedCache
     ) async throws -> PlaceForecast {
-        try await loadDocument(point, now: now, transport: transport, sleep: sleep).forecast
+        try await loadDocument(
+            point,
+            now: now,
+            transport: transport,
+            sleep: sleep,
+            stationLoader: stationLoader,
+            swobTransport: swobTransport,
+            nowCache: nowCache
+        ).forecast
     }
 }

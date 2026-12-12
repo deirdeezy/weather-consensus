@@ -52,6 +52,14 @@ if ! py backend/scripts/sky_nightly.py >> "$summary"; then
   echo "::warning::Sky truth not saved tonight"
 fi
 
+if ! py backend/scripts/stations.py; then
+  echo "::warning::BC station list not refreshed tonight (keeping previous list)"
+fi
+if [ -f data/store/stations/bc.json ]; then
+  mkdir -p public/stations
+  cp data/store/stations/bc.json public/stations/bc.json
+fi
+
 bash backend/ci/save_data.sh "Nightly scoring $start" || exit 1
 
 { echo "## Nightly scoring $start"; py backend/scripts/refusals.py --since "$start"; } >> "$summary"

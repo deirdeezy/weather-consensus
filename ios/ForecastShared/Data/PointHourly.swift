@@ -13,6 +13,7 @@ nonisolated enum PointHourly {
     static let blocksToHours = 96
     static let wetHourMM = 0.2
     static let wetDayMM = PointDays.wetMM
+    static let nudgeFadeHours = 6.0
     static let lateRunHours = 24
     static let plainMethod = "plain_average_beta_v1"
 
@@ -148,12 +149,15 @@ nonisolated enum PointHourly {
     }
 
     /// Build `hourly`, `blocks` and `today` for an unverified point from `PointRequest.split` output,
-    /// run times, issue time and the `PointDays` result.
+    /// run times, issue time and the `PointDays` result. When `nowBlock` is provided (for a station
+    /// within 10 km), nudges hourly temperatures toward the station and mixes station so-far values
+    /// into `today`, matching `hourly.build()`.
     static func build(
         sources: [String: PointRequest.SourceSeries],
         runs: [String: Int],
         issuedAt: Date,
-        days: PointDays.Result
+        days: PointDays.Result,
+        nowBlock: PointNow.NowPayload? = nil
     ) -> Result {
         _ = days
         let nowUnix = Int(floor(issuedAt.timeIntervalSince1970))
@@ -168,6 +172,7 @@ nonisolated enum PointHourly {
 
         let loaded = loadSources(sources: sources, runs: runs, nowUnix: nowUnix)
         let baseUnix = floorToHour(nowUnix)
+        let (offset, obsUnix) = nudgeOffset(nowBlock: nowBlock, sources: loaded, calendar: calendar)
 
         var vals: [Int: HourValues] = [:]
         vals.reserveCapacity(blocksToHours)
@@ -182,14 +187,14 @@ nonisolated enum PointHourly {
         for k in 0..<hours {
             let tUnix = baseUnix + k * 3600
             let v = vals[tUnix]!
-            hourlyEntries.append(makeHourEntry(v: v, tUnix: tUnix, calendar: calendar))
+            hourlyEntries.append(makeHourEntry(v: v, tUnix: tUnix, offset: offset, obsUnix: obsUnix, calendar: calendar))
         }
 
         var blockEntries: [Entry] = []
         for k in stride(from: hours, to: blocksToHours, by: blockHours) {
             let ts = (0..<blockHours).map { baseUnix + (k + $0) * 3600 }
             let vs = ts.map { vals[$0]! }
-            blockEntries.append(makeBlockEntry(ts: ts, vs: vs, calendar: calendar))
+            blockEntries.append(makeBlockEntry(ts: ts, vs: vs, offset: offset, obsUnix: obsUnix, calendar: calendar))
         }
 
         let hourlySeries = makeSeries(entries: hourlyEntries, stepH: 1)
@@ -200,10 +205,63 @@ nonisolated enum PointHourly {
             hour0Unix: baseUnix,
             issueDateString: issueDateString,
             issueMidnightUnix: issueMidnightUnix,
+            nowBlock: nowBlock,
+            offset: offset,
+            obsUnix: obsUnix,
             calendar: calendar
         )
 
         return Result(hourly: hourlySeries, blocks: blocksSeries, today: today)
+    }
+
+    /// `(offset deg C, observation Unix time)` or `(0.0, nil)`, matching `hourly.nudge_offset()`.
+    static func nudgeOffset(
+        nowBlock: PointNow.NowPayload?,
+        sources: [String: PointRequest.SourceSeries],
+        runs: [String: Int],
+        issuedAt: Date
+    ) -> (offset: Double, obsUnix: Int?) {
+        let nowUnix = Int(floor(issuedAt.timeIntervalSince1970))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let loaded = loadSources(sources: sources, runs: runs, nowUnix: nowUnix)
+        return nudgeOffset(nowBlock: nowBlock, sources: loaded, calendar: calendar)
+    }
+
+    private static func nudgeOffset(
+        nowBlock: PointNow.NowPayload?,
+        sources: [LoadedSource],
+        calendar: Calendar
+    ) -> (offset: Double, obsUnix: Int?) {
+        guard let nowBlock,
+              let obsTemp = nowBlock.temp,
+              let ot = PointNow.parseISO8601(nowBlock.observedAt)
+        else {
+            return (0.0, nil)
+        }
+        let otUnix = Int(floor(ot.timeIntervalSince1970))
+        let h0Unix = floorToHour(otUnix)
+        let h1Unix = h0Unix + 3600
+        let a = hourValues(sources: sources, key: hourKey(h0Unix, calendar: calendar)).temp
+        let b = hourValues(sources: sources, key: hourKey(h1Unix, calendar: calendar)).temp
+        guard a != nil || b != nil else {
+            return (0.0, nil)
+        }
+        let minute = (otUnix - h0Unix) / 60
+        let f = Double(minute) / 60.0
+        let fc: Double
+        if let a, let b {
+            fc = a + (b - a) * f
+        } else {
+            fc = a ?? b!
+        }
+        return (obsTemp - fc, otUnix)
+    }
+
+    static func nudged(_ temp: Double?, tUnix: Int, offset: Double, obsUnix: Int?) -> Double? {
+        guard let temp, let obsUnix else { return temp }
+        let h = max(0.0, Double(tUnix - obsUnix) / 3600.0)
+        return temp + offset * exp(-h / nudgeFadeHours)
     }
 
     // MARK: - Formulas (matching backend/wxc/hourly.py)
@@ -413,11 +471,18 @@ nonisolated enum PointHourly {
         )
     }
 
-    private static func makeHourEntry(v: HourValues, tUnix: Int, calendar: Calendar) -> Entry {
-        let roundedTemp = PointDays.roundHalfToEven(v.temp, decimals: 1)
+    private static func makeHourEntry(
+        v: HourValues,
+        tUnix: Int,
+        offset: Double,
+        obsUnix: Int?,
+        calendar: Calendar
+    ) -> Entry {
+        let temp = nudged(v.temp, tUnix: tUnix, offset: offset, obsUnix: obsUnix)
+        let roundedTemp = PointDays.roundHalfToEven(temp, decimals: 1)
         var srcTemps: [String: Double?] = [:]
         for (m, x) in v.tempBySource {
-            srcTemps[m] = PointDays.roundHalfToEven(x, decimals: 1)
+            srcTemps[m] = PointDays.roundHalfToEven(nudged(x, tUnix: tUnix, offset: offset, obsUnix: obsUnix), decimals: 1)
         }
         var srcPrecip: [String: Double?] = [:]
         for (m, p) in v.precipBySource {
@@ -437,11 +502,11 @@ nonisolated enum PointHourly {
             condition: PointConditions.conditionOf(
                 chance: v.chance,
                 snowShare: v.snowShare,
-                temp: v.temp,
+                temp: temp,
                 cloud: v.cloud
             ),
             temp: roundedTemp,
-            feelsLike: PointDays.roundHalfToEven(feelsLike(t: v.temp, windKMH: v.wind, rh: v.rh), decimals: 1),
+            feelsLike: PointDays.roundHalfToEven(feelsLike(t: temp, windKMH: v.wind, rh: v.rh), decimals: 1),
             precipChance: v.chance.map { Int((100.0 * $0).rounded(.toNearestOrEven)) },
             precipMM: v.precipMM.flatMap { PointDays.roundHalfToEven(max($0, 0.0), decimals: 1) },
             cloudPct: v.cloud.map { Int($0.rounded(.toNearestOrEven)) },
@@ -452,8 +517,14 @@ nonisolated enum PointHourly {
         )
     }
 
-    private static func makeBlockEntry(ts: [Int], vs: [HourValues], calendar: Calendar) -> Entry {
-        let temps = vs.compactMap(\.temp)
+    private static func makeBlockEntry(
+        ts: [Int],
+        vs: [HourValues],
+        offset: Double,
+        obsUnix: Int?,
+        calendar: Calendar
+    ) -> Entry {
+        let temps = zip(vs, ts).compactMap { nudged($0.0.temp, tUnix: $0.1, offset: offset, obsUnix: obsUnix) }
         let temp: Double? = temps.isEmpty ? nil : temps.reduce(0.0, +) / Double(temps.count)
 
         var totals: [String: Double] = [:]
@@ -486,7 +557,10 @@ nonisolated enum PointHourly {
         var srcTemps: [String: Double?] = [:]
         let tempIDs = Set(vs.flatMap { $0.tempBySource.keys }).sorted()
         for m in tempIDs {
-            let xs = vs.compactMap { $0.tempBySource[m] }
+            let xs = zip(vs, ts).compactMap { pair -> Double? in
+                guard let raw = pair.0.tempBySource[m] else { return nil }
+                return nudged(raw, tUnix: pair.1, offset: offset, obsUnix: obsUnix)
+            }
             if xs.count == blockHours {
                 srcTemps[m] = PointDays.roundHalfToEven(xs.reduce(0.0, +) / Double(blockHours), decimals: 1)
             }
@@ -566,6 +640,9 @@ nonisolated enum PointHourly {
         hour0Unix: Int,
         issueDateString: String,
         issueMidnightUnix: Int,
+        nowBlock: PointNow.NowPayload?,
+        offset: Double,
+        obsUnix: Int?,
         calendar: Calendar
     ) -> Today {
         // Climate day: 06 UTC of issue_date to 06 UTC next day (CLIMATE_DAY_OFFSET_H = -6).
@@ -582,7 +659,7 @@ nonisolated enum PointHourly {
         while tUnix < endUnix {
             let key = hourKey(tUnix, calendar: calendar)
             let v = hourValues(sources: sources, key: key)
-            if let temp = v.temp {
+            if let temp = nudged(v.temp, tUnix: tUnix, offset: offset, obsUnix: obsUnix) {
                 temps.append(temp)
             }
             if tUnix >= hour0Unix {
@@ -602,9 +679,22 @@ nonisolated enum PointHourly {
             tUnix += 3600
         }
 
-        let high = temps.max()
-        let low = temps.min()
+        let startISO = isoHour(startUnix, calendar: calendar)
+        let sameDay = nowBlock?.soFarSince == startISO
+        let hs = sameDay ? nowBlock?.highSoFar : nil
+        let ls = sameDay ? nowBlock?.lowSoFar : nil
+        let hiF = temps.max()
+        let loF = temps.min()
+        let high = [hs, hiF].compactMap { $0 }.max()
+        let low = [ls, loF].compactMap { $0 }.min()
+        let highFrom: String? = high == nil ? nil : ((hs != nil && (hiF == nil || hs! >= hiF!)) ? "observed" : "forecast")
+        let lowFrom: String? = low == nil ? nil : ((ls != nil && (loF == nil || ls! <= loF!)) ? "observed" : "forecast")
+        let soFar = sameDay ? nowBlock?.precipSoFarMM : nil
+
         let restMM: Double? = restAmounts.isEmpty ? nil : max(restAmounts.reduce(0.0, +), 0.0)
+        let totalPrecipMM: Double? = (soFar != nil || restMM != nil)
+            ? PointDays.roundHalfToEven((soFar ?? 0.0) + (restMM ?? 0.0), decimals: 1)
+            : nil
         let wetCount = totals.values.reduce(0) { $0 + ($1 >= wetDayMM ? 1 : 0) }
         let chance: Double? = totals.isEmpty ? nil : Double(wetCount) / Double(totals.count)
 
@@ -620,7 +710,7 @@ nonisolated enum PointHourly {
         let cloud = median(sourceClouds)
         let cond: String?
         if let chance, chance >= 0.5 {
-            cond = PointConditions.phaseFromShare(median(todayShares), temp: high)
+            cond = PointConditions.phaseFromShare(median(todayShares), temp: hiF)
         } else {
             cond = PointConditions.skyClass(cloud)
         }
@@ -628,16 +718,16 @@ nonisolated enum PointHourly {
         return Today(
             date: issueDateString,
             hours: TodayHours(
-                from: isoHour(startUnix, calendar: calendar),
+                from: startISO,
                 to: isoHour(endUnix, calendar: calendar)
             ),
             high: PointDays.roundHalfToEven(high, decimals: 1),
             low: PointDays.roundHalfToEven(low, decimals: 1),
-            highFrom: high == nil ? nil : "forecast",
-            lowFrom: low == nil ? nil : "forecast",
-            precipSoFarMM: nil,
+            highFrom: highFrom,
+            lowFrom: lowFrom,
+            precipSoFarMM: soFar,
             precipRestMM: PointDays.roundHalfToEven(restMM, decimals: 1),
-            precipMM: PointDays.roundHalfToEven(restMM, decimals: 1),
+            precipMM: totalPrecipMM,
             precipChanceRest: chance.map { Int((100.0 * $0).rounded(.toNearestOrEven)) },
             condition: cond,
             verified: false

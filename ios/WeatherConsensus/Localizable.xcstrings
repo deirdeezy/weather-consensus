@@ -3109,6 +3109,28 @@
     },
     "About radar coverage" : {
       "comment" : "VoiceOver label for the info button beside the radar scan time"
+    },
+    "Nearest station, %@ km (%@ mi) away" : {
+      "comment" : "Now card for a searched place whose nearest station is over 10 km away. Values: distance in km and miles",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nearest station, %1$@ km (%2$@ mi) away"
+          }
+        }
+      }
+    },
+    "Observed at %@, %@ km (%@ mi) away" : {
+      "comment" : "Now card for a searched place with a station within 10 km. Values: station name, distance in km and miles",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Observed at %1$@, %2$@ km (%3$@ mi) away"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -45,6 +45,11 @@ if ! py backend/scripts/publish_marine.py --state-dir data/store/marine; then
   fi
 fi
 
+if [ -f data/store/stations/bc.json ]; then
+  mkdir -p public/stations
+  cp data/store/stations/bc.json public/stations/bc.json
+fi
+
 bash backend/ci/save_data.sh "Refresh $start" || exit 1
 
 { echo "## Hourly refresh $start"; py backend/scripts/refusals.py --since "$start"; } >> "$summary"

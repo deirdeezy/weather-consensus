@@ -65,6 +65,7 @@ struct NowCard: View {
                     // Left-aligned: hero at the top of the grid, summary tile at its bottom (to-do #92).
                     VStack(alignment: .leading, spacing: 10) {
                         temperatureBlock
+                        pointStationNote
                         Spacer(minLength: 0)
                         summaryLine
                     }
@@ -83,6 +84,7 @@ struct NowCard: View {
                         .padding(.horizontal, 4)
                 }
                 Group {
+                    pointStationNote
                     summaryLine
                     tiles
                 }
@@ -220,13 +222,32 @@ struct NowCard: View {
         }
     }
 
+    private var isPointPlace: Bool {
+        place.id == PlaceForecast.pointID || place.id.hasPrefix("\(PlaceForecast.pointID)-")
+    }
+
+    @ViewBuilder private var pointStationNote: some View {
+        let lines = isPointPlace ? NowText.pointStationLines(observation) : []
+        if !lines.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(lines, id: \.self) { line in
+                    Text(verbatim: line)
+                        .font(.inter(13, .medium, relativeTo: .footnote))
+                        .foregroundStyle(Color(Palette.textSecondary))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.horizontal, 4)
+        }
+    }
+
     private func infoPopup(age: ObservationAge) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: NowText.infoTitle)
                 .font(.inter(17, .extraBold, relativeTo: .headline))
                 .accessibilityAddTraits(.isHeader)
             ForEach(NowText.infoLines(observation, now: now, age: age, hasTodayForecast: NowText.today(today, unit: units.temperature) != nil,
-                                      timeZone: placeTimeZone), id: \.self) { line in
+                                      timeZone: placeTimeZone, includeDistance: isPointPlace), id: \.self) { line in
                 Text(verbatim: line)
                     .font(.inter(15, .regular, relativeTo: .body))
                     .foregroundStyle(Color(Palette.textBody))
@@ -1093,8 +1114,13 @@ nonisolated enum NowText {
     /// The info popup: where and when the values were measured, the nearby-station blend when there is one,
     /// and what the high and low are made of.
     static func infoLines(_ observation: StationObservation, now: Date, age: ObservationAge, hasTodayForecast: Bool,
-                          timeZone: TimeZone, locale: Locale = .autoupdatingCurrent) -> [String] {
-        var lines = label(observation, age: age) + blendLine(observation, now: now, age: age)
+                          timeZone: TimeZone, locale: Locale = .autoupdatingCurrent,
+                          includeDistance: Bool = false) -> [String] {
+        var lines = label(observation, age: age)
+        if includeDistance, let km = observation.station?.distanceKM, km > NearestStation.maxKM {
+            lines.append(farStationLine(distanceKM: km))
+        }
+        lines += blendLine(observation, now: now, age: age)
         // The station's day starts at 06 UTC (`soFarSince`), so say the time, not "midnight".
         let since = observation.soFarSince.map { sinceTime($0, now: now, timeZone: timeZone, locale: locale) }
         if hasTodayForecast {
@@ -1129,6 +1155,51 @@ nonisolated enum NowText {
                     String(localized: "Last observation \(age.hours)\u{00A0}h ago",
                            comment: "Now card, observation over 3 hours old. Value: whole hours")]
         }
+    }
+
+    /// Distance formatting for station lines: 1 decimal under 10 km, whole numbers at 10 km and above.
+    static func formatDistance(_ km: Double) -> (km: String, miles: String) {
+        let miles = km * 0.621371
+        let locale = Locale(identifier: "en_US_POSIX")
+        if km < NearestStation.maxKM {
+            return (
+                String(format: "%.1f", locale: locale, km),
+                String(format: "%.1f", locale: locale, miles)
+            )
+        }
+        return (
+            String(Int(km.rounded())),
+            String(Int(miles.rounded()))
+        )
+    }
+
+    /// Plain over-10-km line for a searched place whose nearest station is more than 10 km away.
+    static func farStationLine(distanceKM: Double) -> String {
+        let (kmText, miText) = formatDistance(distanceKM)
+        return String(localized: "Nearest station, \(kmText) km (\(miText) mi) away",
+                      comment: "Now card for a searched place whose nearest station is over 10 km away. Values: distance in km and miles")
+    }
+
+    /// Station name and distance lines shown on the Now card for searched places (owner rule, 11 Dec 2026).
+    /// Within 10 km: one line with station name and distance (km and mi).
+    /// Over 10 km: station name line plus the plain "Nearest station, X km (Y mi) away" line.
+    static func pointStationLines(_ observation: StationObservation) -> [String] {
+        guard let station = observation.station else { return [] }
+        let name = station.name ?? String(localized: "the station", comment: "Now card: station with no name in the file")
+        guard let km = station.distanceKM else {
+            return [String(localized: "Observed at \(name)", comment: "Now card label for an old observation. Value: station name")]
+        }
+        if km > NearestStation.maxKM {
+            return [
+                String(localized: "Observed at \(name)", comment: "Now card label for an old observation. Value: station name"),
+                farStationLine(distanceKM: km),
+            ]
+        }
+        let (kmText, miText) = formatDistance(km)
+        return [
+            String(localized: "Observed at \(name), \(kmText) km (\(miText) mi) away",
+                   comment: "Now card for a searched place with a station within 10 km. Values: station name, distance in km and miles"),
+        ]
     }
 
     /// "Temperature from 7 nearby stations, 2 to 72 min old": the blend's station count and the ages of its newest and
