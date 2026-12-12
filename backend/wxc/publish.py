@@ -328,7 +328,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
     elif town:
         doc["credits"] = [OPEN_METEO, ECCC_ARCHIVE, bcair.CREDIT]  # town station: same OGL-BC dataset
     doc["credits"].append({
-        "text": ("Forecasts blend Open-Meteo model data. "
+        "text": ("Forecasts are a consensus of Open-Meteo model data. "
                  + ("This place uses an uncorrected model average. " if unverified else
                     "Temperatures are bias-corrected where station history supports it. ")
                  + "Forecast data including UK Met Office inputs are shared under CC BY-SA 4.0."),
