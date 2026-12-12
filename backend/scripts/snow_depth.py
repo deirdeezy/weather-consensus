@@ -990,9 +990,16 @@ def run(pilot_cache: Path, case_store: Path | None, case_now: int | None) -> Non
          f"winters (amendment) and form the truth set (`stations.csv`, columns `hourly_readings_*` and `kept`).",
          ""]
     if not missing and len(q):
-        rows_all, rows_nomf = [], []
+        rows_all, rows_nomf, totals = [], [], {}
+        wdays = set(winter_days())
         for cid in q["climate_id"]:
             obs, models = station_daily(cid), load_models(cid)
+            for m, ls in models.items():
+                if 1 in ls:
+                    d = ls[1][[x in wdays for x in ls[1].index]]
+                    t = totals.setdefault(m, [0.0, 0.0])
+                    t[0] += float(d["snow"].sum())
+                    t[1] += float(d["pcp"].sum())
             rows_all.append(station_rows(cid, obs, models))
             rows_nomf.append(station_rows(cid, obs, {m: v for m, v in models.items() if m != MF}))
         rows = pd.concat(rows_all, ignore_index=True)
@@ -1018,10 +1025,16 @@ def run(pilot_cache: Path, case_store: Path | None, case_now: int | None) -> Non
               f"S0 {pct(s['S0']['snow_days_shown'])}, S1 {pct(s['S1']['snow_days_shown'])}, S2 {pct(s['S2']['snow_days_shown'])}.",
               ""]
         L += summary_table(s) + [""]
+        p2, lo2, hi2 = bootstrap_diff(r, "S2", "S0")
+        L += [f"Reference only: S2 minus S0 {fmt(p2)} cm, 95% week-block interval {fmt(lo2)} to {fmt(hi2)} cm."]
         best = min(METHODS, key=lambda k: s[k]["mae"])
-        if best == "S2":
-            L += ["S2 has the lowest mean absolute error here. Per the amendment it is not shipped from this test: "
-                  "it becomes a new candidate, to be pre-registered and tested on data this test did not use.", ""]
+        if best == "S2" and hi2 < 0:
+            L += ["S2 is better than S0 here. Per the amendment it is not shipped from this test: "
+                  "it becomes a new candidate, to be pre-registered and tested on data this test did not use."]
+        elif best == "S2":
+            L += ["S2's mean absolute error is the lowest of the three, but its interval against S0 includes 0: "
+                  "not clearly better than the shipped depth. Per the amendment S2 is never shipped from this test."]
+        L.append("")
         L += ["### By winter (all kept stations)", "", "| Winter | Days | S0 | S1 | S2 | S1 minus S0 | Big misses S0 / S1 |",
               "|---|---|---|---|---|---|---|"]
         for w, g in r.groupby("winter"):
@@ -1043,8 +1056,13 @@ def run(pilot_cache: Path, case_store: Path | None, case_now: int | None) -> Non
         mf = without_mf(r, pd.concat(rows_nomf, ignore_index=True))
         (OUT / "meteofrance_note.json").write_text(json.dumps(mf, indent=1) + "\n")
         L += ["## Note, report only: Meteo-France's snowfall", "",
-              "Meteo-France's archived snowfall is near zero where other models have snow (Terrace A, both winters: "
-              "19.4 cm against 112 to 398 cm for the others). Same scored days, Meteo-France left out of every step:", "",
+              "Each model's archived day 1 snowfall and precipitation, summed over the winter days at the "
+              f"{len(q)} kept stations (a model counts only on days it has data):", "",
+              "| Model | Snowfall, cm | Precipitation, mm |", "|---|---|---|"]
+        for m in POOL:
+            if m in totals:
+                L.append(f"| {m} | {totals[m][0]:,.0f} | {totals[m][1]:,.0f} |")
+        L += ["", "Same scored days, Meteo-France left out of every step (weights, chance, share, snowfall):", "",
               "| | Mean abs. error, cm | Bias, cm | Mean depth, cm | Big misses |", "|---|---|---|---|---|"]
         for k in ("S0", "S1"):
             for lab in ("with", "without"):
@@ -1095,12 +1113,15 @@ def run(pilot_cache: Path, case_store: Path | None, case_now: int | None) -> Non
           "stations total precipitation ends at 0600Z the next day. Matches ours. For sites with two "
           "observations a day, a day's snowfall is that afternoon's reading plus the next morning's (morning to "
           "morning local, several hours after 06 UTC); for once-a-day sites the calendar day applies. So the day "
-          f"matches at the {len(day24)} stations with a 24-hour day and is offset by several hours at the others.", ""]
+          "matches at stations that observe around the clock and is offset by several hours at the others. The "
+          f"amendment keeps the {len(q)} stations with a climate-hourly reading for 80% or more of the winter "
+          "hours in both winters.", ""]
     L += ["## Inputs and counts", "",
           f"- ECCC requests this run (new, not cached): {eccc_requests[0]}. Cached under `data/cache/snow_depth/eccc/`.",
           f"- Station screen: {len(SAMPLE_DAYS)} sample days (the 15th of each winter month); a station reporting "
-          f"TOTAL_SNOW on {SAMPLE_MIN} or more was checked on every day. {len(st)} stations checked, {len(q)} qualify "
-          "(`stations.csv`).",
+          f"TOTAL_SNOW on {SAMPLE_MIN} or more was checked on every day. {len(st)} stations checked, {len(qual)} qualify, "
+          f"{len(q)} kept by the amendment (`stations.csv`). Climate-hourly: one count request per qualifying station "
+          "and winter, the full hours only where the count could reach 80% (cached under `data/cache/snow_depth/eccc/hourly/`).",
           "- Open-Meteo Previous Runs (https://open-meteo.com/en/docs/previous-runs-api): archived runs only, "
           "`_previous_dayN` = the run made N days before. Snowfall archive gaps seen: ECMWF AIFS has no snowfall; "
           "NOAA GFS has no snowfall in winter 2024-25; ECMWF IFS starts 1 Oct 2025; Meteo-France has days 1 to 3 only.",

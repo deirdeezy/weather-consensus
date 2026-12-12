@@ -427,3 +427,78 @@ def test_merge_hourly_takes_snowfall_from_the_download():
     m = sd.merge_hourly(cached, snow)["hourly"]
     assert m["time"] == ["2026-01-01T01:00"]
     assert m["precipitation_previous_day1"] == [2.0] and m["snowfall_previous_day1"] == [0.5]
+
+
+# --- amendment (lead, 12 Dec 2026): stations on the 06 to 06 UTC day ----------
+
+def test_winter_hours():
+    assert sd.winter_hours("2024-25") == 151 * 24 == 3624
+    assert sd.winter_hours("2025-26") == 3624
+
+
+def test_count_readings_counts_hours_with_a_measured_value():
+    f = lambda t, **v: {"properties": {"LOCAL_DATE": t, **v}}
+    feats = [f("2024-11-01 00:00:00", TEMP=1.0),
+             f("2024-11-01 01:00:00", TEMP=None, PRECIP_AMOUNT=0.0),
+             f("2024-11-01 01:00:00", TEMP=2.0),                 # same hour twice: once
+             f("2024-11-01 02:00:00", TEMP=None, WIND_SPEED=None),  # a record with nothing measured
+             f("2025-04-01 00:00:00", TEMP=3.0)]                 # outside the winter
+    assert sd.count_readings(feats, "2024-25") == 2
+
+
+def test_keeps_hourly_needs_both_winters():
+    assert sd.keeps_hourly({"2024-25": 0.8, "2025-26": 0.95})
+    assert not sd.keeps_hourly({"2024-25": 0.79, "2025-26": 1.0})
+    assert not sd.keeps_hourly({"2025-26": 1.0})
+
+
+def test_hourly_coverage_skips_the_full_download_when_the_count_is_short(monkeypatch, tmp_path):
+    monkeypatch.setattr(sd, "CACHE", tmp_path)
+    calls = []
+
+    def fake(url):
+        calls.append(url)
+        return {"numberMatched": 1000, "features": []}
+    monkeypatch.setattr(sd, "eccc_get", fake)
+    assert sd.hourly_coverage("X", "2024-25") == pytest.approx(1000 / 3624)
+    assert len(calls) == 1 and "limit=1" in calls[0]
+    assert sd.hourly_coverage("X", "2024-25") == pytest.approx(1000 / 3624)  # cached
+    assert len(calls) == 1
+
+
+def test_pacer_hour_and_day_budgets():
+    t = [dt.datetime(2026, 12, 12, 5, 50, tzinfo=dt.timezone.utc)]
+    waits = []
+
+    def pause(s):
+        waits.append(s)
+        t[0] += dt.timedelta(seconds=s)
+    p = sd.Pacer({"2026-12-12T05": 4400.0}, now=lambda: t[0], pause=pause)
+    p.take(23.25)                       # 4423.25: fits
+    p.take(23.25)                       # 4446.5
+    p.take(23.25)                       # 4469.75
+    p.take(23.25)                       # 4493.0
+    assert not waits
+    p.take(23.25)                       # would pass 4,500: waits for 06 UTC
+    assert waits and t[0].hour == 6 and p.spent["2026-12-12T06"] == 23.25
+    q = sd.Pacer({"2026-12-12T01": 4500.0, "2026-12-12T02": 4490.0}, now=lambda: t[0], pause=pause)
+    with pytest.raises(SystemExit):
+        q.take(23.25)                   # the UTC day would pass 9,000
+
+
+def test_without_mf_pairs_on_the_registered_days():
+    r = sd.scored(pd.DataFrame([
+        {"station": "x", "date": dt.date(2025, 1, 1), "lead": 1, "truth": 10.0, "S0": 4.0, "S1": 6.0, "S2": 4.0,
+         "condition": "mixed"},
+        {"station": "x", "date": dt.date(2025, 1, 2), "lead": 1, "truth": 0.0, "S0": 2.0, "S1": 0.0, "S2": 2.0,
+         "condition": "mixed"},
+    ]))
+    nomf = pd.DataFrame([
+        {"station": "x", "date": dt.date(2025, 1, 1), "lead": 1, "S0": 10.0, "S1": 8.0, "condition": "snow"},
+        {"station": "x", "date": dt.date(2025, 1, 2), "lead": 1, "S0": 2.0, "S1": 0.0, "condition": "mixed"},
+    ])
+    m = sd.without_mf(r, nomf)
+    assert m["days"] == 2 and m["word_changed"] == 0.5
+    assert m["S0_with"]["mae"] == pytest.approx(4.0) and m["S0_without"]["mae"] == pytest.approx(1.0)
+    assert m["S1_minus_S0_with"] == pytest.approx((4 - 6 + 0 - 2) / 2)
+    assert m["S1_minus_S0_without"] == pytest.approx((2 - 0 + 0 - 2) / 2)

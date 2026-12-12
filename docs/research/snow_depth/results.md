@@ -1,70 +1,129 @@
 # Snow depth from each model's own snowfall: results
 
-Pre-registered 12 Dec 2026 in `docs/ALGORITHM.md` (commit 6c5d0cda), before any result. Written by `backend/scripts/snow_depth.py`; every number below is that script's output.
+Pre-registered 12 Dec 2026 in `docs/ALGORITHM.md` (commit 6c5d0cda), before any result; truth set amended by the lead (b3434b13) to stations on ECCC's 06 to 06 UTC day before any station other than Terrace A and Kitimat was scored. Written by `backend/scripts/snow_depth.py`; every number below is that script's output.
 
-## Status: not run as registered (inputs missing)
+Stations: 78 BC stations report TOTAL_SNOW on 80% or more of the 302 winter days; 12 of them have an ECCC climate-hourly reading for 80% or more of the winter hours in both winters (amendment) and form the truth set (`stations.csv`, columns `hourly_readings_*` and `kept`).
 
-- 78 BC stations meet the 80% rule (TOTAL_SNOW on 80% or more of the 302 winter days); 1 have their archived model runs cached, 77 do not.
-- Fetching the rest costs about 28,726 weighted Open-Meteo calls (373.1 a station: 17 Previous Runs calls of precipitation, snowfall and temperature, leads 1 to 5, 28 Aug to 1 Apr of each winter; 248.7 a station without temperature, which S2 and the shipped no-snowfall fallback need). The brief's cap is 2,000.
-- 24 of the 78 keep a 24-hour day (hourly data or staffed aviation stations); the others are mostly volunteer sites whose day is morning to morning (climate day check below).
-- No verdict. The lead chooses how to proceed (options in the hand-off report).
+## Verdict: FAIL (keep S0)
 
-## Terrace A only (1068134): pipeline check, NOT the pre-registered test
-
-One station of the registered set. No pass or fail is drawn from it.
-
-- S1 minus S0: 0.23 cm, 95% week-block interval -0.10 to 0.61, 455 scored days.
+- Primary: S1 minus S0 mean absolute error 0.30 cm (0.12 in), 95% week-block interval 0.17 to 0.42 cm (2727 scored days, 12 stations, leads 1 to 5). Interval entirely below 0: no.
+- Big misses (5 cm or more): S0 9.1%, S1 11.4%. S1 not higher: no.
+- No station worse by more than 0.5 cm in either winter: no (largest S1 minus S0: 1.85 cm, ABBOTSFORD A 2025-26).
+- Truth snow days (1 cm or more): 1920; shown as snow (1 cm or more): S0 59.6%, S1 51.0%, S2 55.7%.
 
 | Method | Mean abs. error, cm (in) | Bias, cm | Big misses (5 cm+) | Truth snow days shown as snow |
 |---|---|---|---|---|
-| S0 | 2.38 (0.94) | -0.25 | 9.7% | 66.9% |
-| S1 | 2.61 (1.03) | -0.81 | 10.3% | 67.2% |
-| S2 | 2.24 (0.88) | -1.16 | 7.3% | 59.7% |
+| S0 | 2.15 (0.84) | -1.02 | 9.1% | 59.6% |
+| S1 | 2.44 (0.96) | -1.32 | 11.4% | 51.0% |
+| S2 | 2.13 (0.84) | -1.32 | 9.2% | 55.7% |
 
-| Winter | Days | S0 | S1 | S2 | S1 minus S0 |
-|---|---|---|---|---|---|
-| 2024-25 | 168 | 2.05 | 2.39 | 2.02 | 0.34 |
-| 2025-26 | 287 | 2.58 | 2.74 | 2.37 | 0.16 |
+Reference only: S2 minus S0 -0.02 cm, 95% week-block interval -0.08 to 0.04 cm.
+S2's mean absolute error is the lowest of the three, but its interval against S0 includes 0: not clearly better than the shipped depth. Per the amendment S2 is never shipped from this test.
+
+### By winter (all kept stations)
+
+| Winter | Days | S0 | S1 | S2 | S1 minus S0 | Big misses S0 / S1 |
+|---|---|---|---|---|---|---|
+| 2024-25 | 1334 | 2.08 | 2.46 | 2.11 | 0.38 | 8.5% / 10.9% |
+| 2025-26 | 1393 | 2.21 | 2.42 | 2.15 | 0.22 | 9.7% / 11.9% |
+
+### By lead
 
 | Lead | Days | S0 | S1 | S2 |
 |---|---|---|---|---|
-| 1 | 82 | 2.00 | 2.50 | 2.09 |
-| 2 | 82 | 2.04 | 2.63 | 2.21 |
-| 3 | 90 | 2.34 | 2.65 | 2.36 |
-| 4 | 98 | 2.41 | 2.57 | 2.05 |
-| 5 | 103 | 2.97 | 2.69 | 2.47 |
+| 1 | 507 | 1.85 | 2.29 | 1.91 |
+| 2 | 539 | 1.89 | 2.31 | 1.94 |
+| 3 | 504 | 2.33 | 2.46 | 2.33 |
+| 4 | 615 | 2.08 | 2.52 | 2.01 |
+| 5 | 562 | 2.56 | 2.61 | 2.46 |
 
-Day words on all 1510 Terrace A forecast days: rain 650, dry 504, mixed 229, snow 127.
+### By station and winter (mean absolute error, cm; `per_station.csv`)
 
-## Report only: day 3 to 5 precipitation misses of 10 mm or more (Terrace A only)
+| Station | Winter | Days | S0 | S1 | S2 | S1 minus S0 |
+|---|---|---|---|---|---|---|
+| VICTORIA INTL A (1018621) | 2024-25 | 35 | 1.57 | 2.50 | 1.79 | 0.93 (over 0.5) |
+| VICTORIA INTL A (1018621) | 2025-26 | 4 | 0.32 | 1.14 | 0.16 | 0.83 (over 0.5) |
+| COMOX A (1021830) | 2024-25 | 67 | 0.89 | 2.73 | 0.89 | 1.84 (over 0.5) |
+| COMOX A (1021830) | 2025-26 | 8 | 2.25 | 2.33 | 2.25 | 0.08 |
+| PORT HARDY A (1026271) | 2024-25 | 44 | 2.28 | 3.63 | 2.37 | 1.36 (over 0.5) |
+| PORT HARDY A (1026271) | 2025-26 | 51 | 2.27 | 3.09 | 2.34 | 0.82 (over 0.5) |
+| TERRACE A (1068134) | 2024-25 | 168 | 2.05 | 2.39 | 2.02 | 0.34 |
+| TERRACE A (1068134) | 2025-26 | 287 | 2.58 | 2.74 | 2.37 | 0.16 |
+| WILLIAMS LAKE A (1098941) | 2024-25 | 178 | 2.34 | 2.32 | 2.50 | -0.02 |
+| WILLIAMS LAKE A (1098941) | 2025-26 | 193 | 2.09 | 1.93 | 1.95 | -0.15 |
+| ABBOTSFORD A (1100031) | 2024-25 | 63 | 2.20 | 3.95 | 2.28 | 1.75 (over 0.5) |
+| ABBOTSFORD A (1100031) | 2025-26 | 39 | 0.09 | 1.94 | 0.05 | 1.85 (over 0.5) |
+| VANCOUVER INTL A (1108395) | 2024-25 | 64 | 1.12 | 2.69 | 1.19 | 1.57 (over 0.5) |
+| VANCOUVER INTL A (1108395) | 2025-26 | 17 | 0.00 | 1.40 | 0.00 | 1.40 (over 0.5) |
+| PENTICTON A (1126146) | 2024-25 | 55 | 2.64 | 2.76 | 2.72 | 0.13 |
+| PENTICTON A (1126146) | 2025-26 | 29 | 3.21 | 3.22 | 3.22 | 0.01 |
+| CRANBROOK A (1152105) | 2024-25 | 134 | 2.54 | 2.65 | 2.66 | 0.11 |
+| CRANBROOK A (1152105) | 2025-26 | 113 | 2.59 | 2.51 | 2.69 | -0.08 |
+| KAMLOOPS A (1163781) | 2024-25 | 72 | 2.10 | 1.94 | 2.03 | -0.16 |
+| KAMLOOPS A (1163781) | 2025-26 | 43 | 3.72 | 3.51 | 3.76 | -0.21 |
+| FORT ST. JOHN A (1183001) | 2024-25 | 228 | 2.56 | 2.62 | 2.47 | 0.06 |
+| FORT ST. JOHN A (1183001) | 2025-26 | 312 | 2.10 | 2.46 | 2.09 | 0.36 |
+| FORT NELSON A (1192946) | 2024-25 | 226 | 1.64 | 1.64 | 1.64 | -0.00 |
+| FORT NELSON A (1192946) | 2025-26 | 297 | 1.99 | 2.15 | 1.98 | 0.16 |
+
+Day words on all 18120 forecast days: dry 9579, rain 6663, snow 1214, mixed 664.
+
+## Report only: day 3 to 5 precipitation misses of 10 mm or more (all 12 kept stations)
 
 Wet days (station 1 mm or more), shipped amount (`precip_mm`) against ECCC TOTAL_PRECIPITATION.
 
 | Winter | Lead | Wet days | Miss 10 mm+ | Under by 10+ | Over by 10+ |
 |---|---|---|---|---|---|
-| 2024-25 | 3 | 63 | 17.5% | 3.2% | 14.3% |
-| 2024-25 | 4 | 63 | 14.3% | 3.2% | 11.1% |
-| 2024-25 | 5 | 63 | 15.9% | 6.3% | 9.5% |
-| 2025-26 | 3 | 84 | 11.9% | 3.6% | 8.3% |
-| 2025-26 | 4 | 84 | 19.0% | 6.0% | 13.1% |
-| 2025-26 | 5 | 84 | 16.7% | 8.3% | 8.3% |
-| 2024-25 | 3-5 | 189 | 15.9% | 4.2% | 11.6% |
-| 2025-26 | 3-5 | 252 | 15.9% | 6.0% | 9.9% |
+| 2024-25 | 3 | 605 | 11.1% | 2.6% | 8.4% |
+| 2024-25 | 4 | 605 | 13.1% | 4.6% | 8.4% |
+| 2024-25 | 5 | 605 | 13.4% | 7.3% | 6.1% |
+| 2025-26 | 3 | 716 | 9.6% | 2.9% | 6.7% |
+| 2025-26 | 4 | 716 | 12.2% | 3.8% | 8.4% |
+| 2025-26 | 5 | 716 | 12.8% | 6.0% | 6.8% |
+| 2024-25 | 3-5 | 1815 | 12.5% | 4.8% | 7.7% |
+| 2025-26 | 3-5 | 2148 | 11.5% | 4.2% | 7.3% |
 
 Mean error (forecast minus station, mm) by amount, leads 3 to 5. Binned by station amount, small days look over and big days under even without a habit (the bins select on the truth); binned by forecast amount is the fairer read of a habit the forecast could correct.
 
 | Binned by | Amount, mm | 2024-25 days | 2024-25 mean | 2024-25 median | 2025-26 days | 2025-26 mean | 2025-26 median |
 |---|---|---|---|---|---|---|---|
-| truth | 1-5 | 126 | 3.4 | 2.1 | 114 | 2.8 | 1.8 |
-| truth | 5-10 | 27 | 5.2 | 6.6 | 69 | 4.3 | 3.2 |
-| truth | 10-20 | 27 | -0.2 | 0.7 | 33 | 0.8 | -0.8 |
-| truth | 20-40 | 9 | -13.4 | -13.2 | 24 | -2.2 | -4.3 |
-| truth | 40+ | 0 | n/a | n/a | 12 | -15.0 | -15.2 |
-| forecast | 1-5 | 68 | -0.5 | 0.2 | 66 | -0.6 | -0.3 |
-| forecast | 5-10 | 52 | 2.5 | 3.7 | 74 | 1.5 | 2.1 |
-| forecast | 10-20 | 47 | 4.9 | 7.9 | 64 | 3.7 | 4.4 |
-| forecast | 20-40 | 14 | 9.1 | 11.2 | 37 | 1.8 | 3.7 |
-| forecast | 40+ | 1 | 0.5 | 0.5 | 7 | 5.2 | 8.5 |
+| truth | 1-5 | 954 | 1.8 | 0.4 | 1038 | 1.7 | 0.7 |
+| truth | 5-10 | 411 | 2.1 | 1.0 | 564 | 1.8 | 0.2 |
+| truth | 10-20 | 330 | -0.8 | -1.8 | 372 | 0.6 | -0.3 |
+| truth | 20-40 | 111 | -7.4 | -7.5 | 144 | -5.4 | -6.2 |
+| truth | 40+ | 9 | -27.0 | -27.0 | 30 | -19.6 | -16.1 |
+| forecast | 1-5 | 634 | -1.4 | -0.5 | 791 | -1.3 | -0.6 |
+| forecast | 5-10 | 398 | 0.3 | 1.9 | 533 | 0.3 | 1.4 |
+| forecast | 10-20 | 398 | 3.1 | 4.8 | 428 | 2.7 | 4.2 |
+| forecast | 20-40 | 161 | 8.2 | 9.7 | 223 | 6.4 | 8.2 |
+| forecast | 40+ | 3 | 20.9 | 26.5 | 17 | 9.6 | 8.5 |
+
+## Note, report only: Meteo-France's snowfall
+
+Each model's archived day 1 snowfall and precipitation, summed over the winter days at the 12 kept stations (a model counts only on days it has data):
+
+| Model | Snowfall, cm | Precipitation, mm |
+|---|---|---|
+| ecmwf_ifs | 1,063 | 8,460 |
+| ecmwf_aifs025_single | 0 | 12,625 |
+| gfs_seamless | 655 | 12,040 |
+| gem_seamless | 1,305 | 12,239 |
+| icon_seamless | 942 | 12,414 |
+| ukmo_seamless | 1,733 | 11,543 |
+| jma_seamless | 1,134 | 16,481 |
+| cma_grapes_global | 375 | 15,372 |
+| meteofrance_seamless | 642 | 13,298 |
+
+Same scored days, Meteo-France left out of every step (weights, chance, share, snowfall):
+
+| | Mean abs. error, cm | Bias, cm | Mean depth, cm | Big misses |
+|---|---|---|---|---|
+| S0 with Meteo-France | 2.15 | -1.02 | 1.86 | 9.1% |
+| S0 without Meteo-France | 2.15 | -0.95 | 1.93 | 9.2% |
+| S1 with Meteo-France | 2.44 | -1.32 | 1.55 | 11.4% |
+| S1 without Meteo-France | 2.46 | -1.28 | 1.60 | 11.3% |
+
+S1 minus S0: 0.30 cm with, 0.31 cm without. The shipped day word changes on 5.8% of the 2727 days.
 
 ## Report only: Kitimat (Kitimat Forest Ave 1064324, lead request 12 Dec 2026)
 
@@ -119,12 +178,12 @@ Not in the primary measure or the pass rule. Forest Ave reports no TOTAL_SNOW, a
 
 ## Climate day check
 
-Ours: 06 UTC to 06 UTC (`backend/wxc/daily.py` `CLIMATE_DAY_OFFSET_H = -6`). ECCC's glossary (https://climate.weather.gc.ca/glossary_e.html, page modified 2026-11-30, read 11 Dec 2026): the climatological day runs from the 0601 UTC observation to the 0600 UTC observation; for 24-hour stations total precipitation ends at 0600Z the next day. Matches ours. For sites with two observations a day, a day's snowfall is that afternoon's reading plus the next morning's (morning to morning local, several hours after 06 UTC); for once-a-day sites the calendar day applies. So the day matches at the 24 stations with a 24-hour day and is offset by several hours at the others.
+Ours: 06 UTC to 06 UTC (`backend/wxc/daily.py` `CLIMATE_DAY_OFFSET_H = -6`). ECCC's glossary (https://climate.weather.gc.ca/glossary_e.html, page modified 2026-11-30, read 11 Dec 2026): the climatological day runs from the 0601 UTC observation to the 0600 UTC observation; for 24-hour stations total precipitation ends at 0600Z the next day. Matches ours. For sites with two observations a day, a day's snowfall is that afternoon's reading plus the next morning's (morning to morning local, several hours after 06 UTC); for once-a-day sites the calendar day applies. So the day matches at stations that observe around the clock and is offset by several hours at the others. The amendment keeps the 12 stations with a climate-hourly reading for 80% or more of the winter hours in both winters.
 
 ## Inputs and counts
 
 - ECCC requests this run (new, not cached): 0. Cached under `data/cache/snow_depth/eccc/`.
-- Station screen: 10 sample days (the 15th of each winter month); a station reporting TOTAL_SNOW on 5 or more was checked on every day. 101 stations checked, 78 qualify (`stations.csv`).
+- Station screen: 10 sample days (the 15th of each winter month); a station reporting TOTAL_SNOW on 5 or more was checked on every day. 101 stations checked, 78 qualify, 12 kept by the amendment (`stations.csv`). Climate-hourly: one count request per qualifying station and winter, the full hours only where the count could reach 80% (cached under `data/cache/snow_depth/eccc/hourly/`).
 - Open-Meteo Previous Runs (https://open-meteo.com/en/docs/previous-runs-api): archived runs only, `_previous_dayN` = the run made N days before. Snowfall archive gaps seen: ECMWF AIFS has no snowfall; NOAA GFS has no snowfall in winter 2024-25; ECMWF IFS starts 1 Oct 2025; Meteo-France has days 1 to 3 only.
 - S1 where a model has precipitation but no snowfall: that model is left out and the precipitation weights of the others are renormalised (as the shipped amount does for a missing model).
 - S2 with no consensus temperature: 10 to 1 (S0's ratio).
