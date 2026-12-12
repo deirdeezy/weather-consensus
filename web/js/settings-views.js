@@ -669,10 +669,11 @@ function renderCreditsScreen(state) {
       ${renderCardLink("Open Government Licence \u2013 BC", ABOUT_URLS.oglBC)}
     </div>`);
   } else if (place && !place.consensusOnly && place.truthStation) {
+    const isNoaa = (place.truthStation.network || "").toUpperCase() === "NOAA";
     rows.push(`<div class="credit-row">
       <div class="credit-row-label">Checked against</div>
       <p class="set-para">${esc(`${place.truthStation.network} weather station, ${place.truthStation.name}`)}</p>
-      ${renderCardLink("ECCC End-use Licence", ABOUT_URLS.ecccLicence)}
+      ${isNoaa ? `<p class="set-para">NOAA NCEI GHCN-Daily (public domain).</p>` : renderCardLink("ECCC End-use Licence", ABOUT_URLS.ecccLicence)}
     </div>`);
   }
 

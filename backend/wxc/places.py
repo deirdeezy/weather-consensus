@@ -13,15 +13,16 @@ def plain(place):
 
 def refresh_plain(place):
     """Refreshed like a plain place (deterministic sources only, no ensembles
-    and no shadow hourly variables): a plain place, or a town blend, whose
-    only scored values are the daily highs and lows of days 1 to 7 (to-do #71)."""
-    return plain(place) or bool(place.get("town_blend"))
+    and no shadow hourly variables): a plain place, a town blend, or a place
+    marked light."""
+    return plain(place) or bool(place.get("town_blend")) or bool(place.get("light"))
 
 
 def selected(requested=None, *, config=CONFIG):
     places = json.loads((config / "places.json").read_text())["places"]
     enabled = os.environ.get("PLACE_CATALOGUE") == "1"
-    archives = json.loads((config / "catalogue-archive.json").read_text()) if enabled else {}
+    archive_path = config / "catalogue-archive.json"
+    archives = json.loads(archive_path.read_text()) if enabled and archive_path.exists() else {}
     result = []
     for place in places:
         if requested and place["id"] != requested:
@@ -29,10 +30,11 @@ def selected(requested=None, *, config=CONFIG):
         if place.get("status") == "catalogue":
             if not enabled:
                 continue
-            record = archives.get(place["id"], {})
-            point = [place[k] for k in ("lat", "lon", "elevation_m")]
-            if record.get("start") != "2024-01-01" or record.get("point") != point:
-                raise ValueError(f"{place['id']} needs a verified archive for its forecast point")
+            if plain(place) and place.get("archive") != "pending":
+                record = archives.get(place["id"], {})
+                point = [place[k] for k in ("lat", "lon", "elevation_m")]
+                if record.get("start") != "2024-01-01" or record.get("point") != point:
+                    raise ValueError(f"{place['id']} needs a verified archive for its forecast point")
         elif not requested and place.get("status") != "stage1":
             continue
         result.append(place)

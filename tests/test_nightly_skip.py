@@ -59,8 +59,9 @@ def test_check_needed_all_places_scored_exits_10(isolated_store, monkeypatch, ca
 
 def test_check_needed_catalogue_all_scored_places_done_exits_10(isolated_store, monkeypatch, capsys):
     monkeypatch.setenv("PLACE_CATALOGUE", "1")
-    write_scores(isolated_store, "kitimat", ISSUE, freshest_day=True)
-    write_scores(isolated_store, "terrace", ISSUE, freshest_day=True)
+    for place in score_script.catalogue_places.selected():
+        if not score_script.catalogue_places.plain(place):
+            write_scores(isolated_store, place["id"], ISSUE, freshest_day=True)
 
     rc = score_script.main(["--check-needed", "--freshest-day", "--issue", ISSUE.isoformat()])
 

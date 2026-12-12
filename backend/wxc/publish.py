@@ -67,6 +67,7 @@ from . import consensus as cs
 from . import eccc
 from . import horizon as hz
 from . import hourly as hr
+from . import noaa
 from . import bcair, citypage, nowblend, nowcast, obs, sky
 from . import sky_habit as sh
 from . import sky_store
@@ -95,6 +96,10 @@ ECCC = {"text": eccc.CREDIT,
         "licence": "ECCC Data Servers End-use Licence",
         "url": "https://eccc-msc.github.io/open-data/licence/readme_en/",
         "licence_url": "https://eccc-msc.github.io/open-data/licence/readme_en/"}
+NOAA = {"text": noaa.CREDIT,
+        "licence": "Public Domain (US Government work)",
+        "url": "https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-daily",
+        "licence_url": "https://www.noaa.gov/disclaimer"}
 
 
 def issue_date_at(now: int) -> dt.date:
@@ -209,7 +214,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
     targets = [issue + dt.timedelta(days=L) for L in ALL_LEADS]
     unverified = plain(place)
     town = tb.is_town_blend(place)  # to-do #71: only some leads and variables scored
-    N = hz.normal_for(normal, targets) if normal is not None and not unverified and not town else None
+    partial = town or (bool(place.get("light")) and not unverified)  # job 31: light places, days 1 to 7
+    N = hz.normal_for(normal, targets) if normal is not None and not unverified and not partial else None
     labels = cfg.get("labels", {})
     shown = set()
     used_weights = {}
@@ -223,7 +229,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             hi, w = _mean(row["tmax"])
             lo, w_lo = _mean(row["tmin"])
             mm, w_pcp = _mean(row["pcp"])
-        elif town:
+        elif partial:
             spread = float("nan")
             if tb.scored(place, L, "tmax"):
                 hi, spread, w = _temperature(row["tmax"], _stats(scores, L, "tmax"))
@@ -233,7 +239,10 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
                 lo, _, w_lo = _temperature(row["tmin"], _stats(scores, L, "tmin"))
             else:
                 lo, w_lo = _mean(row["tmin"])
-            mm, w_pcp = _mean(row["pcp"])
+            if tb.scored(place, L, "pcp"):
+                mm, w_pcp = _precip(row["pcp"], _stats(scores, L, "pcp"))
+            else:
+                mm, w_pcp = _mean(row["pcp"])
         else:
             hi, spread, w = _temperature(_with_normal(row["tmax"], N, T, "tmax", L), _stats(scores, L, "tmax"))
             lo, _, w_lo = _temperature(_with_normal(row["tmin"], N, T, "tmin", L), _stats(scores, L, "tmin"))
@@ -257,7 +266,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
 
         # Certainty is about the high: no high, no Certainty (review finding 3).
         c = None
-        if not unverified and not math.isnan(hi) and (not town or tb.scored(place, L, "tmax")):
+        if not unverified and not math.isnan(hi) and (not partial or tb.scored(place, L, "tmax")):
             st = (scores.get("leads", {}).get(str(L)) or {}).get("tmax", {})
             p = cert.certainty(pd.Series([st.get("consensus_mae")], dtype=float),
                                pd.Series([spread], dtype=float),
@@ -291,7 +300,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
                               "precip": int(w_pcp.notna().sum())},
             "by_source": by_source,
         })
-        if town:  # additive (to-do #71): which of this day's values are scored
+        if partial:  # additive (to-do #71): which of this day's values are scored
             days[-1]["scored"] = {"high": tb.scored(place, L, "tmax"), "low": tb.scored(place, L, "tmin"),
                                   "precip": tb.scored(place, L, "pcp")}
         if N is not None:  # additive (29 Nov 2026): the normal itself, for comparison only
@@ -311,7 +320,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             "elevation_m": place.get("elevation_m"),
             "timezone": place.get("timezone"),
             "truth_station": None if not truth else {
-                "network": truth.get("network"), "id": truth.get("climate_id"),
+                "network": truth.get("network"), "id": truth.get("station_id") or truth.get("climate_id"),
                 "name": truth.get("station"),
                 **({"town_correction": {k: place["town_blend"]["town_station"][k]
                                         for k in ("network", "id", "name")}} if town else {})},
@@ -331,10 +340,14 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         "credits": [OPEN_METEO, ECCC] + ([bcair.CREDIT] if (now_block or {}).get("blend") else []),
     }
     if unverified:
-        doc["credits"] = [OPEN_METEO]
+        doc["credits"] = [OPEN_METEO] + ([ECCC] if now_block else [])
         doc["place"]["verification_note"] = UNVERIFIED
     elif town:
         doc["credits"] = [OPEN_METEO, ECCC_ARCHIVE, bcair.CREDIT]  # town station: same OGL-BC dataset
+    elif ((truth or {}).get("network") or "").upper() == "NOAA":
+        doc["credits"] = ([OPEN_METEO, NOAA]
+                          + ([ECCC] if now_block or N is not None else [])
+                          + ([bcair.CREDIT] if (now_block or {}).get("blend") else []))
     doc["credits"].append({
         "text": ("Forecasts are a consensus of Open-Meteo model data. "
                  + ("This place uses an uncorrected model average. " if unverified else
@@ -361,9 +374,9 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
     # To-do #75: a place without station scores for the hours (a catalogue place, or a
     # town blend, scored on days only) gets the same beta blocks as a plain average.
     if hourly_inputs and hourly_inputs.get("sources"):
-        hourly_scores = hr.PLAIN if unverified or town else scores
-        inputs = {**hourly_inputs, "hourly_scores": {}} if unverified or town else hourly_inputs
-        if (unverified or town) and hourly_inputs.get("store") is not None:
+        hourly_scores = hr.PLAIN if unverified or partial else scores
+        inputs = {**hourly_inputs, "hourly_scores": {}} if unverified or partial else hourly_inputs
+        if (unverified or partial) and hourly_inputs.get("store") is not None:
             nowcast.fill_earlier_hours(hourly_inputs["store"], place["id"], inputs["sources"], now)
         add_beta(doc, inputs, hourly_scores, now, issue, station_block if station_block is not None else now_block,
                  place=place, cfg=cfg)
