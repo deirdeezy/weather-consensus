@@ -6,6 +6,7 @@ Run from the repo root:
     uv run python backend/scripts/parity_fixtures.py daily --make-variants
     uv run python backend/scripts/parity_fixtures.py daily
     uv run python backend/scripts/parity_fixtures.py days
+    uv run python backend/scripts/parity_fixtures.py hourly
 """
 from __future__ import annotations
 
@@ -22,6 +23,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from wxc import daily as dy  # noqa: E402
+from wxc import hourly as hr  # noqa: E402
+from wxc import nowcast  # noqa: E402
 from wxc import openmeteo as om  # noqa: E402
 from wxc import publish  # noqa: E402
 from wxc import refresh  # noqa: E402
@@ -63,6 +66,10 @@ def daily_expected_path_for(reply_path: Path) -> Path:
 
 def days_expected_path_for(reply_path: Path) -> Path:
     return reply_path.with_name(f"{reply_path.stem}.days.expected.json")
+
+
+def hourly_expected_path_for(reply_path: Path) -> Path:
+    return reply_path.with_name(f"{reply_path.stem}.hourly.expected.json")
 
 
 def make_missing_model_variant(directory: Path = PARITY_DIR) -> Path:
@@ -182,6 +189,47 @@ def build_days_expected(reply: dict, meta: dict, cfg: dict) -> dict:
     }
 
 
+def build_hourly_expected(reply: dict, meta: dict, cfg: dict) -> dict:
+    issued_at = dt.datetime.fromisoformat(meta["issued_at"])
+    now_unix = int(issued_at.timestamp())
+    issue_date = dt.date.fromisoformat(meta["issue_date"])
+    runs = meta.get("runs") or {}
+    split = om.split_point_reply(reply, models_by_source(cfg))
+
+    out: dict[str, dict] = {}
+    for source_id, series in split.items():
+        src = {
+            "run_unix": int(runs.get(source_id, now_unix)),
+            "temp": nowcast._series(series, "temperature_2m"),
+            "precip": nowcast._series(series, "precipitation"),
+        }
+        for key, var in nowcast.EXTRA_SERIES.items():
+            src[key] = nowcast._series(series, var)
+        out[source_id] = src
+
+    newest = max((s["run_unix"] for s in out.values()), default=None)
+    sources = {
+        m: s for m, s in out.items()
+        if newest is not None and newest - s["run_unix"] <= nowcast.LATE_RUN_H * 3600
+    }
+
+    days = build_days_expected(reply, meta, cfg)["days"]
+    b = hr.build(sources, hr.PLAIN, {}, now_unix, issue_date, None, days)
+    meta_fields = {"method": hr.PLAIN_METHOD, "verified": False}
+    expected: dict = {
+        "hourly": {"from": b["hourly"][0]["time"], "step_h": 1, **meta_fields, **hr._columns(b["hourly"])},
+    }
+    if b["blocks"]:
+        expected["blocks"] = {
+            "from": b["blocks"][0]["time"],
+            "step_h": hr.BLOCK_H,
+            **meta_fields,
+            **hr._columns(b["blocks"]),
+        }
+    expected["today"] = b["today"]
+    return expected
+
+
 def run_request(make_variants: bool = False, directory: Path = PARITY_DIR) -> list[Path]:
     if make_variants:
         make_missing_model_variant(directory)
@@ -227,6 +275,19 @@ def run_days(directory: Path = PARITY_DIR) -> list[Path]:
     return written
 
 
+def run_hourly(directory: Path = PARITY_DIR) -> list[Path]:
+    cfg = load_sources_config()
+    written: list[Path] = []
+    for reply_path in reply_files(directory):
+        meta = json.loads(meta_path_for(reply_path).read_text())
+        reply = json.loads(reply_path.read_text())
+        expected = build_hourly_expected(reply, meta, cfg)
+        out_path = hourly_expected_path_for(reply_path)
+        out_path.write_text(_dump_compact(expected))
+        written.append(out_path)
+    return written
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Generate parity fixtures and expected outputs.")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -246,6 +307,7 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     sub.add_parser("days", help="Generate .days.expected.json for parity replies.")
+    sub.add_parser("hourly", help="Generate .hourly.expected.json for parity replies.")
 
     args = ap.parse_args(argv)
     if args.command == "request":
@@ -260,6 +322,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "days":
         written = run_days()
+        for p in written:
+            print(f"wrote {p.relative_to(ROOT)}")
+        return 0
+    if args.command == "hourly":
+        written = run_hourly()
         for p in written:
             print(f"wrote {p.relative_to(ROOT)}")
         return 0
