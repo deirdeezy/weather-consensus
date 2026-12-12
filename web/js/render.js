@@ -157,6 +157,12 @@ export function renderBetaPill() {
 
 // MARK: Sidebar & Shell
 
+export function renderFeedbackButton(floating = false) {
+  return `<button type="button" class="feedback-btn${floating ? " floating" : ""}" data-action="open-feedback" aria-label="Feedback">
+    ${uiIcon("feedback", floating ? 24 : 19)}${floating ? "" : "Feedback"}
+  </button>`;
+}
+
 export function renderSidebar(state) {
   // W3 place groups share the Mac's local-first search state.
   const choices = [...state.places, ...(state.pointChoices ?? [])];
@@ -219,6 +225,7 @@ export function renderSidebar(state) {
       ${renderGroup("Open-Meteo", state.towns ?? [])}
     </div>
     <div class="sidebar-divider"></div>
+    ${renderFeedbackButton()}
     <div class="sidebar-footer"${state.settings?.expandedPlaces === false ? " hidden" : ""}>
       <button type="button" class="location-btn" data-action="current-location">
         ${uiIcon("pin", 14)}

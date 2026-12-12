@@ -101,6 +101,8 @@ export function uiIcon(name, size = 16, className = "") {
       return `<svg ${common}><polygon points="12 3 14.8 8.8 21 9.7 16.5 14 17.6 20.2 12 17.3 6.4 20.2 7.5 14 3 9.7 9.2 8.8 12 3"/></svg>`;
     case "star-filled":
       return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"${cls}><polygon points="12 3 14.8 8.8 21 9.7 16.5 14 17.6 20.2 12 17.3 6.4 20.2 7.5 14 3 9.7 9.2 8.8 12 3"/></svg>`;
+    case "feedback":
+      return `<svg ${common}><path d="M8 4h8a6 6 0 0 1 6 6v2a6 6 0 0 1-6 6h-5l-6 4v-5a6 6 0 0 1-3-5v-2a6 6 0 0 1 6-6Z"/><path d="M8 10h8M8 14h5"/></svg>`;
     case "close":
       return `<svg ${common}><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>`;
     case "menu":

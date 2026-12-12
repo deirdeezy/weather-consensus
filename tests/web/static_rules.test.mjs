@@ -64,15 +64,16 @@ test("every HTML file in web/ has noindex, nofollow, noarchive meta tag", () => 
   }
 });
 
-// W3 adds four request routes. Keep every exception scoped to its owning module.
-const POINT_ENDPOINTS = new Map([
+// Keep every request route scoped to its owning module.
+const SERVICE_ENDPOINTS = new Map([
+  ["js/feedback.js", "https://docs.google.com/forms/d/e/1FAIpQLSckpMPjrcifK8lqeobNbX-J3ioBWe3wr_gEweLji1DvEJ6OzA/formResponse"],
   ["js/search.js", "https://geocoding-api.open-meteo.com/v1/search?"],
   ["js/point/core.js", "https://api.open-meteo.com/v1/forecast?"],
   ["js/point/network.js", "https://api.open-meteo.com/data/"],
   ["js/point/stations.js", "https://api.weather.gc.ca/collections/swob-realtime/items?"],
 ]);
 
-test("web URLs are limited to approved credits and point service endpoints", () => {
+test("web URLs are limited to approved credits and service endpoints", () => {
   const urlRe = /https?:\/\/[^\s"'`)<>]+/gi;
   for (const file of TEXT_FILES) {
     // Inter-OFL.txt is the upstream font licence verbatim
@@ -82,7 +83,7 @@ test("web URLs are limited to approved credits and point service endpoints", () 
     for (const rawUrl of matches) {
       const cleaned = rawUrl.replace(/[.,;:]+$/, "");
       if (ALLOWED_XML_NAMESPACES.has(cleaned)) continue;
-      if (POINT_ENDPOINTS.get(path.relative(WEB_DIR, file)) === cleaned) continue;
+      if (SERVICE_ENDPOINTS.get(path.relative(WEB_DIR, file)) === cleaned) continue;
       const host = new URL(cleaned).hostname.toLowerCase();
       assert.ok(
         ALLOWED_CREDIT_HOSTS.has(host),

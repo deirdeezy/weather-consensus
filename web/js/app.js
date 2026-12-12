@@ -11,11 +11,13 @@ import {
   ForecastDecodeError,
 } from "./decode.js";
 import { skyStyleFor, renderSkyLayerSvg } from "./sky.js";
-import { loadSettings, saveSettings } from "./settings.js";
+import { feedbackProgress, feedbackSteps, renderFeedback, sendFeedback } from "./feedback.js";
+import { loadSettings, saveSettings, unitsFromSettings } from "./settings.js";
 import { uiIcon } from "../icons/weather-icons.js";
 import { placeControls } from "./place-controls.js";
 import {
   renderSidebar,
+  renderFeedbackButton,
   renderMobileTopBar,
   renderPageSwitcher,
   renderWeatherPage,
@@ -209,6 +211,7 @@ function render() {
 
   appRoot.innerHTML = `<div class="shell${state.drawerOpen ? " is-drawer-open" : ""}">
     ${renderMobileTopBar(state)}
+    ${renderFeedbackButton(true)}
     <div class="sidebar-container">${renderSidebar(state)}</div>
     <main class="main-pane">
       <div class="switcher-bar">${renderPageSwitcher(state.page)}</div>
@@ -217,7 +220,9 @@ function render() {
   </div>`;
 
   sizeMarineCharts();
-  modalRoot.innerHTML = renderModalOverlay(sky);
+  // Leave the active fields, focus and scroll intact during background refreshes.
+  appRoot.inert = state.modal?.type === "feedback";
+  if (!appRoot.inert) modalRoot.innerHTML = renderModalOverlay(sky);
   for (const [selector, top, left] of positions) {
     const node = document.querySelector(selector);
     if (node) {
@@ -296,7 +301,7 @@ async function loadPlace(placeId) {
   state.expandedDay = null;
   state.nowTilesExpanded = false;
   state.drawerOpen = false;
-  state.modal = null;
+  if (state.modal?.type !== "feedback") state.modal = null;
   state.trackLead = 1;
   state.trackBasis = "archive";
   const point = placeId.startsWith("point-") ? controls.find(placeId) : null;
@@ -407,6 +412,59 @@ window.addEventListener("resize", () => {
   delete skyBackdrop.dataset.skyKey;
 });
 
+function showFeedback() {
+  modalRoot.innerHTML = renderFeedback(state.modal);
+  modalRoot.querySelector("#modal-title").focus();
+}
+
+function openFeedback() {
+  const settings = state.modal?.type === "settings";
+  const place = state.forecast?.place ?? controls.find(state.selectedId);
+  const context = {
+    page: settings ? "settings/" + state.settingsStack.at(-1) : state.page,
+    placeName: place?.name ?? "Unavailable", placeId: state.selectedId ?? "Unavailable",
+    issuedAt: state.forecast?.issuedAt?.toISOString(),
+    units: Object.entries(unitsFromSettings(state.settings)).map(([key, unit]) => key + "=" + unit).join(", "),
+    viewport: window.innerWidth + "x" + window.innerHeight, pixelRatio: window.devicePixelRatio,
+    browser: navigator.userAgent, localTime: new Date().toString() + " " + Intl.DateTimeFormat().resolvedOptions().timeZone,
+  };
+  state.modal = {type: "feedback", answers: {}, context, step: 0, settings};
+  appRoot.inert = true;
+  showFeedback();
+}
+
+function closeModal() {
+  const feedback = state.modal?.type === "feedback";
+  if (feedback && state.modal.sending) {
+    // A pending request can outlive the dialog. Release the draft on dismissal.
+    state.modal.answers = null;
+    state.modal.context = null;
+  }
+  state.modal = feedback && state.modal.settings ? {type: "settings"} : null;
+  render();
+  if (feedback) {
+    const root = state.modal ? modalRoot : appRoot;
+    [...root.querySelectorAll(".feedback-btn")].find(button => button.offsetWidth)?.focus();
+  }
+}
+
+async function submitFeedback() {
+  const draft = state.modal;
+  if (draft.sending) return;
+  draft.sending = true;
+  for (const control of modalRoot.querySelectorAll(".modal-foot button, input")) control.disabled = true;
+  try {
+    await sendFeedback(draft);
+    if (state.modal !== draft) return;
+    state.modal = {type: "feedback", settings: draft.settings, sent: true};
+  } catch {
+    if (state.modal !== draft) return;
+    draft.sending = false;
+    draft.error = true;
+  }
+  showFeedback();
+}
+
 document.addEventListener("click", (event) => {
   const target = event.target.closest("[data-action]");
   if (!target) return;
@@ -414,12 +472,23 @@ document.addEventListener("click", (event) => {
 
   if (action === "close-modal") {
     if (target.classList.contains("modal-backdrop") && event.target !== target) return;
-    state.modal = null;
-    render();
+    closeModal();
     return;
   }
 
   switch (action) {
+    case "open-feedback":
+      openFeedback();
+      break;
+    case "feedback-back":
+    case "feedback-next":
+      state.modal.step += action === "feedback-next" ? 1 : -1;
+      state.modal.error = false;
+      showFeedback();
+      break;
+    case "feedback-send":
+      submitFeedback();
+      break;
     case "select-place": {
       const id = target.dataset.placeId;
       if (id) controls.select(id);
@@ -654,6 +723,20 @@ document.addEventListener("change", (event) => {
 });
 
 document.addEventListener("input", (event) => {
+  if (state.modal?.type === "feedback") {
+    const {name, value, type} = event.target;
+    const answers = state.modal.answers;
+    if (type === "checkbox") {
+      answers[name] = [...modalRoot.querySelectorAll('input[type="checkbox"]:checked')].map(input => input.value);
+      if (name === "topics") {
+        modalRoot.querySelector(".feedback-dots").outerHTML = feedbackProgress(feedbackSteps(answers.topics), 0);
+        modalRoot.querySelector('[data-action="feedback-next"]').disabled = !answers.topics.length;
+      }
+    } else if (name) {
+      answers[name] = value;
+    }
+    return;
+  }
   if (event.target?.id === "place-search") {
     controls.reset(event.target.value);
     render();
@@ -670,8 +753,7 @@ document.addEventListener("keydown", (event) => {
   }
   if (event.key === "Escape") {
     if (state.modal) {
-      state.modal = null;
-      render();
+      closeModal();
     } else if (state.drawerOpen) {
       state.drawerOpen = false;
       render();

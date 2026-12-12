@@ -7,7 +7,7 @@ import { brandCirclesSvg, uiIcon } from "../icons/weather-icons.js";
 import { normalizeSettings, unitsFromSettings } from "./settings.js";
 import { NBSP, MISSING, certaintyBand } from "./format.js";
 import { renderSkyLayerSvg } from "./sky.js";
-import { esc, safeCreditUrl } from "./render.js";
+import { esc, renderFeedbackButton, safeCreditUrl } from "./render.js";
 
 export const ABOUT_URLS = Object.freeze({
   openMeteo: "https://open-meteo.com/",
@@ -219,6 +219,7 @@ export const WEB_PRIVACY_SECTIONS = [
     title: "In short",
     paragraphs: [
       "There are no accounts, ads, cookies, analytics or tracking. This website asks for your location only when you click Use current location or turn on Follow me. Your exact position stays in your browser.",
+      "Feedback you choose to send goes to the team through Google Forms with the details listed in the form. No feedback is sent unless you press Send feedback.",
     ],
     links: [],
   },
@@ -456,6 +457,7 @@ function renderSettingsRoot(state) {
         </button>
       </section>
 
+      ${renderFeedbackButton()}
       <div class="set-sky-note">Weather Consensus · Web</div>
     </div>
   </div>`;
