@@ -3,6 +3,12 @@ import Testing
 @testable import WeatherConsensus
 
 struct PointCreditTests {
+    private static let parityDirectory: URL = URL(filePath: #filePath)
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .appending(path: "tests/fixtures/parity", directoryHint: .isDirectory)
+
     private static let openMeteoCredit = PlaceForecast.Credit(
         text: "Weather data by Open-Meteo.com",
         licence: "CC BY 4.0",
@@ -38,19 +44,29 @@ struct PointCreditTests {
         #expect(credits[1] == Self.changesCredit)
     }
 
-    @Test func decodedPointForecastCarriesUkmoCreditOnlyWhenUkmoValuesAreUsed() throws {
-        let point = try #require(ForecastChoice.cell(name: "Coast", latitude: 54.32, longitude: -130.32))
+    @Test func decodedPointDocumentCarriesUkmoCreditOnlyWhenUkmoValuesAreUsed() throws {
+        let issuedAt = ISO8601DateFormatter().date(from: "2026-12-11T15:00:00Z")!
 
-        let withUkmo = Data("""
-        {"timezone":"America/Vancouver","daily_units":{"temperature_2m_max_ecmwf_ifs":"°C","temperature_2m_max_ukmo_seamless":"°C"},"daily":{"time":["2026-11-28","2026-11-29"],"temperature_2m_max_ecmwf_ifs":[0,4],"temperature_2m_max_ukmo_seamless":[0,6]}}
-        """.utf8)
-        let forecastWithUkmo = try PointForecast.decode(withUkmo, point: point)
+        let withUkmoReply = try Data(contentsOf: Self.parityDirectory.appending(path: "smithers-2026-12-11.json"))
+        let withUkmoDoc = try PointDocument.build(
+            replyData: withUkmoReply,
+            name: "Smithers",
+            latitude: 54.78,
+            longitude: -127.17,
+            issuedAt: issuedAt
+        )
+        let forecastWithUkmo = try ForecastDecoder.decode(withUkmoDoc)
         #expect(forecastWithUkmo.credits == [Self.openMeteoCredit, Self.ukmoCredit])
 
-        let withoutUkmo = Data("""
-        {"timezone":"America/Vancouver","daily_units":{"temperature_2m_max_ecmwf_ifs":"°C","temperature_2m_max_ukmo_seamless":"°C"},"daily":{"time":["2026-11-28","2026-11-29"],"temperature_2m_max_ecmwf_ifs":[0,4],"temperature_2m_max_ukmo_seamless":[0,null]}}
-        """.utf8)
-        let forecastWithoutUkmo = try PointForecast.decode(withoutUkmo, point: point)
+        let withoutUkmoReply = try Data(contentsOf: Self.parityDirectory.appending(path: "smithers-missing-model.json"))
+        let withoutUkmoDoc = try PointDocument.build(
+            replyData: withoutUkmoReply,
+            name: "Smithers",
+            latitude: 54.78,
+            longitude: -127.17,
+            issuedAt: issuedAt
+        )
+        let forecastWithoutUkmo = try ForecastDecoder.decode(withoutUkmoDoc)
         #expect(forecastWithoutUkmo.credits == [Self.openMeteoCredit, Self.changesCredit])
     }
 }

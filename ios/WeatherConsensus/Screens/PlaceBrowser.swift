@@ -132,12 +132,23 @@ extension ForecastScreenModel {
                                    loader: ForecastLoader(store: store) { _ in data }, backtest: nil)
     }
 
-    /// A current-location forecast for previews: a real Open-Meteo reply saved on 29 Nov 2026
-    /// for the rounded cell at Prince Rupert (54.31 N, 130.32 W), shown under the name "Current location".
+    /// A current-location forecast for previews: a full plain-place document adapted to the rounded cell
+    /// at Prince Rupert (54.31 N, 130.32 W), shown under the name "Current location".
     static func previewPoint() -> ForecastScreenModel {
-        let data = try! Data(contentsOf: Bundle.main.url(forResource: "preview-point-prince-rupert-2026-11-29", withExtension: "json")!)
+        let data = try! Data(contentsOf: Bundle.main.url(forResource: "preview-terrace-2026-11-29T1948Z", withExtension: "json")!)
+        let plain = try! ForecastDecoder.decode(data)
         let point = ForecastChoice.cell(name: String(localized: "Current location"), latitude: 54.31, longitude: -130.32)!
-        let forecast = try! PointForecast.decode(data, point: point, now: PreviewClock.places)
+        let forecast = PlaceForecast(
+            schemaVersion: plain.schemaVersion,
+            place: .init(id: PlaceForecast.pointID, name: point.name, lat: point.latitude, lon: point.longitude,
+                         elevationM: plain.place.elevationM, timezone: plain.place.timezone,
+                         truthStation: nil, consensusOnly: true),
+            issuedAt: plain.issuedAt, issueDate: plain.issueDate, newestRunAt: plain.newestRunAt,
+            freshDataAt: plain.freshDataAt, stale: plain.stale, staleAfterHours: plain.staleAfterHours,
+            weightsAsOf: nil, units: plain.units, sources: plain.sources, days: plain.days,
+            credits: PointDocument.credits(for: Set(plain.sources.map(\.id))),
+            today: plain.today, hourly: plain.hourly, blocks: plain.blocks, verification: plain.verification
+        )
         let store = ForecastStore(directory: URL.temporaryDirectory.appending(path: "PreviewForecasts"))
         return ForecastScreenModel(placeID: PlaceForecast.pointID, forecast: forecast,
                                    loader: ForecastLoader(store: store) { _ in throw URLError(.notConnectedToInternet) },

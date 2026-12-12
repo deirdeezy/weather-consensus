@@ -8,6 +8,7 @@ Run from the repo root:
     uv run python backend/scripts/parity_fixtures.py days
     uv run python backend/scripts/parity_fixtures.py hourly
     uv run python backend/scripts/parity_fixtures.py conditions
+    uv run python backend/scripts/parity_fixtures.py document
 """
 from __future__ import annotations
 
@@ -76,6 +77,10 @@ def hourly_expected_path_for(reply_path: Path) -> Path:
 
 def conditions_expected_path_for(reply_path: Path) -> Path:
     return reply_path.with_name(f"{reply_path.stem}.conditions.expected.json")
+
+
+def document_expected_path_for(reply_path: Path) -> Path:
+    return reply_path.with_name(f"{reply_path.stem}.document.expected.json")
 
 
 def make_missing_model_variant(directory: Path = PARITY_DIR) -> Path:
@@ -331,6 +336,24 @@ def build_conditions_expected(reply: dict, meta: dict, cfg: dict) -> dict:
     }
 
 
+def build_document_expected(reply: dict, meta: dict, cfg: dict) -> dict:
+    now_unix, pulls = _build_pulls(reply, meta, cfg)
+    sources = _build_hourly_sources(reply, meta, cfg, now_unix)
+    place_in = {
+        "id": "point",
+        "name": meta.get("name", "Smithers"),
+        "lat": float(meta["lat"]),
+        "lon": float(meta["lon"]),
+        "elevation_m": reply.get("elevation"),
+        "timezone": meta.get("timezone", "America/Vancouver"),
+    }
+    if meta.get("sky_breaks_k"):
+        place_in["sky_breaks_k"] = meta["sky_breaks_k"]
+    place = publish.as_plain(place_in)
+    hourly_inputs = {"sources": sources, "hourly_scores": {}}
+    return publish.build(place, cfg, {}, pulls, None, now_unix, hourly_inputs=hourly_inputs)
+
+
 def run_request(make_variants: bool = False, directory: Path = PARITY_DIR) -> list[Path]:
     if make_variants:
         make_missing_model_variant(directory)
@@ -402,6 +425,19 @@ def run_conditions(directory: Path = PARITY_DIR) -> list[Path]:
     return written
 
 
+def run_document(directory: Path = PARITY_DIR) -> list[Path]:
+    cfg = load_sources_config()
+    written: list[Path] = []
+    for reply_path in reply_files(directory):
+        meta = json.loads(meta_path_for(reply_path).read_text())
+        reply = json.loads(reply_path.read_text())
+        expected = build_document_expected(reply, meta, cfg)
+        out_path = document_expected_path_for(reply_path)
+        out_path.write_text(_dump_compact(expected))
+        written.append(out_path)
+    return written
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Generate parity fixtures and expected outputs.")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -423,6 +459,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("days", help="Generate .days.expected.json for parity replies.")
     sub.add_parser("hourly", help="Generate .hourly.expected.json for parity replies.")
     sub.add_parser("conditions", help="Generate .conditions.expected.json for parity replies.")
+    sub.add_parser("document", help="Generate .document.expected.json for parity replies.")
 
     args = ap.parse_args(argv)
     if args.command == "request":
@@ -447,6 +484,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "conditions":
         written = run_conditions()
+        for p in written:
+            print(f"wrote {p.relative_to(ROOT)}")
+        return 0
+    if args.command == "document":
+        written = run_document()
         for p in written:
             print(f"wrote {p.relative_to(ROOT)}")
         return 0

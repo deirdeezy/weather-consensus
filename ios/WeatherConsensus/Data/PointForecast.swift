@@ -28,136 +28,133 @@ nonisolated struct ForecastChoice: Codable, Equatable, Sendable {
 }
 
 nonisolated enum PointForecast {
-    static let models = ["ecmwf_ifs", "ecmwf_aifs025_single", "ncep_gfs_seamless", "cmc_gem_seamless",
-                         "dwd_icon_seamless", "ukmo_seamless", "jma_seamless", "cma_grapes_global", "meteofrance_seamless"]
-    static let fields = ["temperature_2m_max", "temperature_2m_min", "precipitation_sum"]
+    /// Model-update metadata paths from `config/sources.json` (`meta_paths`).
+    static let metaPaths: [String: [String]] = [
+        "ecmwf_ifs": ["ecmwf_ifs"],
+        "ecmwf_aifs025_single": ["ecmwf_aifs025_single"],
+        "gfs_seamless": ["ncep_gfs013", "ncep_gfs025", "ncep_rrfs_north_america"],
+        "gem_seamless": ["cmc_gem_gdps_15km", "cmc_gem_rdps_10km", "cmc_gem_hrdps"],
+        "icon_seamless": ["dwd_icon", "dwd_icon_global_native"],
+        "ukmo_seamless": ["ukmo_global_deterministic_10km"],
+        "jma_seamless": ["jma_gsm"],
+        "cma_grapes_global": ["cma_grapes_global"],
+        "meteofrance_seamless": ["meteofrance_arpege_world025"],
+    ]
 
-    static func url(for point: ForecastChoice) throws -> URL {
-        guard point.placeID == nil, let cell = ForecastChoice.cell(name: point.name, latitude: point.latitude,
-                                                                   longitude: point.longitude) else {
+    /// Model-update metadata URL matching `openmeteo.meta_url(path, ensemble=False)`.
+    static func metaURL(path: String) -> URL {
+        URL(string: "https://api.open-meteo.com/data/\(path)/static/meta.json")!
+    }
+
+    /// Build the multi-model Open-Meteo hourly URL for a rounded point cell on today's climate issue date.
+    static func requestURL(for point: ForecastChoice, now: Date = .now) throws -> (cell: ForecastChoice, url: URL) {
+        guard point.placeID == nil,
+              let cell = ForecastChoice.cell(name: point.name, latitude: point.latitude, longitude: point.longitude)
+        else {
             throw LoadProblem.network("Invalid forecast point")
         }
         let locale = Locale(identifier: "en_US_POSIX")
-        var url = URLComponents()
-        url.scheme = "https"
-        url.host = "api.open-meteo.com"
-        url.path = "/v1/forecast"
-        url.queryItems = [
-            URLQueryItem(name: "latitude", value: String(format: "%.2f", locale: locale, cell.latitude)),
-            URLQueryItem(name: "longitude", value: String(format: "%.2f", locale: locale, cell.longitude)),
-            URLQueryItem(name: "daily", value: fields.joined(separator: ",")),
-            URLQueryItem(name: "models", value: models.joined(separator: ",")),
-            URLQueryItem(name: "timezone", value: "auto"), URLQueryItem(name: "forecast_days", value: "15")
-        ]
-        guard let endpoint = url.url else { throw LoadProblem.network("Invalid forecast URL") }
-        return endpoint
-    }
-
-    private struct Reply: Decodable {
-        let timezone: String
-        let daily_units: [String: String]
-        let daily: Columns
-    }
-
-    private struct Column: CodingKey {
-        var stringValue: String
-        init?(stringValue: String) { self.stringValue = stringValue }
-        var intValue: Int? { nil }
-        init?(intValue: Int) { return nil }
-    }
-
-    private struct Columns: Decodable {
-        let dates: [LocalDate]
-        let values: [String: [Double?]]
-        init(from decoder: Decoder) throws {
-            let c = try decoder.container(keyedBy: Column.self)
-            dates = try c.decode([LocalDate].self, forKey: Column(stringValue: "time")!)
-            var columns: [String: [Double?]] = [:]
-            for k in c.allKeys where k.stringValue != "time" {
-                columns[k.stringValue] = try c.decode([Double?].self, forKey: k)
-            }
-            values = columns
-        }
-    }
-
-    static func decode(_ data: Data, point: ForecastChoice, now: Date = .now) throws -> PlaceForecast {
-        let reply = try JSONDecoder().decode(Reply.self, from: data)
-        let dates = reply.daily.dates
-        guard dates.count >= 2, dates.count <= 15, let first = dates.first,
-              zip(dates, dates.dropFirst()).allSatisfy({ $0 < $1 }) else {
-            throw LoadProblem.unreadable("Invalid forecast dates")
-        }
-        var used = Set<String>()
-        func values(_ variable: String, day: Int) -> [Double] {
-            models.compactMap { model in
-                let key = variable + "_" + model
-                guard reply.daily_units[key] == (variable == "precipitation_sum" ? "mm" : "°C"),
-                      let series = reply.daily.values[key], series.count == dates.count,
-                      let value = series[day], value.isFinite else { return nil }
-                used.insert(model)
-                return value
-            }
-        }
-        func mean(_ samples: [Double]) -> Double? {
-            samples.isEmpty ? nil : samples.reduce(0, +) / Double(samples.count)
-        }
-        let days = dates.indices.dropFirst().map { i in
-            let high = mean(values(fields[0], day: i))
-            let low = mean(values(fields[1], day: i))
-            let rain = values(fields[2], day: i)
-            return PlaceForecast.Day(day: i, date: dates[i], high: high, low: low, precipMM: mean(rain),
-                                     precipChance: rain.isEmpty ? nil : Int((100 * Double(rain.filter { $0 >= 1 }.count) / Double(rain.count)).rounded()),
-                                     certainty: nil, tier: nil, weights: [])
-        }
-        guard !used.isEmpty else { throw LoadProblem.unreadable("No model values available") }
-        return PlaceForecast(schemaVersion: 1,
-                             place: .init(id: PlaceForecast.pointID, name: point.name, lat: point.latitude, lon: point.longitude,
-                                          elevationM: nil, timezone: reply.timezone, truthStation: nil, consensusOnly: true),
-                             // No run time in the reply: the data time is unknown, so it is never set to the download time (to-do #58).
-                             issuedAt: now, issueDate: first, newestRunAt: nil, freshDataAt: nil, stale: false,
-                             staleAfterHours: 6, weightsAsOf: nil, units: .init(temperature: "degC", precipitation: "mm", chance: "percent"),
-                             sources: models.filter(used.contains).map { .init(id: $0, label: $0) }, days: days,
-                             credits: credits(for: used))
+        let lat = String(format: "%.2f", locale: locale, cell.latitude)
+        let lon = String(format: "%.2f", locale: locale, cell.longitude)
+        let issueDate = PointDocument.climateIssueDate(for: now)
+        return (cell, PointRequest.url(latitude: lat, longitude: lon, issueDate: issueDate))
     }
 
     static func credits(for usedModels: Set<String>) -> [PlaceForecast.Credit] {
-        let openMeteo = PlaceForecast.Credit(
-            text: "Weather data by Open-Meteo.com",
-            licence: "CC BY 4.0",
-            url: "https://open-meteo.com/",
-            licenceURL: "https://creativecommons.org/licenses/by/4.0/"
-        )
-        let summary = "Point forecasts average Open-Meteo model data in this app."
-        let derived: PlaceForecast.Credit
-        if usedModels.contains("ukmo_seamless") {
-            derived = PlaceForecast.Credit(
-                text: "\(summary) Forecast data including UK Met Office inputs are shared under CC BY-SA 4.0.",
-                licence: "CC BY-SA 4.0",
-                url: "https://open-meteo.com/en/docs/ukmo-api",
-                licenceURL: "https://creativecommons.org/licenses/by-sa/4.0/"
-            )
-        } else {
-            derived = PlaceForecast.Credit(
-                text: summary,
-                licence: "CC BY 4.0",
-                url: "https://open-meteo.com/",
-                licenceURL: "https://creativecommons.org/licenses/by/4.0/"
-            )
+        PointDocument.credits(for: usedModels)
+    }
+
+    private struct ModelMeta: Decodable {
+        let lastRunInitialisationTime: Double
+        let lastRunAvailabilityTime: Double
+
+        enum CodingKeys: String, CodingKey {
+            case lastRunInitialisationTime = "last_run_initialisation_time"
+            case lastRunAvailabilityTime = "last_run_availability_time"
         }
-        return [openMeteo, derived]
+    }
+
+    /// Resolve per-source run times from raw per-path results. Any source whose metadata could not be read
+    /// is treated as current (using the newest succeeded run, or `now` if none succeeded) so nothing is marked late.
+    static func resolveRuns(_ fetchedBySource: [String: Int], now: Date) -> [String: Int] {
+        let nowUnix = Int(floor(now.timeIntervalSince1970))
+        let fallback = fetchedBySource.values.max() ?? nowUnix
+        var resolved: [String: Int] = [:]
+        resolved.reserveCapacity(PointRequest.sources.count)
+        for source in PointRequest.sources {
+            resolved[source.id] = fetchedBySource[source.id] ?? fallback
+        }
+        return resolved
+    }
+
+    private static func fetchRuns(session: URLSession, now: Date) async -> [String: Int] {
+        var maxBySource: [String: Int] = [:]
+        await withTaskGroup(of: (String, Int?).self) { group in
+            for source in PointRequest.sources {
+                for path in metaPaths[source.id] ?? [] {
+                    let url = metaURL(path: path)
+                    let sourceID = source.id
+                    group.addTask {
+                        do {
+                            let (data, response) = try await session.data(from: url)
+                            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+                                return (sourceID, nil)
+                            }
+                            let meta = try JSONDecoder().decode(ModelMeta.self, from: data)
+                            guard meta.lastRunInitialisationTime.isFinite,
+                                  meta.lastRunAvailabilityTime.isFinite
+                            else {
+                                return (sourceID, nil)
+                            }
+                            return (sourceID, Int(meta.lastRunInitialisationTime))
+                        } catch {
+                            return (sourceID, nil)
+                        }
+                    }
+                }
+            }
+            for await (sourceID, runUnix) in group {
+                guard let runUnix else { continue }
+                if let existing = maxBySource[sourceID] {
+                    if runUnix > existing { maxBySource[sourceID] = runUnix }
+                } else {
+                    maxBySource[sourceID] = runUnix
+                }
+            }
+        }
+        return resolveRuns(maxBySource, now: now)
     }
 
     static func load(_ point: ForecastChoice) async throws -> PlaceForecast {
+        let now = Date()
+        let (cell, endpoint) = try requestURL(for: point, now: now)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpShouldSetCookies = false
         configuration.urlCredentialStorage = nil
         configuration.timeoutIntervalForRequest = 25
         let session = URLSession(configuration: configuration)
         defer { session.finishTasksAndInvalidate() }
-        let (data, response) = try await session.data(from: url(for: point))
+
+        async let forecastFetch = session.data(from: endpoint)
+        async let runsFetch = fetchRuns(session: session, now: now)
+
+        let (data, response) = try await forecastFetch
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             throw LoadProblem.httpStatus((response as? HTTPURLResponse)?.statusCode ?? 0)
         }
-        return try decode(data, point: point)
+        let runs = await runsFetch
+        let document = try PointDocument.build(
+            replyData: data,
+            id: PlaceForecast.pointID,
+            name: cell.name,
+            latitude: cell.latitude,
+            longitude: cell.longitude,
+            timezone: nil,
+            runs: runs,
+            issuedAt: now,
+            fetchedAt: now,
+            skyBreaksK: nil
+        )
+        return try ForecastDecoder.decode(document)
     }
 }
