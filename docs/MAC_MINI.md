@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 1 | HRDPA rain map saver (moves from the laptop) | Runs twice a day; the laptop sleeps and travels | No |
 | 2 | Research runs (backtests, sky batches) | Long downloads; keeps the laptop free | No |
-| 3 | Our own copy of Open-Meteo, as a trial | No daily call limit for research; scoring every BC grid point later | No (the lead asks before it uses more than 500 GB) |
+| 3 | Our own copy of Open-Meteo, as a trial (from Monday) | No daily call limit for research; scoring every BC grid point later | No (the lead asks before it uses more than 500 GB) |
 | 4 | Backup route for the hourly refresh | Locked plan: take over after 6 hours without fresh data | Yes: approve a repo key (later, not Monday) |
 
 Not on the mini: GitHub Actions stays the main route. GitHub's own docs say a self-hosted runner should almost never be used with a public repository, because a fork or pull request could run code on it ([GitHub, Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use)). So the backup route (job 4) will be a plain scheduled job on the mini, not a GitHub runner.
@@ -101,7 +101,8 @@ Backtests and sky batches run on the mini.
 
 Both Macs share the home internet address, and Open-Meteo counts its free daily limit (10,000 calls) per address. So moving research to the mini does not add calls: the lead keeps one budget for both Macs. Only B4 removes the limit.
 
-### B4. Open-Meteo on the mini (trial, week of 14 Dec)
+### B4. Open-Meteo on the mini (trial, starts Monday 14 Dec; owner decision 12 Dec 2026)
+- Start small: one model first, for a day, to measure how much it downloads a day and how much disk it uses. Then add the other 8 if the numbers are reasonable. If your internet plan has a monthly data cap, tell the lead.
 - Run Open-Meteo's own server image (`ghcr.io/open-meteo/open-meteo`, linux/arm64) with Apple `container`, data on the SSD. Load only our models and the variables we use, from Open-Meteo's public AWS bucket ([AWS Open Data registry](https://registry.opendata.aws/open-meteo/)).
 - Before running it, the lead re-reads the current setup guide in the official repository ([open-meteo/open-meteo](https://github.com/open-meteo/open-meteo)), because the commands have changed between versions.
 - Pass test for the trial:
