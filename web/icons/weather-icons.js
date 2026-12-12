@@ -15,11 +15,11 @@ const CLOUD_PATH =
   "M18.5 18.5H6.8a4.3 4.3 0 0 1-.4-8.58A5.7 5.7 0 0 1 17.4 8.2a3.8 3.8 0 0 1 1.1 10.3z";
 
 export function brandCirclesSvg(size = 38) {
-  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true" class="brand-circles">
-    <g style="isolation:isolate">
-      <circle cx="35.3" cy="37.2" r="27.2" fill="#FFC531" style="mix-blend-mode:screen"/>
-      <circle cx="64.7" cy="37.2" r="27.2" fill="#FF6B6B" style="mix-blend-mode:screen"/>
-      <circle cx="50" cy="62.8" r="27.2" fill="#3FC8F0" style="mix-blend-mode:screen"/>
+  return `<svg width="${size}" height="${size}" viewBox="210 208 604 604" aria-hidden="true" class="brand-circles">
+    <g style="isolation: isolate">
+      <circle cx="406" cy="418" r="196" fill="#FFC531" style="mix-blend-mode: screen"/>
+      <circle cx="618" cy="418" r="196" fill="#FF6B6B" style="mix-blend-mode: screen"/>
+      <circle cx="512" cy="602" r="196" fill="#3FC8F0" style="mix-blend-mode: screen"/>
     </g>
   </svg>`;
 }

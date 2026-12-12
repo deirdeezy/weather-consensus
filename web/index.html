@@ -4,13 +4,39 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow, noarchive">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#12305E">
   <title>Weather Consensus</title>
+  <link rel="icon" type="image/svg+xml" href="./brand/app-icon.svg">
+  <link rel="apple-touch-icon" href="./brand/apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./css/app.css">
 </head>
 <body>
   <div id="sky-backdrop" aria-hidden="true"></div>
-  <div id="app"></div>
+  <div id="app">
+    <div class="shell">
+      <div class="sidebar-container">
+        <aside class="sidebar glass-panel" aria-label="Places">
+          <button type="button" class="brand-header" data-action="open-about" title="About Weather Consensus">
+            <svg width="38" height="38" viewBox="210 208 604 604" aria-hidden="true" class="brand-circles">
+              <g style="isolation: isolate">
+                <circle cx="406" cy="418" r="196" fill="#FFC531" style="mix-blend-mode: screen"/>
+                <circle cx="618" cy="418" r="196" fill="#FF6B6B" style="mix-blend-mode: screen"/>
+                <circle cx="512" cy="602" r="196" fill="#3FC8F0" style="mix-blend-mode: screen"/>
+              </g>
+            </svg>
+            <div class="brand-copy">
+              <div class="brand-name">Weather Consensus</div>
+              <div class="brand-tagline">The forecast that keeps score.</div>
+            </div>
+          </button>
+          <div class="sidebar-divider"></div>
+          <h2 class="sidebar-title">Places</h2>
+        </aside>
+      </div>
+    </div>
+  </div>
   <div id="modal-root"></div>
   <noscript>
     <div class="noscript-banner">Weather Consensus needs JavaScript to load the published forecast files.</div>

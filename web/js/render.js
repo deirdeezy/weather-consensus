@@ -178,7 +178,7 @@ export function renderSidebar(state) {
   };
 
   return `<aside class="sidebar glass-panel" aria-label="Places">
-    <button type="button" class="brand-header" data-action="open-credits" title="About Weather Consensus">
+    <button type="button" class="brand-header" data-action="open-about" title="About Weather Consensus">
       ${brandCirclesSvg(38)}
       <div class="brand-copy">
         <div class="brand-name">Weather Consensus</div>
@@ -225,8 +225,9 @@ export function renderMobileTopBar(state) {
   const current = state.places.find((p) => p.id === state.selectedId);
   const name = current?.name || state.forecast?.place?.name || "Places";
   return `<div class="mobile-topbar glass-panel">
-    <button type="button" class="mobile-brand-btn" data-action="open-credits" aria-label="Weather Consensus credits">
-      ${brandCirclesSvg(26)}
+    <button type="button" class="mobile-brand-btn" data-action="open-about" title="About Weather Consensus">
+      ${brandCirclesSvg(28)}
+      <span class="mobile-brand-name">Weather Consensus</span>
     </button>
     <button type="button" class="mobile-place-picker" data-action="toggle-drawer" aria-expanded="${state.drawerOpen ? "true" : "false"}">
       ${uiIcon("pin", 14)}

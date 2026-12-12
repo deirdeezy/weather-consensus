@@ -73,6 +73,12 @@ function render() {
   skyBackdrop.style.background = sky.backgroundCss;
   document.documentElement.style.setProperty("--card-opacity", String(sky.cardOpacity));
 
+  const placeName =
+    state.forecast?.place?.name ||
+    state.places.find((p) => p.id === state.selectedId)?.name ||
+    null;
+  document.title = placeName ? `${placeName} \u00b7 Weather Consensus` : "Weather Consensus";
+
   const mainContent =
     state.page === "weather" ? renderWeatherPage(state, sky) : renderComingSoon(state.page);
 

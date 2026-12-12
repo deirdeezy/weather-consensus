@@ -178,7 +178,7 @@ export function skyStyleFor(forecast, now) {
     ...row,
     headerInk: whiteInk ? "#FFFFFF" : PALETTE.ink,
     headerBackdrop: whiteInk ? "rgba(15, 42, 82, 0.50)" : "rgba(255, 255, 255, 0.62)",
-    cardOpacity: time === "night" ? 0.56 : 0.78,
+    cardOpacity: time === "night" ? 0.5 : 0.76,
     backgroundCss: `radial-gradient(ellipse 68% 42% at ${row.gx} ${row.gy}, ${row.glow} 0%, transparent 72%), linear-gradient(180deg, ${row.top} 0%, ${row.middle} 24%, ${row.base} 88%)`,
   };
 }
