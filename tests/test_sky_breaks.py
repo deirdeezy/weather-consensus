@@ -78,12 +78,15 @@ def test_sunny_breaks_requires_five_models_and_cloudy_condition():
 def test_places_config_has_expected_sky_breaks_k():
     cfg = json.loads((ROOT / "config" / "places.json").read_text())
     by_id = {p["id"]: p["sky_breaks_k"] for p in cfg["places"]}
-    assert by_id == {
+    assert {k: by_id[k] for k in ("terrace", "kitimat", "mk-bay-marina", "lakelse-lake")} == {
         "terrace": {"1": 1, "2": 2, "3": 2},
         "kitimat": {"1": 2, "2": 2, "3": 2},
         "mk-bay-marina": {"1": 2, "2": 2, "3": 2},
         "lakelse-lake": {"1": 2, "2": 3, "3": 3},
     }
+    for pid, k in by_id.items():
+        if pid not in ("terrace", "kitimat", "mk-bay-marina", "lakelse-lake"):
+            assert k == {"1": 2, "2": 2, "3": 2}
 
 
 def _make_9_model_hourly_sources(issue_date: dt.date, lat: float, lon: float):

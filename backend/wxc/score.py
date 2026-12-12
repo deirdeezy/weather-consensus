@@ -66,6 +66,7 @@ from . import consensus as cs
 from . import eccc
 from . import horizon as hz
 from . import hourly as hr
+from . import noaa
 from . import openmeteo as om
 from . import previous_history
 from . import townblend as tb
@@ -181,8 +182,20 @@ def rebuild_due(entry: dict, issue: dt.date) -> bool:
     return last is not None and (issue - dt.date.fromisoformat(last)).days >= 7
 
 
+def truth_source(place: dict) -> dict:
+    """Dispatch station truth fetching, parsing, validation, cache prefix and credit by network."""
+    truth = place["truth"]
+    net = (truth.get("network") or "ECCC").upper()
+    sid = truth.get("station_id") or truth.get("climate_id")
+    if net == "NOAA":
+        return {"network": "NOAA", "id": sid, "fetch": noaa.fetch_daily, "parse": noaa.parse_daily,
+                "check": noaa.station_problem, "prefix": "noaa", "credit": noaa.CREDIT}
+    return {"network": "ECCC", "id": sid, "fetch": eccc.fetch_daily, "parse": eccc.parse_daily,
+            "check": station_problem, "prefix": "eccc", "credit": eccc.CREDIT}
+
+
 def fetch_history(place: dict, cfg: dict, store: Path, issue: dt.date,
-                  get=om.get_json, fetch_obs=eccc.fetch_daily, log=None,
+                  get=om.get_json, fetch_obs=None, log=None,
                   stale: list | None = None, rebuild: dict | None = None, *,
                   history_subdir: str | None = None, with_obs: bool = True) -> tuple:
     """Station observations and Previous Runs for every deterministic source.
@@ -202,10 +215,12 @@ def fetch_history(place: dict, cfg: dict, store: Path, issue: dt.date,
     end = issue.isoformat() if cfg.get("freshest_day") else (issue - dt.timedelta(days=1)).isoformat()
     obs = None
     if with_obs:
-        cid = place["truth"]["climate_id"]
-        obs = _fetch_or_stale(f"eccc_{cid}", hist / f"eccc_daily_{cid}.json",
-                              lambda: fetch_obs(cid, start, issue.isoformat()), log, stale, "station",
-                              check=station_problem)
+        src = truth_source(place)
+        sid = src["id"]
+        fn = src["fetch"] if fetch_obs is None else fetch_obs
+        obs = _fetch_or_stale(f"{src['prefix']}_{sid}", hist / f"{src['prefix']}_daily_{sid}.json",
+                              lambda: fn(sid, start, issue.isoformat()), log, stale, "station",
+                              check=src["check"])
     fast = bool(cfg.get("fast_nightly"))
     weekly = fast and cfg.get("weekly_rebuild", True)
     state = (_read(hist / REBUILD_STATE) or {}) if weekly else {}
@@ -338,7 +353,7 @@ def fetch_long(place: dict, cfg: dict, store: Path, issue: dt.date, get=om.get_j
                                     hour_ending_rain=cfg.get("hour_ending_rain", False))
             for m in cfg["deterministic_pool"]}
     long = {m: d for m, d in long.items() if d}
-    cid = place.get("normal", {}).get("climate_id")
+    cid = (place.get("normal") or {}).get("climate_id")
     normal = None
     if cid:
         path = store / place["id"] / "history" / f"normal_records_{cid}.json"
@@ -756,7 +771,9 @@ def already_scored(store: Path, place_id: str, issue: dt.date, *, freshest_day: 
         return False
     s = json.loads(p.read_text())
     done = (issue - dt.timedelta(days=1)).isoformat()
-    return (s.get("issue_date") == issue.isoformat() and (s.get("obs_through") or "") >= done
+    lagged = ((s.get("truth") or {}).get("network") or "").upper() == "NOAA"
+    obs_ok = bool(s.get("obs_through")) if lagged else (s.get("obs_through") or "") >= done
+    return (s.get("issue_date") == issue.isoformat() and obs_ok
             and not s.get("downloads_stale") and s.get("format") == SCORES_FORMAT
             and (s.get("method") or {}).get("freshest_day", False) == freshest_day
             and (s.get("method") or {}).get("hour_ending_rain", False) == hour_ending_rain
@@ -778,7 +795,7 @@ def limit_losses(store: Path, place_id: str, issue: dt.date) -> list[dict]:
 
 
 def score(place: dict, cfg: dict, store: Path, issue: dt.date | None = None,
-          get=om.get_json, fetch_obs=eccc.fetch_daily,
+          get=om.get_json, fetch_obs=None,
           fetch_normal=hz.fetch_normal_records, echo=print, now: int | None = None) -> dict:
     now = int(time.time() if now is None else now)
     issue = issue or issue_date_now(now)
@@ -791,16 +808,22 @@ def score(place: dict, cfg: dict, store: Path, issue: dt.date | None = None,
         return _finish(place, cfg, store, issue, now, scores, live_obs, stale, log,
                        {"truth": place["truth"], "town_station": place["town_blend"]["town_station"],
                         "credit": [om.CREDIT, tb.ECCC_ARCHIVE_CREDIT, tb.CREDIT]})
+    src = truth_source(place)
     obs_payload, prev = fetch_history(place, cfg, store, issue, get, fetch_obs, log, stale, rebuild)
     if obs_payload is None:
         if rebuild["due"]:  # the histories were rebuilt; keep the value drift without weights
             _append_drift(store, pid, drift_record(rebuild, issue, now, None))
         raise RuntimeError("no station observations, scores not updated")
-    obs = eccc.parse_daily(obs_payload)
-    long, normal = fetch_long(place, cfg, store, issue, get, fetch_normal, log, echo, stale)
+    obs = src["parse"](obs_payload)
+    if place.get("light"):  # job 31: days 8 to 14 stay a plain average; the 200-day Single Runs
+        long, normal = {}, None  # backfill (about 1,800 calls a place) is not worth it for a test place
+    else:
+        long, normal = fetch_long(place, cfg, store, issue, get, fetch_normal, log, echo, stale)
     flags = {k: bool(cfg.get(k, False)) for k in CLIMATE_DAY_FLAGS}
     scores = build_scores(obs, prev, cfg["deterministic_pool"], issue, long, normal,
                           rain_chance_mode=place.get("experimental_long_rain_chance"), **flags)
+    if place.get("light"):  # job 31: only days 1 to 7 are scored (wxc.townblend.scored)
+        scores["scored"] = {"leads": list(tb.SCORED_LEADS), "vars": ["tmax", "tmin", "pcp"]}
     if rebuild["due"]:
         # Weekly rebuild: the same scores built from the stitched histories show
         # how much the revisions the warm path cannot see moved the weights.
@@ -812,7 +835,7 @@ def score(place: dict, cfg: dict, store: Path, issue: dt.date | None = None,
             change = largest_weight_change(warm, scores)
         _append_drift(store, pid, drift_record(rebuild, issue, now, change))
     return _finish(place, cfg, store, issue, now, scores, obs, stale, log,
-                   {"truth": place["truth"], "credit": [om.CREDIT, eccc.CREDIT]})
+                   {"truth": place["truth"], "credit": [om.CREDIT, src["credit"]]})
 
 
 def _town_blend_scores(place, cfg, store, issue, get, fetch_obs, log, stale, now) -> tuple:
