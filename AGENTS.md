@@ -9,7 +9,7 @@ Codex works on this repo as a builder. The project lead (a Claude Code session) 
 ## Where you work
 - Only in the Codex project's own clone of this repo, on a branch named `chatgpt/<to-do number>-<short-name>` cut from `origin/main`. The lead creates the branch before the job starts.
 - Never touch `main`, never push, never merge, never rebase or force anything, never delete branches.
-- Commit in small steps with the identity `deirdeezy <69664129+deirdeezy@users.noreply.github.com>`. End each commit message with the line `Co-Authored-By: Codex (GPT-6.2-Astra) <noreply@openai.com>`.
+- Commit in small steps with the identity `deirdeezy <69664129+deirdeezy@users.noreply.github.com>`. End each commit message with the line `Co-Authored-By: Codex (GPT-6.3-Astra) <noreply@openai.com>`.
 
 ## How you work
 - Tests first: write a test that fails on `main`, then the fix.
