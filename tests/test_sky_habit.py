@@ -195,3 +195,15 @@ def test_week_bootstrap_equals_the_reference():
     dates = [D0 + dt.timedelta(days=int(i)) for i in sorted(rng.integers(0, 90, 400))]
     diff = rng.choice([-1.0, 0.0, 1.0], 400)
     assert sh.week_bootstrap(diff, dates) == th.week_bootstrap(diff, dates)
+
+
+def test_history_check_targets_are_posthoc_md():
+    import re
+    import sky_habit_history as hh
+    text = (ROOT / "docs/research/thin_history/posthoc.md").read_text().split("## B.")[1]
+    got = {}
+    for m in re.finditer(r"\| (2025|2026) \| ([a-z-]+) \| \d+ \| ([\d.]+)% \| ([\d.]+)% \|", text):
+        got[(m.group(1), m.group(2))] = (float(m.group(3)), float(m.group(4)))
+    assert got == hh.POSTHOC
+    check = (ROOT / "docs/research/thin_history/live_rule_check.md").read_text()
+    assert check.count("Match within 0.1 point: yes, every row.") == 2

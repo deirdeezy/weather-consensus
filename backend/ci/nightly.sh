@@ -8,9 +8,13 @@
 # 2. publish.py with the new weights.
 # 3. publish_marine.py --restore: put back the last hourly marine file (no fetch).
 #    The retry job runs this script too, so its upload keeps the file as well.
-# 4. sky_nightly.py: save yesterday's GOES-18 and Terrace observer sky truth
-#    plus leads 1 to 3 from public/<place>.json under data/store/<place>/sky/.
-#    Never fails the job or blocks Pages.
+# 4. sky_nightly.py: save yesterday's GOES-18 and Terrace observer sky truth,
+#    each model's lead 1 to 3 daylit cloud at the four starting places (Open-Meteo
+#    Previous Runs, 36 weighted calls) and leads 1 to 3 from public/<place>.json
+#    with the shipped word under data/store/<place>/sky/. Then sky_trial.py
+#    scores the live sky word against the shipped one (data/store/sky/trial.json,
+#    one line in the job summary; docs/ALGORITHM.md). Neither fails the job or
+#    blocks Pages.
 # 5. Save data/store to the data branch.
 # 6. missing.py: report downloads Open-Meteo refused for a rate limit; on
 #    GitHub Actions it sets the job output om_refused, which starts the retry
@@ -50,6 +54,9 @@ fi
 
 if ! py backend/scripts/sky_nightly.py >> "$summary"; then
   echo "::warning::Sky truth not saved tonight"
+fi
+if ! py backend/scripts/sky_trial.py >> "$summary"; then
+  echo "::warning::Sky trial not scored tonight"
 fi
 
 if ! py backend/scripts/stations.py; then
