@@ -595,6 +595,11 @@ Measures: mean absolute error of the daily high, the daily low (°C) and precipi
 
 Pass (a source is added to the pool, in Python, Swift and the website together): (a) none of high, low or precipitation is worse than P by more than 1% at either place, leads 1 to 7; (b) at least one of the three is better pooled with its whole interval below 0; (c) days 8 to 14 are not worse by more than 2% on any of the three; (d) the sky share right is not lower by more than 1 point. Otherwise it stays out (and HGEFS keeps being recorded). Before and after numbers go to the owner either way.
 
+Results (12 Dec 2026, `backend/scripts/pool_add.py`, `docs/research/pool_add/results.md`): **both fail; neither joins the pool.** Previous Runs keeps both from 22 Jan 2026 (HGEFS with gaps before July: 46% of February's hours, 71% of March's), so P+H was run as registered. Leads 1 to 7, 1 Mar to 9 Dec 2026, identical days, mean absolute error against P (P: high 1.400 °C, low 1.251 °C, precipitation 3.111 mm pooled):
+- AI-GFS: high +0.08% (interval -0.83% to +1.01%), low -1.13% (-2.34% to -0.13%), precipitation +0.06% (-2.29% to +3.16%) pooled; but precipitation +2.42% at Kitimat (fails a; Terrace -3.41%). Days 8 to 14 at Kitimat (Single Runs, 1 Jul on): high +0.12%, low -1.79%, precipitation +2.39% (fails c). Sky words right 62.9% against 64.1%, -1.15 points (interval -2.39 to +0.18; fails d).
+- HGEFS: high -0.05% (-0.58% to +0.47%), low -0.82% (-1.59% to -0.11%), precipitation +1.45% (+0.79% to +2.18%) pooled; precipitation +1.43% at Kitimat and +1.47% at Terrace (fails a). Sky 63.1%, -0.98 points (within d). Days 8 to 14 not measured (over the call cap; cannot change the fail).
+- Both pass (b) on the low only. Not done: days 8 to 14 at Terrace A (about 2,360 weighted calls). HGEFS stays out and keeps being recorded from 12 Dec 2026 with no weight; AI-GFS is not added anywhere.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
