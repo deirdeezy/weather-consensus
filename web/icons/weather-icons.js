@@ -34,10 +34,11 @@ export function consensusRingsSvg(size = 18) {
 
 export function uiIcon(name, size = 16, className = "") {
   const cls = className ? ` class="${className}"` : "";
-  const common = `width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${cls}`;
+  const strokeWidth = { "arrow-up": 2.6, "arrow-down": 2.6, "snowflake": 2.1, "check": 2.6, "menu": 2.2, "arrow-right": 2.4, "percent": 2.2 }[name] ?? 2;
+  const common = `width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${cls}`;
   switch (name) {
     case "pin":
-      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"${cls}><path d="M12 2L4.5 20.3l.7.7L12 18l6.8 3 .7-.7L12 2z" transform="rotate(45 12 12)"/></svg>`;
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"${cls}><path d="M21.8 2.2Q22.6 3 22 4.6L14.3 21Q13.2 23.5 12 21L10 14 3 12Q0.5 10.8 3 9.7L19.4 2Q21 1.4 21.8 2.2Z"/></svg>`;
     case "pin-circle":
       return `<svg ${common}><circle cx="12" cy="12" r="9"/><polygon points="10.5 13.5 9 18 17 7 6 12 10.5 13.5" fill="currentColor" stroke="none"/></svg>`;
     case "pin-circle-filled":
@@ -48,6 +49,8 @@ export function uiIcon(name, size = 16, className = "") {
       return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"${cls}><circle cx="12" cy="12" r="10" opacity="0.25"/><path d="M15 9l-6 6M9 9l6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
     case "info":
       return `<svg ${common}><circle cx="12" cy="12" r="9.5"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.5" r="0.9" fill="currentColor" stroke="none"/></svg>`;
+    case "info-bold":
+      return `<svg ${common}><circle cx="12" cy="2.6" r="2.3" fill="currentColor" stroke="none"/><path d="M7.5 10h5v12M7 22h10" stroke-width="3"/></svg>`;
     case "info-filled":
       return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"${cls}><circle cx="12" cy="12" r="10" fill="currentColor"/><rect x="11" y="10.5" width="2" height="6.2" rx="1" fill="#0F2A52"/><circle cx="12" cy="7.4" r="1.2" fill="#0F2A52"/></svg>`;
     case "clock":
@@ -59,13 +62,13 @@ export function uiIcon(name, size = 16, className = "") {
     case "chevron-right":
       return `<svg ${common}><polyline points="9 6 15 12 9 18"/></svg>`;
     case "arrow-up":
-      return `<svg ${common} stroke-width="2.6"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="6 11 12 5 18 11"/></svg>`;
+      return `<svg ${common}><line x1="12" y1="19" x2="12" y2="5"/><polyline points="6 11 12 5 18 11"/></svg>`;
     case "arrow-down":
-      return `<svg ${common} stroke-width="2.6"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="6 13 12 19 18 13"/></svg>`;
+      return `<svg ${common}><line x1="12" y1="5" x2="12" y2="19"/><polyline points="6 13 12 19 18 13"/></svg>`;
     case "drop":
       return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"${cls}><path d="M12 2.5C12 2.5 5.5 10.2 5.5 14.8a6.5 6.5 0 0 0 13 0C18.5 10.2 12 2.5 12 2.5z"/></svg>`;
     case "snowflake":
-      return `<svg ${common} stroke-width="2.1"><line x1="12" y1="3" x2="12" y2="21"/><line x1="4.2" y1="7.5" x2="19.8" y2="16.5"/><line x1="19.8" y1="7.5" x2="4.2" y2="16.5"/><polyline points="9.5 5 12 7.5 14.5 5"/><polyline points="9.5 19 12 16.5 14.5 19"/></svg>`;
+      return `<svg ${common}><line x1="12" y1="3" x2="12" y2="21"/><line x1="4.2" y1="7.5" x2="19.8" y2="16.5"/><line x1="19.8" y1="7.5" x2="4.2" y2="16.5"/><polyline points="9.5 5 12 7.5 14.5 5"/><polyline points="9.5 19 12 16.5 14.5 19"/></svg>`;
     case "wind":
       return `<svg ${common}><path d="M3 8h11a2.5 2.5 0 1 0-2.4-3.2"/><path d="M3 13h15a2.5 2.5 0 1 1-2.4 3.2"/><path d="M3 18h8a2 2 0 1 1-1.9 2.6"/></svg>`;
     case "sun-small":
@@ -87,13 +90,13 @@ export function uiIcon(name, size = 16, className = "") {
     case "summary":
       return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"${cls}><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9a2.5 2.5 0 0 1-2.5 2.5H9l-4.5 3.5V17A2.5 2.5 0 0 1 4 14.5v-9z"/><rect x="7.5" y="7.5" width="9" height="1.8" rx="0.9" fill="#0F2A52"/><rect x="7.5" y="11" width="6.5" height="1.8" rx="0.9" fill="#0F2A52"/></svg>`;
     case "check":
-      return `<svg ${common} stroke-width="2.6"><polyline points="5 12.5 10 17.5 19 7"/></svg>`;
+      return `<svg ${common}><polyline points="5 12.5 10 17.5 19 7"/></svg>`;
     case "waves":
       return `<svg ${common}><path d="M2 8c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M2 14c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M2 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/></svg>`;
     case "weather-tab":
       return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"${cls}><circle cx="15.5" cy="8.5" r="4" opacity="0.75"/><path d="M16.5 18.5H6.5a3.8 3.8 0 0 1-.4-7.56A5.2 5.2 0 0 1 16.2 9.5a3.4 3.4 0 0 1 .3 9z"/></svg>`;
     case "external":
-      return `<svg ${common}><path d="M14 4h6v6"/><line x1="10" y1="14" x2="20" y2="4"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>`;
+      return `<svg ${common}><path d="M4 20 20 4M6 4h14v14" stroke-width="3"/></svg>`;
     case "star":
       return `<svg ${common}><polygon points="12 3 14.8 8.8 21 9.7 16.5 14 17.6 20.2 12 17.3 6.4 20.2 7.5 14 3 9.7 9.2 8.8 12 3"/></svg>`;
     case "star-filled":
@@ -101,11 +104,11 @@ export function uiIcon(name, size = 16, className = "") {
     case "close":
       return `<svg ${common}><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>`;
     case "menu":
-      return `<svg ${common} stroke-width="2.2"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>`;
+      return `<svg ${common}><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>`;
     case "chevron-left":
       return `<svg ${common}><polyline points="15 6 9 12 15 18"/></svg>`;
     case "arrow-right":
-      return `<svg ${common} stroke-width="2.4"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>`;
+      return `<svg ${common}><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>`;
     case "bell":
       return `<svg ${common}><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>`;
     case "shield":
@@ -139,17 +142,17 @@ export function uiIcon(name, size = 16, className = "") {
     case "list":
       return `<svg ${common}><line x1="8" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="20" y2="12"/><line x1="8" y1="18" x2="20" y2="18"/><circle cx="4.5" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1" fill="currentColor" stroke="none"/></svg>`;
     case "cpu":
-      return `<svg ${common}><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="0.5"/><line x1="9" y1="3" x2="9" y2="6"/><line x1="15" y1="3" x2="15" y2="6"/><line x1="9" y1="18" x2="9" y2="21"/><line x1="15" y1="18" x2="15" y2="21"/><line x1="3" y1="9" x2="6" y2="9"/><line x1="3" y1="15" x2="6" y2="15"/><line x1="18" y1="9" x2="21" y2="9"/><line x1="18" y1="15" x2="21" y2="15"/></svg>`;
+      return `<svg ${common}><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="10.5" width="5" height="5" rx="0.5"/><line x1="9" y1="3" x2="9" y2="6"/><line x1="15" y1="3" x2="15" y2="6"/><line x1="9" y1="18" x2="9" y2="21"/><line x1="15" y1="18" x2="15" y2="21"/><line x1="3" y1="9" x2="6" y2="9"/><line x1="3" y1="15" x2="6" y2="15"/><line x1="18" y1="9" x2="21" y2="9"/><line x1="18" y1="15" x2="21" y2="15"/></svg>`;
     case "doc":
       return `<svg ${common}><path d="M6 3h8l4 4v14H6V3z"/><polyline points="14 3 14 7 18 7"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></svg>`;
     case "stack":
       return `<svg ${common}><polygon points="12 3 21 8 12 13 3 8 12 3"/><polyline points="3 12.5 12 17.5 21 12.5"/><polyline points="3 17 12 22 21 17"/></svg>`;
     case "percent":
-      return `<svg ${common} stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><circle cx="7.5" cy="7.5" r="2"/><circle cx="16.5" cy="16.5" r="2"/></svg>`;
+      return `<svg ${common}><line x1="18" y1="6" x2="6" y2="18"/><circle cx="7.5" cy="7.5" r="2"/><circle cx="16.5" cy="16.5" r="2"/></svg>`;
     case "chart-line":
       return `<svg ${common}><polyline points="3 17 9 11 13 15 21 7"/><polyline points="3 20 21 20"/></svg>`;
     case "mountain":
-      return `<svg width="${size}" height="${Math.round(size * 0.35)}" viewBox="0 0 40 14" fill="currentColor" aria-hidden="true"${cls}><polygon points="0,14 9,4 16,10 24,2 32,9 40,4 40,14"/></svg>`;
+      return `<svg width="${size}" height="${Math.round(size * 18 / 56)}" viewBox="0 0 56 18" aria-hidden="true"${cls}><path fill="#9FBCE0" d="M0 18L12 7 19 13 29 2 38 11 44 7 56 18Z"/></svg>`;
     default:
       return "";
   }
@@ -228,8 +231,8 @@ export function conditionIconSvg(condition, { night = false, size = 30, cloudPct
       inner = `${sunOrb(17, 7.2, 3)}<path d="${CLOUD_PATH}" fill="${cloud}" transform="translate(-1.2 1.8) scale(0.95)"/>`;
       break;
     case "overcast":
-      inner = `<path d="${CLOUD_PATH}" fill="${grey}" transform="translate(2.5 -2) scale(0.75)" opacity="0.75"/>
-               <path d="${CLOUD_PATH}" fill="${grey}" transform="translate(-1 1.5) scale(0.95)"/>`;
+      inner = `<path d="${CLOUD_PATH}" fill="${grey}" transform="translate(-1 -1) scale(0.78)"/>
+               <path d="${CLOUD_PATH}" fill="${grey}" transform="translate(4 4) scale(0.83)" stroke="#18345E" stroke-width="1.4"/>`;
       break;
     case "lightRain":
       inner = `<path d="${CLOUD_PATH}" fill="${cloud}" transform="translate(0 -2.5) scale(0.92)"/>
@@ -286,81 +289,60 @@ export function windCompassSvg(degrees) {
            <line x1="24" y1="33" x2="24" y2="15" stroke="#BFE3FF" stroke-width="2.2" stroke-linecap="round"/>
            <polygon points="24,11 20.5,17.5 27.5,17.5" fill="#BFE3FF"/>
          </g>`;
-  return `<svg width="48" height="48" viewBox="0 0 48 48" class="tile-graphic" aria-hidden="true">
+  return `<svg width="42" height="42" viewBox="3 3 42 42" style="overflow:visible" class="tile-graphic" aria-hidden="true">
     <circle cx="24" cy="24" r="21" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
-    <text x="24" y="9.5" text-anchor="middle" fill="#EEF2F8" font-size="7.5" font-weight="800" font-family="Inter, sans-serif">N</text>
-    <text x="24" y="43.5" text-anchor="middle" fill="rgba(238,242,248,0.7)" font-size="7" font-weight="700" font-family="Inter, sans-serif">S</text>
-    <text x="41" y="26.5" text-anchor="middle" fill="rgba(238,242,248,0.7)" font-size="7" font-weight="700" font-family="Inter, sans-serif">E</text>
-    <text x="7" y="26.5" text-anchor="middle" fill="rgba(238,242,248,0.7)" font-size="7" font-weight="700" font-family="Inter, sans-serif">W</text>
+    <text x="24" y="10.5" text-anchor="middle" fill="#EEF2F8" font-size="7.5" font-weight="800" font-family="Inter, sans-serif">N</text>
+    <text x="24" y="42.5" text-anchor="middle" fill="#EEF2F8" font-size="7" font-weight="700" font-family="Inter, sans-serif">S</text>
+    <text x="41" y="26.5" text-anchor="middle" fill="#EEF2F8" font-size="7" font-weight="700" font-family="Inter, sans-serif">E</text>
+    <text x="7" y="26.5" text-anchor="middle" fill="#EEF2F8" font-size="7" font-weight="700" font-family="Inter, sans-serif">W</text>
     ${arrow}
   </svg>`;
 }
 
-export function sunArcSvg(progress) {
-  // Semi-circle arc from (6, 28) to (54, 28), radius 24
-  const r = 22;
-  const cx = 30;
-  const cy = 28;
-  let dot = "";
-  let litArc = "";
-  if (progress != null && progress >= 0 && progress <= 1) {
-    const angle = Math.PI * (1 - progress);
-    const x = cx + r * Math.cos(angle);
-    const y = cy - r * Math.sin(angle);
-    litArc = `<path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}" fill="none" stroke="#FFC531" stroke-width="2.4" stroke-linecap="round"/>`;
-    dot = `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6" fill="#FFC531" stroke="#10294F" stroke-width="1.2"/>`;
-  }
-  return `<svg width="60" height="32" viewBox="0 0 60 32" class="tile-graphic" aria-hidden="true">
-    <line x1="4" y1="28" x2="56" y2="28" stroke="rgba(255,255,255,0.22)" stroke-width="1.2" stroke-dasharray="2 3"/>
-    <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="2" stroke-dasharray="2 3"/>
-    ${litArc}
-    ${dot}
+export function sunArcSvg(progress, sun, now) {
+  if (sun.kind !== "normal") return "";
+  const up = progress != null && now < sun.sunset;
+  const fraction = progress ?? (now < sun.sunrise ? 0 : 1);
+  const angle = Math.PI * (1 - fraction);
+  const x = 36 + 30 * Math.cos(angle);
+  const y = 30 - 30 * Math.sin(angle);
+  return `<svg width="72" height="30" viewBox="0 0 72 30" class="tile-graphic" style="overflow:visible" aria-hidden="true">
+    <path d="M0 30H72" stroke="white" opacity=".3"/>
+    <path d="M6 30A30 30 0 0 1 66 30" fill="none" stroke="white" opacity=".35" stroke-width="1.5" stroke-dasharray="3 4"/>
+    <path d="M6 30A30 30 0 0 1 ${x} ${y}" fill="none" stroke="#FFC531" opacity="${up ? 0.9 : 0.25}" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="${x}" cy="${y}" r="5" fill="${up ? "#FFC531" : "rgba(255,255,255,0.4)"}"/>
   </svg>`;
 }
 
 export function pressureDialSvg(kPa, tendency) {
-  // Map 97..105 kPa to -120..+120 degrees
-  const clamped = Math.max(97, Math.min(105, kPa ?? 101));
-  const frac = (clamped - 97) / 8;
-  const angleDeg = -120 + frac * 240;
-  const rad = ((angleDeg - 90) * Math.PI) / 180;
-  const nx = 24 + 14 * Math.cos(rad);
-  const ny = 24 + 14 * Math.sin(rad);
-  let trendArrow = "";
-  if (tendency === "rising") {
-    trendArrow = `<path d="M20 31 L24 26 L28 31" fill="none" stroke="#FF5C5C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
-  } else if (tendency === "falling") {
-    trendArrow = `<path d="M20 27 L24 32 L28 27" fill="none" stroke="#FF5C5C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
-  }
-  return `<svg width="48" height="38" viewBox="0 0 48 38" class="tile-graphic" aria-hidden="true">
-    <path d="M 9.3 32.5 A 17 17 0 1 1 38.7 32.5" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3" stroke-linecap="round"/>
-    <line x1="24" y1="24" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
-    <circle cx="24" cy="24" r="2.2" fill="#FFFFFF"/>
-    ${trendArrow}
+  const angle = Math.PI * (1 - Math.min(1, Math.max(0, (kPa - 98) / 6)));
+  const arc = "M0 30A30 30 0 0 1 60 30";
+  const arrow = tendency === "rising" || tendency === "falling";
+  const trendPath = "M15.45 17.79A19 19 0 0 1 44.55 17.79l-4.7-1.6m4.7 1.6-.7-4.95";
+  return `<svg width="60" height="30" viewBox="0 0 60 30" class="tile-graphic pressure-dial" aria-hidden="true"
+      fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <defs><linearGradient id="pressure-fill"><stop stop-color="white"/><stop offset="1" stop-color="#3DD68C"/></linearGradient></defs>
+    <path d="${arc}" stroke="white" opacity=".18" stroke-width="6"/>
+    <path d="${arc}" pathLength="1" stroke-dasharray="${1 - angle / Math.PI} 1" stroke="url(#pressure-fill)" stroke-width="6"/>
+    <path d="M30 30l${22 * Math.cos(angle)} ${-22 * Math.sin(angle)}" stroke="white" stroke-width="2"/>
+    <circle cx="30" cy="30" r="3" fill="white"/>
+    ${arrow ? `<g transform="${tendency === "falling" ? "translate(60 0) scale(-1 1)" : ""}">
+      <path d="${trendPath}" stroke="#0F2A52" stroke-width="4.5"/>
+      <path d="${trendPath}" stroke="#FF5C5C" stroke-width="2.5"/>
+    </g>` : ""}
   </svg>`;
 }
 
-export function moonPhaseSvg(elongation) {
-  // Draw illuminated portion of moon disc based on elongation 0..360 (0 new, 180 full)
-  const r = 14;
-  const cx = 18;
-  const cy = 18;
-  const rad = (elongation * Math.PI) / 180;
-  const rx = Math.abs(r * Math.cos(rad));
-  const waxing = elongation < 180;
-  const gibbous = elongation > 90 && elongation < 270;
-  let litPath = "";
-  if (elongation < 5 || elongation > 355) {
-    litPath = "";
-  } else if (elongation > 175 && elongation < 185) {
-    litPath = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#FFE08A"/>`;
-  } else {
-    const outerSweep = waxing ? 1 : 0;
-    const innerSweep = waxing ? (gibbous ? 1 : 0) : gibbous ? 0 : 1;
-    litPath = `<path d="M ${cx} ${cy - r} A ${r} ${r} 0 0 ${outerSweep} ${cx} ${cy + r} A ${rx.toFixed(2)} ${r} 0 0 ${innerSweep} ${cx} ${cy - r} Z" fill="#FFE08A"/>`;
-  }
-  return `<svg width="36" height="36" viewBox="0 0 36 36" class="tile-graphic" aria-hidden="true">
-    <circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.25)" stroke-width="1"/>
-    ${litPath}
+export function moonPhaseSvg(illuminated, waxing) {
+  // The terminator spans a half ellipse, crossing the centre at quarter moon.
+  const rx = (14 * Math.abs(1 - 2 * illuminated)).toFixed(2);
+  const sweep = illuminated > 0.5 ? 1 : 0;
+  const lit = illuminated === 1
+    ? '<circle cx="15" cy="15" r="14"/>'
+    : illuminated === 0 ? ""
+    : `<path d="M15 1A14 14 0 0 1 15 29A${rx} 14 0 0 ${sweep} 15 1Z"/>`;
+  return `<svg width="30" height="30" viewBox="0 0 30 30" class="tile-graphic" aria-hidden="true">
+    <circle cx="15" cy="15" r="14" fill="#585F69" stroke="${ICON_COLORS.moon}" stroke-width="2"/>
+    <g fill="${ICON_COLORS.moon}" transform="${waxing ? "translate(0)" : "translate(30 0) scale(-1 1)"}">${lit}</g>
   </svg>`;
 }

@@ -241,7 +241,7 @@ function cloudSvg(x, y, w, fill, opacity) {
   </g>`;
 }
 
-export function renderSkyLayerSvg(sky) {
+export function renderSkyLayerSvg(sky, width = 390, layer = "sky") {
   if (!sky || !sky.weather) return "";
   const night = sky.time === "night";
   const w = sky.weather;
@@ -262,11 +262,11 @@ export function renderSkyLayerSvg(sky) {
     if (night) o.moon = 0.35; else o.sun = 0.5;
   }
 
-  // Tile 3 frames across 1170 px (3 x 390) so desktop windows get more clouds, not giant ones (SkyTiling).
+  // SkyTiling: cap the main window scale, repeat from the left, and draw the lights once.
   const frameW = 390;
-  const tiles = 3;
-  const totalW = frameW * tiles;
-  const totalH = 520;
+  const scale = Math.min(Math.max(1, width) / frameW, 1.6);
+  const totalW = Math.max(1, width) / scale;
+  const tiles = Math.ceil(totalW / frameW - 1e-9);
   const sunPos = sky.time === "dawn" ? [206, 44] : sky.time === "dusk" ? [246, 48] : [262, 38];
   const sunFill = sky.time === "dawn" ? "#FFD3A0" : sky.time === "dusk" ? "#FFB487" : "#FFE27A";
   const cloudFill = night ? "#B9C6EE" : w === "storm" ? "#F3EEFF" : "#FFFFFF";
@@ -284,14 +284,14 @@ export function renderSkyLayerSvg(sky) {
     </g>`);
   }
   if (o.moon > 0) {
-    const mx = (totalW * 256) / frameW;
+    const mx = sunX - 6;
     parts.push(`<g opacity="${o.moon}">
       <circle cx="${mx.toFixed(1)}" cy="44" r="42" fill="#C9D6FF" opacity="0.12"/>
-      <defs><mask id="sky-moon-mask">
+      <defs><mask id="${layer}-moon-mask">
         <rect x="${(mx - 30).toFixed(1)}" y="10" width="60" height="60" fill="white"/>
         <circle cx="${(mx + 4).toFixed(1)}" cy="32" r="14" fill="black"/>
       </mask></defs>
-      <circle cx="${(mx - 5).toFixed(1)}" cy="41" r="15" fill="#FFF0C2" mask="url(#sky-moon-mask)"/>
+      <circle cx="${(mx - 5).toFixed(1)}" cy="41" r="15" fill="#FFF0C2" mask="url(#${layer}-moon-mask)"/>
     </g>`);
   }
 
@@ -343,5 +343,5 @@ export function renderSkyLayerSvg(sky) {
     }
   }
 
-  return `<svg class="sky-layer" viewBox="0 0 ${totalW} ${totalH}" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${parts.join("")}</svg>`;
+  return `<svg class="sky-layer" viewBox="0 0 ${totalW} 520" preserveAspectRatio="xMinYMin meet" aria-hidden="true">${parts.join("")}</svg>`;
 }

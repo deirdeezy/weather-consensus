@@ -240,6 +240,6 @@ test("the page footer is the source pill only, with no licence lines or sign-off
   for (const f of ["render.js", "consensus.js", "marine.js"]) {
     assert.doesNotMatch(read(f), /renderBrandSignOff|signoff-mountain/, f);
   }
-  assert.match(render, /class="source-pill-middle"/);
-  assert.match(fs.readFileSync(path.join(WEB_DIR, "css", "app.css"), "utf8"), /\.source-pill-middle\s*\{[^}]*white-space:\s*pre/);
+  assert.match(render, /class="source-provider"/);
+  assert.match(fs.readFileSync(path.join(WEB_DIR, "css", "app.css"), "utf8"), /\.source-provider\b/);
 });

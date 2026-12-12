@@ -188,7 +188,7 @@ export function formatDayMonth(localDate) {
 }
 
 export function formatDateShort(localDate) {
-  return `${formatWeekday(localDate)} ${formatDayMonth(localDate)}`;
+  return `${formatWeekday(localDate)}, ${formatDayMonth(localDate)}`;
 }
 
 export function formatDayMonthYear(localDate) {

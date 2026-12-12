@@ -26,6 +26,7 @@ import {
   DOUGLAS_CHANNEL,
   defaultTripLaunch,
   renderMarinePage,
+  renderMarineWindChartSvg,
   renderMarineDetailsBody,
 } from "./marine.js";
 import { renderSettingsSheet } from "./settings-views.js";
@@ -118,10 +119,10 @@ const appRoot = document.getElementById("app");
 const skyBackdrop = document.getElementById("sky-backdrop");
 const modalRoot = document.getElementById("modal-root");
 
-function renderModalOverlay() {
+function renderModalOverlay(sky) {
   if (!state.modal) return "";
   if (state.modal.type === "settings") {
-    return renderSettingsSheet(state);
+    return renderSettingsSheet(state, sky);
   }
   if (state.modal.type === "marine-details") {
     return `<div class="modal-backdrop" data-action="close-modal">
@@ -144,14 +145,34 @@ function renderModalOverlay() {
 const controls = placeControls(state, {read: readStorageJson, write: writeStorageJson, render, load: loadPlace});
 let forecastRequest;
 
+// Reflow only the charts so changing the window width leaves the trip pickers alone.
+const marineCharts = [];
+function marineChart(hours, zone, markers) {
+  marineCharts.push(width => renderMarineWindChartSvg(hours, zone, markers, width));
+  return '<div class="marine-chart-slot"></div>';
+}
+
+function sizeMarineCharts() {
+  if (!marineCharts.length) return;
+  appRoot.querySelectorAll(".marine-chart-slot").forEach((slot, i) => {
+    const width = slot.clientWidth;
+    if (width && width !== Number(slot.dataset.width)) {
+      slot.dataset.width = String(width);
+      slot.innerHTML = marineCharts[i](width);
+    }
+  });
+}
+
+let lastView;
 function render() {
   state.pointChoices = controls.choices();
   const sky = skyStyleFor(state.forecast, state.now, state.settings.livingSky);
   skyBackdrop.style.background = sky.backgroundCss;
-  const skyKey = `${sky.time}:${sky.weather ?? "none"}`;
+  const width = window.innerWidth || 390;
+  const skyKey = `${width}:${sky.time}:${sky.weather ?? "none"}`;
   if (skyBackdrop.dataset.skyKey !== skyKey) {
     skyBackdrop.dataset.skyKey = skyKey;
-    skyBackdrop.innerHTML = renderSkyLayerSvg(sky);
+    skyBackdrop.innerHTML = renderSkyLayerSvg(sky, width);
   }
   document.documentElement.style.setProperty("--card-opacity", String(sky.cardOpacity));
 
@@ -164,13 +185,27 @@ function render() {
   document.title = placeName ? `${placeName} \u00b7 Weather Consensus` : "Weather Consensus";
 
   let mainContent = "";
+  marineCharts.length = 0;
   if (state.page === "weather") mainContent = renderWeatherPage(state, sky);
   else if (state.page === "consensus") mainContent = renderConsensusPage(state, sky);
-  else mainContent = renderMarinePage(state, sky);
+  else mainContent = renderMarinePage(state, sky, marineChart);
 
   const activeId = document.activeElement?.id;
   const selectionStart = activeId ? document.activeElement.selectionStart : null;
   const selectionEnd = activeId ? document.activeElement.selectionEnd : null;
+
+  // Replacing the DOM for a disclosure, unit change or popover must not jump back to the top.
+  const view = state.page + "/" + state.selectedId;
+  const settingsPage = state.modal?.type === "settings" ? state.settingsStack.at(-1) : null;
+  const positions = [];
+  if (view === lastView?.view) {
+    for (const selector of [".content-scroll", ".hourly-scroll", ".sidebar-list", ".settings-body"]) {
+      if (selector === ".settings-body" && settingsPage !== lastView.settingsPage) continue;
+      const node = document.querySelector?.(selector);
+      if (node) positions.push([selector, node.scrollTop, node.scrollLeft]);
+    }
+  }
+  lastView = { view, settingsPage };
 
   appRoot.innerHTML = `<div class="shell${state.drawerOpen ? " is-drawer-open" : ""}">
     ${renderMobileTopBar(state)}
@@ -181,7 +216,15 @@ function render() {
     </main>
   </div>`;
 
-  modalRoot.innerHTML = renderModalOverlay();
+  sizeMarineCharts();
+  modalRoot.innerHTML = renderModalOverlay(sky);
+  for (const [selector, top, left] of positions) {
+    const node = document.querySelector(selector);
+    if (node) {
+      node.scrollTop = top;
+      node.scrollLeft = left;
+    }
+  }
 
   if (activeId === "place-search" || activeId === "faq-search") {
     const input = document.getElementById(activeId);
@@ -357,6 +400,13 @@ async function init() {
   }
 }
 
+window.addEventListener("resize", () => {
+  sizeMarineCharts();
+  const sky = skyStyleFor(state.forecast, state.now, state.settings.livingSky);
+  skyBackdrop.innerHTML = renderSkyLayerSvg(sky, window.innerWidth);
+  delete skyBackdrop.dataset.skyKey;
+});
+
 document.addEventListener("click", (event) => {
   const target = event.target.closest("[data-action]");
   if (!target) return;
@@ -426,6 +476,10 @@ document.addEventListener("click", (event) => {
     case "open-about":
       openSettingsAt("about");
       break;
+    case "open-beta":
+      state.modal = { type: "beta" };
+      render();
+      break;
     case "open-credits":
       openSettingsAt("credits");
       break;
@@ -445,6 +499,13 @@ document.addEventListener("click", (event) => {
         state.settingsStack = state.settingsStack.slice(0, -1);
       }
       render();
+      break;
+    case "open-places-from-settings":
+      state.modal = null;
+      state.page = "weather";
+      state.drawerOpen = window.innerWidth < 760;
+      render();
+      document.getElementById("place-search")?.focus();
       break;
     case "open-consensus-from-settings":
       state.modal = null;
@@ -565,6 +626,16 @@ document.addEventListener("click", (event) => {
 
 document.addEventListener("change", (event) => {
   const target = event.target;
+  if (target?.dataset?.action === "toggle-places") {
+    state.settings = saveSettings({ ...state.settings, expandedPlaces: target.checked });
+    if (!target.checked) {
+      controls.reset();
+      state.location.toggle(false);
+      return;
+    }
+    render();
+    return;
+  }
   if (target?.dataset?.action === "toggle-living-sky") {
     state.settings = saveSettings({ ...state.settings, livingSky: Boolean(target.checked) });
     render();
