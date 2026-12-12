@@ -338,12 +338,17 @@ def drift_record(rebuild: dict, issue: dt.date, now: int, weight_change: dict | 
             "largest_weight_change": weight_change}
 
 
+def long_days(issue: dt.date) -> list[dt.date]:
+    """Run dates Single Runs needs for days 8 to 14 on `issue`."""
+    first = max(hz.SINGLE_RUNS_FROM, issue - dt.timedelta(days=HISTORY_DAYS))
+    return [first + dt.timedelta(days=i) for i in range((issue - first).days)]
+
+
 def fetch_long(place: dict, cfg: dict, store: Path, issue: dt.date, get=om.get_json,
                fetch_normal=hz.fetch_normal_records, log=None, echo=print,
                stale: list | None = None) -> tuple:
     """Single Runs for days 8 to 14 (only runs not yet saved) and the normal."""
-    first = max(hz.SINGLE_RUNS_FROM, issue - dt.timedelta(days=HISTORY_DAYS))
-    days = [first + dt.timedelta(days=i) for i in range((issue - first).days)]
+    days = long_days(issue)
     got = hz.fetch_single_runs(place, cfg["deterministic_pool"], days, store, get=get, log=log,
                          echo=lambda *a: None,
                          api_ids={m: api_id(cfg, m) for m in cfg["deterministic_pool"]})

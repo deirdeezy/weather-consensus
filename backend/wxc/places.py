@@ -13,9 +13,9 @@ def plain(place):
 
 def refresh_plain(place):
     """Refreshed like a plain place (deterministic sources only, no ensembles
-    and no shadow hourly variables): a plain place, a town blend, or a place
-    marked light."""
-    return plain(place) or bool(place.get("town_blend")) or bool(place.get("light"))
+    and no shadow hourly variables): every catalogue place, a town blend, or a
+    place marked light. Only stage1 places pull ensembles and shadow hourly."""
+    return place.get("status") == "catalogue" or bool(place.get("town_blend")) or bool(place.get("light"))
 
 
 def selected(requested=None, *, config=CONFIG):

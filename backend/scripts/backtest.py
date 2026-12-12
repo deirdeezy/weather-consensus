@@ -68,7 +68,7 @@ def _config_places() -> dict:
     out = {}
     for p in json.loads((ROOT / "config" / "places.json").read_text())["places"]:
         t = p.get("truth") or {}
-        if p["id"] in PLACES or not p.get("light") or not t:
+        if p["id"] in PLACES or p.get("status") != "catalogue" or not t:
             continue
         sid = t.get("station_id") or t.get("climate_id")
         out[p["id"]] = {"daily": CACHE / p["id"] / f"daily_{sid}.json", "prev": CACHE / p["id"] / "prev",

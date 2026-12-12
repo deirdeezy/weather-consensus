@@ -75,7 +75,6 @@
       "eccc_city_forecast": {"site": "s0000775", "province": "BC", "name": "Victoria"},
       "obs_station": {"network": "ECCC", "climate_id": "1018611", "name": "Victoria Gonzales CS", "lat": 48.4133, "lon": -123.3248, "elevation_m": 61},
       "sky_breaks_k": {"1": 2, "2": 2, "3": 2},
-      "light": true,
       "status": "catalogue"
     },
     {
@@ -90,7 +89,6 @@
       "eccc_city_forecast": {"site": "s0000634", "province": "BC", "name": "Powell River"},
       "obs_station": {"network": "ECCC", "climate_id": "1046392", "name": "Powell River", "lat": 49.8346, "lon": -124.4968, "elevation_m": 125},
       "sky_breaks_k": {"1": 2, "2": 2, "3": 2},
-      "light": true,
       "status": "catalogue"
     },
     {
@@ -104,7 +102,6 @@
       "eccc_city_forecast": {"site": "s0000323", "province": "BC", "name": "Squamish"},
       "obs_station": {"network": "ECCC", "climate_id": "10476F0", "name": "Squamish Airport", "lat": 49.7832, "lon": -123.1612, "elevation_m": 54},
       "sky_breaks_k": {"1": 2, "2": 2, "3": 2},
-      "light": true,
       "status": "catalogue"
     },
     {
@@ -117,7 +114,6 @@
       "truth": {"network": "ECCC", "climate_id": "1108446", "station": "Vancouver Harbour CS", "note": "Station is 11.5 km from the forecast point (49.2954, -123.1219, 2.5 m), nearest valid 24-hour MSC station."},
       "eccc_city_forecast": {"site": "s0000141", "province": "BC", "name": "Vancouver"},
       "sky_breaks_k": {"1": 2, "2": 2, "3": 2},
-      "light": true,
       "status": "catalogue"
     },
     {
@@ -132,7 +128,6 @@
       "eccc_city_forecast": {"site": "s0000141", "province": "BC", "name": "Vancouver"},
       "obs_station": {"network": "ECCC", "climate_id": "1108446", "name": "Vancouver Harbour CS", "lat": 49.2954, "lon": -123.1219, "elevation_m": 2.5},
       "sky_breaks_k": {"1": 2, "2": 2, "3": 2},
-      "light": true,
       "status": "catalogue"
     },
     {
@@ -161,7 +156,6 @@
       "eccc_city_forecast": {"site": "s0000430", "province": "ON", "name": "Ottawa (Kanata - Orléans)"},
       "obs_station": {"network": "ECCC", "climate_id": "6105978", "name": "Ottawa CDA RCS", "lat": 45.3833, "lon": -75.7167, "elevation_m": 79},
       "sky_breaks_k": {"1": 2, "2": 2, "3": 2},
-      "light": true,
       "status": "catalogue"
     },
     {
@@ -173,7 +167,6 @@
       "timezone": "America/Phoenix",
       "truth": {"network": "NOAA", "station_id": "USW00003145", "station": "Yuma MCAS", "icao": "KNYL", "lat": 32.65, "lon": -114.6167, "elevation_m": 65},
       "sky_breaks_k": {"1": 2, "2": 2, "3": 2},
-      "light": true,
       "status": "catalogue"
     }
   ]
