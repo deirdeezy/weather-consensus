@@ -1,0 +1,109 @@
+Average miss (deg C; precip mm), scored 2024-03-01 on
+
+== tmax
+ lead   n  consensus  no_guardrails  ecmwf  equal_weights  certainty_said  came_true
+    1 406      0.911          0.911  1.516          1.142           0.917      0.897
+    2 407      1.057          1.057  1.669          1.256           0.866      0.857
+    3 402      1.218          1.218  1.756          1.401           0.816      0.808
+    4 420      1.563          1.563  2.025          1.715           0.713      0.719
+    5 398      1.762          1.762  2.129          1.865           0.649      0.671
+    6 395      2.043          2.043  2.758          2.124           0.574      0.592
+    7 416      2.471          2.470  3.199          2.548           0.510      0.526 
+
+== tmin
+ lead   n  consensus  no_guardrails  ecmwf  equal_weights  certainty_said  came_true
+    1 406      1.164          1.164  1.804          1.321           0.835      0.842
+    2 407      1.320          1.320  1.955          1.488           0.785      0.806
+    3 402      1.429          1.429  2.081          1.621           0.754      0.749
+    4 420      1.661          1.661  2.233          1.799           0.677      0.669
+    5 398      1.898          1.898  2.485          1.986           0.623      0.623
+    6 395      2.109          2.108  2.903          2.200           0.575      0.554
+    7 416      2.344          2.345  3.258          2.357           0.534      0.526 
+
+== pcp
+ lead   n  consensus  ecmwf  brier_pop  brier_climatology
+    1 422      1.752  2.160      0.090              0.218
+    2 409      1.977  2.371      0.110              0.219
+    3 390      2.083  2.624      0.120              0.217
+    4 419      2.428  2.577      0.129              0.218
+    5 418      2.734  2.934      0.164              0.219
+    6 405      2.944  3.452      0.176              0.220
+    7 416      3.142  3.689      0.208              0.219 
+
+Certainty reliability, tmax, leads 1 to 7
+             days   said  came_true
+p                                 
+(0.0, 0.5]   397  0.432      0.451
+(0.5, 0.6]   348  0.554      0.609
+(0.6, 0.7]   444  0.650      0.667
+(0.7, 0.8]   563  0.753      0.732
+(0.8, 0.9]   607  0.850      0.857
+(0.9, 1.0]   485  0.941      0.909 
+
+Certainty reliability, tmin, leads 1 to 7
+             days   said  came_true
+p                                 
+(0.0, 0.5]   381  0.436      0.457
+(0.5, 0.6]   468  0.554      0.575
+(0.6, 0.7]   624  0.653      0.631
+(0.7, 0.8]   698  0.747      0.761
+(0.8, 0.9]   461  0.850      0.807
+(0.9, 1.0]   212  0.930      0.934 
+
+Consensus vs each single source alone, same scored days (deg C; precip mm)
+
+== tmax single source miss by lead
+lead                      1      2      3      4      5      6      7
+source                                                               
+cma_grapes_global     1.950  2.249  2.400  2.764    NaN    NaN    NaN
+ecmwf_aifs025_single  1.274  1.351  1.472  1.752  1.928  2.283  2.706
+ecmwf_ifs             1.516  1.669  1.756  2.025  2.129  2.758  3.199
+gem_seamless          1.258  1.445  1.760  2.147  2.502  2.787  3.246
+gfs_seamless          1.603  1.595  1.817  2.180  2.406  2.624  3.182
+icon_seamless         1.092  1.290  1.528  1.922  2.260  2.732    NaN
+jma_seamless          1.698  1.902  1.998  2.449  2.642  3.122  3.436
+meteofrance_seamless  1.764  1.954  2.066    NaN    NaN    NaN    NaN
+ukmo_seamless         1.387  1.645  1.887  2.272  2.336  2.558    NaN
+   Consensus miss on those days (range across sources):
+lead      1      2      3      4      5      6      7
+min   0.892  1.057  1.178  1.511  1.677  2.008  2.441
+max   0.927  1.068  1.238  1.623  1.762  2.043  2.471
+   Consensus not closer: none 
+
+== tmin single source miss by lead
+lead                      1      2      3      4      5      6      7
+source                                                               
+cma_grapes_global     2.042  2.200  2.232  2.404    NaN    NaN    NaN
+ecmwf_aifs025_single  1.185  1.314  1.354  1.560  1.871  2.161  2.372
+ecmwf_ifs             1.804  1.955  2.081  2.233  2.485  2.903  3.258
+gem_seamless          1.481  1.762  1.755  2.220  2.485  2.752  3.103
+gfs_seamless          1.705  2.145  2.316  2.519  2.576  2.777  2.940
+icon_seamless         1.622  1.819  1.986  2.209  2.372  2.601    NaN
+jma_seamless          1.711  1.913  2.012  2.162  2.475  2.827  3.277
+meteofrance_seamless  2.093  2.317  2.435    NaN    NaN    NaN    NaN
+ukmo_seamless         2.586  2.866  3.127  3.086  3.503  3.507    NaN
+   Consensus miss on those days (range across sources):
+lead      1      2      3      4      5      6      7
+min   1.152  1.307  1.424  1.656  1.879  2.108  2.326
+max   1.185  1.320  1.443  1.697  1.962  2.134  2.344
+   Consensus not closer: ecmwf_aifs025_single day 2 (1.318 vs 1.314), ecmwf_aifs025_single day 3 (1.429 vs 1.354), ecmwf_aifs025_single day 4 (1.667 vs 1.560), ecmwf_aifs025_single day 5 (1.898 vs 1.871) 
+
+== pcp single source miss by lead
+lead                      1      2      3      4      5      6      7
+source                                                               
+cma_grapes_global     2.155  2.332  2.627  2.823    NaN    NaN    NaN
+ecmwf_aifs025_single  1.779  1.914  1.994  2.427  2.637  2.863  3.335
+ecmwf_ifs             2.160  2.371  2.624  2.577  2.934  3.452  3.689
+gem_seamless          2.141  2.404  2.592  3.310  3.558  3.561  4.218
+gfs_seamless          1.988  2.442  2.366  3.089  2.917  2.949  3.129
+icon_seamless         1.857  2.158  2.422  2.553  3.210  3.420    NaN
+jma_seamless          2.101  2.338  2.564  2.885  3.276  3.802  3.801
+meteofrance_seamless  2.160  2.292  2.308    NaN    NaN    NaN    NaN
+ukmo_seamless         2.077  2.307  2.432  2.796  3.018  3.233    NaN
+   Consensus miss on those days (range across sources):
+lead      1      2      3      4      5      6      7
+min   1.734  1.895  2.050  2.396  2.578  2.796  3.142
+max   1.843  2.106  2.232  2.552  2.752  2.944  3.173
+   Consensus not closer: ecmwf_aifs025_single day 2 (1.977 vs 1.914), ecmwf_aifs025_single day 3 (2.083 vs 1.994), ecmwf_aifs025_single day 4 (2.448 vs 2.427), ecmwf_aifs025_single day 5 (2.734 vs 2.637), ecmwf_aifs025_single day 6 (2.944 vs 2.863), gfs_seamless day 7 (3.142 vs 3.129) 
+
+--from given: printed only, no results file written

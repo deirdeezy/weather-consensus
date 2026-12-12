@@ -62,10 +62,41 @@ PLACES = {
 }
 
 
+# Job 31 test places (owner, 12 Dec 2026): every scored catalogue place with a
+# truth station gets a backtest over the whole Previous Runs period, 2024 on.
+def _config_places() -> dict:
+    out = {}
+    for p in json.loads((ROOT / "config" / "places.json").read_text())["places"]:
+        t = p.get("truth") or {}
+        if p["id"] in PLACES or not p.get("light") or not t:
+            continue
+        sid = t.get("station_id") or t.get("climate_id")
+        out[p["id"]] = {"daily": CACHE / p["id"] / f"daily_{sid}.json", "prev": CACHE / p["id"] / "prev",
+                        "results": ROOT / "data" / "backtest" / f"{p['id']}.json",
+                        "station": {"network": t.get("network", "ECCC"), "id": sid, "name": t.get("station")},
+                        "scores_csv": f"backtest_scores_{p['id']}.csv",
+                        "point": (p["lat"], p["lon"], p["elevation_m"]),
+                        "fetch": ("2024-01-01", (pd.Timestamp.now(tz="UTC").normalize()
+                                                  - pd.Timedelta(days=2)).date().isoformat())}
+    return out
+
+
+PLACES.update(_config_places())
+NETWORK = "ECCC"
+
+
+def _parse_obs(payload):
+    if NETWORK == "NOAA":
+        from wxc import noaa
+        return noaa.parse_daily(payload)
+    return parse_daily(payload)
+
+
 def use_place(place_id: str) -> dict:
     """Point the module's inputs and outputs at one place."""
-    global PLACE, DAILY, PREV, RESULTS, STATION, SCORES_CSV
+    global PLACE, DAILY, PREV, RESULTS, STATION, SCORES_CSV, NETWORK
     p = PLACES[place_id]
+    NETWORK = p["station"].get("network", "ECCC").upper()
     PLACE, DAILY, PREV, RESULTS, STATION, SCORES_CSV = (
         place_id, p["daily"], p["prev"], p["results"], p["station"], p["scores_csv"])
     return p
@@ -92,13 +123,17 @@ def fetch(place_id: str) -> None:
         print("saved", path.relative_to(ROOT))
     if not p["daily"].exists():
         cid = p["station"]["id"]
-        p["daily"].write_text(json.dumps(eccc.fetch_daily(cid, "2024-01-01", end)))
+        if p["station"].get("network", "ECCC").upper() == "NOAA":
+            from wxc import noaa
+            p["daily"].write_text(json.dumps(noaa.fetch_daily(cid, "2024-01-01", end)))
+        else:
+            p["daily"].write_text(json.dumps(eccc.fetch_daily(cid, "2024-01-01", end)))
         print("saved", p["daily"].relative_to(ROOT))
     print(om.usage_summary())
 
 
 def load(offset_h: int = -6):
-    obs = parse_daily(json.loads(DAILY.read_text()))
+    obs = _parse_obs(json.loads(DAILY.read_text()))
     models = {m: previous_runs_daily(json.loads((PREV / f"{m}.json").read_text()), offset_h)
               for m in POOL}
     return obs, models
@@ -156,6 +191,9 @@ def scores():
         print(f"Certainty reliability, {var}, leads 1 to 7\n", t.round(3).to_string(), "\n")
     V = pd.DataFrame(versus)
     print_versus(V)
+    if EVAL_FROM != pd.Timestamp("2026-01-01").date():
+        print("--from given: printed only, no results file written")
+        return
     if PLACE != "kitimat":
         ok, lines = pass_rule(R, A)
         print("Pass rule (docs/research/terrace_station/REPORT.md):")
@@ -295,7 +333,10 @@ if __name__ == "__main__":
     ap.add_argument("--align", action="store_true")
     ap.add_argument("--place", choices=sorted(PLACES), default="kitimat")
     ap.add_argument("--fetch", action="store_true", help="download the place's inputs into data/cache")
+    ap.add_argument("--from", dest="eval_from", help="score from this date (default 2026-01-01); prints only")
     args = ap.parse_args()
+    if args.eval_from:
+        EVAL_FROM = pd.Timestamp(args.eval_from).date()
     use_place(args.place)
     if args.fetch:
         fetch(args.place)

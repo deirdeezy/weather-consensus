@@ -1,0 +1,129 @@
+Average miss (deg C; precip mm), scored 2026-01-01 on
+
+== tmax
+ lead   n  consensus  no_guardrails  ecmwf  equal_weights  certainty_said  came_true
+    1 326      1.134          1.134  1.438          1.355           0.850      0.822
+    2 325      1.134          1.134  1.463          1.348           0.848      0.849
+    3 324      1.160          1.160  1.554          1.387           0.839      0.827
+    4 342      1.207          1.207  1.642          1.451           0.830      0.813
+    5 322      1.318          1.317  1.776          1.549           0.786      0.783
+    6 320      1.406          1.406  2.034          1.626           0.756      0.744
+    7 342      1.583          1.583  2.235          1.912           0.709      0.719 
+
+== tmin
+ lead   n  consensus  no_guardrails  ecmwf  equal_weights  certainty_said  came_true
+    1 326      0.721          0.721  1.337          1.106           0.972      0.985
+    2 325      0.768          0.768  1.397          1.163           0.961      0.957
+    3 324      0.797          0.797  1.463          1.172           0.957      0.941
+    4 342      0.877          0.877  1.578          1.306           0.928      0.918
+    5 322      0.973          0.973  1.508          1.265           0.899      0.882
+    6 320      1.074          1.074  1.736          1.425           0.861      0.847
+    7 342      1.244          1.244  1.968          1.831           0.798      0.781 
+
+== pcp
+ lead   n  consensus  ecmwf  brier_pop  brier_climatology
+    1 342      2.016  3.279      0.080              0.220
+    2 330      2.416  3.375      0.086              0.223
+    3 312      2.784  3.484      0.090              0.225
+    4 342      2.558  3.401      0.102              0.220
+    5 342      2.975  3.699      0.117              0.220
+    6 330      3.236  4.257      0.139              0.223
+    7 342      3.295  4.674      0.161              0.220 
+
+Certainty reliability, tmax, leads 1 to 7
+             days   said  came_true
+p                                 
+(0.5, 0.6]    35  0.572      0.429
+(0.6, 0.7]   290  0.659      0.679
+(0.7, 0.8]   677  0.760      0.796
+(0.8, 0.9]  1056  0.847      0.826
+(0.9, 1.0]   243  0.926      0.835 
+
+Certainty reliability, tmin, leads 1 to 7
+             days   said  came_true
+p                                 
+(0.5, 0.6]    17  0.572      0.765
+(0.6, 0.7]    77  0.657      0.662
+(0.7, 0.8]   191  0.758      0.707
+(0.8, 0.9]   425  0.856      0.847
+(0.9, 1.0]  1591  0.959      0.952 
+
+Consensus vs each single source alone, same scored days (deg C; precip mm)
+
+== tmax single source miss by lead
+lead                      1      2      3      4      5      6      7
+source                                                               
+cma_grapes_global     1.896  1.914  1.902  2.011    NaN    NaN    NaN
+ecmwf_aifs025_single  2.343  2.348  2.387  2.426  2.463  2.599  2.670
+ecmwf_ifs             1.438  1.463  1.554  1.642  1.776  2.034  2.235
+gem_seamless          1.544  1.426  1.927  1.934  2.025  2.197  2.273
+gfs_seamless          1.776  1.833  1.906  1.978  2.261  2.317  2.552
+icon_seamless         1.318  1.321  1.481  1.546  1.746  1.961    NaN
+jma_seamless          2.598  2.618  2.669  2.604  2.773  2.855  3.019
+meteofrance_seamless  1.366  1.442  1.476    NaN    NaN    NaN    NaN
+ukmo_seamless         1.405  1.558  1.608  1.748  1.889  2.169    NaN
+   Consensus miss on those days (range across sources):
+lead      1      2      3      4      5      6      7
+min   1.126  1.134  1.149  1.204  1.318  1.394  1.577
+max   1.146  1.149  1.181  1.239  1.329  1.406  1.583
+   Consensus not closer: none 
+
+== tmin single source miss by lead
+lead                      1      2      3      4      5      6      7
+source                                                               
+cma_grapes_global     2.928  2.645  2.476  2.493    NaN    NaN    NaN
+ecmwf_aifs025_single  1.387  1.454  1.458  1.473  1.515  1.609  1.741
+ecmwf_ifs             1.337  1.397  1.463  1.578  1.508  1.736  1.968
+gem_seamless          1.775  2.129  1.813  1.928  2.058  2.347  2.622
+gfs_seamless          1.573  1.907  2.060  2.132  2.200  2.437  2.627
+icon_seamless         0.908  0.976  1.032  1.129  1.278  1.467    NaN
+jma_seamless          1.056  1.095  1.048  1.114  1.305  1.328  1.572
+meteofrance_seamless  0.936  1.069  1.052    NaN    NaN    NaN    NaN
+ukmo_seamless         1.200  1.267  1.373  1.448  1.515  1.723    NaN
+   Consensus miss on those days (range across sources):
+lead      1      2     3      4      5      6      7
+min   0.713  0.768  0.79  0.862  0.958  1.074  1.244
+max   0.731  0.777  0.80  0.883  0.980  1.091  1.248
+   Consensus not closer: none 
+
+== pcp single source miss by lead
+lead                      1      2      3      4      5      6      7
+source                                                               
+cma_grapes_global     2.000  2.441  2.698  3.007    NaN    NaN    NaN
+ecmwf_aifs025_single  3.101  3.236  3.236  3.312  3.252  4.478  4.151
+ecmwf_ifs             3.279  3.375  3.484  3.401  3.699  4.257  4.674
+gem_seamless          1.807  3.072  3.128  2.963  4.238  4.277  4.428
+gfs_seamless          2.256  2.566  2.832  3.260  3.176  3.535  3.401
+icon_seamless         2.097  2.467  3.090  2.951  3.877  3.823    NaN
+jma_seamless          1.840  2.018  2.670  2.832  3.506  4.115  4.022
+meteofrance_seamless  3.242  3.438  4.346    NaN    NaN    NaN    NaN
+ukmo_seamless         3.669  4.124  4.956  4.391  4.764  4.422    NaN
+   Consensus miss on those days (range across sources):
+lead      1      2      3      4      5      6      7
+min   1.972  2.387  2.727  2.524  2.975  3.200  3.295
+max   2.044  2.431  2.819  2.643  3.134  3.269  3.320
+   Consensus not closer: gem_seamless day 1 (2.016 vs 1.807), jma_seamless day 1 (2.016 vs 1.840), jma_seamless day 2 (2.416 vs 2.018), jma_seamless day 3 (2.781 vs 2.670), cma_grapes_global day 3 (2.787 vs 2.698) 
+
+Pass rule (docs/research/terrace_station/REPORT.md):
+  tmax day 1: consensus 1.134 vs plain average 1.355 ok
+  tmax day 2: consensus 1.134 vs plain average 1.348 ok
+  tmax day 3: consensus 1.160 vs plain average 1.387 ok
+  tmax day 4: consensus 1.207 vs plain average 1.451 ok
+  tmax day 5: consensus 1.318 vs plain average 1.549 ok
+  tmax day 6: consensus 1.406 vs plain average 1.626 ok
+  tmax day 7: consensus 1.583 vs plain average 1.912 ok
+  tmin day 1: consensus 0.721 vs plain average 1.106 ok
+  tmin day 2: consensus 0.768 vs plain average 1.163 ok
+  tmin day 3: consensus 0.797 vs plain average 1.172 ok
+  tmin day 4: consensus 0.877 vs plain average 1.306 ok
+  tmin day 5: consensus 0.973 vs plain average 1.265 ok
+  tmin day 6: consensus 1.074 vs plain average 1.425 ok
+  tmin day 7: consensus 1.244 vs plain average 1.831 ok
+  tmax Certainty (0.6, 0.7]: 290 days, said 0.659, came true 0.679 (+0.021) ok
+  tmax Certainty (0.7, 0.8]: 677 days, said 0.760, came true 0.796 (+0.036) ok
+  tmax Certainty (0.8, 0.9]: 1056 days, said 0.847, came true 0.826 (-0.022) ok
+  tmax Certainty (0.9, 1.0]: 243 days, said 0.926, came true 0.835 (-0.091) OUTSIDE
+  tmin Certainty (0.7, 0.8]: 191 days, said 0.758, came true 0.707 (-0.051) ok
+  tmin Certainty (0.8, 0.9]: 425 days, said 0.856, came true 0.847 (-0.009) ok
+  tmin Certainty (0.9, 1.0]: 1591 days, said 0.959, came true 0.952 (-0.007) ok
+  FAIL: results file not written
