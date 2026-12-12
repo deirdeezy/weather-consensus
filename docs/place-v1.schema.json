@@ -261,6 +261,7 @@
         "unverified": {"type": "array", "items": {"type": "string"}},
         "conditions_verified": {"type": "array", "items": {"$ref": "#/$defs/condition"}},
         "day_condition_hours": {"type": "string"},
+        "sky_method": {"description": "Optional (added 12 Dec 2026). Which rule made the sky word of days 1 to 3 on dry days: equal-habit-v1 (the live trial, docs/ALGORITHM.md: equal weights after the pooled habit fix; days where it cannot be made keep the shipped word) or shipped (after a switch back).", "enum": ["equal-habit-v1", "shipped"]},
         "note": {"type": "string"}
       }
     },

@@ -19,6 +19,12 @@ Inputs (all under data/store/<place>/):
   places with an approved station only. Published in "now" as is, plus
   "condition" and "basis" (backend/wxc/nowcast.py: measured first, the
   forecast's current hour only for cloud).
+- sky/models.jsonl and sky/truth.jsonl of the four starting places and
+  data/store/sky/trial.json (backend/scripts/sky_nightly.py, sky_trial.py):
+  the live sky word for days 1 to 3 on dry days (backend/wxc/sky_habit.py,
+  pre-registered in docs/ALGORITHM.md, owner approved 11 Dec 2026), unless the
+  trial switched back. Each publish writes sky/latest.json with the published
+  and the shipped word for the nightly trial.
 - data/backtest/<place>.json (in the repo, backend/scripts/backtest.py): the
   backtest numbers, published as their own file public/backtest/<place>.json
   (they change only when the backtest is run again); the place file carries
@@ -62,6 +68,8 @@ from . import eccc
 from . import horizon as hz
 from . import hourly as hr
 from . import bcair, citypage, nowblend, nowcast, obs, sky
+from . import sky_habit as sh
+from . import sky_store
 from . import townblend as tb
 from .daily import CLIMATE_DAY_OFFSET_H
 from .refresh import _write_json, iso, load_state, refusal_logger
@@ -382,6 +390,9 @@ def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, no
     k_by_lead = (place or {}).get("sky_breaks_k") or {}
     models = (cfg or {}).get("deterministic_pool") or []
     lat, lon = doc["place"]["lat"], doc["place"]["lon"]
+    sky_in = inputs.get("sky_habit") or {}
+    sky_method = sky_in.get("method", sh.METHOD)
+    shadow = sky_in.get("shadow")
     for d in doc["days"]:
         day = dt.date.fromisoformat(d["date"])
         dc = hr.day_condition(srcs, day, d["precip_chance"], d["high"], d["low"])
@@ -393,6 +404,8 @@ def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, no
             n_brk, used = sky.breaks_count(srcs, day, lat, lon, models)
             if sky.sunny_breaks(d["condition"], n_brk, used, k):
                 d["sky_breaks"] = True
+        if sky_in and 1 <= d["day"] <= 3:
+            _sky_word(d, day, srcs, models, k, lat, lon, sky_in.get("fixes") or {}, sky_method, shadow)
     meta = {"method": hr.PLAIN_METHOD if hr.is_plain(scores) else hr.METHOD, "verified": False}
     doc["today"] = b["today"]
     doc["hourly"] = {"from": b["hourly"][0]["time"], "step_h": 1, **meta, **hr._columns(b["hourly"])}
@@ -404,6 +417,35 @@ def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, no
         "day_condition_hours": "the climate day, 06 UTC to 06 UTC, the same 24 hours as the day's high, low and precipitation",
         "note": VERIFICATION_NOTE,
     }
+    if sky_in:  # a place published from the store (publish()); searched-place documents are unchanged
+        doc["verification"]["sky_method"] = sky_method
+
+
+def _sky_word(d: dict, day: dt.date, srcs: dict, models: list, k, lat: float, lon: float,
+              fixes: dict, method: str, shadow: list | None) -> None:
+    """Days 1 to 3 on a dry day (the shipped class is clear, partly or cloudy): the live
+    sky word (backend/wxc/sky_habit.py, equal weights after the pooled habit fix) replaces
+    condition and sky_breaks when it can be made and the trial has not switched back.
+    A wet day, or fewer than 5 models with a habit fix, keeps the shipped word. The
+    shipped and the published word both go to `shadow` (store sky/latest.json)."""
+    shipped = {"condition": d["condition"], "sky_breaks": bool(d.get("sky_breaks"))}
+    dry = d["condition"] in sh.DRY_CLASSES
+    w = None
+    if dry and models:
+        C = {m: sh.daylit_cloud((srcs.get(m) or {}).get("cloud") or {}, lat, lon, day) for m in models}
+        w = sh.day_word(C, {m: f["b"] for m, f in (fixes.get(d["day"]) or {}).items()}, k)
+    if w is not None and method == sh.METHOD:
+        d["condition"] = w["class"]
+        if w["sky_breaks"]:
+            d["sky_breaks"] = True
+        else:
+            d.pop("sky_breaks", None)
+    if shadow is not None:
+        shadow.append({"day": d["day"], "date": d["date"], "dry": dry,
+                       "published": {"condition": d["condition"], "sky_breaks": bool(d.get("sky_breaks"))},
+                       "shipped": shipped,
+                       "habit": None if w is None else {"condition": w["class"], "sky_breaks": w["sky_breaks"],
+                                                        "cloud": round(w["cloud"], 1), "models": w["models"]}})
 
 
 def _live_consensus(summary: dict | None, leads: list[int]) -> list | None:
@@ -675,6 +717,15 @@ def as_plain(place: dict) -> dict:
     return {**{k: v for k, v in place.items() if k not in STATION_KEYS},
             "status": "catalogue", "truth": None}
 
+def sky_inputs(store: Path, pid: str, issue: dt.date) -> dict:
+    """The live sky word's inputs for add_beta: the rule in force (the nightly trial may
+    have switched back), habit fixes per lead and model from the store, and an empty
+    shadow list that add_beta fills with the published and shipped words."""
+    method = sky_store.method_in_force(store)
+    fixes = sky_store.fixes_for(store, pid, issue) if method == sh.METHOD else {}
+    return {"method": method, "fixes": fixes, "shadow": []}
+
+
 def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None = None,
             echo=print, backtest_dir: Path | None = None, now_only: bool = False,
             hourly_wind_fit: dict | None = None, ledger_out: list | None = None) -> dict:
@@ -706,11 +757,12 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
     now_block = obs.load_now(store, place)
     now_station = nowcast.with_condition(now_block, sources, now) if now_block else None
     hscores = hr.load_scores(store, pid)
+    sky_in = sky_inputs(store, pid, issue_date_at(now))
     blended = nowblend.run(place, store, now_station, sources, scores, hscores, now, issue_date_at(now))
     now_pub = nowblend.apply(now_station, blended) if blended else now_station
     doc = build(place, cfg, scores, pulls, load_normal(store, place), now,
                 now_pub, backtest, used_out=used,
-                hourly_inputs={"sources": sources, "hourly_scores": hscores, "store": store,
+                hourly_inputs={"sources": sources, "hourly_scores": hscores, "store": store, "sky_habit": sky_in,
                                "wind_bias_kmh": hr.wind_bias(hourly_wind_fit, place, now)},
                 station_block=now_station, fog=citypage.load_fog(store, place, now),
                 alerts=citypage.load_alerts(store, place, now))
@@ -721,6 +773,10 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
         tmp.write_bytes(backtest_bytes(backtest))
         tmp.replace(path)
     _write_json(out_dir / f"{pid}.json", doc)
+    if sky_in["shadow"]:
+        _write_json(sky_store.sky_dir(store, pid) / "latest.json",
+                    {"issued_at": doc["issued_at"], "issue_date": doc["issue_date"],
+                     "sky_method": sky_in["method"], "days": sky_in["shadow"]})
     if not now_only and not pending:  # a plain average is not the scored method's live record
         log_consensus(store, pid, doc)
         line = ledger_line(doc, used, pulls, now)

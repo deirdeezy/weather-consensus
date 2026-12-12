@@ -30,6 +30,7 @@ ios/screenshots/
 public/*.json
 public/backtest/
 public/marine/*.json
+public/sky/
 
 # Signing: account-specific, never committed (ios/Config/Signing.local.example.xcconfig is the template)
 ios/Config/Signing.local.xcconfig
