@@ -39,12 +39,13 @@
     "cma_grapes_global": ["cma_grapes_global"],
     "meteofrance_seamless": ["meteofrance_arpege_world025"]
   },
-  "ensembles_status": "Pulled, stored and scored on every refresh from 25 Nov 2026. No weight until 60+ days of our own track record and a backtest shows they help (owner decision 24 Nov 2026). Open-Meteo keeps no history of past ensemble runs.",
+  "ensembles_status": "Pulled, stored and scored on every refresh from 25 Nov 2026 (NOAA HGEFS from 12 Dec 2026). No weight until 60+ days of our own track record and a backtest shows they help (owner decision 24 Nov 2026). Open-Meteo keeps no history of past Ensemble API runs; the HGEFS mean (live forecast API) has Previous Runs from 22 Jan 2026 (backend/scripts/pool_add.py --check).",
   "ensembles": {
     "_note": "Ensemble API ids. GEFS uses the 0.5 deg run because the 0.25 deg run (ncep_gefs025) stops at 10 days. All three returned 14 full days at Kitimat (checked live 24 Nov 2026).",
     "ecmwf_ifs025_ensemble": {"label": "ECMWF ENS", "members": 51, "days": 15, "meta_path": "ecmwf_ifs025_ensemble"},
     "ncep_gefs05": {"label": "NOAA GEFS", "members": 31, "days": 35, "meta_path": "ncep_gefs05"},
-    "gem_global_ensemble": {"label": "ECCC GEPS", "members": 21, "days": 16, "meta_path": "cmc_gem_geps"}
+    "gem_global_ensemble": {"label": "ECCC GEPS", "members": 21, "days": 16, "meta_path": "cmc_gem_geps"},
+    "ncep_hgefs025_ensemble_mean": {"label": "NOAA HGEFS", "members": 1, "days": 10, "meta_path": "ncep_hgefs025_ensemble_mean", "api": "forecast", "_note": "Ensemble mean only, recorded from 12 Dec 2026 (pre-registered test, docs/ALGORITHM.md). Open-Meteo serves it on the live forecast API, not the Ensemble API, so api is forecast: pulled with forecast_url and its metadata read on the api host (model list https://github.com/open-meteo/open-meteo-website/blob/main/src/routes/en/docs/options.ts; metadata fetchMeta('ncep_hgefs025_ensemble_mean', 'forecast') in .../docs/model-updates/+page.svelte, checked 12 Dec 2026). 10 days, updated every 6 hours (https://open-meteo.com/en/docs/gfs-api)."}
   },
   "candidate": {
     "ncep_aigfs025": "NOAA AI-GFS. Strong in testing, archive only from Jan 2026. Not yet decided. Meta path ncep_aigfs025."

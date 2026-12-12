@@ -1,0 +1,3 @@
+method,verdict,a,b,c,d,reasons
+P+A,fail,False,True,False,False,(a) worse than P by more than 1%: precipitation at kitimat +2.42% (b) better pooled with the whole interval below 0: low -1.13% (-2.34% to -0.13%) (c) days 8 to 14 worse by more than 2%: precipitation +2.39% (measured at kitimat only) (d) sky share right -1.15 points against P (lower by more than 1 point)
+P+H,fail,False,True,,True,"(a) worse than P by more than 1%: precipitation at kitimat +1.43%, precipitation at terrace +1.47% (b) better pooled with the whole interval below 0: low -0.82% (-1.59% to -0.11%) (c) days 8 to 14 not measured (d) sky share right -0.98 points against P (within 1 point)"

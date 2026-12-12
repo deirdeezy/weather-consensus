@@ -1,0 +1,22 @@
+scope,place,source,var,days_with_source,mean_weight_when_present
+leads 1 to 7,kitimat,NOAA AI-GFS,tmax,0.8602,0.1225
+leads 1 to 7,kitimat,NOAA AI-GFS,tmin,0.8602,0.1446
+leads 1 to 7,kitimat,NOAA AI-GFS,pcp,0.8348,
+leads 1 to 7,kitimat,NOAA HGEFS,tmax,0.7890,0.1289
+leads 1 to 7,kitimat,NOAA HGEFS,tmin,0.7890,0.1271
+leads 1 to 7,kitimat,NOAA HGEFS,pcp,0.7814,
+leads 1 to 7,terrace,NOAA AI-GFS,tmax,0.8587,0.1260
+leads 1 to 7,terrace,NOAA AI-GFS,tmin,0.8587,0.1393
+leads 1 to 7,terrace,NOAA AI-GFS,pcp,0.8326,
+leads 1 to 7,terrace,NOAA HGEFS,tmax,0.7842,0.1270
+leads 1 to 7,terrace,NOAA HGEFS,tmin,0.7842,0.1415
+leads 1 to 7,terrace,NOAA HGEFS,pcp,0.7788,
+leads 1 to 7,pooled,NOAA AI-GFS,tmax,0.8594,0.1242
+leads 1 to 7,pooled,NOAA AI-GFS,tmin,0.8594,0.1420
+leads 1 to 7,pooled,NOAA AI-GFS,pcp,0.8337,
+leads 1 to 7,pooled,NOAA HGEFS,tmax,0.7866,0.1280
+leads 1 to 7,pooled,NOAA HGEFS,tmin,0.7866,0.1342
+leads 1 to 7,pooled,NOAA HGEFS,pcp,0.7801,
+days 8 to 14,kitimat,NOAA AI-GFS,tmax,0.9811,0.1682
+days 8 to 14,kitimat,NOAA AI-GFS,tmin,0.9811,0.2003
+days 8 to 14,kitimat,NOAA AI-GFS,pcp,0.9909,
