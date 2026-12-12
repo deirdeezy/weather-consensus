@@ -220,3 +220,14 @@ test("web/brand/app-icon.svg and web/manifest.webmanifest are valid", () => {
   assert.equal(manifest.theme_color, "#12305E");
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.some((i) => i.src === "./brand/app-icon.svg"));
 });
+
+test("the page body stays clear so the living sky behind it is visible", () => {
+  // #sky-backdrop sits at z-index -1. An opaque body background paints over it
+  // (CSS painting order), which hid the living sky on the live site (12 Dec 2026).
+  const css = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../web/css/app.css"), "utf8");
+  const bodyRules = [...css.matchAll(/(^|\n)\s*body\s*\{([^}]*)\}/g)].map((m) => m[2]);
+  assert.ok(bodyRules.length > 0, "a body-only rule exists");
+  const last = bodyRules[bodyRules.length - 1];
+  assert.match(last, /background(-color)?:\s*transparent/);
+  assert.match(css, /#sky-backdrop\s*\{[^}]*z-index:\s*-1/);
+});

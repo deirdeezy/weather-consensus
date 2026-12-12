@@ -85,6 +85,12 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* The page colour sits on the root only. The body stays clear so the living sky
+   (#sky-backdrop, z-index -1) paints above the root colour and is not hidden. */
+body {
+  background-color: transparent;
+}
+
 button,
 input {
   font-family: inherit;
