@@ -1,8 +1,8 @@
 # Always-on Mac mini with an external SSD: setup guide
 
-**What this is.** A home Mac mini that stays on, with a 2 TB external SSD for data. It takes over the jobs that need a machine that never sleeps or that use a lot of data, so the lead's laptop and GitHub's free runners don't have to. Cost: $0 beyond electricity. Planned start: Monday 14 Dec 2026.
+**What this is.** A home Mac mini that stays on, with a 2 TB external SSD split into two drives; our data goes only on the one named DevData. It takes over the jobs that need a machine that never sleeps or that use a lot of data, so the lead's laptop and GitHub's free runners don't have to. Cost: $0 beyond electricity. Planned start: Monday 14 Dec 2026.
 
-**Who does what.** The owner does Part A, at the Mac mini, about 30 to 45 minutes: anything that needs a password, a click in System Settings or a download. The lead does everything after that, over the home network (Part B), and reports back. Nothing in this file names the Mac, its user account or its network address; those stay in the lead's private notes.
+**Who does what.** The owner does Part A, at the Mac mini, about 20 to 30 minutes (the SSD is already formatted): anything that needs a password, a click in System Settings or a download. The lead does everything after that, over the home network (Part B), and reports back. Nothing in this file names the Mac, its user account or its network address; those stay in the lead's private notes.
 
 ## What will run on it
 
@@ -17,16 +17,16 @@ Not on the mini: GitHub Actions stays the main route. GitHub's own docs say a se
 
 ## Part A: the owner, at the Mac mini (Monday)
 
-### A1. Plug in and format the SSD
-1. Plug the SSD into a port on the **back** of the Mac mini, with its own cable. No hub or dock.
-2. Open **Disk Utility** (Applications > Utilities).
-3. **View > Show All Devices.** In the sidebar, click the SSD's **top line** (the device, not a volume under it).
-4. Click **Erase**. This deletes everything on the SSD. Copy off anything you want first.
-   - Name: `DevData`
-   - Format: **APFS**
-   - Scheme: **GUID Partition Map**
-5. Click **Erase**, then **Done**.
-6. Not encrypted on purpose: everything on it is public weather data, and an unencrypted disk mounts on its own after a restart. No passwords or keys will be stored on it.
+### A1. The SSD (done: formatted and split into two drives)
+The owner has already formatted the SSD and split it into two drives. **The lead uses only the one named `DevData`.** The lead never reads, writes or lists files on the other drive.
+
+Quick check, about 2 minutes:
+1. The SSD is plugged into a port on the **back** of the Mac mini, with its own cable. No hub or dock.
+2. In Finder, **DevData** shows under Locations.
+3. Open **Disk Utility** (Applications > Utilities), click **DevData**, and check:
+   - Format says **APFS**. (If it says anything else, tell the lead before going on.)
+   - Note whether it says **Encrypted**. Either is fine. If DevData is encrypted, it may not open by itself after a restart until you unlock it, so tell the lead and the jobs will wait for it.
+4. Nothing personal on DevData: everything the lead puts there is public weather data and code. No passwords or keys go on it.
 
 ### A2. Keep it awake and coming back on its own
 **System Settings > Energy** (wording from [Apple's Mac User Guide](https://support.apple.com/guide/mac-help/mchlp1168/mac)):
@@ -85,7 +85,7 @@ Open **Terminal** on the Mac mini and run each line, one at a time:
 ## Part B: the lead, over the network (Monday and after)
 
 ### B1. Check and set up (Monday)
-- Read the chip, macOS version, free space, and that `/Volumes/DevData` is mounted.
+- Read the chip, macOS version, DevData's size and free space, and that `/Volumes/DevData` is mounted. Touch nothing outside DevData except the tools in A7.
 - Clone the repo to `/Volumes/DevData/weather-consensus` (a local disk, never iCloud or Google Drive), `uv sync`, and run the tests.
 - Folders on the SSD: `weather-consensus/` (code), `weather-consensus/data/` (cache and archive, git-ignored), `open-meteo/` (trial data).
 - Every job checks that `/Volumes/DevData` is mounted before it starts, and logs and stops if it isn't, so nothing writes to the internal disk by mistake.
@@ -116,14 +116,14 @@ Both Macs share the home internet address, and Open-Meteo counts its free daily 
 - A scheduled job on the mini checks the published files. If there has been no fresh pull for 6 hours, it runs the same refresh and publish steps and pushes the result.
 - It needs a key that can push to this one repository only (a GitHub deploy key). Adding it is a repo settings change, so the lead asks first.
 
-## Space plan for the 2 TB SSD
+## Space plan for DevData
 
 | Use | Expected |
 |---|---|
 | HRDPA rain maps | about 12 GB a year |
 | Research downloads (`data/cache/`) | under 100 GB |
 | Open-Meteo trial | measured in B4; lead asks before 500 GB |
-| Free | at least 1 TB kept free |
+| Free | at least half of DevData kept free (the lead measures DevData's size in B1 and resizes the Open-Meteo trial to fit) |
 
 ## Daily check (lead, no owner action)
 - The lead looks at the mini's job logs when it does the morning status, and tells you only if something needs you, for example "the Mac mini restarted and needs unlocking".
@@ -132,4 +132,4 @@ Both Macs share the home internet address, and Open-Meteo counts its free daily 
 ## Undo
 - **Remove a job:** `launchctl bootout gui/$(id -u)/<job name>`.
 - **Stop Open-Meteo:** `container stop` with its name, then delete `/Volumes/DevData/open-meteo`.
-- **The SSD itself:** no other Mac depends on it.
+- **The SSD itself:** no other Mac depends on it. Removing our work means deleting the `weather-consensus` and `open-meteo` folders on DevData; the other drive is never touched.
