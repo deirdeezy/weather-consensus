@@ -20,7 +20,7 @@ import {
   localHourOf,
 } from "./format.js";
 import { localDateOf, localDateAddDays } from "./decode.js";
-import { esc, renderBetaPill, renderBrandSignOff } from "./render.js";
+import { esc, renderBetaPill } from "./render.js";
 
 export const KMH_PER_KNOT = 1.852;
 const MARINE_MISSING = "Unavailable";
@@ -1103,6 +1103,5 @@ export function renderMarinePage(state, sky) {
       <div class="marine-footer-warn">${uiIcon("alert-circle", 15)} <span>Trip planning only. Not for navigation: use official charts, forecasts and warnings.</span></div>
       <div class="marine-note">Times are ${esc(area.tideStationName)} local time (${esc(tzAbbr(now, area.timeZone))}).</div>
     </div>
-    ${renderBrandSignOff()}
   </div>`;
 }

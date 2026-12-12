@@ -1740,6 +1740,19 @@ a {
   text-decoration: underline;
 }
 
+/* Keep the spaces in " · 9 models via " (flex items drop edge spaces). */
+.source-pill-middle {
+  white-space: pre;
+}
+
+/* Inter's tabular figures also widen the hyphen ("Open-Meteo"); text and links use normal spacing. */
+.credits-footer,
+.set-columns,
+.set-para,
+.modal-credits-list {
+  font-variant-numeric: normal;
+}
+
 .credits-list {
   list-style: none;
   margin: 0;

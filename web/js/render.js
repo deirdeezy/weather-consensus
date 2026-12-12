@@ -1266,36 +1266,15 @@ export function renderCreditsFooter(forecast) {
   const openMeteoCredit = forecast.credits.find((c) => /open-meteo/i.test(c.text));
   const openMeteoUrl = safeCreditUrl(openMeteoCredit?.url) ?? "https://open-meteo.com/";
 
-  const creditItems = forecast.credits
-    .map((c) => {
-      const url = safeCreditUrl(c.url);
-      const licUrl = safeCreditUrl(c.licenceURL);
-      const textHtml = url
-        ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(c.text)}</a>`
-        : esc(c.text);
-      const licHtml = c.licence
-        ? licUrl
-          ? ` (<a href="${esc(licUrl)}" target="_blank" rel="noopener noreferrer">${esc(c.licence)}</a>)`
-          : ` (${esc(c.licence)})`
-        : "";
-      return `<li class="credit-item">${textHtml}${licHtml}</li>`;
-    })
-    .join("");
-
   return `<footer class="credits-footer">
     <div class="source-pill">
       <button type="button" class="source-pill-btn" data-action="open-credits">
         ${brandCirclesSvg(16)}
         <span class="underline-link">Adaptive Consensus™</span>
       </button>
-      <span>${esc(footerMiddle(count))}</span>
+      <span class="source-pill-middle">${esc(footerMiddle(count))}</span>
       <a class="underline-link" href="${esc(openMeteoUrl)}" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>
     </div>
-    ${
-      creditItems
-        ? `<ul class="credits-list" aria-label="Data credits">${creditItems}</ul>`
-        : ""
-    }
   </footer>`;
 }
 
@@ -1371,14 +1350,6 @@ export function renderWeatherPage(state, sky) {
     ${middleColumns}
     ${renderForecastCard(forecast, now, state, units)}
     ${renderCreditsFooter(forecast)}
-    ${renderBrandSignOff()}
-  </div>`;
-}
-
-export function renderBrandSignOff() {
-  return `<div class="brand-signoff">
-    <span class="signoff-mountain">${uiIcon("mountain", 32)}</span>
-    <span>Made in Kitimat, BC</span>
   </div>`;
 }
 

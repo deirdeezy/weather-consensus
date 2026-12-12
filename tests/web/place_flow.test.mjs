@@ -70,7 +70,7 @@ test("search, select, save, reload offline, and choose a published place by loca
     assert.match(app.innerHTML, /Local track record unavailable/);
     assert.match(app.innerHTML, /place-info-btn is-no-station/);
     assert.match(app.innerHTML, /Observed at Smithers Airport Auto, .+? km \(.+? mi\) away/);
-    assert.match(app.innerHTML, /Weather data by Open-Meteo.com/);
+    assert.match(app.innerHTML, /models via <\/span>\s*<a class="underline-link" href="https:\/\/open-meteo.com\/"[^>]*>Open-Meteo.com<\/a>/);
     click("toggle-save", id);
     assert.deepEqual(JSON.parse(values.get("wxc_point_choices_v1")), [
       {id, name: "Smithers, Canada", lat: 54.78, lon: -127.18, timeZone: "America/Vancouver"}]);

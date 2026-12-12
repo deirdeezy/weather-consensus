@@ -24,7 +24,6 @@ import {
   esc,
   renderCertaintyRing,
   renderCreditsFooter,
-  renderBrandSignOff,
 } from "./render.js";
 
 const CHIP_ORDER = [
@@ -830,7 +829,6 @@ export function renderConsensusPage(state, sky) {
         ${renderSureStep(forecast, units)}
         ${state.backtest ? renderTestedCard(state.backtest, place.name, forecast.sources, units) : ""}
         ${renderCreditsFooter(forecast)}
-        ${renderBrandSignOff()}
       </div>
     </div>
   </div>`;
