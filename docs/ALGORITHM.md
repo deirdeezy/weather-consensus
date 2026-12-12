@@ -542,6 +542,24 @@ Per place curves in `results.md`. B is flat from 60 days because its windows are
 - 2026 was already used by the first attempt, as stated in the pre-registration. No setting was changed after scoring 2026; the code was checked first with a dry run of the whole report on 2025 (inside the selection years). The `posthoc` step was added after the run, and one crash in it was fixed (a read-only array); it does not touch the registered numbers.
 - "Equal at 0 days by construction" held in 2026 for both tests. In the 2025 selection run, B at 0 days (58.75%) differed slightly from the other places' weights (58.66%): a model with too few other-place days falls back on the place's own record alone, as registered.
 
+## Sky word: equal weights after the pooled habit fix (live trial, pre-registered 12 Dec 2026, before it was built)
+
+Owner approved switching this on under the beta label, with nightly satellite checks and a switch back if it does worse (11 Dec 2026). Its history numbers are post hoc (the thin-history B section above: it was a reference method, not a candidate), so the real test is this live trial, fixed here before any live day is scored.
+
+What changes (days 1 to 3 only; today and days 4 to 14 keep the shipped rule; a wet day keeps its rain or snow word):
+- C(j) = model j's mean cloud over the day's daylit hours (sun 5 degrees or more up, `sky.local_day_times`), from the run that made the forecast; needs at least half the daylit hours.
+- Habit fix b(j, lead) = (n x local + 10 x others) / (n + 10), where local is the mean of (model minus GOES-18 day cloud) over the place's last 30 days at that lead (n days), and others is the same mean over the other places together (needs 10 days or more). A searched place with no satellite record of its own uses others, meaning all four starting places together.
+- Cloud = the plain mean over models of (C(j) minus b(j)), clipped to 0 to 100; the class comes from the shipped cut-offs (`sky_class`). Models without a habit fix are left out; fewer than 5 models left: the shipped word is used.
+- Cloudy with sunny breaks: the shipped count and k per lead, over the models that have a habit fix.
+- Settings are those of the post hoc run (m 10, windows 30 days); nothing is tuned on live days.
+
+Live check (nightly, Kitimat, Terrace, Lakelse Lake, MK Bay Marina; leads 1 to 3; dry days with a GOES-18 day word):
+- Both words are kept every night: the new one (published) and the shipped one (computed the same night, not published). Each is scored against the GOES-18 word for the day (sunny, partly cloudy, cloudy with sunny breaks, cloudy), as in the B section.
+- Primary measure: share of words right, pooled over places and leads, new minus shipped, with a 95% week-block bootstrap interval (1,000 draws, seed 0).
+- Switch back to the shipped rule if, at 60 live days, the new word is right less often than the shipped word (difference below 0). Early switch back at 30 live days if the whole interval is below 0.
+- Keep it if, at 60 live days, the difference is 0 or more. The verdict, both numbers and the interval go in this file and to the owner, worse or better.
+- Missing nights (no GOES-18 scan, failed job) are left out, not filled. The trial ends at 60 scored days, however many calendar days that takes.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
