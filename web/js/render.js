@@ -16,6 +16,7 @@ import {
 import { localDateOf, localTodayFor, upcomingDaysFor } from "./decode.js";
 import { solarTimes, isNight, sunProgress, moonPhase } from "./astronomy.js";
 import { sourceColor, tierColor, tierPillColors, PALETTE } from "./sky.js";
+import { unitsFromSettings } from "./settings.js";
 import {
   NBSP,
   MISSING,
@@ -27,6 +28,11 @@ import {
   formatShare,
   formatWind,
   formatPressure,
+  chanceLabel,
+  certaintyBand,
+  certaintyExplainer,
+  certaintyDotsSentence,
+  certaintyOddsSentence,
   conditionWord,
   formatWeekday,
   formatFullWeekday,
@@ -77,8 +83,10 @@ import {
   alertLevelStyle,
   formatAlertTime,
   alertNotCheckedTitle,
+  fogIsCurrent,
   fogMentionsForSlot,
   fogMentionsForDate,
+  fogActiveAlerts,
   fogShortLabel,
   footerMiddle,
 } from "./format.js";
@@ -93,7 +101,7 @@ export function esc(str) {
     .replace(/'/g, "&#39;");
 }
 
-function safeCreditUrl(url) {
+export function safeCreditUrl(url) {
   if (typeof url !== "string" || !url) return null;
   try {
     const u = new URL(url);
@@ -141,7 +149,7 @@ export function renderAgreementBadge(percent, buttonAttrs = "") {
   return `<button type="button" class="agree-btn" ${buttonAttrs} aria-label="Consensus strength ${esc(percent)} percent, ${esc(tier.toLowerCase())}">${inner}</button>`;
 }
 
-function renderBetaPill() {
+export function renderBetaPill() {
   return `<span class="beta-pill">Beta</span>`;
 }
 
@@ -229,11 +237,16 @@ export function renderMobileTopBar(state) {
       ${brandCirclesSvg(28)}
       <span class="mobile-brand-name">Weather Consensus</span>
     </button>
-    <button type="button" class="mobile-place-picker" data-action="toggle-drawer" aria-expanded="${state.drawerOpen ? "true" : "false"}">
-      ${uiIcon("pin", 14)}
-      <span class="mobile-place-name">${esc(name)}</span>
-      ${uiIcon(state.drawerOpen ? "chevron-up" : "chevron-down", 14)}
-    </button>
+    <div class="mobile-topbar-actions">
+      <button type="button" class="mobile-place-picker" data-action="toggle-drawer" aria-expanded="${state.drawerOpen ? "true" : "false"}">
+        ${uiIcon("pin", 14)}
+        <span class="mobile-place-name">${esc(name)}</span>
+        ${uiIcon(state.drawerOpen ? "chevron-up" : "chevron-down", 14)}
+      </button>
+      <button type="button" class="menu-icon-btn" data-action="open-settings" aria-label="Settings" title="Settings">
+        ${uiIcon("menu", 18)}
+      </button>
+    </div>
   </div>`;
 }
 
@@ -243,17 +256,22 @@ export function renderPageSwitcher(page) {
     { id: "consensus", label: "Consensus", icon: consensusRingsSvg(17) },
     { id: "marine", label: "Marine", icon: uiIcon("waves", 15) },
   ];
-  return `<nav class="page-switcher glass-panel" aria-label="Forecast view">
-    ${tabs
-      .map((t) => {
-        const active = page === t.id;
-        return `<button type="button" class="page-tab${active ? " is-active" : ""}" data-action="select-page" data-page="${t.id}" aria-pressed="${active ? "true" : "false"}">
-          <span class="page-tab-icon">${t.icon}</span>
-          <span>${esc(t.label)}</span>
-        </button>`;
-      })
-      .join("")}
-  </nav>`;
+  return `<div class="switcher-row">
+    <nav class="page-switcher glass-panel" aria-label="Forecast view">
+      ${tabs
+        .map((t) => {
+          const active = page === t.id;
+          return `<button type="button" class="page-tab${active ? " is-active" : ""}" data-action="select-page" data-page="${t.id}" aria-pressed="${active ? "true" : "false"}">
+            <span class="page-tab-icon">${t.icon}</span>
+            <span>${esc(t.label)}</span>
+          </button>`;
+        })
+        .join("")}
+    </nav>
+    <button type="button" class="switcher-menu-btn glass-panel" data-action="open-settings" aria-label="Settings" title="Settings">
+      ${uiIcon("menu", 17)}
+    </button>
+  </div>`;
 }
 
 export function renderComingSoon(page) {
@@ -319,7 +337,7 @@ function renderAlertsSection(forecast, now) {
   }
 
   if (forecast.fog && forecast.fog.alerts.length) {
-    const active = forecast.fog.alerts.filter((a) => !a.expiresAt || a.expiresAt > now);
+    const active = fogActiveAlerts(forecast.fog, now);
     if (!active.length) return "";
     return `<section class="card fog-alert-card" aria-label="Fog advisories">
       ${active
@@ -344,7 +362,7 @@ function renderAlertsSection(forecast, now) {
 
 // MARK: Now Card
 
-function renderNowTiles(obs, forecast, now) {
+function renderNowTiles(obs, forecast, now, units) {
   const tz = forecast.place.timeZone;
   const sun = solarTimes(now, forecast.place.lat, forecast.place.lon, tz);
   const progress = sunProgress(sun, now);
@@ -352,17 +370,17 @@ function renderNowTiles(obs, forecast, now) {
 
   let precipNote = "";
   if (obs.precipSoFarMM != null && obs.soFarSince) {
-    precipNote = `${formatPrecip(obs.precipSoFarMM)} since ${formatSinceTime(obs.soFarSince, now, tz)}`;
+    precipNote = `${formatPrecip(obs.precipSoFarMM, units.rain)} since ${formatSinceTime(obs.soFarSince, now, tz)}`;
   }
 
-  const windVal = nowWindValue(obs);
-  const windNote = nowWindNote(obs);
+  const windVal = nowWindValue(obs, units.wind);
+  const windNote = nowWindNote(obs, units.wind);
   const arrowDeg = nowArrowDegrees(obs);
 
   const humPct = obs.humidity != null ? Math.round(obs.humidity) : null;
-  const dewNote = obs.dewPoint != null ? `Dew point ${formatShortTemp(obs.dewPoint)}` : null;
+  const dewNote = obs.dewPoint != null ? `Dew point ${formatShortTemp(obs.dewPoint, units.temperature)}` : null;
 
-  const pressureVal = formatPressure(obs.pressureKPA);
+  const pressureVal = formatPressure(obs.pressureKPA, units.pressure);
   const tendency = obs.pressureTendency?.toLowerCase();
   const pressureNote =
     tendency === "steady"
@@ -386,7 +404,7 @@ function renderNowTiles(obs, forecast, now) {
   return `<div class="now-tiles-grid">
     <div class="now-tile">
       <div class="tile-head"><span class="tile-ico" style="color:${PALETTE.rain}">${uiIcon("rain-cloud", 14)}</span><span>Last hour</span></div>
-      <div class="tile-value">${esc(formatPrecip(obs.precip1hMM))}</div>
+      <div class="tile-value">${esc(formatPrecip(obs.precip1hMM, units.rain))}</div>
       ${precipNote ? `<div class="tile-note">${esc(precipNote)}</div>` : ""}
     </div>
     <div class="now-tile">
@@ -433,9 +451,9 @@ function renderNowTiles(obs, forecast, now) {
   </div>`;
 }
 
-function renderSummaryTile(forecast, now) {
+function renderSummaryTile(forecast, now, units) {
   const upcoming = upcomingHours(forecast.hourlyStrip, now);
-  const sentence = daySummarySentence(upcoming, forecast.place.timeZone);
+  const sentence = daySummarySentence(upcoming, forecast.place.timeZone, units.rain);
   if (!sentence) return "";
   return `<div class="summary-tile">
     <span class="summary-icon">${uiIcon("summary", 16)}</span>
@@ -443,7 +461,7 @@ function renderSummaryTile(forecast, now) {
   </div>`;
 }
 
-function renderNowCard(forecast, now, state) {
+function renderNowCard(forecast, now, state, units) {
   const obs = forecast.now;
   const tz = forecast.place.timeZone;
   const today = localTodayFor(forecast, now);
@@ -483,17 +501,18 @@ function renderNowCard(forecast, now, state) {
   const currentSlot = Math.floor(localHourOf(now, tz) / 6);
   const fogNow = forecast.fog ? fogMentionsForSlot(forecast.fog, localNow, currentSlot, now) : [];
 
+  const tempUnitSym = units.temperature === "fahrenheit" ? "°F" : "°C";
   const hiVal = hasToday ? today.high : hasSoFar ? obs.highSoFar : null;
   const loVal = hasToday ? today.low : hasSoFar ? obs.lowSoFar : null;
   const hiLoHtml =
     hiVal != null || loVal != null
       ? `<div class="now-hilo">
-          <div class="hilo-row"><span class="hilo-arrow warm">${uiIcon("arrow-up", 13)}</span><span>High ${esc(formatShortTemp(hiVal))}</span></div>
-          <div class="hilo-row"><span class="hilo-arrow cool">${uiIcon("arrow-down", 13)}</span><span>Low ${esc(formatShortTemp(loVal))}</span></div>
+          <div class="hilo-row"><span class="hilo-arrow warm">${uiIcon("arrow-up", 13)}</span><span>High ${esc(formatShortTemp(hiVal, units.temperature))}</span></div>
+          <div class="hilo-row"><span class="hilo-arrow cool">${uiIcon("arrow-down", 13)}</span><span>Low ${esc(formatShortTemp(loVal, units.temperature))}</span></div>
         </div>`
       : "";
 
-  const tilesHtml = renderNowTiles(obs, forecast, now);
+  const tilesHtml = renderNowTiles(obs, forecast, now, units);
   const expanded = state.nowTilesExpanded;
 
   return `<section class="card now-card${dimmed ? " is-dimmed" : ""}" aria-label="Latest observation">
@@ -504,9 +523,9 @@ function renderNowCard(forecast, now, state) {
     <div class="now-layout">
       <div class="now-reading">
         <div class="now-hero-row">
-          <div class="now-big-temp" aria-label="Temperature ${esc(formatShortTemp(obs.temp))}C">
-            <span class="now-temp-num">${esc(formatBigTemp(obs.temp))}</span>
-            <span class="now-temp-unit">°C</span>
+          <div class="now-big-temp" aria-label="Temperature ${esc(formatShortTemp(obs.temp, units.temperature))}${units.temperature === "fahrenheit" ? "F" : "C"}">
+            <span class="now-temp-num">${esc(formatBigTemp(obs.temp, units.temperature))}</span>
+            <span class="now-temp-unit">${tempUnitSym}</span>
           </div>
           ${
             cond
@@ -518,7 +537,7 @@ function renderNowCard(forecast, now, state) {
           }
         </div>
         <div class="now-details">
-          <div class="now-feels">${esc(feelsLikeLine(feels))}</div>
+          <div class="now-feels">${esc(feelsLikeLine(feels, units.temperature))}</div>
           ${
             fogNow.length
               ? `<button type="button" class="fog-chip" data-action="open-fog-now">${uiIcon("fog", 12)} <span>${esc(fogShortLabel(fogNow))}</span></button>`
@@ -526,7 +545,7 @@ function renderNowCard(forecast, now, state) {
           }
           ${hiLoHtml}
         </div>
-        ${renderSummaryTile(forecast, now)}
+        ${renderSummaryTile(forecast, now, units)}
       </div>
       <div class="now-tiles-wrap${expanded ? " is-expanded" : ""}">
         ${tilesHtml}
@@ -539,7 +558,7 @@ function renderNowCard(forecast, now, state) {
   </section>`;
 }
 
-function renderModelNowCard(forecast, now, state) {
+function renderModelNowCard(forecast, now, state, units) {
   const tz = forecast.place.timeZone;
   const current = currentHourEntry(forecast.hourlyStrip, now);
   const today = localTodayFor(forecast, now);
@@ -548,26 +567,27 @@ function renderModelNowCard(forecast, now, state) {
   const progress = sunProgress(sun, now);
   const moon = moonPhase(now);
   const expanded = state.nowTilesExpanded;
+  const tempUnitSym = units.temperature === "fahrenheit" ? "°F" : "°C";
 
   if (current) {
     const cond = current.condition;
     const hiLoHtml =
       today && (today.high != null || today.low != null)
         ? `<div class="now-hilo">
-            <div class="hilo-row"><span class="hilo-arrow warm">${uiIcon("arrow-up", 13)}</span><span>High ${esc(formatShortTemp(today.high))}</span></div>
-            <div class="hilo-row"><span class="hilo-arrow cool">${uiIcon("arrow-down", 13)}</span><span>Low ${esc(formatShortTemp(today.low))}</span></div>
+            <div class="hilo-row"><span class="hilo-arrow warm">${uiIcon("arrow-up", 13)}</span><span>High ${esc(formatShortTemp(today.high, units.temperature))}</span></div>
+            <div class="hilo-row"><span class="hilo-arrow cool">${uiIcon("arrow-down", 13)}</span><span>Low ${esc(formatShortTemp(today.low, units.temperature))}</span></div>
           </div>`
         : "";
 
     const tilesHtml = `<div class="now-tiles-grid now-tiles-3">
       <div class="now-tile">
         <div class="tile-head"><span class="tile-ico" style="color:${PALETTE.rain}">${uiIcon("rain-cloud", 14)}</span><span>This hour</span></div>
-        <div class="tile-value">${esc(formatPrecip(current.precipMM))}</div>
+        <div class="tile-value">${esc(formatPrecip(current.precipMM, units.rain))}</div>
         ${current.precipChance != null ? `<div class="tile-note">${esc(formatPercent(current.precipChance))} chance</div>` : ""}
       </div>
       <div class="now-tile">
         <div class="tile-head"><span class="tile-ico" style="color:${PALETTE.windTint}">${uiIcon("wind", 14)}</span><span>Wind</span></div>
-        <div class="tile-value">${esc(formatWind(current.windKMH))}</div>
+        <div class="tile-value">${esc(formatWind(current.windKMH, units.wind))}</div>
       </div>
       <div class="now-tile">
         <div class="tile-head"><span class="tile-ico" style="color:#FFC531">${uiIcon("sun-small", 14)}</span><span>Sun</span></div>
@@ -599,8 +619,8 @@ function renderModelNowCard(forecast, now, state) {
         <div class="now-reading">
           <div class="now-hero-row">
             <div class="now-big-temp">
-              <span class="now-temp-num">${esc(formatBigTemp(current.temp))}</span>
-              <span class="now-temp-unit">°C</span>
+              <span class="now-temp-num">${esc(formatBigTemp(current.temp, units.temperature))}</span>
+              <span class="now-temp-unit">${tempUnitSym}</span>
             </div>
             ${
               cond
@@ -612,10 +632,10 @@ function renderModelNowCard(forecast, now, state) {
             }
           </div>
           <div class="now-details">
-            ${current.feelsLike != null ? `<div class="now-feels">Feels like ${esc(formatShortTemp(current.feelsLike))}</div>` : ""}
+            ${current.feelsLike != null ? `<div class="now-feels">Feels like ${esc(formatShortTemp(current.feelsLike, units.temperature))}</div>` : ""}
             ${hiLoHtml}
           </div>
-          ${renderSummaryTile(forecast, now)}
+          ${renderSummaryTile(forecast, now, units)}
         </div>
         <div class="now-tiles-wrap${expanded ? " is-expanded" : ""}">
           ${tilesHtml}
@@ -635,7 +655,7 @@ function renderModelNowCard(forecast, now, state) {
   const tilesHtml = `<div class="now-tiles-grid now-tiles-3">
     <div class="now-tile">
       <div class="tile-head"><span class="tile-ico" style="color:${PALETTE.rain}">${uiIcon("rain-cloud", 14)}</span><span>Precipitation</span></div>
-      <div class="tile-value">${esc(formatPrecip(day.precipMM))}</div>
+      <div class="tile-value">${esc(formatPrecip(day.precipMM, units.rain))}</div>
       ${day.precipChance != null ? `<div class="tile-note">${esc(formatPercent(day.precipChance))} chance</div>` : ""}
     </div>
     <div class="now-tile">
@@ -670,8 +690,8 @@ function renderModelNowCard(forecast, now, state) {
       <div class="now-reading">
         <div class="now-hero-row">
           <div class="now-big-temp">
-            <span class="now-temp-num">${esc(formatBigTemp(day.high))}</span>
-            <span class="now-temp-unit">°C</span>
+            <span class="now-temp-num">${esc(formatBigTemp(day.high, units.temperature))}</span>
+            <span class="now-temp-unit">${tempUnitSym}</span>
           </div>
           ${
             day.condition
@@ -684,8 +704,8 @@ function renderModelNowCard(forecast, now, state) {
         </div>
         <div class="now-details">
           <div class="now-hilo">
-            <div class="hilo-row"><span class="hilo-arrow warm">${uiIcon("arrow-up", 13)}</span><span>High ${esc(formatShortTemp(day.high))}</span></div>
-            <div class="hilo-row"><span class="hilo-arrow cool">${uiIcon("arrow-down", 13)}</span><span>Low ${esc(formatShortTemp(day.low))}</span></div>
+            <div class="hilo-row"><span class="hilo-arrow warm">${uiIcon("arrow-up", 13)}</span><span>High ${esc(formatShortTemp(day.high, units.temperature))}</span></div>
+            <div class="hilo-row"><span class="hilo-arrow cool">${uiIcon("arrow-down", 13)}</span><span>Low ${esc(formatShortTemp(day.low, units.temperature))}</span></div>
           </div>
         </div>
       </div>
@@ -702,9 +722,9 @@ function renderModelNowCard(forecast, now, state) {
 
 // MARK: Next 24 hours
 
-function renderNextDayCard(forecast, now, agreementStore) {
+function renderNextDayCard(forecast, now, agreementStore, units) {
   const upcoming = upcomingHours(forecast.hourlyStrip, now);
-  const parts = splitDayParts(upcoming, forecast.place);
+  const parts = splitDayParts(upcoming, forecast.place, units.rain);
   if (!parts.length) return "";
   const tz = forecast.place.timeZone;
 
@@ -779,7 +799,7 @@ function renderNextDayCard(forecast, now, agreementStore) {
           }
         </div>
         <div class="part-temp-pill" style="top:${(pts[idx].yPx - 13).toFixed(1)}px;border-color:rgba(255,255,255,${borderAlpha})">
-          ${esc(formatShortTemp(p.temp))}
+          ${esc(formatShortTemp(p.temp, units.temperature))}
         </div>
         <div class="part-amount-pill" style="bottom:${pillBottom.toFixed(1)}px">
           <div class="part-amount">${esc(p.amountText)}</div>
@@ -824,7 +844,7 @@ function renderNextDayCard(forecast, now, agreementStore) {
     </div>
     ${agreementHtml}
     ${
-      anyFog && forecast.fog
+      anyFog && forecast.fog && fogIsCurrent(forecast.fog, now)
         ? `<div class="next-day-fog-credit">${uiIcon("fog", 12)} <span>Issued ${esc(formatClock(forecast.fog.issuedAt, tz))}. ${esc(forecast.fog.credit)}</span></div>`
         : ""
     }
@@ -904,7 +924,8 @@ function renderRainRibbonSvg(entries, now, tileW, gap, height, gradId) {
 
   const dryMarks = ribbonDryMarks(bands, nowSpot?.index ?? null)
     .map((centre) => {
-      const x = centre * step + tileW / 2;
+      const rawX = centre * step + tileW / 2;
+      const x = width >= 40 ? Math.min(width - 20, Math.max(20, rawX)) : rawX;
       return `<span class="ribbon-dry-mark" style="left:${x.toFixed(1)}px">Dry</span>`;
     })
     .join("");
@@ -926,9 +947,9 @@ function renderRainRibbonSvg(entries, now, tileW, gap, height, gradId) {
   </div>`;
 }
 
-function renderHourTile(entry, place, sources, reservesAgreement, agreementStore) {
+function renderHourTile(entry, place, sources, reservesAgreement, agreementStore, units) {
   const night = isNight(entry.time, place);
-  const amount = hourTileAmount(entry);
+  const amount = hourTileAmount(entry, units.rain);
   const strongChance = (entry.precipChance ?? 0) >= 30;
   const detail = agreementForHour(entry, place.timeZone, sources);
   let agHtml = "";
@@ -943,7 +964,7 @@ function renderHourTile(entry, place, sources, reservesAgreement, agreementStore
   return `<div class="hour-tile">
     <div class="hour-time">${esc(formatHour(entry.time, place.timeZone))}</div>
     ${conditionIconSvg(entry.condition, { night, size: 28, cloudPct: entry.cloudPct, rate: hourlyRate(entry) })}
-    <div class="hour-temp">${esc(formatShortTemp(entry.temp))}</div>
+    <div class="hour-temp">${esc(formatShortTemp(entry.temp, units.temperature))}</div>
     <div class="hour-chance${strongChance ? " is-strong" : ""}">${entry.precipChance != null ? esc(formatPercent(entry.precipChance)) : ""}</div>
     <div class="hour-amount">
       ${
@@ -956,7 +977,7 @@ function renderHourTile(entry, place, sources, reservesAgreement, agreementStore
   </div>`;
 }
 
-function renderHourlyCard(forecast, now, agreementStore) {
+function renderHourlyCard(forecast, now, agreementStore, units) {
   const entries = upcomingHours(forecast.hourlyStrip, now);
   if (!entries.length) return "";
   const tz = forecast.place.timeZone;
@@ -972,7 +993,7 @@ function renderHourlyCard(forecast, now, agreementStore) {
     .map((group, idx) => {
       const divider = idx > 0 ? `<div class="hourly-day-divider" aria-hidden="true"></div>` : "";
       const tiles = group.entries
-        .map((e) => renderHourTile(e, forecast.place, forecast.sources, showsAgreement, agreementStore))
+        .map((e) => renderHourTile(e, forecast.place, forecast.sources, showsAgreement, agreementStore, units))
         .join("");
       const ribbon = renderRainRibbonSvg(group.entries, now, 58, 6, ribbonHeight, `rib-${idx}`);
       return `${divider}<div class="hourly-day-group">
@@ -1000,7 +1021,7 @@ function renderHourlyCard(forecast, now, agreementStore) {
         ? `<div class="ribbon-footer">
             ${
               wetSoon
-                ? `<div class="ribbon-spell">${uiIcon("drop", 10)} <span>${esc(ribbonSpell(next12, tz))}</span></div>`
+                ? `<div class="ribbon-spell">${uiIcon("drop", 10)} <span>${esc(ribbonSpell(next12, tz, units.rain))}</span></div>`
                 : ""
             }
             ${
@@ -1021,8 +1042,8 @@ function renderHourlyCard(forecast, now, agreementStore) {
 
 // MARK: 14-day Forecast Card
 
-function renderDayAmountHtml(day) {
-  const amt = dayAmount(day);
+function renderDayAmountHtml(day, units) {
+  const amt = dayAmount(day, units.rain);
   if (amt.kind === "dry") {
     return `<span class="day-precip is-dry">Dry</span>`;
   }
@@ -1044,36 +1065,37 @@ function renderDayAmountHtml(day) {
   return `<span class="day-precip is-rain"><span class="precip-ico rain">${uiIcon("drop", 9)}</span><span>${esc(amt.text)}</span></span>`;
 }
 
-function renderDayPanel(day, forecast, dayHours, dayFog, now) {
+function renderDayPanel(day, forecast, dayHours, dayFog, now, units) {
   const noStation = forecast.place.consensusOnly;
   const emptyRing = noStation || !day.highScored;
-  const amt = dayAmount(day);
+  const amt = dayAmount(day, units.rain);
   const winds = dayHours.map((h) => h.windKMH).filter((v) => v != null);
   const strongestWind = winds.length ? Math.max(...winds) : null;
   const tz = forecast.place.timeZone;
 
   const facts = [
-    { label: "High", value: formatTemp(day.high) },
-    { label: "Low", value: formatTemp(day.low) },
-    { label: "Precipitation", value: formatPrecip(day.precipMM) },
+    { label: "High", value: formatTemp(day.high, units.temperature) },
+    { label: "Low", value: formatTemp(day.low, units.temperature) },
+    { label: "Precipitation", value: formatPrecip(day.precipMM, units.rain) },
   ];
   if (amt.snowText && day.precipMM != null && day.snowShare != null) {
-    facts.push({ label: "Rain", value: formatPrecip(day.precipMM * (1 - day.snowShare)) });
+    facts.push({ label: "Rain", value: formatPrecip(day.precipMM * (1 - day.snowShare), units.rain) });
     facts.push({ label: "Snow", value: amt.snowText });
   }
-  facts.push({ label: `Chance of 1${NBSP}mm+`, value: formatPercent(day.precipChance) });
+  facts.push({ label: chanceLabel(units.rain), value: formatPercent(day.precipChance) });
   if (strongestWind != null) {
-    facts.push({ label: "Wind up to", value: formatWind(strongestWind) });
+    facts.push({ label: "Wind up to", value: formatWind(strongestWind, units.wind) });
   }
 
+  const normalLine = normalCompareLine(day, units.temperature);
   const normalHtml = day.normal
     ? `<div class="panel-section">
         <div class="panel-caps">COMPARED WITH NORMAL</div>
         <div class="panel-facts">
-          <div class="fact-tile"><div class="fact-label">Normal high</div><div class="fact-value">${esc(formatTemp(day.normal.high))}</div></div>
-          <div class="fact-tile"><div class="fact-label">Normal low</div><div class="fact-value">${esc(formatTemp(day.normal.low))}</div></div>
+          <div class="fact-tile"><div class="fact-label">Normal high</div><div class="fact-value">${esc(formatTemp(day.normal.high, units.temperature))}</div></div>
+          <div class="fact-tile"><div class="fact-label">Normal low</div><div class="fact-value">${esc(formatTemp(day.normal.low, units.temperature))}</div></div>
         </div>
-        ${normalCompareLine(day) ? `<div class="normal-line">${esc(normalCompareLine(day))}</div>` : ""}
+        ${normalLine ? `<div class="normal-line">${esc(normalLine)}</div>` : ""}
         ${
           forecast.normals?.stationName
             ? `<div class="panel-footnote">1991 to 2020 normal from ${esc(forecast.normals.stationName)} (ECCC daily climate records).</div>`
@@ -1098,7 +1120,7 @@ function renderDayPanel(day, forecast, dayHours, dayFog, now) {
     ? `<div class="panel-section">
         <div class="panel-caps">THROUGH THE DAY</div>
         <div class="hourly-scroll panel-hours-row">
-          ${dayHours.map((h) => renderHourTile(h, forecast.place, forecast.sources, false, [])).join("")}
+          ${dayHours.map((h) => renderHourTile(h, forecast.place, forecast.sources, false, [], units)).join("")}
         </div>
       </div>`
     : "";
@@ -1110,7 +1132,7 @@ function renderDayPanel(day, forecast, dayHours, dayFog, now) {
     ? "No weather station here to check against"
     : emptyRing
       ? "Not checked this far ahead yet"
-      : `Chance the high lands within 2${NBSP}°C of our number`;
+      : `Chance the high lands within ${certaintyBand(units.temperature)} of our number`;
 
   return `<div class="day-panel">
     ${
@@ -1151,7 +1173,7 @@ function renderDayPanel(day, forecast, dayHours, dayFog, now) {
   </div>`;
 }
 
-function renderDayRow(day, forecast, now, expandedDay) {
+function renderDayRow(day, forecast, now, expandedDay, units) {
   const isExpanded = expandedDay === day.day;
   const noStation = forecast.place.consensusOnly;
   const emptyRing = day.day === 0 || noStation || !day.highScored;
@@ -1176,21 +1198,21 @@ function renderDayRow(day, forecast, now, expandedDay) {
           ${day.condition ? `<span class="day-cond-word">${esc(conditionWord(day.condition, day.hasSunnyBreaks))}</span>` : ""}
           ${dayFog.length ? `<span class="day-fog-mark">${uiIcon("fog", 10)} ${esc(fogShortLabel(dayFog))}</span>` : ""}
         </span>
-        ${renderDayAmountHtml(day)}
+        ${renderDayAmountHtml(day, units)}
       </span>
       <span class="day-chance">${esc(formatPercent(day.precipChance))}</span>
       <span class="day-hilo">
-        <span class="day-hi">${esc(formatShortTemp(day.high))}</span>
-        <span class="day-lo">${esc(formatShortTemp(day.low))}</span>
+        <span class="day-hi">${esc(formatShortTemp(day.high, units.temperature))}</span>
+        <span class="day-lo">${esc(formatShortTemp(day.low, units.temperature))}</span>
       </span>
       <span class="day-chevron">${uiIcon(isExpanded ? "chevron-up" : "chevron-down", 13)}</span>
       ${renderCertaintyBadge(day, emptyRing)}
     </button>
-    ${isExpanded ? renderDayPanel(day, forecast, dayHours, dayFog, now) : ""}
+    ${isExpanded ? renderDayPanel(day, forecast, dayHours, dayFog, now, units) : ""}
   </div>`;
 }
 
-function renderForecastCard(forecast, now, state) {
+function renderForecastCard(forecast, now, state, units) {
   const days = upcomingDaysFor(forecast, now);
   const fresh = freshnessInfo(forecast, now);
   const hasConditions = days.some((d) => d.condition != null);
@@ -1220,10 +1242,10 @@ function renderForecastCard(forecast, now, state) {
       }
     </div>
     <div class="days-grid${days.length > 7 ? " has-two-halves" : ""}">
-      <div class="days-col">${leftDays.map((d) => renderDayRow(d, forecast, now, state.expandedDay)).join("")}</div>
+      <div class="days-col">${leftDays.map((d) => renderDayRow(d, forecast, now, state.expandedDay, units)).join("")}</div>
       ${
         rightDays.length
-          ? `<div class="days-col">${rightDays.map((d) => renderDayRow(d, forecast, now, state.expandedDay)).join("")}</div>`
+          ? `<div class="days-col">${rightDays.map((d) => renderDayRow(d, forecast, now, state.expandedDay, units)).join("")}</div>`
           : ""
       }
     </div>
@@ -1232,7 +1254,7 @@ function renderForecastCard(forecast, now, state) {
 
 // MARK: Credits Footer
 
-function renderCreditsFooter(forecast) {
+export function renderCreditsFooter(forecast) {
   const count = forecast.modelIDs.length;
   const openMeteoCredit = forecast.credits.find((c) => /open-meteo/i.test(c.text));
   const openMeteoUrl = safeCreditUrl(openMeteoCredit?.url) ?? "https://open-meteo.com/";
@@ -1311,13 +1333,14 @@ export function renderWeatherPage(state, sky) {
 
   const agreementStore = [];
   state.agreementDetails = agreementStore;
+  const units = unitsFromSettings(state.settings);
 
   const topCard = forecast.now
-    ? renderNowCard(forecast, now, state)
-    : renderModelNowCard(forecast, now, state);
+    ? renderNowCard(forecast, now, state, units)
+    : renderModelNowCard(forecast, now, state, units);
 
-  const nextDayHtml = renderNextDayCard(forecast, now, agreementStore);
-  const hourlyHtml = renderHourlyCard(forecast, now, agreementStore);
+  const nextDayHtml = renderNextDayCard(forecast, now, agreementStore, units);
+  const hourlyHtml = renderHourlyCard(forecast, now, agreementStore, units);
   const middleColumns =
     nextDayHtml || hourlyHtml
       ? `<div class="card-columns">${nextDayHtml}${hourlyHtml}</div>`
@@ -1337,8 +1360,16 @@ export function renderWeatherPage(state, sky) {
     ${renderAlertsSection(forecast, now)}
     ${topCard}
     ${middleColumns}
-    ${renderForecastCard(forecast, now, state)}
+    ${renderForecastCard(forecast, now, state, units)}
     ${renderCreditsFooter(forecast)}
+    ${renderBrandSignOff()}
+  </div>`;
+}
+
+export function renderBrandSignOff() {
+  return `<div class="brand-signoff">
+    <span class="signoff-mountain">${uiIcon("mountain", 32)}</span>
+    <span>Made in Kitimat, BC</span>
   </div>`;
 }
 
@@ -1349,6 +1380,7 @@ export function renderModal(state) {
   if (!modal) return "";
   const forecast = state.forecast;
   const now = state.now;
+  const units = unitsFromSettings(state.settings);
 
   let title = "";
   let body = "";
@@ -1382,6 +1414,9 @@ export function renderModal(state) {
   } else if (modal.type === "hourly-info") {
     title = "Hour by hour";
     body = `<p>Each hour is tuned from the same forecast models as the days, with no habit fix and no Certainty.</p>`;
+  } else if (modal.type === "marine-days-info") {
+    title = "Next days";
+    body = `<p>Bar: lowest to highest wind. Orange tick: strongest gust. Yellow line: 20${NBSP}kt, where strong wind starts. The level follows the highest wind.</p>`;
   } else if (modal.type === "certainty-info" && forecast) {
     if (forecast.place.consensusOnly) {
       const count = forecast.modelIDs.length;
@@ -1393,7 +1428,8 @@ export function renderModal(state) {
       const firstDay = forecast.days.find((d) => d.certainty != null);
       const last = lastScoredDay(forecast);
       const dots = firstDay ? filledDots(firstDay.certainty) : 0;
-      body = `<p>Every day is adaptively tuned from the world's leading forecast models, led by the ones that know this place best. The ring is the chance the high lands within 2${NBSP}°C of our number.</p>
+      const band = certaintyBand(units.temperature);
+      body = `<p>${esc(certaintyExplainer(units.temperature))}</p>
         ${
           firstDay
             ? `<div class="cert-example-box">
@@ -1403,7 +1439,7 @@ export function renderModal(state) {
                 </div>
                 <div>
                   <div class="cert-dots" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<span class="cert-dot${i < dots ? " is-filled" : ""}" style="${i < dots ? `background:${tierColor(firstDay.certaintyTier)}` : ""}"></span>`).join("")}</div>
-                  <div class="cert-example-note">means about ${dots} of every 10 days like this land within 2${NBSP}°C</div>
+                  <div class="cert-example-note">means about ${dots} of every 10 days like this land within ${esc(band)}</div>
                 </div>
               </div>`
             : ""
@@ -1429,7 +1465,7 @@ export function renderModal(state) {
     body = `<div class="modal-subtitle">${esc(d.title)}</div>
       <div class="agree-modal-lead">
         ${renderAgreementBadge(d.percent)}
-        <p>${esc(agreementVerdictLine(d))}</p>
+        <p>${esc(agreementVerdictLine(d, units.temperature))}</p>
       </div>
       ${
         d.models.length
@@ -1438,8 +1474,8 @@ export function renderModal(state) {
               <div class="agree-tr agree-ours">
                 <span class="src-dot src-dot-ours"></span>
                 <span>Our number</span>
-                <span class="num">${esc(formatTemp(d.published))}</span>
-                <span class="num">${esc(formatPrecip(d.publishedPrecipMM))}</span>
+                <span class="num">${esc(formatTemp(d.published, units.temperature))}</span>
+                <span class="num">${esc(formatPrecip(d.publishedPrecipMM, units.rain))}</span>
                 <span></span>
               </div>
               ${d.models
@@ -1447,8 +1483,8 @@ export function renderModal(state) {
                   (m) => `<div class="agree-tr">
                     <span class="src-dot" style="background:${sourceColor(m.id)}"></span>
                     <span class="src-name">${esc(m.label)}</span>
-                    <span class="num">${esc(formatTemp(m.temp))}</span>
-                    <span class="num">${esc(formatPrecip(m.precipMM))}</span>
+                    <span class="num">${esc(formatTemp(m.temp, units.temperature))}</span>
+                    <span class="num">${esc(formatPrecip(m.precipMM, units.rain))}</span>
                     <span class="agree-check">${m.within ? uiIcon("check", 12) : ""}</span>
                   </div>`
                 )
@@ -1514,12 +1550,12 @@ export function renderModal(state) {
               </div>
               <div>
                 <span class="tier-pill" style="background:${pillColors.fill};color:${pillColors.ink}">${esc(day.certaintyTier ?? MISSING)}</span>
-                <p>Odds that ${esc(formatFullWeekday(day.date))}'s high lands within 2${NBSP}°C of ${esc(formatShortTemp(day.high))}.</p>
+                <p>${esc(certaintyOddsSentence(day, units.temperature))}</p>
               </div>
             </div>
             <div class="panel-caps">WHAT ${esc(formatPercent(day.certainty))} LOOKS LIKE</div>
             <div class="cert-dots" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<span class="cert-dot${i < dots ? " is-filled" : ""}" style="${i < dots ? `background:${tierColor(day.certaintyTier)}` : ""}"></span>`).join("")}</div>
-            <p class="modal-muted">Out of 10 days like this, about ${dots} land within 2${NBSP}°C of our forecast high.</p>
+            <p class="modal-muted">${esc(certaintyDotsSentence(day, units.temperature))}</p>
           </div>`
     }
     <div class="panel-caps">${esc(dayConsensusHeading(day, noStation))}</div>

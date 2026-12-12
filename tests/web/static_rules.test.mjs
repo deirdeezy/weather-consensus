@@ -18,6 +18,17 @@ const ALLOWED_CREDIT_HOSTS = new Set([
   "open.canada.ca",
   "rsms.me",
   "scripts.sil.org",
+  "docs.github.com",
+  "tides.gc.ca",
+  "www.tides.gc.ca",
+  "www.ndbc.noaa.gov",
+  "www.canada.ca",
+  "www.pac.dfo-mpo.gc.ca",
+  "www-ops2.pac.dfo-mpo.gc.ca",
+  "doi.org",
+  "www.fisheries.noaa.gov",
+  "gml.noaa.gov",
+  "science.nasa.gov",
 ]);
 
 const ALLOWED_XML_NAMESPACES = new Set([

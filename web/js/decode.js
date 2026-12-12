@@ -395,6 +395,318 @@ function decodeDay(raw, defaultScored) {
   };
 }
 
+function decodeTrackWindow(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const from = parseLocalDate(raw.from);
+  const to = parseLocalDate(raw.to);
+  const days = asInt(raw.days);
+  if (!from || !to || days == null) return null;
+  return { from, to, days };
+}
+
+function decodeTrackMiss(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  return {
+    miss: asNum(raw.miss),
+    days: asInt(raw.days),
+  };
+}
+
+function decodeTrackScored(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  return {
+    weight: asNum(raw.weight),
+    miss: asNum(raw.miss),
+    days: asInt(raw.days),
+    bias: asNum(raw.bias),
+    biasDays: asInt(raw.bias_days),
+  };
+}
+
+function decodeTrackRecord(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const leads = Array.isArray(raw.leads) ? raw.leads.map(asInt).filter((n) => n != null) : [];
+  const archRaw = raw.archive && typeof raw.archive === "object" ? raw.archive : null;
+  const archive = archRaw
+    ? {
+        basis: asStr(archRaw.basis) ?? "archive",
+        missWindow: decodeTrackWindow(archRaw.miss_window),
+        biasWindow: decodeTrackWindow(archRaw.bias_window),
+        minDays: asInt(archRaw.min_days) ?? 20,
+        consensus: Array.isArray(archRaw.consensus)
+          ? archRaw.consensus
+              .filter((c) => c && typeof c === "object" && asInt(c.lead) != null)
+              .map((c) => ({
+                lead: asInt(c.lead),
+                high: decodeTrackMiss(c.high),
+                low: decodeTrackMiss(c.low),
+                rain: decodeTrackMiss(c.rain),
+              }))
+          : [],
+        sources: Array.isArray(archRaw.sources)
+          ? archRaw.sources
+              .filter((s) => s && typeof s === "object" && typeof s.id === "string" && asInt(s.lead) != null)
+              .map((s) => ({
+                id: s.id,
+                lead: asInt(s.lead),
+                high: decodeTrackScored(s.high),
+                low: decodeTrackScored(s.low),
+                rain: decodeTrackScored(s.rain),
+              }))
+          : [],
+      }
+    : null;
+
+  const liveRaw = raw.live && typeof raw.live === "object" ? raw.live : null;
+  const live = liveRaw
+    ? {
+        basis: asStr(liveRaw.basis) ?? "live",
+        since: parseLocalDate(liveRaw.since),
+        window: decodeTrackWindow(liveRaw.window),
+        minDays: asInt(liveRaw.min_days) ?? 20,
+        days: Array.isArray(liveRaw.days)
+          ? liveRaw.days
+              .filter((d) => d && typeof d === "object" && asInt(d.lead) != null)
+              .map((d) => ({ lead: asInt(d.lead), days: asInt(d.days) ?? 0 }))
+          : [],
+        consensus: Array.isArray(liveRaw.consensus)
+          ? liveRaw.consensus
+              .filter((c) => c && typeof c === "object" && asInt(c.lead) != null)
+              .map((c) => ({
+                lead: asInt(c.lead),
+                high: decodeTrackMiss(c.high),
+                low: decodeTrackMiss(c.low),
+                rain: decodeTrackMiss(c.rain),
+              }))
+          : null,
+        sources: Array.isArray(liveRaw.sources)
+          ? liveRaw.sources
+              .filter((s) => s && typeof s === "object" && typeof s.id === "string" && asInt(s.lead) != null)
+              .map((s) => ({
+                id: s.id,
+                lead: asInt(s.lead),
+                high: decodeTrackMiss(s.high),
+                low: decodeTrackMiss(s.low),
+                rain: decodeTrackMiss(s.rain),
+              }))
+          : [],
+      }
+    : null;
+
+  return {
+    leads,
+    scoredOn: parseLocalDate(raw.scored_on),
+    stationThrough: parseLocalDate(raw.station_through),
+    archive,
+    live,
+  };
+}
+
+function decodeBacktestRef(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const p = asStr(raw.path);
+  const sha256 = asStr(raw.sha256);
+  if (!p || !sha256) return null;
+  return { path: p, sha256, bytes: asInt(raw.bytes) };
+}
+
+export function decodeBacktest(raw) {
+  if (!raw || typeof raw !== "object" || raw.basis !== "backtest") return null;
+  const scoredFrom = parseLocalDate(raw.scored_from);
+  const scoredTo = parseLocalDate(raw.scored_to);
+  const baseline = asStr(raw.baseline);
+  if (!scoredFrom || !scoredTo || !baseline) return null;
+
+  const decodeTested = (t) => {
+    if (!t || typeof t !== "object") return null;
+    const sources = Array.isArray(t.sources)
+      ? t.sources
+          .filter((s) => s && typeof s === "object" && typeof s.id === "string")
+          .map((s) => {
+            const miss = asNum(s.miss);
+            const consensus = asNum(s.consensus);
+            return {
+              id: s.id,
+              miss,
+              consensus,
+              days: asInt(s.days),
+              consensusCloser: miss != null && consensus != null && consensus < miss,
+            };
+          })
+      : [];
+    return {
+      consensus: asNum(t.consensus),
+      baseline: asNum(t.baseline),
+      equalWeights: asNum(t.equal_weights),
+      days: asInt(t.days),
+      sources,
+    };
+  };
+
+  const leads = Array.isArray(raw.leads)
+    ? raw.leads
+        .filter((l) => l && typeof l === "object" && asInt(l.lead) != null)
+        .map((l) => ({
+          lead: asInt(l.lead),
+          high: decodeTested(l.high),
+          low: decodeTested(l.low),
+          rain: decodeTested(l.rain),
+        }))
+    : [];
+
+  const stationRaw = raw.station && typeof raw.station === "object" ? raw.station : null;
+  const methodRaw = raw.method && typeof raw.method === "object" ? raw.method : null;
+
+  return {
+    basis: "backtest",
+    baseline,
+    scoredFrom,
+    scoredTo,
+    warmupFrom: parseLocalDate(raw.warmup_from),
+    station: stationRaw
+      ? { network: asStr(stationRaw.network), id: asStr(stationRaw.id), name: asStr(stationRaw.name) }
+      : null,
+    method: methodRaw
+      ? {
+          pastDataOnly: methodRaw.past_data_only === true,
+          history: asStr(methodRaw.history),
+          habitDays: asInt(methodRaw.habit_days),
+          weightDays: asInt(methodRaw.weight_days),
+        }
+      : null,
+    leads,
+  };
+}
+
+export function decodeMarine(raw, area) {
+  if (!raw || typeof raw !== "object") {
+    throw new ForecastDecodeError("unreadable", "Marine data is not an object");
+  }
+  const version = asInt(raw.version);
+  if (version !== 1) {
+    throw new ForecastDecodeError("unsupportedSchemaVersion", `Unsupported marine version: ${String(raw.version)}`);
+  }
+  const publishedSec = asNum(raw.published);
+  if (publishedSec == null) {
+    throw new ForecastDecodeError("unreadable", "Missing marine published timestamp");
+  }
+  const tidesRaw = raw.tides && typeof raw.tides === "object" ? raw.tides : null;
+  if (
+    !tidesRaw ||
+    raw.area !== area.id ||
+    tidesRaw.station !== area.station ||
+    tidesRaw.mode !== "linkOnly" ||
+    tidesRaw.datum !== "Chart Datum"
+  ) {
+    throw new ForecastDecodeError("unreadable", "Marine area or tide station validation failed");
+  }
+
+  const offRaw = raw.official && typeof raw.official === "object" ? raw.official : null;
+  if (offRaw && offRaw.site !== area.site) {
+    throw new ForecastDecodeError("unreadable", "Marine ECCC site mismatch");
+  }
+  const official = offRaw
+    ? {
+        site: offRaw.site,
+        updated: new Date((asNum(offRaw.updated) ?? 0) * 1000),
+        checked: new Date((asNum(offRaw.checked) ?? 0) * 1000),
+        complete: offRaw.complete === true,
+        products: Array.isArray(offRaw.products)
+          ? offRaw.products
+              .filter((p) => p && typeof p === "object")
+              .map((p) => ({
+                kind: asStr(p.kind) ?? "",
+                location: asStr(p.location) ?? "",
+                issued: new Date((asNum(p.issued) ?? 0) * 1000),
+                lines: Array.isArray(p.lines) ? p.lines.filter((l) => typeof l === "string") : [],
+              }))
+          : [],
+        events: Array.isArray(offRaw.events)
+          ? offRaw.events
+              .filter((e) => e && typeof e === "object")
+              .map((e) => ({
+                name: asStr(e.name) ?? "",
+                location: asStr(e.location) ?? "",
+                status: asStr(e.status) ?? "",
+              }))
+          : [],
+      }
+    : null;
+
+  const buoyRaw = raw.buoy && typeof raw.buoy === "object" ? raw.buoy : null;
+  if (buoyRaw && buoyRaw.station !== area.buoy) {
+    throw new ForecastDecodeError("unreadable", "Marine buoy station mismatch");
+  }
+  const buoy = buoyRaw
+    ? {
+        station: buoyRaw.station,
+        observed: new Date((asNum(buoyRaw.observed) ?? 0) * 1000),
+        water: asNum(buoyRaw.water),
+        waves: asNum(buoyRaw.waves),
+        windMS: asNum(buoyRaw.windMS),
+        gustMS: asNum(buoyRaw.gustMS),
+        direction: asNum(buoyRaw.direction),
+      }
+    : null;
+
+  const modelRaw = raw.model && typeof raw.model === "object" ? raw.model : { grids: [], hours: [] };
+  const grids = Array.isArray(modelRaw.grids)
+    ? modelRaw.grids
+        .filter((g) => g && typeof g === "object" && typeof g.id === "string")
+        .map((g) => ({
+          id: g.id,
+          lat: asNum(g.lat) ?? 0,
+          lon: asNum(g.lon) ?? 0,
+          run: new Date((asNum(g.run) ?? 0) * 1000),
+        }))
+    : [];
+  const hours = Array.isArray(modelRaw.hours)
+    ? modelRaw.hours
+        .filter((h) => h && typeof h === "object" && asNum(h.time) != null)
+        .map((h) => ({
+          time: new Date(h.time * 1000),
+          wind: asNum(h.wind),
+          gust: asNum(h.gust),
+          direction: asNum(h.direction),
+          rain: asNum(h.rain),
+          visibility: asNum(h.visibility),
+          models: Array.isArray(h.models) ? h.models.filter((m) => typeof m === "string") : [],
+        }))
+    : [];
+
+  for (let i = 0; i < hours.length; i++) {
+    const r = hours[i].rain;
+    if (r != null && (r < 0 || r > 100_000)) {
+      throw new ForecastDecodeError("unreadable", "Marine rain out of bounds");
+    }
+    if (i > 0 && hours[i].time <= hours[i - 1].time) {
+      throw new ForecastDecodeError("unreadable", "Marine hours not strictly ascending");
+    }
+  }
+
+  const wfRaw = modelRaw.wind_fix && typeof modelRaw.wind_fix === "object" ? modelRaw.wind_fix : null;
+  const windFix = wfRaw
+    ? { adjusted: wfRaw.adjusted === true, buoy: asStr(wfRaw.buoy), fitEnd: asStr(wfRaw.fit_end) }
+    : null;
+
+  const credits = Array.isArray(raw.credits)
+    ? raw.credits
+        .filter((c) => c && typeof c === "object" && typeof c.text === "string" && typeof c.url === "string")
+        .map((c) => ({ text: c.text, url: c.url, licence: asStr(c.licence) }))
+    : [];
+
+  return {
+    version,
+    area: raw.area,
+    published: new Date(publishedSec * 1000),
+    official,
+    buoy,
+    model: { grids, hours, windFix },
+    tides: { station: tidesRaw.station, mode: tidesRaw.mode, datum: tidesRaw.datum },
+    credits,
+  };
+}
+
 export function decodeForecast(raw) {
   if (!raw || typeof raw !== "object") {
     throw new ForecastDecodeError("unreadable", "Forecast data is not an object");
@@ -507,6 +819,8 @@ export function decodeForecast(raw) {
     alerts: decodeAlerts(raw.alerts),
     fog: decodeFog(raw.fog),
     normals,
+    trackRecord: decodeTrackRecord(raw.track_record),
+    backtestFile: decodeBacktestRef(raw.backtest_file),
     isPointForecast: false,
   };
 }

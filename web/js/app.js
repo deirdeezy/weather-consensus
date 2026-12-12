@@ -1,17 +1,32 @@
 // Weather Consensus web app entry point.
-// Fetches ../places.json and ../<place>.json over relative same-origin URLs.
-// No external requests, no cookies, no analytics.
+// Fetches ../places.json, ../<place>.json, ../backtest/<place>.json and ../marine/<area>.json
+// over relative same-origin URLs. No external requests, no cookies, no analytics.
 
-import { decodeForecast, decodePlacesCatalogue, ForecastDecodeError } from "./decode.js";
-import { skyStyleFor } from "./sky.js";
+import {
+  decodeForecast,
+  decodePlacesCatalogue,
+  decodeBacktest,
+  decodeMarine,
+  ForecastDecodeError,
+} from "./decode.js";
+import { skyStyleFor, renderSkyLayerSvg } from "./sky.js";
+import { loadSettings, saveSettings } from "./settings.js";
+import { uiIcon } from "../icons/weather-icons.js";
 import {
   renderSidebar,
   renderMobileTopBar,
   renderPageSwitcher,
   renderWeatherPage,
-  renderComingSoon,
   renderModal,
 } from "./render.js";
+import { renderConsensusPage } from "./consensus.js";
+import {
+  DOUGLAS_CHANNEL,
+  defaultTripLaunch,
+  renderMarinePage,
+  renderMarineDetailsBody,
+} from "./marine.js";
+import { renderSettingsSheet } from "./settings-views.js";
 
 const STORAGE_SAVED = "wxc_saved_places_v1";
 const STORAGE_SELECTED = "wxc_selected_place_v1";
@@ -47,44 +62,108 @@ function resolveClock() {
   return new Date();
 }
 
+function resolveInitialPage() {
+  try {
+    const p = new URLSearchParams(window.location.search).get("page");
+    if (p === "weather" || p === "consensus" || p === "marine") return p;
+  } catch {
+    // Ignore invalid query string.
+  }
+  return "weather";
+}
+
+const initialNow = resolveClock();
+const initialLaunch = defaultTripLaunch(initialNow);
+
 const state = {
   places: [],
   savedIds: [],
   selectedId: null,
   searchQuery: "",
-  page: "weather",
+  page: resolveInitialPage(),
+  settings: loadSettings(),
   forecast: null,
+  backtest: null,
   loading: true,
   error: null,
   expandedDay: null,
   nowTilesExpanded: false,
   drawerOpen: false,
   modal: null,
+  settingsStack: ["root"],
   agreementDetails: [],
-  now: resolveClock(),
+  // Consensus interactive controls
+  trackVar: "high",
+  trackLead: 1,
+  trackBasis: "archive",
+  habitVar: "high",
+  // Marine state
+  marineDoc: null,
+  marineLoading: false,
+  marineLoadedOnce: false,
+  marineExtendedOpen: false,
+  marineSpecies: "chinook",
+  marineLaunch: initialLaunch,
+  marineBack: new Date(initialLaunch.getTime() + 4 * 3600_000),
+  // FAQ & Inter licence
+  faqQuery: "",
+  faqExpanded: null,
+  interLicenceText: null,
+  now: initialNow,
 };
 
 const appRoot = document.getElementById("app");
 const skyBackdrop = document.getElementById("sky-backdrop");
 const modalRoot = document.getElementById("modal-root");
 
+function renderModalOverlay() {
+  if (!state.modal) return "";
+  if (state.modal.type === "settings") {
+    return renderSettingsSheet(state);
+  }
+  if (state.modal.type === "marine-details") {
+    return `<div class="modal-backdrop" data-action="close-modal">
+      <div class="modal-sheet is-wide" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-head">
+          <h3 id="modal-title">Marine details</h3>
+          <button type="button" class="modal-close-btn" data-action="close-modal" aria-label="Close">${uiIcon("close", 18)}</button>
+        </div>
+        <div class="modal-body">${renderMarineDetailsBody(DOUGLAS_CHANNEL, state.marineDoc)}</div>
+        <div class="modal-foot">
+          <button type="button" class="modal-done-btn" data-action="close-modal">Done</button>
+        </div>
+      </div>
+    </div>`;
+  }
+  return renderModal(state);
+}
+
 function render() {
-  const sky = skyStyleFor(state.forecast, state.now);
+  const sky = skyStyleFor(state.forecast, state.now, state.settings.livingSky);
   skyBackdrop.style.background = sky.backgroundCss;
+  const skyKey = `${sky.time}:${sky.weather ?? "none"}`;
+  if (skyBackdrop.dataset.skyKey !== skyKey) {
+    skyBackdrop.dataset.skyKey = skyKey;
+    skyBackdrop.innerHTML = renderSkyLayerSvg(sky);
+  }
   document.documentElement.style.setProperty("--card-opacity", String(sky.cardOpacity));
 
   const placeName =
-    state.forecast?.place?.name ||
-    state.places.find((p) => p.id === state.selectedId)?.name ||
-    null;
+    state.page === "marine"
+      ? DOUGLAS_CHANNEL.name
+      : state.forecast?.place?.name ||
+        state.places.find((p) => p.id === state.selectedId)?.name ||
+        null;
   document.title = placeName ? `${placeName} \u00b7 Weather Consensus` : "Weather Consensus";
 
-  const mainContent =
-    state.page === "weather" ? renderWeatherPage(state, sky) : renderComingSoon(state.page);
+  let mainContent = "";
+  if (state.page === "weather") mainContent = renderWeatherPage(state, sky);
+  else if (state.page === "consensus") mainContent = renderConsensusPage(state, sky);
+  else mainContent = renderMarinePage(state, sky);
 
-  const searchFocused = document.activeElement?.id === "place-search";
-  const selectionStart = searchFocused ? document.activeElement.selectionStart : null;
-  const selectionEnd = searchFocused ? document.activeElement.selectionEnd : null;
+  const activeId = document.activeElement?.id;
+  const selectionStart = activeId ? document.activeElement.selectionStart : null;
+  const selectionEnd = activeId ? document.activeElement.selectionEnd : null;
 
   appRoot.innerHTML = `<div class="shell${state.drawerOpen ? " is-drawer-open" : ""}">
     ${renderMobileTopBar(state)}
@@ -95,10 +174,10 @@ function render() {
     </main>
   </div>`;
 
-  modalRoot.innerHTML = renderModal(state);
+  modalRoot.innerHTML = renderModalOverlay();
 
-  if (searchFocused) {
-    const input = document.getElementById("place-search");
+  if (activeId === "place-search" || activeId === "faq-search") {
+    const input = document.getElementById(activeId);
     if (input) {
       input.focus();
       if (selectionStart != null && selectionEnd != null) {
@@ -108,17 +187,65 @@ function render() {
   }
 }
 
+async function loadBacktest(placeId, ref) {
+  state.backtest = null;
+  if (!ref || ref.path !== `backtest/${placeId}.json`) return;
+  try {
+    const res = await fetch(`../${ref.path}`, { cache: "no-cache" });
+    if (!res.ok) return;
+    const raw = await res.json();
+    if (state.selectedId !== placeId) return;
+    state.backtest = decodeBacktest(raw);
+    render();
+  } catch {
+    // Missing or unreadable backtest hides the Tested card without touching the forecast.
+  }
+}
+
+async function loadMarine() {
+  if (state.marineLoading) return;
+  state.marineLoading = true;
+  state.marineLoadedOnce = true;
+  render();
+  try {
+    const res = await fetch(`../marine/${encodeURIComponent(DOUGLAS_CHANNEL.id)}.json`, { cache: "no-cache" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const raw = await res.json();
+    state.marineDoc = decodeMarine(raw, DOUGLAS_CHANNEL);
+  } catch {
+    // Keep any previous valid doc; otherwise Marine page shows unavailable banner and official links.
+  } finally {
+    state.marineLoading = false;
+    render();
+  }
+}
+
+async function ensureInterLicence() {
+  if (state.interLicenceText) return;
+  try {
+    const res = await fetch("./fonts/Inter-OFL.txt", { cache: "force-cache" });
+    if (res.ok) {
+      state.interLicenceText = await res.text();
+      render();
+    }
+  } catch {
+    // Fallback copyright string remains shown.
+  }
+}
+
 async function loadPlace(placeId) {
   state.selectedId = placeId;
   state.loading = true;
   state.error = null;
+  state.backtest = null;
   state.expandedDay = null;
   state.nowTilesExpanded = false;
   state.drawerOpen = false;
   state.modal = null;
+  state.trackLead = 1;
+  state.trackBasis = "archive";
   writeStorageJson(STORAGE_SELECTED, placeId);
 
-  // Keep the chosen place in Saved places if none are saved yet.
   if (state.savedIds.length === 0) {
     state.savedIds = [placeId];
     writeStorageJson(STORAGE_SAVED, state.savedIds);
@@ -134,6 +261,10 @@ async function loadPlace(placeId) {
     state.forecast = decodeForecast(raw);
     state.loading = false;
     state.error = null;
+    render();
+    if (state.forecast.backtestFile) {
+      loadBacktest(placeId, state.forecast.backtestFile);
+    }
   } catch (err) {
     state.loading = false;
     if (err instanceof ForecastDecodeError && err.code === "unsupportedSchemaVersion") {
@@ -142,6 +273,15 @@ async function loadPlace(placeId) {
       state.error = "Could not load the forecast.";
     }
     state.forecast = null;
+    render();
+  }
+}
+
+function openSettingsAt(page = "root") {
+  state.settingsStack = page === "root" ? ["root"] : ["root", page];
+  state.modal = { type: "settings" };
+  if (page === "acknowledgements" || page === "interLicence") {
+    ensureInterLicence();
   }
   render();
 }
@@ -154,7 +294,9 @@ async function init() {
     const raw = await res.json();
     state.places = decodePlacesCatalogue(raw);
   } catch {
-    state.places = [{ id: "kitimat", name: "Kitimat", lat: 54.0536, lon: -128.6336, timeZone: "America/Vancouver", stationChecked: true }];
+    state.places = [
+      { id: "kitimat", name: "Kitimat", lat: 54.0536, lon: -128.6336, timeZone: "America/Vancouver", stationChecked: true },
+    ];
   }
 
   const storedSaved = readStorageJson(STORAGE_SAVED, []);
@@ -176,8 +318,10 @@ async function init() {
   }
 
   await loadPlace(initialId);
+  if (state.page === "marine") {
+    loadMarine();
+  }
 
-  // Refresh the clock every minute when using the live clock.
   if (!params.get("now")) {
     window.setInterval(() => {
       state.now = new Date();
@@ -192,7 +336,6 @@ document.addEventListener("click", (event) => {
   const action = target.dataset.action;
 
   if (action === "close-modal") {
-    // Only close if clicking the backdrop directly or an explicit close button.
     if (target.classList.contains("modal-backdrop") && event.target !== target) return;
     state.modal = null;
     render();
@@ -226,10 +369,16 @@ document.addEventListener("click", (event) => {
       state.searchQuery = "";
       render();
       break;
-    case "select-page":
-      state.page = target.dataset.page || "weather";
-      render();
+    case "select-page": {
+      const next = target.dataset.page || "weather";
+      state.page = next;
+      if (next === "marine" && !state.marineLoadedOnce) {
+        loadMarine();
+      } else {
+        render();
+      }
       break;
+    }
     case "toggle-drawer":
       state.drawerOpen = !state.drawerOpen;
       render();
@@ -244,6 +393,92 @@ document.addEventListener("click", (event) => {
       render();
       break;
     }
+    // Settings & info pages
+    case "open-settings":
+      openSettingsAt("root");
+      break;
+    case "open-about":
+      openSettingsAt("about");
+      break;
+    case "open-credits":
+      openSettingsAt("credits");
+      break;
+    case "nav-settings": {
+      const page = target.dataset.page;
+      if (!page) break;
+      state.settingsStack = [...state.settingsStack, page];
+      state.modal = { type: "settings" };
+      if (page === "acknowledgements" || page === "interLicence") {
+        ensureInterLicence();
+      }
+      render();
+      break;
+    }
+    case "back-settings":
+      if (state.settingsStack.length > 1) {
+        state.settingsStack = state.settingsStack.slice(0, -1);
+      }
+      render();
+      break;
+    case "open-consensus-from-settings":
+      state.modal = null;
+      state.page = "consensus";
+      render();
+      break;
+    case "set-setting": {
+      const key = target.dataset.key;
+      const val = target.dataset.val;
+      if (key && val) {
+        state.settings = saveSettings({ ...state.settings, [key]: val });
+        render();
+      }
+      break;
+    }
+    case "toggle-faq": {
+      const id = target.dataset.faqId;
+      state.faqExpanded = state.faqExpanded === id ? null : id;
+      render();
+      break;
+    }
+    case "clear-faq-search":
+      state.faqQuery = "";
+      render();
+      break;
+    // Consensus controls
+    case "set-track-var":
+      state.trackVar = target.dataset.val || "high";
+      render();
+      break;
+    case "set-track-lead":
+      state.trackLead = Number(target.dataset.val) || 1;
+      render();
+      break;
+    case "set-track-basis":
+      state.trackBasis = target.dataset.val || "archive";
+      render();
+      break;
+    case "set-habit-var":
+      state.habitVar = target.dataset.val === "low" ? "low" : "high";
+      render();
+      break;
+    // Marine controls
+    case "toggle-marine-extended":
+      state.marineExtendedOpen = !state.marineExtendedOpen;
+      render();
+      break;
+    case "set-marine-species":
+      state.marineSpecies = target.dataset.val === "coho" ? "coho" : "chinook";
+      render();
+      break;
+    case "open-marine-details":
+      state.modal = { type: "marine-details" };
+      render();
+      break;
+    case "open-marine-days-info":
+      state.modal = { type: "marine-days-info" };
+      render();
+      break;
+    // Weather info modals
     case "open-no-station-info":
       state.modal = { type: "no-station" };
       render();
@@ -294,10 +529,6 @@ document.addEventListener("click", (event) => {
       render();
       break;
     }
-    case "open-credits":
-      state.modal = { type: "credits" };
-      render();
-      break;
     case "retry-load":
       if (state.selectedId) loadPlace(state.selectedId);
       break;
@@ -306,9 +537,31 @@ document.addEventListener("click", (event) => {
   }
 });
 
+document.addEventListener("change", (event) => {
+  const target = event.target;
+  if (target?.dataset?.action === "toggle-living-sky") {
+    state.settings = saveSettings({ ...state.settings, livingSky: Boolean(target.checked) });
+    render();
+    return;
+  }
+  if (target?.dataset?.tripField) {
+    const val = target.value;
+    if (!val) return;
+    // Parse datetime-local in the browser's wall clock (close to area local time).
+    const parsed = new Date(val);
+    if (!Number.isFinite(parsed.getTime())) return;
+    if (target.dataset.tripField === "launch") state.marineLaunch = parsed;
+    if (target.dataset.tripField === "back") state.marineBack = parsed;
+    render();
+  }
+});
+
 document.addEventListener("input", (event) => {
   if (event.target?.id === "place-search") {
     state.searchQuery = event.target.value;
+    render();
+  } else if (event.target?.id === "faq-search") {
+    state.faqQuery = event.target.value;
     render();
   }
 });

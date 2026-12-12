@@ -100,6 +100,56 @@ export function uiIcon(name, size = 16, className = "") {
       return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"${cls}><polygon points="12 3 14.8 8.8 21 9.7 16.5 14 17.6 20.2 12 17.3 6.4 20.2 7.5 14 3 9.7 9.2 8.8 12 3"/></svg>`;
     case "close":
       return `<svg ${common}><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>`;
+    case "menu":
+      return `<svg ${common} stroke-width="2.2"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>`;
+    case "chevron-left":
+      return `<svg ${common}><polyline points="15 6 9 12 15 18"/></svg>`;
+    case "arrow-right":
+      return `<svg ${common} stroke-width="2.4"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>`;
+    case "bell":
+      return `<svg ${common}><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>`;
+    case "shield":
+      return `<svg ${common}><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg>`;
+    case "help":
+      return `<svg ${common}><circle cx="12" cy="12" r="9.5"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.8-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17.2" r="0.9" fill="currentColor" stroke="none"/></svg>`;
+    case "book":
+      return `<svg ${common}><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v18H7.5A2.5 2.5 0 0 0 5 22V4.5z"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="14" y2="11"/></svg>`;
+    case "hand":
+      return `<svg ${common}><path d="M18 11V6a1.5 1.5 0 0 0-3 0v4"/><path d="M15 10V4.5a1.5 1.5 0 0 0-3 0V10"/><path d="M12 10V5.5a1.5 1.5 0 0 0-3 0V12"/><path d="M9 12V8.5a1.5 1.5 0 0 0-3 0V15a6 6 0 0 0 12 0v-4a1.5 1.5 0 0 0-3 0"/></svg>`;
+    case "nosign":
+      return `<svg ${common}><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg>`;
+    case "eye-slash":
+      return `<svg ${common}><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><line x1="4" y1="4" x2="20" y2="20"/></svg>`;
+    case "user":
+      return `<svg ${common}><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`;
+    case "chart-bar":
+      return `<svg ${common}><rect x="4" y="13" width="3.5" height="7" rx="1"/><rect x="10.25" y="8" width="3.5" height="12" rx="1"/><rect x="16.5" y="4" width="3.5" height="16" rx="1"/></svg>`;
+    case "calendar":
+      return `<svg ${common}><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><line x1="3.5" y1="10" x2="20.5" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></svg>`;
+    case "sailboat":
+      return `<svg ${common}><path d="M12 3v12"/><path d="M12 4l6.5 11H12"/><path d="M12 7L6.5 15H12"/><path d="M4 18h16l-2 3H6l-2-3z"/></svg>`;
+    case "fish":
+      return `<svg ${common}><path d="M4 12c3-4 8-5 13-2l3-2.5v9L17 14c-5 3-10 2-13-2z"/><circle cx="9" cy="11.5" r="0.9" fill="currentColor" stroke="none"/></svg>`;
+    case "thermometer":
+      return `<svg ${common}><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a3.5 3.5 0 1 0 4 0z"/></svg>`;
+    case "radio":
+      return `<svg ${common}><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M8.5 8.5a5 5 0 0 0 0 7"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M5.5 5.5a9.2 9.2 0 0 0 0 13"/><path d="M18.5 5.5a9.2 9.2 0 0 1 0 13"/></svg>`;
+    case "map":
+      return `<svg ${common}><polygon points="3 6 9 4 15 6 21 4 21 18 15 20 9 18 3 20 3 6"/><line x1="9" y1="4" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="20"/></svg>`;
+    case "list":
+      return `<svg ${common}><line x1="8" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="20" y2="12"/><line x1="8" y1="18" x2="20" y2="18"/><circle cx="4.5" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1" fill="currentColor" stroke="none"/></svg>`;
+    case "cpu":
+      return `<svg ${common}><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="0.5"/><line x1="9" y1="3" x2="9" y2="6"/><line x1="15" y1="3" x2="15" y2="6"/><line x1="9" y1="18" x2="9" y2="21"/><line x1="15" y1="18" x2="15" y2="21"/><line x1="3" y1="9" x2="6" y2="9"/><line x1="3" y1="15" x2="6" y2="15"/><line x1="18" y1="9" x2="21" y2="9"/><line x1="18" y1="15" x2="21" y2="15"/></svg>`;
+    case "doc":
+      return `<svg ${common}><path d="M6 3h8l4 4v14H6V3z"/><polyline points="14 3 14 7 18 7"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></svg>`;
+    case "stack":
+      return `<svg ${common}><polygon points="12 3 21 8 12 13 3 8 12 3"/><polyline points="3 12.5 12 17.5 21 12.5"/><polyline points="3 17 12 22 21 17"/></svg>`;
+    case "percent":
+      return `<svg ${common} stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><circle cx="7.5" cy="7.5" r="2"/><circle cx="16.5" cy="16.5" r="2"/></svg>`;
+    case "chart-line":
+      return `<svg ${common}><polyline points="3 17 9 11 13 15 21 7"/><polyline points="3 20 21 20"/></svg>`;
+    case "mountain":
+      return `<svg width="${size}" height="${Math.round(size * 0.35)}" viewBox="0 0 40 14" fill="currentColor" aria-hidden="true"${cls}><polygon points="0,14 9,4 16,10 24,2 32,9 40,4 40,14"/></svg>`;
     default:
       return "";
   }

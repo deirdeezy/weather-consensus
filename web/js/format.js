@@ -1,6 +1,6 @@
 // Formatting, freshness, feels-like, day parts, summary line, rain ribbon,
 // Consensus strength, alerts and certainty copy.
-// Units in Part 1: Celsius, mm, km/h, kPa.
+// Supports all UnitChoice units (Celsius/Fahrenheit, mm/in, km/h/mph, kPa/inHg).
 // Writing rules: no em dashes, never "blend" in user-facing text, "Consensus strength".
 
 import { localDateOf, localDateAddDays, capPercent, PRECIP_CONDITIONS } from "./decode.js";
@@ -10,60 +10,140 @@ export const NBSP = "\u00A0";
 export const MISSING = "\u2013"; // en dash (same as Swift ValueText.missing)
 export const MINUS = "\u2212";   // typographic minus
 
+export const KM_PER_MILE = 1.609344;
+export const KPA_PER_INHG = 3.386389;
+
 function signed(str) {
   return str.replace(/-/g, MINUS);
 }
 
-export function formatTemp(c) {
-  if (typeof c !== "number" || !Number.isFinite(c)) return MISSING;
-  const tenths = Math.round(c * 10) / 10;
-  const val = tenths === 0 ? 0 : tenths;
-  return `${signed(val.toFixed(1))}${NBSP}°C`;
+// Half away from zero, matching Swift Double.rounded() (.toNearestOrAwayFromZero).
+export function roundHalfAway(n) {
+  if (typeof n !== "number" || !Number.isFinite(n) || n === 0) return 0;
+  const r = Math.sign(n) * Math.floor(Math.abs(n) + 0.5);
+  return r === 0 ? 0 : r;
 }
 
-export function formatShortTemp(c) {
+export function celsiusToFahrenheit(c) {
+  return (c * 9) / 5 + 32;
+}
+
+export function convertTemp(c, tempUnit = "celsius") {
+  return tempUnit === "fahrenheit" ? celsiusToFahrenheit(c) : c;
+}
+
+export function formatTemp(c, tempUnit = "celsius") {
   if (typeof c !== "number" || !Number.isFinite(c)) return MISSING;
-  const whole = Math.round(c);
+  const tenths = roundHalfAway(convertTemp(c, tempUnit) * 10) / 10;
+  const val = tenths === 0 ? 0 : tenths;
+  const symbol = tempUnit === "fahrenheit" ? "°F" : "°C";
+  return `${signed(val.toFixed(1))}${NBSP}${symbol}`;
+}
+
+export function formatShortTemp(c, tempUnit = "celsius") {
+  if (typeof c !== "number" || !Number.isFinite(c)) return MISSING;
+  const whole = roundHalfAway(convertTemp(c, tempUnit));
   const val = whole === 0 ? 0 : whole;
   return `${signed(String(val))}°`;
 }
 
-export function formatBigTemp(c) {
-  const s = formatShortTemp(c);
+export function formatBigTemp(c, tempUnit = "celsius") {
+  const s = formatShortTemp(c, tempUnit);
   return s.endsWith("°") ? s.slice(0, -1) : s;
 }
 
-export function formatPrecip(mm) {
-  if (typeof mm !== "number" || !Number.isFinite(mm)) return MISSING;
-  return `${mm.toFixed(1)}${NBSP}mm`;
+function hundredthsIn(mm) {
+  return roundHalfAway((mm / 25.4) * 100);
 }
 
-export function formatRowPrecip(mm) {
+export function formatPrecip(mm, rainUnit = "millimetres") {
+  if (typeof mm !== "number" || !Number.isFinite(mm)) return MISSING;
+  if (rainUnit === "inches") {
+    const h = hundredthsIn(mm);
+    if (mm > 0 && h === 0) return `<0.01${NBSP}in`;
+    return `${(h / 100).toFixed(2)}${NBSP}in`;
+  }
+  const tenths = roundHalfAway(mm * 10) / 10;
+  return `${(tenths === 0 ? 0 : tenths).toFixed(1)}${NBSP}mm`;
+}
+
+export function formatRowPrecip(mm, rainUnit = "millimetres") {
   if (typeof mm !== "number" || !Number.isFinite(mm)) return MISSING;
   if (mm === 0) return "Dry";
+  if (rainUnit === "inches") {
+    const h = hundredthsIn(mm);
+    if (h === 0) return `<0.01${NBSP}in`;
+    return `${(h / 100).toFixed(2)}${NBSP}in`;
+  }
   if (mm < 1) return `<1${NBSP}mm`;
-  return `${Math.round(mm)}${NBSP}mm`;
+  return `${roundHalfAway(mm)}${NBSP}mm`;
+}
+
+export function formatSnowDepth(waterMM, rainUnit = "millimetres") {
+  if (typeof waterMM !== "number" || !Number.isFinite(waterMM)) return MISSING;
+  if (rainUnit === "inches") {
+    const inches = waterMM / 2.54;
+    if (inches < 0.05) return `<0.1${NBSP}in`;
+    const tenths = roundHalfAway(inches * 10) / 10;
+    return `≈${tenths.toFixed(1)}${NBSP}in`;
+  }
+  if (waterMM < 0.5) return `<1${NBSP}cm`;
+  return `≈${roundHalfAway(waterMM)}${NBSP}cm`;
+}
+
+export function chanceLabel(rainUnit = "millimetres") {
+  return rainUnit === "inches" ? `Chance of 0.04${NBSP}in or more` : `Chance of 1${NBSP}mm+`;
 }
 
 export function formatPercent(val) {
   if (typeof val !== "number" || !Number.isFinite(val)) return MISSING;
-  return `${Math.round(val)}%`;
+  return `${roundHalfAway(val)}%`;
 }
 
 export function formatShare(weight) {
   const pct = weight * 100;
   if (pct > 0 && pct < 1) return "<1%";
-  return `${Math.round(pct)}%`;
+  return `${roundHalfAway(pct)}%`;
 }
 
-export function formatWind(kmh) {
+export function windWhole(kmh, windUnit = "kilometresPerHour") {
+  return roundHalfAway(windUnit === "milesPerHour" ? kmh / KM_PER_MILE : kmh);
+}
+
+export function formatWindNumber(whole, windUnit = "kilometresPerHour") {
+  return `${whole}${NBSP}${windUnit === "milesPerHour" ? "mph" : "km/h"}`;
+}
+
+export function formatWind(kmh, windUnit = "kilometresPerHour") {
   if (typeof kmh !== "number" || !Number.isFinite(kmh)) return MISSING;
-  return `${Math.round(kmh)}${NBSP}km/h`;
+  return formatWindNumber(windWhole(kmh, windUnit), windUnit);
 }
 
-export function formatPressure(kPa) {
+export function formatPressure(kPa, pressureUnit = "kilopascals") {
   if (typeof kPa !== "number" || !Number.isFinite(kPa)) return MISSING;
-  return `${kPa.toFixed(1)}${NBSP}kPa`;
+  if (pressureUnit === "inchesOfMercury") {
+    const h = roundHalfAway((kPa / KPA_PER_INHG) * 100) / 100;
+    return `${h.toFixed(2)}${NBSP}inHg`;
+  }
+  const t = roundHalfAway(kPa * 10) / 10;
+  return `${t.toFixed(1)}${NBSP}kPa`;
+}
+
+export function certaintyBand(tempUnit = "celsius") {
+  return tempUnit === "fahrenheit" ? `3.6${NBSP}°F` : `2${NBSP}°C`;
+}
+
+export function certaintyExplainer(tempUnit = "celsius") {
+  return `Every day is adaptively tuned from the world's leading forecast models, led by the ones that know this place best. The ring is the chance the high lands within ${certaintyBand(tempUnit)} of our number.`;
+}
+
+export function certaintyDotsSentence(day, tempUnit = "celsius") {
+  if (day?.certainty == null) return "Certainty not available";
+  return `Out of 10 days like this, about ${filledDots(day.certainty)} land within ${certaintyBand(tempUnit)} of our forecast high.`;
+}
+
+export function certaintyOddsSentence(day, tempUnit = "celsius") {
+  return `Odds that ${formatFullWeekday(day.date)}'s high lands within ${certaintyBand(tempUnit)} of ${formatShortTemp(day.high, tempUnit)}.`;
 }
 
 const COMPASS_POINTS = [
@@ -95,12 +175,29 @@ export function formatWeekday(localDate) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", weekday: "short" }).format(localDate.utcMidnight);
 }
 
+export function formatNarrowWeekday(localDate) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", weekday: "narrow" }).format(localDate.utcMidnight);
+}
+
 export function formatFullWeekday(localDate) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", weekday: "long" }).format(localDate.utcMidnight);
 }
 
 export function formatDayMonth(localDate) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", day: "numeric", month: "short" }).format(localDate.utcMidnight);
+}
+
+export function formatDateShort(localDate) {
+  return `${formatWeekday(localDate)} ${formatDayMonth(localDate)}`;
+}
+
+export function formatDayMonthYear(localDate) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(localDate.utcMidnight);
 }
 
 export function formatSpokenDate(localDate) {
@@ -220,8 +317,8 @@ export function feelsLikeFrom(temp, windKMH, dewPoint) {
   return { kind: "air", value: temp };
 }
 
-export function feelsLikeLine(feels) {
-  const val = formatShortTemp(feels?.value);
+export function feelsLikeLine(feels, tempUnit = "celsius") {
+  const val = formatShortTemp(feels?.value, tempUnit);
   if (feels?.kind === "windChill") return `Feels like ${val} · wind chill`;
   if (feels?.kind === "humidex") return `Feels like ${val} · humidex`;
   return `Feels like ${val}`;
@@ -237,19 +334,18 @@ export function nowLabelLines(obs, age) {
   return [`Observed at ${name}`, `Last observation ${age.hours}${NBSP}h ago`];
 }
 
-export function nowWindValue(obs) {
+export function nowWindValue(obs, windUnit = "kilometresPerHour") {
   if (obs.windKMH == null) return MISSING;
-  if (Math.round(obs.windKMH) === 0) return "Calm";
-  return formatWind(obs.windKMH);
+  if (windWhole(obs.windKMH, windUnit) === 0) return "Calm";
+  return formatWind(obs.windKMH, windUnit);
 }
 
-export function nowWindNote(obs) {
-  const calm = obs.windKMH == null || Math.round(obs.windKMH) === 0;
+export function nowWindNote(obs, windUnit = "kilometresPerHour") {
+  const wWhole = obs.windKMH == null ? 0 : windWhole(obs.windKMH, windUnit);
+  const calm = obs.windKMH == null || wWhole === 0;
   const from = !calm && obs.windDirDeg != null ? `From ${compassPoint(obs.windDirDeg)}` : null;
-  const gust =
-    obs.gustKMH != null && Math.round(obs.gustKMH) > Math.round(obs.windKMH ?? 0)
-      ? `gusts ${Math.round(obs.gustKMH)}`
-      : null;
+  const gWhole = obs.gustKMH == null ? null : windWhole(obs.gustKMH, windUnit);
+  const gust = gWhole != null && gWhole > wWhole ? `gusts ${gWhole}` : null;
   if (from && gust) return `${from} · ${gust}`;
   if (from) return from;
   if (gust) return gust.charAt(0).toUpperCase() + gust.slice(1);
@@ -339,7 +435,7 @@ function summarySky(hours) {
   return "clear";
 }
 
-export function daySummarySentence(upcoming, timeZone) {
+export function daySummarySentence(upcoming, timeZone, rainUnit = "millimetres") {
   const next = upcoming.filter((h) => h.hours === 1).slice(0, 12);
   if (next.length === 0) return null;
   const known = (arr) => arr.every((h) => h.precipMM != null && h.precipChance != null);
@@ -362,13 +458,20 @@ export function daySummarySentence(upcoming, timeZone) {
   const total = wet.reduce((sum, h) => sum + (h.precipMM ?? 0), 0);
   const kind = summaryKindWords(wet);
   const isSnow = wet.every((h) => h.condition === "snow");
-  const amount = isSnow
-    ? total < 1
-      ? `under 1${NBSP}cm`
-      : `about ${Math.round(total)}${NBSP}cm`
-    : total < 1
-      ? `under 1${NBSP}mm`
-      : `about ${Math.round(total)}${NBSP}mm`;
+  let amount;
+  if (isSnow) {
+    if (rainUnit === "inches") {
+      const inches = total / 2.54;
+      amount = inches < 0.1 ? `under 0.1${NBSP}in` : `about ${(roundHalfAway(inches * 10) / 10).toFixed(1)}${NBSP}in`;
+    } else {
+      amount = total < 1 ? `under 1${NBSP}cm` : `about ${roundHalfAway(total)}${NBSP}cm`;
+    }
+  } else if (rainUnit === "inches") {
+    const h = hundredthsIn(total);
+    amount = h === 0 ? `under 0.01${NBSP}in` : `about ${(h / 100).toFixed(2)}${NBSP}in`;
+  } else {
+    amount = total < 1 ? `under 1${NBSP}mm` : `about ${roundHalfAway(total)}${NBSP}mm`;
+  }
   let text = continuous
     ? `${kind} from ${start} to ${end}, ${amount}.`
     : `${kind} on and off from ${start} to ${end}, ${amount}.`;
@@ -392,7 +495,7 @@ export const PART_WATER_GRADIENTS = [
   ["#08205A", "#081E53"],
 ];
 
-export function splitDayParts(upcoming, place) {
+export function splitDayParts(upcoming, place, rainUnit = "millimetres") {
   const tz = place.timeZone;
   const groups = [];
   for (const h of upcoming) {
@@ -455,8 +558,14 @@ export function splitDayParts(upcoming, place) {
     let amountText = MISSING;
     if (total != null) {
       if (total < 0.05) amountText = "Dry";
-      else if (isSnow) amountText = `≈${Math.max(Math.round(total), 1)}${NBSP}cm`;
-      else amountText = formatPrecip(total);
+      else if (isSnow) {
+        amountText =
+          rainUnit === "inches"
+            ? `≈${(roundHalfAway((total / 2.54) * 10) / 10).toFixed(1)}${NBSP}in`
+            : `≈${Math.max(roundHalfAway(total), 1)}${NBSP}cm`;
+      } else {
+        amountText = formatPrecip(total, rainUnit);
+      }
     }
     return {
       ...p,
@@ -498,19 +607,18 @@ export function groupHourlyByDay(entries, place, now) {
   return out;
 }
 
-export function hourTileAmount(entry) {
+export function hourTileAmount(entry, rainUnit = "millimetres") {
   const mm = entry.precipMM;
   if (mm == null || mm < 0.05) return null;
   const wet = PRECIP_CONDITIONS.has(entry.condition) || (entry.precipChance ?? 0) >= 30;
   if (!wet) return null;
   if (entry.condition === "snow") {
-    const text = mm < 0.5 ? `≈<1${NBSP}cm` : `≈${Math.round(mm)}${NBSP}cm`;
-    return { kind: "snow", text };
+    return { kind: "snow", text: formatSnowDepth(mm, rainUnit) };
   }
   if (entry.condition === "mixed") {
-    return { kind: "mixed", text: formatPrecip(mm) };
+    return { kind: "mixed", text: formatPrecip(mm, rainUnit) };
   }
-  return { kind: "rain", text: formatPrecip(mm) };
+  return { kind: "rain", text: formatPrecip(mm, rainUnit) };
 }
 
 export function ribbonBand(entry) {
@@ -565,7 +673,7 @@ export function ribbonDryMarks(bands, keepClear = null, every = 5) {
   return out;
 }
 
-export function ribbonSpell(entries, timeZone) {
+export function ribbonSpell(entries, timeZone, rainUnit = "millimetres") {
   const wet = entries.filter((h) => (h.precipMM ?? 0) >= 0.05);
   if (wet.length === 0) {
     if (!entries.every((h) => h.precipMM != null)) return MISSING;
@@ -580,7 +688,7 @@ export function ribbonSpell(entries, timeZone) {
   if (snow) kind = "snow";
   else if (peak >= HEAVY_RAIN_MIN) kind = "heavy at times";
   else if (peak > LIGHT_RAIN_MAX) kind = "moderate at times";
-  return `${formatHour(first.time, timeZone)} to ${formatHour(last.time, timeZone)} · about ${formatPrecip(total)}, ${kind}`;
+  return `${formatHour(first.time, timeZone)} to ${formatHour(last.time, timeZone)} · about ${formatPrecip(total, rainUnit)}, ${kind}`;
 }
 
 // MARK: Consensus strength (Agreement)
@@ -677,7 +785,7 @@ export function agreementForPart(part, timeZone, sources) {
   };
 }
 
-export function agreementVerdictLine(detail) {
+export function agreementVerdictLine(detail, tempUnit = "celsius") {
   const tier = agreementTier(detail.percent);
   const verdict =
     tier === "High"
@@ -688,30 +796,31 @@ export function agreementVerdictLine(detail) {
   const counted = detail.models.filter((m) => m.temp != null).length;
   const within = detail.models.filter((m) => m.within === true).length;
   if (counted < 3) return verdict;
-  return `${within} of ${counted} sources within 2${NBSP}°C of our number. ${verdict}`;
+  return `${within} of ${counted} sources within ${certaintyBand(tempUnit)} of our number. ${verdict}`;
 }
 
 // MARK: Day row precipitation and Certainty copy
 
-export function dayAmount(day) {
+export function dayAmount(day, rainUnit = "millimetres") {
   const mm = day.precipMM;
   if (mm == null) return { kind: "unknown", text: MISSING, snowText: null };
   if (mm === 0) return { kind: "dry", text: "Dry", snowText: null };
   if (day.condition === "snow") {
-    const text = mm < 0.5 ? `≈<1${NBSP}cm` : `≈${Math.round(mm)}${NBSP}cm`;
-    return { kind: "snow", text, snowText: null };
+    return { kind: "snow", text: formatSnowDepth(mm, rainUnit), snowText: null };
   }
-  if (day.condition === "mixed" && day.snowShare != null && day.snowShare > 0 && day.snowShare < 1) {
+  if (day.condition === "mixed" && day.snowShare != null && day.snowShare >= 0 && day.snowShare <= 1) {
     const rainMM = mm * (1 - day.snowShare);
-    const snowCM = mm * day.snowShare;
-    const rainText = rainMM < 1 ? `<1${NBSP}mm` : `${Math.round(rainMM)}${NBSP}mm`;
-    const snowText = snowCM < 0.5 ? `≈<1${NBSP}cm` : `≈${Math.round(snowCM)}${NBSP}cm`;
-    return { kind: "mixed", text: rainText, snowText };
+    const snowWaterMM = mm * day.snowShare;
+    return {
+      kind: "mixed",
+      text: formatRowPrecip(rainMM, rainUnit),
+      snowText: formatSnowDepth(snowWaterMM, rainUnit),
+    };
   }
   if (day.condition === "mixed") {
-    return { kind: "mixed", text: formatRowPrecip(mm), snowText: null };
+    return { kind: "mixed", text: formatRowPrecip(mm, rainUnit), snowText: null };
   }
-  return { kind: "rain", text: formatRowPrecip(mm), snowText: null };
+  return { kind: "rain", text: formatRowPrecip(mm, rainUnit), snowText: null };
 }
 
 export function filledDots(certainty) {
@@ -744,12 +853,21 @@ export function dayConsensusHeading(day, noStation) {
   return `HOW ${models} SOURCES REACHED CONSENSUS`;
 }
 
-export function normalCompareLine(day) {
-  if (!day.normal || day.high == null || day.normal.high == null) return null;
-  const diff = Math.round(day.high - day.normal.high);
-  if (diff === 0) return "Right around normal for this time of year.";
-  if (diff > 0) return `About ${diff}${NBSP}°C warmer than normal.`;
-  return `About ${Math.abs(diff)}${NBSP}°C cooler than normal.`;
+function normalComparePart(value, normal, tempUnit) {
+  if (value == null || normal == null) return null;
+  const tenths = (c) => roundHalfAway(convertTemp(c, tempUnit) * 10);
+  const diff = tenths(value) - tenths(normal);
+  if (Math.abs(diff) < 5) return "near normal";
+  const amount = `${(Math.abs(diff) / 10).toFixed(1)}°`;
+  return diff > 0 ? `${amount} above normal` : `${amount} below normal`;
+}
+
+export function normalCompareLine(day, tempUnit = "celsius") {
+  if (!day.normal) return null;
+  const high = normalComparePart(day.high, day.normal.high, tempUnit);
+  const low = normalComparePart(day.low, day.normal.low, tempUnit);
+  if (!high || !low) return null;
+  return `High ${high} · low ${low}`;
 }
 
 // MARK: Alerts (safety rules from EcccAlerts.swift)
@@ -836,12 +954,18 @@ export function alertNotCheckedTitle(alerts, now, timeZone) {
   return `Alerts not checked since ${formatAlertTime(alerts.checkedAt, now, timeZone)}`;
 }
 
-// MARK: Fog helpers
+// MARK: Fog helpers (mirrors FogForecast.swift)
 
 const SLOT_PART_NAMES = ["night", "morning", "afternoon", "evening"];
+const FOG_MAX_AGE_MS = 24 * 3600_000;
+
+export function fogIsCurrent(fog, now) {
+  if (!fog || !fog.issuedAt) return false;
+  return now.getTime() - fog.issuedAt.getTime() <= FOG_MAX_AGE_MS;
+}
 
 export function fogMentionsForSlot(fog, localDate, slot, now) {
-  if (!fog || !localDate) return [];
+  if (!fog || !localDate || !fogIsCurrent(fog, now)) return [];
   const partName = SLOT_PART_NAMES[slot] ?? "evening";
   return fog.mentions.filter((m) => {
     if (m.to && m.to <= now) return false;
@@ -850,19 +974,23 @@ export function fogMentionsForSlot(fog, localDate, slot, now) {
 }
 
 export function fogMentionsForDate(fog, localDate, now) {
-  if (!fog || !localDate) return [];
+  if (!fog || !localDate || !fogIsCurrent(fog, now)) return [];
   return fog.mentions.filter((m) => {
     if (m.to && m.to <= now) return false;
     return m.date?.raw === localDate.raw || m.parts.some((p) => p.date.raw === localDate.raw);
   });
 }
 
+export function fogActiveAlerts(fog, now) {
+  if (!fog || !fogIsCurrent(fog, now)) return [];
+  return fog.alerts.filter((a) => {
+    if (!a.description?.trim()) return false;
+    return !a.expiresAt || a.expiresAt > now;
+  });
+}
+
 export function fogShortLabel(mentions) {
-  const kinds = mentions.map((m) => m.kind?.toLowerCase()).filter(Boolean);
-  if (kinds.includes("freezing fog")) return "Freezing fog";
-  if (kinds.includes("ice fog")) return "Ice fog";
-  if (kinds.includes("fog") || kinds.includes("fog patches")) return "Fog";
-  if (kinds.includes("mist")) return "Mist";
+  if (mentions.length > 0 && mentions.every((m) => m.kind?.toLowerCase() === "mist")) return "Mist";
   return "Fog";
 }
 
