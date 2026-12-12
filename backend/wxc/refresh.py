@@ -5,7 +5,10 @@
 2. A source is new when any of its metadata paths shows a run newer than the
    one we last pulled, and that run has been on the API for 10 minutes
    (Open-Meteo's advice on the same page).
-3. Pull each new source once (live forecast or Ensemble API), save the raw
+3. Pull each new source once (live forecast or Ensemble API; an ensemble
+   with "api": "forecast" in config/sources.json, the NOAA HGEFS mean, comes
+   from the live forecast API with the ensembles' two variables and is still
+   stored and scored as an ensemble, with no weight), save the raw
    answer under data/store/<place>/<YYYY-MM-DD>/, then record the run in
    data/store/<place>/state.json.
 4. Every failed try and every source we could not pull is appended to
@@ -66,6 +69,7 @@ class Source:
     kind: str  # "deterministic" or "ensemble"
     meta_paths: tuple[str, ...]
     api: str = ""  # id sent to Open-Meteo
+    forecast_api: bool = False  # an ensemble product served by the live forecast API (NOAA HGEFS mean)
 
     @property
     def api_model(self) -> str:
@@ -75,13 +79,18 @@ class Source:
     def ensemble(self) -> bool:
         return self.kind == "ensemble"
 
+    @property
+    def ensemble_api(self) -> bool:
+        """Pulled from the Ensemble API, metadata on the ensemble-api host."""
+        return self.ensemble and not self.forecast_api
+
 
 def sources_from_config(cfg: dict) -> list[Source]:
     out = [Source(m, "deterministic", tuple(cfg["meta_paths"][m]), api_id(cfg, m))
            for m in cfg["deterministic_pool"]]
     for m, e in cfg["ensembles"].items():
         if not m.startswith("_"):
-            out.append(Source(m, "ensemble", (e["meta_path"],), api_id(cfg, m)))
+            out.append(Source(m, "ensemble", (e["meta_path"],), api_id(cfg, m), e.get("api") == "forecast"))
     return out
 
 
@@ -100,11 +109,11 @@ def read_meta(sources, get, log) -> dict:
     out: dict = {}
     for s in sources:
         for p in s.meta_paths:
-            key = (p, s.ensemble)
+            key = (p, s.ensemble_api)
             if key in out:
                 continue
             try:
-                m = get(om.meta_url(p, s.ensemble), tries=META_TRIES, log=lambda k, d: None)
+                m = get(om.meta_url(p, s.ensemble_api), tries=META_TRIES, log=lambda k, d: None)
             except Exception as e:
                 m = None
                 log(s.id, "meta", f"{p}: {e}")
@@ -124,7 +133,7 @@ def decide(sources, meta: dict, state: dict, now: int) -> list[tuple[Source, dic
         had = seen.get("runs", {})
         ready, readable = {}, False
         for p in s.meta_paths:
-            m = meta.get((p, s.ensemble))
+            m = meta.get((p, s.ensemble_api))
             if not m:
                 continue
             readable = True
@@ -279,8 +288,10 @@ def refresh(place: dict, cfg: dict, store: Path, now: int | None = None,
     if trim_shadow:
         shadow_variables = tuple(v for v in shadow_variables if v not in OMIT_SHADOW)
     for s, ready in todo:
-        if s.ensemble:
+        if s.ensemble_api:
             url = om.ensemble_url(place["lat"], place["lon"], place["elevation_m"], s.api_model, FORECAST_DAYS)
+        elif s.ensemble:  # an ensemble mean on the forecast API: the ensembles' two variables
+            url = om.forecast_url(place["lat"], place["lon"], place["elevation_m"], s.api_model, FORECAST_DAYS)
         else:  # temperature and precipitation plus the hourly product's variables, same cost
             url = om.forecast_url(place["lat"], place["lon"], place["elevation_m"], s.api_model,
                                   FORECAST_DAYS, variables=om.MAIN_VARIABLES)
