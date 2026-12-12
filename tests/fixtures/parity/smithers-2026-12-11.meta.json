@@ -1,5 +1,17 @@
 {
   "lat": "54.78",
   "lon": "-127.17",
-  "issue_date": "2026-12-11"
+  "issue_date": "2026-12-11",
+  "issued_at": "2026-12-11T15:00:00Z",
+  "runs": {
+    "ecmwf_ifs": 1796947200,
+    "ecmwf_aifs025_single": 1796947200,
+    "gfs_seamless": 1796947200,
+    "gem_seamless": 1796947200,
+    "icon_seamless": 1796947200,
+    "ukmo_seamless": 1796947200,
+    "jma_seamless": 1796947200,
+    "cma_grapes_global": 1796947200,
+    "meteofrance_seamless": 1796947200
+  }
 }

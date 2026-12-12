@@ -5,6 +5,7 @@ Run from the repo root:
     uv run python backend/scripts/parity_fixtures.py request
     uv run python backend/scripts/parity_fixtures.py daily --make-variants
     uv run python backend/scripts/parity_fixtures.py daily
+    uv run python backend/scripts/parity_fixtures.py days
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from wxc import daily as dy  # noqa: E402
 from wxc import openmeteo as om  # noqa: E402
+from wxc import publish  # noqa: E402
 from wxc import refresh  # noqa: E402
 
 PARITY_DIR = ROOT / "tests" / "fixtures" / "parity"
@@ -57,6 +59,10 @@ def request_expected_path_for(reply_path: Path) -> Path:
 
 def daily_expected_path_for(reply_path: Path) -> Path:
     return reply_path.with_name(f"{reply_path.stem}.daily.expected.json")
+
+
+def days_expected_path_for(reply_path: Path) -> Path:
+    return reply_path.with_name(f"{reply_path.stem}.days.expected.json")
 
 
 def make_missing_model_variant(directory: Path = PARITY_DIR) -> Path:
@@ -142,6 +148,40 @@ def build_daily_expected(reply: dict, cfg: dict) -> dict:
     return out
 
 
+def build_days_expected(reply: dict, meta: dict, cfg: dict) -> dict:
+    issued_at = dt.datetime.fromisoformat(meta["issued_at"])
+    now_unix = int(issued_at.timestamp())
+    runs = meta.get("runs") or {}
+    sources = om.split_point_reply(reply, models_by_source(cfg))
+    pulls: dict[str, dict] = {}
+    for source_id, series in sources.items():
+        daily_df = dy.hourly_to_daily(
+            series["time"],
+            series["temperature_2m"],
+            series.get("precipitation"),
+            hour_ending_rain=False,
+        )
+        pulls[source_id] = {
+            "daily": daily_df,
+            "run_unix": int(runs.get(source_id, now_unix)),
+            "fetched_unix": now_unix,
+        }
+    place = publish.as_plain({
+        "id": "point",
+        "name": meta.get("name", "Smithers"),
+        "lat": float(meta["lat"]),
+        "lon": float(meta["lon"]),
+        "elevation_m": reply.get("elevation"),
+        "timezone": "America/Vancouver",
+    })
+    doc = publish.build(place, cfg, {}, pulls, None, now_unix)
+    return {
+        "days": doc["days"],
+        "sources": doc["sources"],
+        "newest_run_at": doc["newest_run_at"],
+    }
+
+
 def run_request(make_variants: bool = False, directory: Path = PARITY_DIR) -> list[Path]:
     if make_variants:
         make_missing_model_variant(directory)
@@ -174,6 +214,19 @@ def run_daily(make_variants: bool = False, directory: Path = PARITY_DIR) -> list
     return written
 
 
+def run_days(directory: Path = PARITY_DIR) -> list[Path]:
+    cfg = load_sources_config()
+    written: list[Path] = []
+    for reply_path in reply_files(directory):
+        meta = json.loads(meta_path_for(reply_path).read_text())
+        reply = json.loads(reply_path.read_text())
+        expected = build_days_expected(reply, meta, cfg)
+        out_path = days_expected_path_for(reply_path)
+        out_path.write_text(_dump_compact(expected))
+        written.append(out_path)
+    return written
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Generate parity fixtures and expected outputs.")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -192,6 +245,8 @@ def main(argv: list[str] | None = None) -> int:
         help="Also generate derived reply variants (e.g. smithers-gappy.json).",
     )
 
+    sub.add_parser("days", help="Generate .days.expected.json for parity replies.")
+
     args = ap.parse_args(argv)
     if args.command == "request":
         written = run_request(make_variants=args.make_variants)
@@ -200,6 +255,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "daily":
         written = run_daily(make_variants=args.make_variants)
+        for p in written:
+            print(f"wrote {p.relative_to(ROOT)}")
+        return 0
+    if args.command == "days":
+        written = run_days()
         for p in written:
             print(f"wrote {p.relative_to(ROOT)}")
         return 0
