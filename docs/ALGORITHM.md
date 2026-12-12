@@ -560,6 +560,25 @@ Live check (nightly, Kitimat, Terrace, Lakelse Lake, MK Bay Marina; leads 1 to 3
 - Keep it if, at 60 live days, the difference is 0 or more. The verdict, both numbers and the interval go in this file and to the owner, worse or better.
 - Missing nights (no GOES-18 scan, failed job) are left out, not filled. The trial ends at 60 scored days, however many calendar days that takes.
 
+## Snow depth from each model's own snowfall (pre-registered 12 Dec 2026, before any result)
+
+Why: on 12 Dec the app showed "Snow ≈13 cm" for Kitimat on 16 Dec while another forecaster showed 1 to 3 cm. Two parts of our method may run high: depth = consensus water x the median model snow share x 10 (1 mm of water = 1 cm of snow), which counts a warm model's rain water as snow and uses 10 to 1 at about 0 °C, where coastal snow is wet. Owner asked for research and a fix only if it is better (12 Dec 2026).
+
+Methods (days 1 to 5; the same day weights, guardrails and climate day, 06 UTC to 06 UTC, as precipitation):
+- S0, shipped: the depth the app shows today, exactly as `ios/ForecastShared/Screens/ValueText.swift` and `publish.py` make it (0 when the day word is rain).
+- S1, candidate: the weighted consensus of each model's own Open-Meteo snowfall (cm) over the climate day.
+- S2, reference only (not a candidate): S0 with the water-to-snow ratio set by the day's consensus mean temperature (5 to 1 at 0 °C or warmer, 10 to 1 at -5 °C or colder, straight line between).
+
+Truth: ECCC climate-daily TOTAL_SNOW (cm) at Terrace A (1068134) and every other BC station that reports TOTAL_SNOW on 80% or more of winter days, forecasts made for each station's point; winters (1 Nov to 31 Mar) 2024-25 and 2025-26, from archived model runs only (no look-ahead).
+
+Measures (all pooled over stations and leads 1 to 5, scored days = truth or S0 or S1 at 1 cm or more):
+- Primary: mean absolute depth error (cm), S1 minus S0, with a 95% week-block bootstrap interval (1,000 draws, seed 0).
+- Secondary: share of days with a big miss (error 5 cm or more); share of truth snow days (1 cm or more) the method shows as snow.
+
+Pass (ship S1 in Python, Swift and the website together): the primary interval is entirely below 0, the big-miss share is not higher, and S1 is not worse than S0 by more than 0.5 cm at any station in either winter. Otherwise keep S0 and report. Before and after numbers go to the owner either way.
+
+Report only (no pass rule): how often day 3 to 5 precipitation amounts miss station truth by 10 mm or more, wet days only, and whether that miss has a lasting habit (bias) by amount; and the 16 Dec 2026 Kitimat case (forecasts saved 12 Dec) scored against Kitimat Forest Ave precipitation and snow on ground, Terrace A and the HRDPA archive.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
