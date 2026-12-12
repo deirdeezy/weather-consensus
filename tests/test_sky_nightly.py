@@ -190,7 +190,7 @@ def test_sky_nightly_writes_replaces_sorts_and_handles_missing(tmp_path, monkeyp
 
     rc = sn.run(
         day=day, config_dir=cfg, store_dir=store, public_dir=pub,
-        read_hour_fn=fake_read_hour, fetch_eccc_fn=fake_fetch_eccc, max_minutes=6.0,
+        read_hour_fn=fake_read_hour, fetch_eccc_fn=fake_fetch_eccc, max_minutes=6.0, models=False,
     )
     assert rc == 0
     # One scan read serves all live places (not dormant).
@@ -254,7 +254,7 @@ def test_sky_nightly_time_limit_stops_cleanly(tmp_path, monkeypatch):
     rc = sn.run(
         day=SUMMER_DAY, config_dir=cfg, store_dir=store, public_dir=pub,
         read_hour_fn=fake_read_hour, fetch_eccc_fn=lambda d: [],
-        max_minutes=6.0, clock=fake_clock,
+        max_minutes=6.0, clock=fake_clock, models=False,
     )
     assert rc == 0
     assert read_count == 3
@@ -278,7 +278,7 @@ def test_sky_nightly_eccc_failure_and_bad_config(tmp_path, monkeypatch):
             "ACM": {p["id"]: {"pct": 10.0, "n": 20, "of": 25} for p in pts},
             "DSR": {},
         },
-        fetch_eccc_fn=boom_eccc,
+        fetch_eccc_fn=boom_eccc, models=False,
     )
     assert rc == 0
     assert (store / "terrace" / "sky" / "truth.jsonl").exists()
