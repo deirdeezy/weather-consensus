@@ -821,7 +821,7 @@ export function decodeForecast(raw) {
     normals,
     trackRecord: decodeTrackRecord(raw.track_record),
     backtestFile: decodeBacktestRef(raw.backtest_file),
-    isPointForecast: false,
+    isPointForecast: place.id === "point" || place.id.startsWith("point-"),
   };
 }
 

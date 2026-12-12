@@ -402,8 +402,7 @@ a {
   color: var(--link);
   font-size: 14px;
   font-weight: 700;
-  opacity: 0.56;
-  cursor: not-allowed;
+  cursor: pointer;
 }
 
 .follow-row {
@@ -413,8 +412,7 @@ a {
   padding: 0 4px;
   font-size: 14px;
   font-weight: 600;
-  opacity: 0.56;
-  cursor: not-allowed;
+  cursor: pointer;
 }
 
 .follow-switch {

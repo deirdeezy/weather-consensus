@@ -4,8 +4,16 @@ Plain static HTML, CSS and JavaScript ES modules mirroring the macOS Weather Con
 
 ## Privacy and search visibility
 - Every HTML page sets `<meta name="robots" content="noindex, nofollow, noarchive">`.
-- There is no sitemap, no analytics, no cookies and no third-party network requests.
+- There is no sitemap, no analytics, no cookies and no account.
 - The site is hidden from search engines, but anyone with the link can open it.
+
+## Town search and location
+
+Typing filters saved and published places on this device. Enter or **Search Open-Meteo** sends the entered text, the site language and a result limit to [Open-Meteo Geocoding](https://open-meteo.com/en/docs/geocoding-api). Town results use GeoNames location data and supply their own time zone.
+
+**Use current location** and **Follow me** round the browser fix to the app's approximately 1 km cell before using it. Follow me checks on return at most once per 15 minutes. A nearby published place uses its existing forecast. For other cells the site sends only the rounded coordinates and forecast parameters to [Open-Meteo Forecast](https://open-meteo.com/en/docs). It also reads [model update times](https://open-meteo.com/en/docs/model-updates) without coordinates. Current location uses a known cell's time zone or the device zone.
+
+The site downloads the BC station list from the same origin, finds the nearest station locally and sends its station ID, time window and requested fields to [ECCC GeoMet](https://eccc-msc.github.io/open-data/msc-geomet/ogc_api_en/). Station readings are reused for ten minutes. The site sends nothing else about the person or their places. Exact coordinates stay in the browser. As with any web request, each service receives the connection's IP address. Saved places and the last good forecast per cell stay in local storage.
 
 ## Deployment
 `backend/ci/hourly.sh`, `backend/ci/nightly.sh` and `backend/ci/now.sh` copy `web/` into `public/app/` before GitHub Pages deploys `public/`. Because the web app lives on the same origin as the published JSON files, it fetches `../places.json` and `../<place>.json` with relative URLs.

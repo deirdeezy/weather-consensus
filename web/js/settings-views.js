@@ -186,7 +186,7 @@ export const FAQ_GROUPS = [
         id: "location-sent",
         question: "Is my location sent anywhere?",
         answer:
-          "Only if you use current location or search. The app then asks Open-Meteo for the forecast at a point rounded to about 1 km (0.6 mi), and town search goes to Apple Maps. Nothing is sent to us.",
+          "Only if you use current location or search. The website then asks Open-Meteo for the forecast at a point rounded to about 1 km (0.6 mi), and town search goes to Open-Meteo's place search. Station readings come from Environment and Climate Change Canada. Nothing is sent to us.",
         action: "privacy",
       },
       {
@@ -217,7 +217,7 @@ export const WEB_PRIVACY_SECTIONS = [
   {
     title: "In short",
     paragraphs: [
-      "There are no accounts, ads, cookies, analytics or tracking. This website never asks for your location.",
+      "There are no accounts, ads, cookies, analytics or tracking. This website asks for your location only when you click Use current location or turn on Follow me. Your exact position stays in your browser; only a point rounded to about 1 km (0.6 mi) is sent to Open-Meteo for the forecast.",
     ],
     links: [],
   },
