@@ -45,6 +45,11 @@ if [ -f data/store/stations/bc.json ]; then
   cp data/store/stations/bc.json public/stations/bc.json
 fi
 
+if [ -d web ]; then
+  mkdir -p public/app
+  cp -R web/. public/app/
+fi
+
 bash backend/ci/save_data.sh "Now $start" || exit 1
 
 { echo "## Now only $start"; py backend/scripts/refusals.py --since "$start"; } >> "$summary"

@@ -1,0 +1,611 @@
+// Weather Consensus web app entry point.
+// Fetches ../places.json, ../<place>.json, ../backtest/<place>.json and ../marine/<area>.json
+// over relative same-origin URLs. Searched places and current location (W3) are handled
+// by place-controls, which calls Open-Meteo and ECCC GeoMet. No cookies, no analytics.
+
+import {
+  decodeForecast,
+  decodePlacesCatalogue,
+  decodeBacktest,
+  decodeMarine,
+  ForecastDecodeError,
+} from "./decode.js";
+import { skyStyleFor, renderSkyLayerSvg } from "./sky.js";
+import { loadSettings, saveSettings } from "./settings.js";
+import { uiIcon } from "../icons/weather-icons.js";
+import { placeControls } from "./place-controls.js";
+import {
+  renderSidebar,
+  renderMobileTopBar,
+  renderPageSwitcher,
+  renderWeatherPage,
+  renderModal,
+} from "./render.js";
+import { renderConsensusPage } from "./consensus.js";
+import {
+  DOUGLAS_CHANNEL,
+  defaultTripLaunch,
+  renderMarinePage,
+  renderMarineDetailsBody,
+} from "./marine.js";
+import { renderSettingsSheet } from "./settings-views.js";
+
+const STORAGE_SAVED = "wxc_saved_places_v1";
+const STORAGE_SELECTED = "wxc_selected_place_v1";
+
+function readStorageJson(key, fallback) {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStorageJson(key, value) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage errors in private browsing modes.
+  }
+}
+
+function resolveClock() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const nowParam = params.get("now");
+    if (nowParam) {
+      const parsed = Date.parse(nowParam);
+      if (Number.isFinite(parsed)) return new Date(parsed);
+    }
+  } catch {
+    // Ignore invalid query string.
+  }
+  return new Date();
+}
+
+function resolveInitialPage() {
+  try {
+    const p = new URLSearchParams(window.location.search).get("page");
+    if (p === "weather" || p === "consensus" || p === "marine") return p;
+  } catch {
+    // Ignore invalid query string.
+  }
+  return "weather";
+}
+
+const initialNow = resolveClock();
+const initialLaunch = defaultTripLaunch(initialNow);
+
+const state = {
+  places: [],
+  savedIds: [],
+  selectedId: null,
+  searchQuery: "",
+  page: resolveInitialPage(),
+  settings: loadSettings(),
+  forecast: null,
+  backtest: null,
+  loading: true,
+  error: null,
+  expandedDay: null,
+  nowTilesExpanded: false,
+  drawerOpen: false,
+  modal: null,
+  settingsStack: ["root"],
+  agreementDetails: [],
+  // Consensus interactive controls
+  trackVar: "high",
+  trackLead: 1,
+  trackBasis: "archive",
+  habitVar: "high",
+  // Marine state
+  marineDoc: null,
+  marineLoading: false,
+  marineLoadedOnce: false,
+  marineExtendedOpen: false,
+  marineSpecies: "chinook",
+  marineLaunch: initialLaunch,
+  marineBack: new Date(initialLaunch.getTime() + 4 * 3600_000),
+  // FAQ & Inter licence
+  faqQuery: "",
+  faqExpanded: null,
+  interLicenceText: null,
+  now: initialNow,
+};
+
+const appRoot = document.getElementById("app");
+const skyBackdrop = document.getElementById("sky-backdrop");
+const modalRoot = document.getElementById("modal-root");
+
+function renderModalOverlay() {
+  if (!state.modal) return "";
+  if (state.modal.type === "settings") {
+    return renderSettingsSheet(state);
+  }
+  if (state.modal.type === "marine-details") {
+    return `<div class="modal-backdrop" data-action="close-modal">
+      <div class="modal-sheet is-wide" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-head">
+          <h3 id="modal-title">Marine details</h3>
+          <button type="button" class="modal-close-btn" data-action="close-modal" aria-label="Close">${uiIcon("close", 18)}</button>
+        </div>
+        <div class="modal-body">${renderMarineDetailsBody(DOUGLAS_CHANNEL, state.marineDoc)}</div>
+        <div class="modal-foot">
+          <button type="button" class="modal-done-btn" data-action="close-modal">Done</button>
+        </div>
+      </div>
+    </div>`;
+  }
+  return renderModal(state);
+}
+
+// W3: keep the current request and point choices separate from page navigation.
+const controls = placeControls(state, {read: readStorageJson, write: writeStorageJson, render, load: loadPlace});
+let forecastRequest;
+
+function render() {
+  state.pointChoices = controls.choices();
+  const sky = skyStyleFor(state.forecast, state.now, state.settings.livingSky);
+  skyBackdrop.style.background = sky.backgroundCss;
+  const skyKey = `${sky.time}:${sky.weather ?? "none"}`;
+  if (skyBackdrop.dataset.skyKey !== skyKey) {
+    skyBackdrop.dataset.skyKey = skyKey;
+    skyBackdrop.innerHTML = renderSkyLayerSvg(sky);
+  }
+  document.documentElement.style.setProperty("--card-opacity", String(sky.cardOpacity));
+
+  const placeName =
+    state.page === "marine"
+      ? DOUGLAS_CHANNEL.name
+      : state.forecast?.place?.name ||
+        state.places.find((p) => p.id === state.selectedId)?.name ||
+        null;
+  document.title = placeName ? `${placeName} \u00b7 Weather Consensus` : "Weather Consensus";
+
+  let mainContent = "";
+  if (state.page === "weather") mainContent = renderWeatherPage(state, sky);
+  else if (state.page === "consensus") mainContent = renderConsensusPage(state, sky);
+  else mainContent = renderMarinePage(state, sky);
+
+  const activeId = document.activeElement?.id;
+  const selectionStart = activeId ? document.activeElement.selectionStart : null;
+  const selectionEnd = activeId ? document.activeElement.selectionEnd : null;
+
+  appRoot.innerHTML = `<div class="shell${state.drawerOpen ? " is-drawer-open" : ""}">
+    ${renderMobileTopBar(state)}
+    <div class="sidebar-container">${renderSidebar(state)}</div>
+    <main class="main-pane">
+      <div class="switcher-bar">${renderPageSwitcher(state.page)}</div>
+      <div class="content-scroll">${mainContent}</div>
+    </main>
+  </div>`;
+
+  modalRoot.innerHTML = renderModalOverlay();
+
+  if (activeId === "place-search" || activeId === "faq-search") {
+    const input = document.getElementById(activeId);
+    if (input) {
+      input.focus();
+      if (selectionStart != null && selectionEnd != null) {
+        input.setSelectionRange(selectionStart, selectionEnd);
+      }
+    }
+  }
+}
+
+async function loadBacktest(placeId, ref) {
+  state.backtest = null;
+  if (!ref || ref.path !== `backtest/${placeId}.json`) return;
+  try {
+    const res = await fetch(`../${ref.path}`, { cache: "no-cache" });
+    if (!res.ok) return;
+    const raw = await res.json();
+    if (state.selectedId !== placeId) return;
+    state.backtest = decodeBacktest(raw);
+    render();
+  } catch {
+    // Missing or unreadable backtest hides the Tested card without touching the forecast.
+  }
+}
+
+async function loadMarine() {
+  if (state.marineLoading) return;
+  state.marineLoading = true;
+  state.marineLoadedOnce = true;
+  render();
+  try {
+    const res = await fetch(`../marine/${encodeURIComponent(DOUGLAS_CHANNEL.id)}.json`, { cache: "no-cache" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const raw = await res.json();
+    state.marineDoc = decodeMarine(raw, DOUGLAS_CHANNEL);
+  } catch {
+    // Keep any previous valid doc; otherwise Marine page shows unavailable banner and official links.
+  } finally {
+    state.marineLoading = false;
+    render();
+  }
+}
+
+async function ensureInterLicence() {
+  if (state.interLicenceText) return;
+  try {
+    const res = await fetch("./fonts/Inter-OFL.txt", { cache: "force-cache" });
+    if (res.ok) {
+      state.interLicenceText = await res.text();
+      render();
+    }
+  } catch {
+    // Fallback copyright string remains shown.
+  }
+}
+
+async function loadPlace(placeId) {
+  forecastRequest?.abort();
+  const request = new AbortController();
+  forecastRequest = request;
+  state.forecast = null;
+  state.showingSaved = false;
+  state.selectedId = placeId;
+  state.loading = true;
+  state.error = null;
+  state.backtest = null;
+  state.expandedDay = null;
+  state.nowTilesExpanded = false;
+  state.drawerOpen = false;
+  state.modal = null;
+  state.trackLead = 1;
+  state.trackBasis = "archive";
+  const point = placeId.startsWith("point-") ? controls.find(placeId) : null;
+  if (point) {
+    const cached = controls.service.cached(point);
+    if (cached) state.forecast = decodeForecast(cached);
+  }
+  controls.savePoints();
+  writeStorageJson(STORAGE_SELECTED, placeId);
+
+  if (state.savedIds.length === 0) {
+    state.savedIds = [placeId];
+    writeStorageJson(STORAGE_SAVED, state.savedIds);
+  }
+  render();
+
+  try {
+    let raw;
+    if (point) {
+      const result = await controls.service.load(point, resolveClock().getTime(), request.signal);
+      raw = result.document;
+      if (!request.signal.aborted) state.showingSaved = result.saved;
+    } else {
+      const res = await fetch(`../${encodeURIComponent(placeId)}.json`, {cache: "no-cache", signal: request.signal});
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      raw = await res.json();
+    }
+    if (request.signal.aborted) return;
+    state.forecast = decodeForecast(raw);
+    state.loading = false;
+    state.error = null;
+    render();
+    if (state.forecast.backtestFile) {
+      loadBacktest(placeId, state.forecast.backtestFile);
+    }
+  } catch (err) {
+    if (request.signal.aborted) return;
+    state.loading = false;
+    if (err instanceof ForecastDecodeError && err.code === "unsupportedSchemaVersion") {
+      state.error = "This forecast needs a newer version of the site.";
+    } else {
+      state.error = "Could not load the forecast.";
+    }
+    state.forecast = null;
+    render();
+  }
+}
+
+function openSettingsAt(page = "root") {
+  state.settingsStack = page === "root" ? ["root"] : ["root", page];
+  state.modal = { type: "settings" };
+  if (page === "acknowledgements" || page === "interLicence") {
+    ensureInterLicence();
+  }
+  render();
+}
+
+async function init() {
+  render();
+  try {
+    const res = await fetch("../places.json", { cache: "no-cache" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const raw = await res.json();
+    state.places = decodePlacesCatalogue(raw);
+  } catch {
+    state.places = [
+      { id: "kitimat", name: "Kitimat", lat: 54.0536, lon: -128.6336, timeZone: "America/Vancouver", stationChecked: true },
+    ];
+  }
+
+  const storedSaved = readStorageJson(STORAGE_SAVED, []);
+  const validIds = new Set([...state.places, ...controls.choices()].map((p) => p.id));
+  state.savedIds = Array.isArray(storedSaved) ? storedSaved.filter((id) => validIds.has(id)) : [];
+
+  const params = new URLSearchParams(window.location.search);
+  const queryPlace = params.get("place");
+  const storedSelected = readStorageJson(STORAGE_SELECTED, null);
+  const initialId =
+    (queryPlace && validIds.has(queryPlace) ? queryPlace : null) ??
+    (storedSelected && validIds.has(storedSelected) ? storedSelected : null) ??
+    state.places[0]?.id ??
+    "kitimat";
+
+  if (!state.savedIds.includes(initialId) && state.savedIds.length === 0) {
+    state.savedIds = [initialId];
+    writeStorageJson(STORAGE_SAVED, state.savedIds);
+  }
+
+  const firstLoad = loadPlace(initialId);
+  controls.start();
+  await firstLoad;
+  if (state.page === "marine") {
+    loadMarine();
+  }
+
+  if (!params.get("now")) {
+    window.setInterval(() => {
+      state.now = new Date();
+      render();
+    }, 60_000);
+  }
+}
+
+document.addEventListener("click", (event) => {
+  const target = event.target.closest("[data-action]");
+  if (!target) return;
+  const action = target.dataset.action;
+
+  if (action === "close-modal") {
+    if (target.classList.contains("modal-backdrop") && event.target !== target) return;
+    state.modal = null;
+    render();
+    return;
+  }
+
+  switch (action) {
+    case "select-place": {
+      const id = target.dataset.placeId;
+      if (id) controls.select(id);
+      break;
+    }
+    case "toggle-save": {
+      const id = target.dataset.placeId;
+      if (!id) break;
+      if (state.savedIds.includes(id)) {
+        state.savedIds = state.savedIds.filter((x) => x !== id);
+      } else {
+        state.savedIds = [...state.savedIds, id];
+      }
+      controls.remember(id);
+      writeStorageJson(STORAGE_SAVED, state.savedIds);
+      render();
+      break;
+    }
+    case "search-towns": controls.submit(); break;
+    case "current-location": state.location.once(); break;
+    case "toggle-follow": state.location.toggle(target.checked); break;
+    case "clear-search":
+      controls.reset();
+      render();
+      break;
+    case "select-page": {
+      const next = target.dataset.page || "weather";
+      state.page = next;
+      if (next === "marine" && !state.marineLoadedOnce) {
+        loadMarine();
+      } else {
+        render();
+      }
+      break;
+    }
+    case "toggle-drawer":
+      state.drawerOpen = !state.drawerOpen;
+      render();
+      break;
+    case "toggle-now-tiles":
+      state.nowTilesExpanded = !state.nowTilesExpanded;
+      render();
+      break;
+    case "toggle-day": {
+      const day = Number(target.dataset.day);
+      state.expandedDay = state.expandedDay === day ? null : day;
+      render();
+      break;
+    }
+    // Settings & info pages
+    case "open-settings":
+      openSettingsAt("root");
+      break;
+    case "open-about":
+      openSettingsAt("about");
+      break;
+    case "open-credits":
+      openSettingsAt("credits");
+      break;
+    case "nav-settings": {
+      const page = target.dataset.page;
+      if (!page) break;
+      state.settingsStack = [...state.settingsStack, page];
+      state.modal = { type: "settings" };
+      if (page === "acknowledgements" || page === "interLicence") {
+        ensureInterLicence();
+      }
+      render();
+      break;
+    }
+    case "back-settings":
+      if (state.settingsStack.length > 1) {
+        state.settingsStack = state.settingsStack.slice(0, -1);
+      }
+      render();
+      break;
+    case "open-consensus-from-settings":
+      state.modal = null;
+      state.page = "consensus";
+      render();
+      break;
+    case "set-setting": {
+      const key = target.dataset.key;
+      const val = target.dataset.val;
+      if (key && val) {
+        state.settings = saveSettings({ ...state.settings, [key]: val });
+        render();
+      }
+      break;
+    }
+    case "toggle-faq": {
+      const id = target.dataset.faqId;
+      state.faqExpanded = state.faqExpanded === id ? null : id;
+      render();
+      break;
+    }
+    case "clear-faq-search":
+      state.faqQuery = "";
+      render();
+      break;
+    // Consensus controls
+    case "set-track-var":
+      state.trackVar = target.dataset.val || "high";
+      render();
+      break;
+    case "set-track-lead":
+      state.trackLead = Number(target.dataset.val) || 1;
+      render();
+      break;
+    case "set-track-basis":
+      state.trackBasis = target.dataset.val || "archive";
+      render();
+      break;
+    case "set-habit-var":
+      state.habitVar = target.dataset.val === "low" ? "low" : "high";
+      render();
+      break;
+    // Marine controls
+    case "toggle-marine-extended":
+      state.marineExtendedOpen = !state.marineExtendedOpen;
+      render();
+      break;
+    case "set-marine-species":
+      state.marineSpecies = target.dataset.val === "coho" ? "coho" : "chinook";
+      render();
+      break;
+    case "open-marine-details":
+      state.modal = { type: "marine-details" };
+      render();
+      break;
+    case "open-marine-days-info":
+      state.modal = { type: "marine-days-info" };
+      render();
+      break;
+    // Weather info modals
+    case "open-no-station-info":
+      state.modal = { type: "no-station" };
+      render();
+      break;
+    case "open-town-blend-info":
+      state.modal = { type: "town-blend" };
+      render();
+      break;
+    case "open-now-info":
+      state.modal = { type: "now-info" };
+      render();
+      break;
+    case "open-model-now-info":
+      state.modal = { type: "model-now-info" };
+      render();
+      break;
+    case "open-hourly-info":
+      state.modal = { type: "hourly-info" };
+      render();
+      break;
+    case "open-certainty-info":
+      state.modal = { type: "certainty-info" };
+      render();
+      break;
+    case "open-fog-now":
+      state.modal = { type: "fog-now" };
+      render();
+      break;
+    case "open-agreement": {
+      const key = target.dataset.agKey;
+      const idx = key ? Number(key.replace("ag-", "")) : -1;
+      const detail = state.agreementDetails[idx];
+      if (detail) {
+        state.modal = { type: "agreement", detail };
+        render();
+      }
+      break;
+    }
+    case "open-alert": {
+      const index = Number(target.dataset.alertIndex);
+      state.modal = { type: "alert", index };
+      render();
+      break;
+    }
+    case "open-day-consensus": {
+      const day = Number(target.dataset.day);
+      state.modal = { type: "day-consensus", day };
+      render();
+      break;
+    }
+    case "retry-load":
+      if (state.selectedId) loadPlace(state.selectedId);
+      break;
+    default:
+      break;
+  }
+});
+
+document.addEventListener("change", (event) => {
+  const target = event.target;
+  if (target?.dataset?.action === "toggle-living-sky") {
+    state.settings = saveSettings({ ...state.settings, livingSky: Boolean(target.checked) });
+    render();
+    return;
+  }
+  if (target?.dataset?.tripField) {
+    const val = target.value;
+    if (!val) return;
+    // Parse datetime-local in the browser's wall clock (close to area local time).
+    const parsed = new Date(val);
+    if (!Number.isFinite(parsed.getTime())) return;
+    if (target.dataset.tripField === "launch") state.marineLaunch = parsed;
+    if (target.dataset.tripField === "back") state.marineBack = parsed;
+    render();
+  }
+});
+
+document.addEventListener("input", (event) => {
+  if (event.target?.id === "place-search") {
+    controls.reset(event.target.value);
+    render();
+  } else if (event.target?.id === "faq-search") {
+    state.faqQuery = event.target.value;
+    render();
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && event.target?.id === "place-search" && !event.isComposing) {
+    event.preventDefault();
+    controls.submit();
+  }
+  if (event.key === "Escape") {
+    if (state.modal) {
+      state.modal = null;
+      render();
+    } else if (state.drawerOpen) {
+      state.drawerOpen = false;
+      render();
+    }
+  }
+});
+
+init();

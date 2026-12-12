@@ -1,0 +1,821 @@
+// Pure renderers for Settings, About, FAQ, Privacy, Licences & credits,
+// Acknowledgements and the Inter SIL OFL licence.
+// Mirrors ios/MacApp/MacSettings.swift, SettingsScreen.swift, SettingsCards.swift,
+// SettingsParts.swift, AboutScreen.swift, FAQScreen.swift and PrivacyScreen.swift.
+
+import { brandCirclesSvg, consensusRingsSvg, uiIcon } from "../icons/weather-icons.js";
+import { normalizeSettings, unitsFromSettings } from "./settings.js";
+import { NBSP, MISSING, certaintyBand } from "./format.js";
+import { esc, safeCreditUrl } from "./render.js";
+
+export const ABOUT_URLS = Object.freeze({
+  openMeteo: "https://open-meteo.com/",
+  ccBy: "https://creativecommons.org/licenses/by/4.0/",
+  ccBySA: "https://creativecommons.org/licenses/by-sa/4.0/",
+  ecccLicence: "https://eccc-msc.github.io/open-data/licence/readme_en/",
+  oglCanada: "https://open.canada.ca/en/open-government-licence-canada",
+  oglBC: "https://www2.gov.bc.ca/gov/content/data/policy-standards/open-data/open-government-licence-bc",
+  githubPrivacy: "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement",
+  githubPagesData: "https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages#data-collection",
+});
+
+const AGENCY_BY_ID = [
+  ["gem_seamless", "Environment and Climate Change Canada"],
+  ["ecmwf_ifs", "ECMWF"],
+  ["ecmwf_aifs025_single", "ECMWF"],
+  ["gfs_seamless", "NOAA"],
+  ["icon_seamless", "DWD"],
+  ["ukmo_seamless", "UK Met Office"],
+  ["jma_seamless", "JMA"],
+  ["cma_grapes_global", "CMA"],
+  ["meteofrance_seamless", "Météo-France"],
+];
+
+export function agenciesText(forecast) {
+  if (!forecast?.sources?.length) return null;
+  const ids = new Set(forecast.sources.map((s) => s.id));
+  const names = [];
+  for (const [id, agency] of AGENCY_BY_ID) {
+    if (ids.has(id) && !names.includes(agency)) names.push(agency);
+  }
+  const known = new Set([...AGENCY_BY_ID.map(([id]) => id), "normal"]);
+  for (const s of forecast.sources) {
+    if (!known.has(s.id) && !names.includes(s.label)) names.push(s.label);
+  }
+  if (!names.length) return null;
+  if (names.length === 1) return names[0];
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+export function sourcesValueText(forecast) {
+  if (!forecast) return MISSING;
+  const models = forecast.modelIDs.length;
+  const hasNormal = forecast.sources.some((s) => s.id === "normal");
+  if (models === 1) return hasNormal ? "1 model and the normal" : "1 model";
+  return hasNormal ? `${models} models and the normal` : `${models} models`;
+}
+
+export function normalsSourceText(normals) {
+  const years =
+    normals?.years?.length === 2 ? `${normals.years[0]} to ${normals.years[1]}` : "1991 to 2020";
+  if (normals?.stationName) {
+    return `${years} average from Environment Canada station records, ${normals.stationName}`;
+  }
+  return `${years} average from Environment Canada station records`;
+}
+
+// MARK: FAQ data (exact English wording from FAQScreen.swift)
+
+export const FAQ_GROUPS = [
+  {
+    id: "forecast",
+    title: "The forecast",
+    items: [
+      {
+        id: "different",
+        question: "How is this different from other weather apps?",
+        answer:
+          "Other apps pick a model. We make them compete. Adaptive Consensus™ puts the world's leading forecast models head to head, then custom tunes your forecast to your exact location.",
+      },
+      {
+        id: "certainty",
+        question: "What is Certainty?",
+        answer: `The chance that the day's high lands within 2${NBSP}°C (3.6${NBSP}°F) of our number, shown as a ring and 10 dots. High is 75% and up, Medium 50 to 74%, Low under 50%. It never shows 100%, because no forecast is a sure thing.`,
+      },
+      {
+        id: "empty-ring",
+        question: "Why is the Certainty ring empty at some places?",
+        answer:
+          "Certainty needs a record of how our forecast did against a local station. Places without one, including searched towns and your current location, show a plain average of the models with no Certainty.",
+      },
+      {
+        id: "weights",
+        question: "How do you decide which forecasts count more?",
+        answer:
+          "Each source's usual error over the last 30 days is taken out first (its habit). Then each source is weighted by how close it came over the last 60 days. No source drops below 2% or goes above 35%, so one model never takes over.",
+      },
+      {
+        id: "normal",
+        question: "Why does the forecast lean toward normal after a week?",
+        answer:
+          "From day 8, the 1991 to 2020 normal for the date joins as one more source. Models lose skill further out, and the normal keeps the far days sensible.",
+      },
+      {
+        id: "accuracy",
+        question: "How accurate is it?",
+        answer:
+          'See "Tested on real Kitimat weather" on the Consensus tab. Every number there comes from our published test against station records, not from a guess.',
+        action: "consensus",
+      },
+      {
+        id: "beta",
+        question: "What does Beta mean?",
+        answer:
+          "Parts marked Beta are new and not yet scored against station records, so we make no accuracy claim for them.",
+      },
+    ],
+  },
+  {
+    id: "warnings",
+    title: "Warnings",
+    items: [
+      {
+        id: "warning-source",
+        question: "Where do warnings come from?",
+        answer: "Environment and Climate Change Canada (ECCC). We show them as issued, with ECCC's link.",
+      },
+      {
+        id: "warning-reliability",
+        question: "Can I rely on warning notifications?",
+        answer:
+          "Notifications can arrive late or not at all. No notification does not mean no warning. ECCC is the official source: check weather.gc.ca before you go out.",
+      },
+      {
+        id: "warning-setup",
+        question: "How do I get warning notifications?",
+        answer:
+          "In Settings, under Notifications, turn on the places you want. You need to be signed in to iCloud. You can choose the warning colours and whether to hear when a warning ends.",
+      },
+    ],
+  },
+  {
+    id: "places-widgets-units",
+    title: "Places, widgets and units",
+    items: [
+      {
+        id: "add-place",
+        question: "How do I add a place?",
+        answer:
+          "Open the Places tab and search for a town, or use your current location. Turn on Place search and location in Settings first if it is off.",
+      },
+      {
+        id: "widget-behind",
+        question: "Why is my widget behind?",
+        answer:
+          "iOS decides how often widgets refresh. Opening the app updates them. A widget shows Stale when its data is old.",
+      },
+      {
+        id: "change-units",
+        question: "How do I change units?",
+        answer: "Settings, under Units: °C or °F, mm or in, km/h or mph, kPa or inHg.",
+      },
+    ],
+  },
+  {
+    id: "marine",
+    title: "Marine",
+    items: [
+      {
+        id: "marine-navigate",
+        question: "Can I use Marine to navigate?",
+        answer: "No. Marine is for trip planning only. Use official charts, forecasts and warnings on the water.",
+      },
+    ],
+  },
+  {
+    id: "privacy-data",
+    title: "Privacy and data",
+    items: [
+      {
+        id: "tracking",
+        question: "Do you track me?",
+        answer: "No ads, no tracking, no account. Your places are saved on this device.",
+        action: "privacy",
+      },
+      {
+        id: "location-sent",
+        question: "Is my location sent anywhere?",
+        answer:
+          "Only if you use current location or search. The website then asks Open-Meteo for the forecast at a point rounded to about 1 km (0.6 mi), and town search goes to Open-Meteo's place search. Station readings come from Environment and Climate Change Canada. Nothing is sent to us.",
+        action: "privacy",
+      },
+      {
+        id: "data-source",
+        question: "Where does the data come from?",
+        answer:
+          "Forecast models from national weather agencies, delivered by Open-Meteo.com. Station readings, warnings and normals from Environment and Climate Change Canada, and nearby station data from the Government of British Columbia. See Data and credits for every source and licence.",
+        action: "credits",
+      },
+    ],
+  },
+];
+
+export function filterFaqGroups(query) {
+  const q = (query || "").trim().toLowerCase();
+  if (!q) return FAQ_GROUPS;
+  return FAQ_GROUPS.map((g) => ({
+    ...g,
+    items: g.items.filter(
+      (i) => i.question.toLowerCase().includes(q) || i.answer.toLowerCase().includes(q)
+    ),
+  })).filter((g) => g.items.length > 0);
+}
+
+// MARK: Web Privacy Policy (adapted honestly for the web)
+
+export const WEB_PRIVACY_SECTIONS = [
+  {
+    title: "In short",
+    paragraphs: [
+      "There are no accounts, ads, cookies, analytics or tracking. This website asks for your location only when you click Use current location or turn on Follow me. Your exact position stays in your browser; only a point rounded to about 1 km (0.6 mi) is sent to Open-Meteo for the forecast.",
+    ],
+    links: [],
+  },
+  {
+    title: "In this browser",
+    paragraphs: [
+      "Weather Consensus saves only your chosen units, living sky preference, selected place and saved places in this browser's local storage. Nothing in local storage is sent to any server. Clearing site data in your browser removes it.",
+    ],
+    links: [],
+  },
+  {
+    title: "What this site fetches",
+    paragraphs: [
+      "Forecast files, test results and marine files are fetched from this GitHub Pages site. No third-party scripts, fonts, images or trackers are loaded.",
+      "GitHub hosts these files and, like any web host, may keep standard server logs. GitHub says that when a GitHub Pages site is visited, the visitor's IP address is logged and stored for security purposes. GitHub does not specify a fixed retention period for these logs.",
+    ],
+    links: [
+      { title: "GitHub Privacy Statement", url: ABOUT_URLS.githubPrivacy },
+      { title: "GitHub Pages: data collection", url: ABOUT_URLS.githubPagesData },
+    ],
+  },
+  {
+    title: "External links",
+    paragraphs: [
+      "Opening an alert, tide, credit or policy link sends your browser to that site. The site receives the web request and handles it under its own policy.",
+    ],
+    links: [],
+  },
+];
+
+// MARK: Shared UI helpers
+
+const CHIP_COLORS = {
+  blue: { fill: "#E4EEFB", ink: "#174EA8" },
+  green: { fill: "#E2F6EF", ink: "#157A55" },
+  orange: { fill: "#FFE8DC", ink: "#B04A12" },
+  violet: { fill: "#ECE8FB", ink: "#5B3FC4" },
+  sky: { fill: "#E0F1FF", ink: "#1F6FC0" },
+  grey: { fill: "#EEF3FA", ink: "#0F2A52" },
+  brandYellow: { fill: "#FFC531", ink: "#0F2A52" },
+  brandCoral: { fill: "#FF6B6B", ink: "#0F2A52" },
+  brandCyan: { fill: "#3FC8F0", ink: "#0F2A52" },
+};
+
+function renderChip(iconName, colorKey, customSvg = null) {
+  const c = CHIP_COLORS[colorKey] || CHIP_COLORS.blue;
+  return `<span class="set-chip" style="background:${c.fill};color:${c.ink}" aria-hidden="true">${customSvg || uiIcon(iconName, 17)}</span>`;
+}
+
+function renderCardLink(title, url) {
+  return `<a class="set-card-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
+    <span>${esc(title)}</span> ${uiIcon("external", 12)}
+  </a>`;
+}
+
+function renderUnitSegments(title, settingKey, options, selected) {
+  return `<div class="unit-seg-row">
+    <span class="unit-seg-title">${esc(title)}</span>
+    <div class="unit-seg-track" role="group" aria-label="${esc(title)}">
+      ${options
+        .map((opt) => {
+          const active = opt.value === selected;
+          return `<button type="button" class="unit-seg-btn${active ? " is-active" : ""}" data-action="set-setting" data-key="${settingKey}" data-val="${opt.value}" aria-label="${esc(`${title}, ${opt.spoken}`)}" aria-pressed="${active ? "true" : "false"}">${esc(opt.short)}</button>`;
+        })
+        .join("")}
+    </div>
+  </div>`;
+}
+
+function renderAppMarkSvg(size = 112) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 1024 1024" aria-hidden="true" class="about-app-mark">
+    <defs>
+      <clipPath id="about-mark-clip"><rect x="0" y="0" width="1024" height="1024" rx="229" ry="229"/></clipPath>
+      <linearGradient id="about-mark-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3D7FE8"/><stop offset="100%" stop-color="#12306B"/></linearGradient>
+      <radialGradient id="about-mark-glow" cx="50%" cy="46%" r="50%"><stop offset="0%" stop-color="#A8CCFF" stop-opacity="0.35"/><stop offset="100%" stop-color="#A8CCFF" stop-opacity="0"/></radialGradient>
+    </defs>
+    <g clip-path="url(#about-mark-clip)">
+      <rect width="1024" height="1024" fill="url(#about-mark-sky)"/>
+      <rect width="1024" height="1024" fill="url(#about-mark-glow)"/>
+      <polygon points="0,862 150,752 262,820 420,694 560,802 690,718 820,810 1024,704 1024,1024 0,1024" fill="#1D4588"/>
+      <polygon points="0,936 180,842 330,904 500,818 660,908 820,846 1024,926 1024,1024 0,1024" fill="#163873"/>
+      <g style="isolation: isolate">
+        <circle cx="406" cy="418" r="196" fill="#FFC531" style="mix-blend-mode: screen"/>
+        <circle cx="618" cy="418" r="196" fill="#FF6B6B" style="mix-blend-mode: screen"/>
+        <circle cx="512" cy="602" r="196" fill="#3FC8F0" style="mix-blend-mode: screen"/>
+      </g>
+    </g>
+  </svg>`;
+}
+
+// MARK: Settings Root
+
+function renderSettingsRoot(state) {
+  const settings = normalizeSettings(state.settings);
+  const units = unitsFromSettings(settings);
+  const forecast = state.forecast;
+
+  return `<div class="set-columns">
+    <div class="set-col">
+      <button type="button" class="set-brand-card" data-action="nav-settings" data-page="about">
+        ${brandCirclesSvg(36)}
+        <div class="set-brand-copy">
+          <div class="set-brand-name">Weather Consensus</div>
+          <div class="set-brand-tag">The forecast that keeps score.</div>
+        </div>
+        <span class="set-chev">${uiIcon("chevron-right", 14)}</span>
+      </button>
+
+      <section class="set-section-card">
+        <div class="set-section-head">UNITS</div>
+        ${renderUnitSegments("Temperature", "temperatureUnit", [
+          { value: "celsius", short: "°C", spoken: "Celsius" },
+          { value: "fahrenheit", short: "°F", spoken: "Fahrenheit" },
+        ], settings.temperatureUnit)}
+        <div class="row-divider"></div>
+        ${renderUnitSegments("Rain", "rainUnit", [
+          { value: "millimetres", short: "mm", spoken: "millimetres" },
+          { value: "inches", short: "in", spoken: "inches" },
+        ], settings.rainUnit)}
+        <div class="row-divider"></div>
+        ${renderUnitSegments("Wind", "windUnit", [
+          { value: "kilometresPerHour", short: "km/h", spoken: "kilometres per hour" },
+          { value: "milesPerHour", short: "mph", spoken: "miles per hour" },
+        ], settings.windUnit)}
+        <div class="row-divider"></div>
+        ${renderUnitSegments("Pressure", "pressureUnit", [
+          { value: "kilopascals", short: "kPa", spoken: "kilopascals" },
+          { value: "inchesOfMercury", short: "inHg", spoken: "inches of mercury" },
+        ], settings.pressureUnit)}
+        <div class="row-divider"></div>
+        <p class="set-footnote">Certainty means the chance the high lands within ${esc(certaintyBand(units.temperature))} of our number.</p>
+      </section>
+
+      <section class="set-section-card">
+        <div class="set-section-head">LOOK AND FEEL</div>
+        <label class="set-toggle-row">
+          ${renderChip("weather-tab", "sky")}
+          <div class="set-row-copy">
+            <div class="set-row-title">Living sky</div>
+            <div class="set-row-sub">On: the background follows the time of day at the place. Off: a calm, fixed sky.</div>
+          </div>
+          <input type="checkbox" class="set-switch" data-action="toggle-living-sky" ${settings.livingSky ? "checked" : ""}>
+        </label>
+      </section>
+    </div>
+
+    <div class="set-col">
+      <section class="set-section-card">
+        <div class="set-section-head">NOTIFICATIONS</div>
+        <div class="set-row is-static">
+          ${renderChip("sun-small", "orange")}
+          <div class="set-row-copy">
+            <div class="set-row-title">Morning summary</div>
+            <div class="set-row-sub">Available in the app</div>
+          </div>
+        </div>
+        <div class="row-divider"></div>
+        <div class="set-row is-static">
+          ${renderChip("bell", "orange")}
+          <div class="set-row-copy">
+            <div class="set-row-title">Warning notifications</div>
+            <div class="set-row-sub">Available in the app</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="set-section-card">
+        <div class="set-section-head">CONSENSUS</div>
+        <button type="button" class="set-row" data-action="open-consensus-from-settings">
+          ${renderChip("", "grey", consensusRingsSvg(18))}
+          <div class="set-row-copy"><div class="set-row-title">How Consensus works</div></div>
+          <span class="set-chev">${uiIcon("chevron-right", 14)}</span>
+        </button>
+        <div class="row-divider"></div>
+        <button type="button" class="set-row" data-action="open-consensus-from-settings">
+          ${renderChip("chart-bar", "green")}
+          <div class="set-row-copy">
+            <div class="set-row-title">Sources</div>
+            <div class="set-row-sub">${esc(sourcesValueText(forecast))}</div>
+          </div>
+          <span class="set-chev">${uiIcon("chevron-right", 14)}</span>
+        </button>
+      </section>
+
+      <section class="set-section-card">
+        <div class="set-section-head">ABOUT</div>
+        <button type="button" class="set-row" data-action="nav-settings" data-page="faq">
+          ${renderChip("help", "blue")}
+          <div class="set-row-copy"><div class="set-row-title">Questions and answers</div></div>
+          <span class="set-chev">${uiIcon("chevron-right", 14)}</span>
+        </button>
+        <div class="row-divider"></div>
+        <button type="button" class="set-row" data-action="nav-settings" data-page="about">
+          ${renderChip("info", "blue")}
+          <div class="set-row-copy"><div class="set-row-title">About Weather Consensus</div></div>
+          <span class="set-chev">${uiIcon("chevron-right", 14)}</span>
+        </button>
+        <div class="row-divider"></div>
+        <div class="set-row is-static">
+          ${renderChip("shield", "green")}
+          <div class="set-row-copy">
+            <div class="set-row-title">No ads, no tracking, no account</div>
+            <div class="set-row-sub">Your places and settings stay in this browser</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="set-section-card">
+        <div class="set-section-head">LICENCES AND CREDITS</div>
+        <button type="button" class="set-row" data-action="nav-settings" data-page="credits">
+          ${renderChip("weather-tab", "blue")}
+          <div class="set-row-copy">
+            <div class="set-row-title">Data and credits</div>
+            <div class="set-row-sub">Forecast sources, stations and their licences</div>
+          </div>
+          <span class="set-chev">${uiIcon("chevron-right", 14)}</span>
+        </button>
+        <div class="row-divider"></div>
+        <button type="button" class="set-row" data-action="nav-settings" data-page="acknowledgements">
+          ${renderChip("book", "violet")}
+          <div class="set-row-copy"><div class="set-row-title">Acknowledgements</div></div>
+          <span class="set-chev">${uiIcon("chevron-right", 14)}</span>
+        </button>
+        <div class="row-divider"></div>
+        <button type="button" class="set-row" data-action="nav-settings" data-page="privacy">
+          ${renderChip("hand", "green")}
+          <div class="set-row-copy"><div class="set-row-title">Privacy policy</div></div>
+          <span class="set-chev">${uiIcon("chevron-right", 14)}</span>
+        </button>
+      </section>
+
+      <div class="set-sky-note">Weather Consensus · Web</div>
+    </div>
+  </div>`;
+}
+
+// MARK: About
+
+function renderAboutScreen(state) {
+  const modelCount = state.forecast?.modelIDs?.length ?? 0;
+  const gatherSub = modelCount === 1 ? "1 forecast" : modelCount > 1 ? `${modelCount} forecasts` : "Many forecasts";
+
+  return `<div class="set-columns">
+    <div class="set-col">
+      <div class="about-hero">
+        ${renderAppMarkSvg(112)}
+        <h4 class="about-hero-name">Weather Consensus™</h4>
+        <div class="about-hero-tag">The forecast that keeps score.</div>
+        <div class="about-hero-ver">Web</div>
+      </div>
+
+      <button type="button" class="about-how-card" data-action="open-consensus-from-settings">
+        <div class="about-how-head">
+          <span class="set-section-head">HOW IT WORKS</span>
+          <span class="set-chev">${uiIcon("chevron-right", 13)}</span>
+        </div>
+        <div class="about-how-steps">
+          <div class="about-how-step">
+            <span class="about-step-circle" style="background:#FFC531;color:#0F2A52">${uiIcon("stack", 18)}</span>
+            <div class="about-step-title">Gather</div>
+            <div class="about-step-sub">${esc(gatherSub)}</div>
+          </div>
+          <div class="about-how-step">
+            <span class="about-step-circle" style="background:#FF6B6B;color:#0F2A52">${uiIcon("check", 18)}</span>
+            <div class="about-step-title">Check</div>
+            <div class="about-step-sub">Against local stations</div>
+          </div>
+          <div class="about-how-step">
+            <span class="about-step-circle" style="background:#3FC8F0;color:#0F2A52">${uiIcon("percent", 18)}</span>
+            <div class="about-step-title">Answer</div>
+            <div class="about-step-sub">With Certainty</div>
+          </div>
+        </div>
+      </button>
+
+      <section class="set-section-card">
+        <div class="set-section-head">WHY IT EXISTS</div>
+        <p class="set-para">Other apps pick a model. We make them compete. Adaptive Consensus™ custom tunes every major forecast model to your exact location.</p>
+      </section>
+    </div>
+
+    <div class="set-col">
+      <div class="about-promises">
+        <div class="about-promise-tile">${renderChip("nosign", "brandYellow")}<span>No ads</span></div>
+        <div class="about-promise-tile">${renderChip("eye-slash", "brandCoral")}<span>No tracking</span></div>
+        <div class="about-promise-tile">${renderChip("user", "brandCyan")}<span>No account</span></div>
+        <div class="about-promise-tile">${renderChip("", "blue", consensusRingsSvg(18))}<span>Just the forecast</span></div>
+      </div>
+
+      <section class="set-section-card">
+        <button type="button" class="set-row" data-action="nav-settings" data-page="faq">
+          ${renderChip("help", "blue")}
+          <div class="set-row-copy"><div class="set-row-title">Questions and answers</div></div>
+          <span class="set-chev">${uiIcon("chevron-right", 14)}</span>
+        </button>
+      </section>
+
+      <section class="set-section-card">
+        <div class="set-section-head">MORE</div>
+        <button type="button" class="set-row" data-action="nav-settings" data-page="credits">
+          ${renderChip("weather-tab", "blue")}
+          <div class="set-row-copy"><div class="set-row-title">Data and credits</div></div>
+          <span class="set-chev">${uiIcon("chevron-right", 14)}</span>
+        </button>
+        <div class="row-divider"></div>
+        <button type="button" class="set-row" data-action="nav-settings" data-page="privacy">
+          ${renderChip("hand", "green")}
+          <div class="set-row-copy"><div class="set-row-title">Privacy policy</div></div>
+          <span class="set-chev">${uiIcon("chevron-right", 14)}</span>
+        </button>
+        <div class="row-divider"></div>
+        <button type="button" class="set-row" data-action="nav-settings" data-page="acknowledgements">
+          ${renderChip("book", "violet")}
+          <div class="set-row-copy"><div class="set-row-title">Acknowledgements</div></div>
+          <span class="set-chev">${uiIcon("chevron-right", 14)}</span>
+        </button>
+      </section>
+
+      <div class="set-sky-note">${uiIcon("mountain", 34)} <span>Made in Kitimat, BC</span></div>
+    </div>
+  </div>`;
+}
+
+// MARK: FAQ
+
+function renderFaqScreen(state) {
+  const query = state.faqQuery || "";
+  const expanded = state.faqExpanded || null;
+  const groups = filterFaqGroups(query);
+
+  const actionButton = (act) => {
+    if (act === "consensus") {
+      return `<button type="button" class="faq-action-link" data-action="open-consensus-from-settings">How Consensus works ${uiIcon("chevron-right", 12)}</button>`;
+    }
+    if (act === "privacy") {
+      return `<button type="button" class="faq-action-link" data-action="nav-settings" data-page="privacy">Privacy policy ${uiIcon("chevron-right", 12)}</button>`;
+    }
+    if (act === "credits") {
+      return `<button type="button" class="faq-action-link" data-action="nav-settings" data-page="credits">Data and credits ${uiIcon("chevron-right", 12)}</button>`;
+    }
+    return "";
+  };
+
+  const renderGroup = (g) => `<section class="set-section-card">
+    <div class="set-section-head">${esc(g.title.toUpperCase())}</div>
+    ${g.items
+      .map((item, idx) => {
+        const open = expanded === item.id;
+        return `${idx > 0 ? `<div class="row-divider"></div>` : ""}
+        <div class="faq-item${open ? " is-open" : ""}">
+          <button type="button" class="faq-q-btn" data-action="toggle-faq" data-faq-id="${esc(item.id)}" aria-expanded="${open ? "true" : "false"}">
+            <span>${esc(item.question)}</span>
+            <span class="faq-chev">${uiIcon(open ? "chevron-down" : "chevron-right", 14)}</span>
+          </button>
+          ${
+            open
+              ? `<div class="faq-a-body">
+                  <p>${esc(item.answer)}</p>
+                  ${item.action ? actionButton(item.action) : ""}
+                </div>`
+              : ""
+          }
+        </div>`;
+      })
+      .join("")}
+  </section>`;
+
+  const split = groups.length <= 1 ? groups.length : Math.floor(groups.length / 2);
+
+  return `<div class="faq-search-bar">
+    <span class="search-icon">${uiIcon("search", 14)}</span>
+    <input type="search" id="faq-search" class="search-input" value="${esc(query)}" placeholder="Search questions and answers" aria-label="Search questions and answers" autocomplete="off">
+    ${query ? `<button type="button" class="search-clear" data-action="clear-faq-search" aria-label="Clear search">${uiIcon("x-circle", 14)}</button>` : ""}
+  </div>
+  ${
+    groups.length === 0
+      ? `<section class="set-section-card faq-empty">${brandCirclesSvg(32)}<p>No matching questions</p></section>`
+      : `<div class="set-columns">
+          <div class="set-col">${groups.slice(0, split).map(renderGroup).join("")}</div>
+          <div class="set-col">${groups.slice(split).map(renderGroup).join("")}</div>
+        </div>`
+  }`;
+}
+
+// MARK: Privacy
+
+function renderPrivacyScreen() {
+  const renderSec = (s) => `<section class="set-section-card">
+    <div class="set-section-head">${esc(s.title.toUpperCase())}</div>
+    ${s.paragraphs.map((p) => `<p class="set-para">${esc(p)}</p>`).join("")}
+    ${s.links.map((l) => renderCardLink(l.title, l.url)).join("")}
+  </section>`;
+
+  return `<div class="set-columns">
+    <div class="set-col">${WEB_PRIVACY_SECTIONS.slice(0, 2).map(renderSec).join("")}</div>
+    <div class="set-col">
+      ${WEB_PRIVACY_SECTIONS.slice(2).map(renderSec).join("")}
+      <div class="set-sky-note">Last updated 11 December 2026 (web)</div>
+    </div>
+  </div>`;
+}
+
+// MARK: Data and credits (Licences and credits)
+
+function renderCreditsScreen(state) {
+  const forecast = state.forecast;
+  const place = forecast?.place;
+  const agencies = agenciesText(forecast);
+  const hasNormal = forecast?.sources?.some((s) => s.id === "normal");
+
+  const rows = [];
+  if (agencies) {
+    rows.push(`<div class="credit-row"><div class="credit-row-label">Forecasts</div><p class="set-para">${esc(agencies)}</p></div>`);
+  }
+  rows.push(`<div class="credit-row">
+    <div class="credit-row-label">Delivered by</div>
+    <p class="set-para">Open-Meteo, under CC${NBSP}BY${NBSP}4.0</p>
+    <p class="set-para">Our forecasts are adaptively tuned and bias-corrected from the original model data.</p>
+    <div class="credit-links-row">
+      ${renderCardLink("Open-Meteo.com", ABOUT_URLS.openMeteo)}
+      ${renderCardLink("CC BY 4.0", ABOUT_URLS.ccBy)}
+    </div>
+  </div>`);
+  rows.push(`<div class="credit-row">
+    <div class="credit-row-label">UK Met Office</div>
+    <p class="set-para">UK Met Office data are used under CC${NBSP}BY\u2011SA${NBSP}4.0. Forecasts that include them are shared under the same licence.</p>
+    ${renderCardLink("CC BY-SA 4.0", ABOUT_URLS.ccBySA)}
+  </div>`);
+
+  if (place?.isTownBlend && place.truthStation && place.truthStation.townCorrection) {
+    rows.push(`<div class="credit-row">
+      <div class="credit-row-label">Checked against</div>
+      <p class="set-para">${esc(place.truthStation.name)}, Environment Canada's climate archive, for each model's weight. Based on Environment and Climate Change Canada data.</p>
+      ${renderCardLink("Open Government Licence \u2013 Canada", ABOUT_URLS.oglCanada)}
+      <p class="set-para">${esc(place.truthStation.townCorrection.name)}, BC Ministry of Environment air station, for the habit fix and Certainty. Contains information licensed under the Open Government Licence \u2013 British Columbia.</p>
+      ${renderCardLink("Open Government Licence \u2013 BC", ABOUT_URLS.oglBC)}
+    </div>`);
+  } else if (place && !place.consensusOnly && place.truthStation) {
+    rows.push(`<div class="credit-row">
+      <div class="credit-row-label">Checked against</div>
+      <p class="set-para">${esc(`${place.truthStation.network} weather station, ${place.truthStation.name}`)}</p>
+      ${renderCardLink("ECCC End-use Licence", ABOUT_URLS.ecccLicence)}
+    </div>`);
+  }
+
+  rows.push(`<div class="credit-row">
+    <div class="credit-row-label">Nearby stations</div>
+    <p class="set-para">BC Ministry of Environment air monitoring stations, for the current temperature and humidity. Contains information licensed under the Open Government Licence \u2013 British Columbia.</p>
+    ${renderCardLink("Open Government Licence \u2013 BC", ABOUT_URLS.oglBC)}
+  </div>`);
+
+  if (hasNormal) {
+    rows.push(`<div class="credit-row">
+      <div class="credit-row-label">Normals</div>
+      <p class="set-para">${esc(normalsSourceText(forecast.normals))}</p>
+    </div>`);
+  }
+  if (forecast?.fog) {
+    rows.push(`<div class="credit-row">
+      <div class="credit-row-label">Fog and mist</div>
+      <p class="set-para">Environment Canada's public forecast for the place, shown as issued and not checked by us. Data Source: Environment and Climate Change Canada.</p>
+      ${renderCardLink("ECCC End-use Licence", ABOUT_URLS.ecccLicence)}
+    </div>`);
+  }
+  if (forecast?.alerts) {
+    rows.push(`<div class="credit-row">
+      <div class="credit-row-label">Alerts</div>
+      <p class="set-para">Environment Canada's public alerts for the place, shown exactly as sent, with when we last checked them. Weather Consensus is an independent app. Data Source: Environment and Climate Change Canada.</p>
+      ${renderCardLink("ECCC End-use Licence", ABOUT_URLS.ecccLicence)}
+    </div>`);
+  }
+  rows.push(`<div class="credit-row">
+    <div class="credit-row-label">Icons (web)</div>
+    <p class="set-para">Original minimal inline SVG icons authored for Weather Consensus (MIT licence). No Apple SF Symbols are used.</p>
+  </div>`);
+
+  const statements = (forecast?.credits ?? [])
+    .map((c) => {
+      const link = safeCreditUrl(c.licenceURL || c.url);
+      return `<div class="credit-stmt">
+        <p class="set-para">${esc(c.text)}</p>
+        ${link && c.licence ? renderCardLink(c.licence, link) : ""}
+      </div>`;
+    })
+    .join("");
+
+  return `<div class="set-columns">
+    <div class="set-col">
+      <section class="set-section-card">
+        <div class="set-section-head">DATA AND CREDITS</div>
+        ${rows.join(`<div class="row-divider"></div>`)}
+      </section>
+    </div>
+    <div class="set-col">
+      ${
+        statements
+          ? `<section class="set-section-card">
+              <div class="set-section-head">LICENCE STATEMENTS</div>
+              ${statements}
+            </section>`
+          : ""
+      }
+    </div>
+  </div>`;
+}
+
+// MARK: Acknowledgements & Inter Licence
+
+function renderAcknowledgementsScreen(state) {
+  const interCopyright =
+    state.interLicenceText?.split("\n")[0] ||
+    "Copyright (c) 2016 The Inter Project Authors";
+
+  return `<div class="set-columns">
+    <div class="set-col">
+      <section class="set-section-card">
+        <div class="set-section-head">INTER</div>
+        <p class="set-para">${esc(interCopyright)}</p>
+        <p class="set-para">The Inter typeface is used under the SIL Open Font License, Version 1.1. The licence ships with this site.</p>
+        <button type="button" class="faq-action-link" data-action="nav-settings" data-page="interLicence">Read the licence ${uiIcon("chevron-right", 12)}</button>
+      </section>
+      <section class="set-section-card">
+        <div class="set-section-head">WEATHER AND UI ICONS</div>
+        <p class="set-para">Original minimal inline SVG icons authored for Weather Consensus (MIT licence). No Apple SF Symbols are used.</p>
+      </section>
+    </div>
+    <div class="set-col">
+      <section class="set-section-card">
+        <div class="set-section-head">OPEN-METEO</div>
+        <p class="set-para">Weather data by Open-Meteo.com, under the Creative Commons Attribution 4.0 International licence (CC BY 4.0). Where local station records support it, each source is corrected and weighted. Other places show the average of the available forecasts.</p>
+        ${renderCardLink("Open-Meteo.com", ABOUT_URLS.openMeteo)}
+        ${renderCardLink("CC BY 4.0 licence", ABOUT_URLS.ccBy)}
+      </section>
+      <section class="set-section-card">
+        <div class="set-section-head">ENVIRONMENT AND CLIMATE CHANGE CANADA</div>
+        <p class="set-para">Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada. Station observations (the real-time latest observation and the records we check forecasts against) and the 1991 to 2020 climate normals come from ECCC. Weather Consensus is not an official ECCC product, and ECCC does not endorse it.</p>
+        ${renderCardLink("ECCC Data Servers End-use Licence", ABOUT_URLS.ecccLicence)}
+      </section>
+      <section class="set-section-card">
+        <div class="set-section-head">GOVERNMENT OF BRITISH COLUMBIA</div>
+        <p class="set-para">Contains information licensed under the Open Government Licence \u2013 British Columbia. The current temperature and humidity combine readings from the BC Ministry of Environment's air monitoring stations near the place (the Province's unverified data) with the ECCC station. Weather Consensus is not an official Government of British Columbia product, and the Province does not endorse it.</p>
+        ${renderCardLink("Open Government Licence \u2013 British Columbia", ABOUT_URLS.oglBC)}
+      </section>
+    </div>
+  </div>`;
+}
+
+function renderInterLicenceScreen(state) {
+  const text = state.interLicenceText || "Loading SIL Open Font License...";
+  return `<section class="set-section-card">
+    <pre class="licence-pre">${esc(text)}</pre>
+  </section>`;
+}
+
+// MARK: Settings Panel Wrapper
+
+const PAGE_TITLES = {
+  root: "Settings",
+  about: "About",
+  faq: "Questions and answers",
+  privacy: "Privacy policy",
+  credits: "Data and credits",
+  acknowledgements: "Acknowledgements",
+  interLicence: "SIL Open Font License",
+};
+
+export function renderSettingsSheet(state) {
+  const stack = state.settingsStack?.length ? state.settingsStack : ["root"];
+  const current = stack[stack.length - 1];
+  const canBack = stack.length > 1;
+  const title = PAGE_TITLES[current] || "Settings";
+
+  let bodyHtml = "";
+  if (current === "about") bodyHtml = renderAboutScreen(state);
+  else if (current === "faq") bodyHtml = renderFaqScreen(state);
+  else if (current === "privacy") bodyHtml = renderPrivacyScreen();
+  else if (current === "credits") bodyHtml = renderCreditsScreen(state);
+  else if (current === "acknowledgements") bodyHtml = renderAcknowledgementsScreen(state);
+  else if (current === "interLicence") bodyHtml = renderInterLicenceScreen(state);
+  else bodyHtml = renderSettingsRoot(state);
+
+  return `<div class="modal-backdrop" data-action="close-modal">
+    <div class="modal-sheet is-wide settings-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <div class="modal-head-left">
+          ${
+            canBack
+              ? `<button type="button" class="modal-back-btn" data-action="back-settings" aria-label="Back">${uiIcon("chevron-left", 16)} <span>Back</span></button>`
+              : ""
+          }
+          <h3 id="modal-title">${esc(title)}</h3>
+        </div>
+        <button type="button" class="modal-close-btn" data-action="close-modal" aria-label="Close">${uiIcon("close", 18)}</button>
+      </div>
+      <div class="modal-body settings-body">${bodyHtml}</div>
+      <div class="modal-foot">
+        <button type="button" class="modal-done-btn" data-action="close-modal">Done</button>
+      </div>
+    </div>
+  </div>`;
+}
