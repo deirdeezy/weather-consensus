@@ -1,0 +1,16 @@
+{
+  "chosen_on": "walk-forward over 2025-01-01 to 2025-12-31, history from 2024-01-01; data after 2025-12-31 removed before selection",
+  "A": {
+    "m": "20",
+    "h": "365",
+    "mean_brier_8_lengths": 0.188551,
+    "inner_test_days": 3111
+  },
+  "B": {
+    "m": "10",
+    "mean_four_words_right_8_lengths": 0.591015,
+    "inner_test_days": 4296
+  },
+  "generated": "2026-12-11",
+  "seconds": 77.4
+}

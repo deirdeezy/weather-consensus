@@ -294,7 +294,11 @@ def build_rows() -> tuple[pd.DataFrame, pd.DataFrame]:
                 hh = highs.get((lead, day)) if pid == "kitimat" else None
                 base = {"place": pid, "lead": lead, "date": day, "month": day.month, "season": season(day),
                         "word": word, "agree": agree_bin(share), "split": "fit" if day <= FIT_END else "test"}
+                # w1_sky: the sky-only check (no gauge), for pooling across places in
+                # backend/scripts/thin_history.py; NaN for wet words
+                sky_hit = None if word == "wet" else word_came_true(word, sky_truth.get(day), None)
                 rows.append({**base, "w1": float(hit),
+                             "w1_sky": float(sky_hit) if sky_hit is not None else np.nan,
                              "w2": float(hit and hh) if hh is not None else np.nan})
                 if pid == "terrace":
                     oh = word_came_true(word, observer.get(day), wet)
