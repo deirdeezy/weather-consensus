@@ -39,6 +39,8 @@ iOS weather app (SwiftUI) that blends up to 12 forecast sources, weights each by
 - Reliability: refresh only when a source posts a new run, retry on refusal, switch to a second route (an always-on home Mac or a free Google Cloud VM) after 6 hours without fresh data. App shows "Updated X hours ago" and lowers Certainty when data is stale.
 - Alerts: warnings and big changes by Apple push (CloudKit first, test in TestFlight early; fallback direct APNs). Morning summary is a local notification.
 
+- Website (owner, 11 Dec 2026): a web version that mirrors the macOS app, in `web/`, served free on GitHub Pages at `/app/` beside the forecast files, for family testing. Hidden from search engines (noindex on every page; no sitemap; no analytics or tracking); anyone with the link can open it. Every iOS or macOS change that users can see ships with the matching web change in the same merge, or a numbered follow-up in the lead's to-do list. Web forecast logic for searched places is tested against the same Python parity fixtures as Swift (`tests/fixtures/parity/`). No SF Symbols on the web (Apple licence); use open-licence icons and credit them.
+
 ## Xcode 27 (read docs/XCODE.md before any iOS work)
 - Installed: Xcode 27.2 on the main development Mac (Swift 6.4, iOS 27.2 SDK), iOS platform only. Check current Apple docs when Xcode updates.
 - Connect to Xcode's MCP server at the start of Stage 3: `claude mcp add --transport stdio xcode -- xcrun mcpbridge` (or a project `.mcp.json` with the owner's approval). Open the project in Xcode first.
