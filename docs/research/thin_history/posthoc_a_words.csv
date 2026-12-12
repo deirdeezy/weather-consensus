@@ -1,0 +1,10 @@
+station,word,test_days,said,came_true
+False,breaks,149,0.4577,0.5101
+False,cloudy,77,0.5099,0.6104
+False,partly,424,0.3347,0.3278
+False,sunny,301,0.8346,0.8538
+True,breaks,167,0.4656,0.4671
+True,cloudy,36,0.5272,0.6389
+True,partly,425,0.3285,0.3694
+True,sunny,299,0.8332,0.8796
+True,wet,1011,0.7369,0.723

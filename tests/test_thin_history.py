@@ -293,6 +293,13 @@ def test_weighted_words_lean_on_the_better_model():
     assert words[0] == "partly"
 
 
+def test_chance_pass_rate():
+    # 1,000 days all said 50%: a calibrated bin of 1,000 days almost never misses by 5 points
+    assert th.chance_pass_rate(np.full(1000, 0.5), draws=200) > 0.99
+    # 100 days said 50%: the standard error is 5 points, so it misses often
+    assert th.chance_pass_rate(np.full(100, 0.5), draws=400) < 0.85
+
+
 def test_week_bootstrap():
     dates = [dt.date(2026, 1, 1) + dt.timedelta(days=k) for k in range(70)]
     lo, hi = th.week_bootstrap(np.full(70, 0.25), dates)

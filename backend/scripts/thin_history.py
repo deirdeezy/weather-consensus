@@ -6,6 +6,8 @@ Research only; nothing here changes the app. Reads the git-ignored cache only
 
   uv run python backend/scripts/thin_history.py select   # 2024 to 2025 only: frozen.json, inner_*.csv
   uv run python backend/scripts/thin_history.py test     # 2026 once, with frozen.json: the results
+  uv run python backend/scripts/thin_history.py posthoc  # breakdowns written after the run (not registered)
+  uv run python backend/scripts/thin_history.py dry --out <dir>   # the whole report on 2025 (code check)
 
 A. Weather-word Certainty, walk-forward: each test day from days before its
    issue day only; the place's own hit rate in the cell pulled toward the other
@@ -906,15 +908,114 @@ def cmd_test(out: Path, start: dt.date, end: dt.date, frozen_from: Path) -> None
     print("seconds", round(time.perf_counter() - t0, 1))
 
 
+CHANCE_DRAWS = 2000
+
+
+def chance_pass_rate(p, draws: int = CHANCE_DRAWS, seed: int = SEED) -> float:
+    """Share of simulated years in which outcomes drawn from p itself (a perfectly calibrated
+    estimate, by construction) pass the 5-point reliability rule on the same days."""
+    rng = np.random.default_rng(seed)
+    p = np.asarray(p, float)
+    passes = 0
+    for _ in range(draws):
+        y = (rng.random(len(p)) < p).astype(float)
+        passes += bool(wc.reliability(p, y).ok.all())
+    return passes / draws
+
+
+def cmd_posthoc(out: Path) -> None:
+    """Breakdowns of the 2026 run, after it: not pre-registered, they do not change the verdicts."""
+    import sky_experiments as se
+    frozen = json.loads(_frozen_path(OUT).read_text())
+    mA, hA, mB = _inf(frozen["A"]["m"]), _inf(frozen["A"]["h"]), _inf(frozen["B"]["m"])
+    rows = word_rows()
+    A = run_a(rows, mA, hA, TEST_START, TEST_END)
+    t = A["test"].copy()
+    t["bin"] = np.minimum((t.p * 10).astype(int), 9)
+    t["station"] = t.place.map(STATION)
+    words = t.groupby(["station", "word"]).agg(test_days=("w1", "size"), said=("p", "mean"),
+                                               came_true=("w1", "mean")).reset_index()
+    fit = rows[rows["date"] <= FIT_END]
+    shift = (fit.groupby(["place", "word"]).w1.agg(fit_days="size", fit_came_true="mean")
+             .join(t.groupby(["place", "word"]).w1.agg(test_days="size", test_came_true="mean")).reset_index())
+    Rl = A["reliability"]
+    Rp = Rl[(Rl.estimate == "adaptive") & (Rl.scope == "pooled")]
+    failing = list(Rp[Rp.judged & ~Rp.ok].bin)
+    fb = (t[t.bin.isin(failing)].groupby(["bin", "word"])
+          .agg(test_days=("w1", "size"), said=("p", "mean"), came_true=("w1", "mean")).reset_index())
+    rate_adaptive = chance_pass_rate(t.p)
+    rate_first = chance_pass_rate(t.p_first)
+    out.mkdir(parents=True, exist_ok=True)
+    words.round(4).to_csv(out / "posthoc_a_words.csv", index=False)
+    shift.round(4).to_csv(out / "posthoc_a_word_shift.csv", index=False)
+    fb.round(4).to_csv(out / "posthoc_a_failing_bins.csv", index=False)
+
+    acm, _ = se.goes_samples()
+    days, data = sky_data(acm)
+    recs = []
+    for year, (s, e) in (("2026", (TEST_START, TEST_END)), ("2025", (INNER_START, FIT_END))):
+        ev = SkyEval(days, mask_sky(days, data, e), s, e)
+        S_, E_ = ev.run("S"), ev.run("E", mB)
+        assert (S_.date.values == E_.date.values).all()
+        for scope in list(PLACE_IDS) + ["pooled"]:
+            for lead in ("all",) + LEADS:
+                sel = np.ones(len(S_), bool) if scope == "pooled" else np.array(S_.place == scope, bool)
+                if lead != "all":
+                    sel = sel & np.array(S_.lead == lead, bool)
+                d = E_.right.to_numpy()[sel] - S_.right.to_numpy()[sel]
+                lo, hi = week_bootstrap(d, list(S_.date[sel]))
+                recs.append({"year": year, "scope": scope, "lead": lead, "test_days": int(sel.sum()),
+                             "shipped": S_.right[sel].mean(), "equal_weights_habit_fix": E_.right[sel].mean(),
+                             "gain": d.mean(), "lo95": lo, "hi95": hi})
+    EB = pd.DataFrame(recs)
+    EB.round(4).to_csv(out / "posthoc_b_equal_weights.csv", index=False)
+
+    L = ["# Thin-history estimates: post hoc breakdowns (run by `backend/scripts/thin_history.py posthoc`)", "",
+         "Written after the one 2026 run. Not pre-registered: these explain the failures and suggest what to "
+         "pre-register next; they do not change any verdict in `results.md`.", "",
+         "## A. Why reliability failed", "",
+         f"- Chance check: if the estimate were perfectly calibrated (outcomes drawn from its own 2026 "
+         f"probabilities, {CHANCE_DRAWS} simulated years, seed {SEED}), it would pass the 5-point rule in "
+         f"{_p(rate_adaptive)} of years (the first attempt's estimate on the same days: {_p(rate_first)}). "
+         "The rule is strict for 100 to 300-day bins, but the real misses are far outside chance.", "",
+         "Failing bins by word (2026):", ""]
+    L += _md(["Bin", "Word", "Test days", "Said", "Came true"],
+             [[f"{10 * r.bin} to {10 * r.bin + 10}%", r.word, r.test_days, _p(r.said), _p(r.came_true)]
+              for _, r in fb.iterrows()])
+    L += ["", "Came true by place and word, fit years (2024 to 2025) against 2026:", ""]
+    L += _md(["Place", "Word", "Fit days", "Fit came true", "2026 days", "2026 came true"],
+             [[r.place, r.word, r.fit_days, _p(r.fit_came_true), r.test_days, _p(r.test_came_true)]
+              for _, r in shift.iterrows()])
+    L += ["", "By word, station places (with the gauge's dry check) and the others (2026):", ""]
+    L += _md(["Station", "Word", "Test days", "Said", "Came true"],
+             [["yes" if r.station else "no", r.word, r.test_days, _p(r.said), _p(r.came_true)]
+              for _, r in words.iterrows()])
+    L += ["", "## B. Equal weights after the pooled habit fix against the shipped rule", "",
+          f"A reference method in B (not a candidate in the pass rule). Same days and truth as B; habit fix "
+          f"pooled with m {frozen['B']['m']}. 2025 is inside the years m was chosen on (for the pooled weights, "
+          "not for this method), so it is a second look, not a clean test. Week-block bootstrap, 1,000 draws.", ""]
+    rows_md = []
+    for _, r in EB[EB.lead == "all"].iterrows():
+        rows_md.append([r.year, r.scope, r.test_days, _p(r.shipped), _p(r.equal_weights_habit_fix),
+                        f"{100 * r.gain:+.1f}", f"{100 * r.lo95:+.1f} to {100 * r.hi95:+.1f}"])
+    L += _md(["Year", "Place", "Test days", "Shipped", "Equal weights + habit fix", "Gain (points)",
+              "95% interval"], rows_md)
+    L += ["", "Per lead: `posthoc_b_equal_weights.csv`.", ""]
+    (out / "posthoc.md").write_text("\n".join(L))
+    print((out / "posthoc.md").read_text())
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=("select", "test", "dry"))
+    ap.add_argument("cmd", choices=("select", "test", "dry", "posthoc"))
     ap.add_argument("--out", type=Path, default=OUT)
     args = ap.parse_args()
     if args.cmd == "select":
         cmd_select(args.out)
     elif args.cmd == "test":
         cmd_test(args.out, TEST_START, TEST_END, OUT)
+    elif args.cmd == "posthoc":
+        cmd_posthoc(args.out)
     else:
         # dry run of the whole report on the inner year (2025, data to 31 Dec 2025): checks the code
         # paths without scoring a single 2026 day

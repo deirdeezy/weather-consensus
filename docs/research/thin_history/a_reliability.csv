@@ -1,0 +1,64 @@
+bin,days,said,came_true,gap,judged,ok,estimate,scope
+1,11,0.1888,0.6364,0.4475,False,True,adaptive,pooled
+2,294,0.2654,0.398,0.1326,True,False,adaptive,pooled
+3,641,0.3506,0.3448,-0.0058,True,True,adaptive,pooled
+4,353,0.4477,0.4221,-0.0256,True,True,adaptive,pooled
+5,158,0.5373,0.4494,-0.0879,True,False,adaptive,pooled
+6,145,0.6518,0.7724,0.1206,True,False,adaptive,pooled
+7,393,0.755,0.7888,0.0338,True,True,adaptive,pooled
+8,529,0.8552,0.8582,0.0031,True,True,adaptive,pooled
+9,365,0.9305,0.9041,-0.0264,True,True,adaptive,pooled
+1,7,0.1937,0.4286,0.2348,False,True,wider only,pooled
+2,265,0.2658,0.4453,0.1795,True,False,wider only,pooled
+3,639,0.3511,0.3427,-0.0084,True,True,wider only,pooled
+4,390,0.4436,0.3795,-0.0641,True,False,wider only,pooled
+5,160,0.5416,0.5125,-0.0291,True,True,wider only,pooled
+6,174,0.6574,0.7759,0.1184,True,False,wider only,pooled
+7,355,0.757,0.8169,0.0599,True,False,wider only,pooled
+8,530,0.8469,0.8717,0.0248,True,True,wider only,pooled
+9,369,0.9314,0.8509,-0.0805,True,False,wider only,pooled
+1,42,0.1794,0.4048,0.2253,False,True,first attempt,pooled
+2,437,0.2557,0.3455,0.0898,True,False,first attempt,pooled
+3,391,0.3535,0.3325,-0.021,True,True,first attempt,pooled
+4,449,0.4373,0.4232,-0.0142,True,True,first attempt,pooled
+5,210,0.5545,0.6333,0.0788,True,False,first attempt,pooled
+6,193,0.6612,0.7565,0.0953,True,False,first attempt,pooled
+7,275,0.7646,0.7818,0.0172,True,True,first attempt,pooled
+8,605,0.8532,0.8661,0.013,True,True,first attempt,pooled
+9,287,0.9294,0.9233,-0.0061,True,True,first attempt,pooled
+1,4,0.1923,0.5,0.3077,False,True,adaptive,terrace
+2,104,0.2649,0.3462,0.0813,True,False,adaptive,terrace
+3,173,0.3479,0.341,-0.0069,True,True,adaptive,terrace
+4,111,0.4524,0.3874,-0.065,True,False,adaptive,terrace
+5,43,0.5346,0.4651,-0.0695,False,True,adaptive,terrace
+6,66,0.6622,0.7727,0.1106,False,True,adaptive,terrace
+7,167,0.7545,0.7425,-0.012,True,True,adaptive,terrace
+8,242,0.86,0.8347,-0.0253,True,True,adaptive,terrace
+9,53,0.9283,0.9057,-0.0227,False,True,adaptive,terrace
+1,3,0.1803,0.6667,0.4863,False,True,adaptive,kitimat
+2,60,0.2682,0.4667,0.1984,False,True,adaptive,kitimat
+3,189,0.3524,0.3439,-0.0085,True,True,adaptive,kitimat
+4,96,0.4503,0.4792,0.0289,False,True,adaptive,kitimat
+5,39,0.5335,0.359,-0.1745,False,True,adaptive,kitimat
+6,23,0.636,0.6957,0.0597,False,True,adaptive,kitimat
+7,166,0.7561,0.8313,0.0752,True,False,adaptive,kitimat
+8,199,0.8488,0.8693,0.0206,True,True,adaptive,kitimat
+9,200,0.9268,0.925,-0.0018,True,True,adaptive,kitimat
+1,3,0.19,0.6667,0.4767,False,True,adaptive,mk-bay-marina
+2,43,0.2687,0.5814,0.3127,False,True,adaptive,mk-bay-marina
+3,146,0.3546,0.3904,0.0358,True,True,adaptive,mk-bay-marina
+4,84,0.4423,0.4167,-0.0256,False,True,adaptive,mk-bay-marina
+5,30,0.5441,0.5667,0.0226,False,True,adaptive,mk-bay-marina
+6,24,0.6433,0.8333,0.1901,False,True,adaptive,mk-bay-marina
+7,30,0.7544,0.8667,0.1122,False,True,adaptive,mk-bay-marina
+8,40,0.8471,0.825,-0.0221,False,True,adaptive,mk-bay-marina
+9,62,0.9496,0.871,-0.0786,False,True,adaptive,mk-bay-marina
+1,1,0.197,1.0,0.803,False,True,adaptive,lakelse-lake
+2,87,0.2623,0.3218,0.0595,False,True,adaptive,lakelse-lake
+3,133,0.347,0.3008,-0.0463,True,True,adaptive,lakelse-lake
+4,62,0.4429,0.4032,-0.0396,False,True,adaptive,lakelse-lake
+5,46,0.5385,0.4348,-0.1037,False,True,adaptive,lakelse-lake
+6,32,0.6482,0.7812,0.1331,False,True,adaptive,lakelse-lake
+7,30,0.7517,0.7333,-0.0184,False,True,adaptive,lakelse-lake
+8,48,0.8642,0.9583,0.0942,False,True,adaptive,lakelse-lake
+9,50,0.9241,0.86,-0.0641,False,True,adaptive,lakelse-lake

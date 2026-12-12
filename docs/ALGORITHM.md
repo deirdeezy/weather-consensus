@@ -493,6 +493,55 @@ Fewer than 300 pooled test days: thin, not judged.
 
 **Not tested.** W2 (joint word and high): Kitimat only, so nothing to pool across places. Wet words at MK Bay Marina and Lakelse Lake (no precipitation truth until CaPA). Rain against snow. Today and leads 4 to 14.
 
+### Thin-history adaptive estimates: results (run 11 Dec 2026)
+Script `backend/scripts/thin_history.py` (tests `tests/test_thin_history.py`), output `docs/research/thin_history/`: `results.md` (verdicts, tables, learning curves), `a_*.csv`, `b_*.csv`, `verdicts.json`; settings `frozen.json` (committed before 2026 was scored), `inner_A.csv`, `inner_B.csv`; diagnostics written after the run in `posthoc.md` and `posthoc_*.csv`. Every number here comes from them. Cache only, 0 Open-Meteo calls, 0 ECCC calls.
+
+**Answer first: both fail. Nothing changes in the app.**
+- Settings chosen on 2025 walk-forward: A m 20, h 365 days; B m 10.
+- **A fails on reliability only**, as the first attempt did. Brier beats climatology pooled (0.1885 vs 0.2406) and at every place, and the place's own record never made it worse than the wider data at any truncation. But three judged bins miss by more than 5 points: 20 to 30% (said 26.5%, came true 39.8%), 50 to 60% (53.7% vs 44.9%), 60 to 70% (65.2% vs 77.2%). On the same days the first attempt's frozen estimate scored a slightly better Brier (0.1858), so walk-forward plus pooling did not fix it.
+- **B fails all three parts.** Pooled four sky words right: shipped rule 60.8%, pooled weights 61.0% (gain +0.2 points, 95% interval -1.7 to +2.1); Kitimat and MK Bay Marina 1.5 points worse; below the other places' weights at 14 and 30 days of own history (60.3% and 60.5% vs 60.5%, unrounded 0.6031 and 0.6048 vs 0.6051).
+
+**A, per place** (2026, leads 1 to 3; Brier, lower is better)
+
+| Place | Test days | Said | Came true | Brier | Wider only | Climatology | First attempt |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Terrace | 963 | 61.1% | 60.7% | 0.1924 | 0.1927 | 0.2449 | 0.1933 |
+| Kitimat | 975 | 65.8% | 68.4% | 0.1669 | 0.1723 | 0.2196 | 0.1629 |
+| MK Bay Marina | 462 | 53.7% | 58.2% | 0.2172 | 0.2174 | 0.2558 | 0.2127 |
+| Lakelse Lake | 489 | 51.6% | 51.1% | 0.1966 | 0.1970 | 0.2596 | 0.1912 |
+| Pooled | 2,889 | 59.9% | 61.3% | 0.1885 | 0.1905 | 0.2406 | 0.1858 |
+
+**B, per place** (2026, leads 1 to 3, four sky words right, 1,023 test days a place)
+
+| Method | Terrace | Kitimat | MK Bay Marina | Lakelse Lake | Pooled |
+|---|---:|---:|---:|---:|---:|
+| Shipped rule | 59.2% | 62.5% | 63.9% | 57.6% | 60.8% |
+| Equal weights after the pooled habit fix | 60.5% | 64.0% | 66.4% | 59.0% | 62.5% |
+| Other places' weights only | 61.5% | 61.1% | 62.1% | 57.4% | 60.5% |
+| Own record only (current method) | 62.0% | 60.8% | 62.8% | 57.6% | 60.8% |
+| Pooled weights (m 10) | 62.4% | 61.0% | 62.5% | 58.1% | 61.0% |
+
+Lead 1, pooled: shipped 62.0%, pooled weights 64.0%, equal weights after the habit fix 65.8%. The weights say "sunny breaks" less often (668 days vs the shipped 809) and are right more often when they do (78% vs 70%): the shipped k was set for a plain count, and the weights play down the three low-cloud models that vote for breaks.
+
+**C, learning curve** (2026, pooled; own days kept before each issue day; under 60 days thin)
+
+| Own days | 0 (thin) | 7 (thin) | 14 (thin) | 30 (thin) | 60 | 120 | 365 | Full |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| A Brier (wider only 0.1905) | 0.1905 | 0.1896 | 0.1897 | 0.1897 | 0.1903 | 0.1903 | 0.1897 | 0.1885 |
+| B four words right (other places 60.5%, shipped 60.8%) | 60.5% | 60.7% | 60.3% | 60.5% | 61.0% | 61.0% | 61.0% | 61.0% |
+
+Per place curves in `results.md`. B is flat from 60 days because its windows are 30 and 60 days.
+
+**What the failures say (post hoc, `posthoc.md`; not pre-registered, no verdict changes)**
+- A's misses come from words whose hit rate moved between years, which a 365-day half-life cannot follow: partly cloudy came true 33.5% at Terrace in 2026 against 25.3% in 2024 to 2025 (Kitimat 40.8% vs 35.7%, MK Bay Marina 39.4% vs 33.2%), sunny 88.7% vs 80.9% at Terrace and 85.5% vs 76.2% at Lakelse Lake. The failing 20 to 30% bin is mostly partly cloudy days (250 of 294; said 26.3%, came true 38.8%).
+- The 5-point rule is strict for bins of 100 to 300 days: an estimate that was perfectly calibrated by construction passes it in 54.5% of simulated years on these days (2,000 draws). The real misses (12 to 13 points in bins of 145 and 294 days) are far outside that.
+- The own record adds little over the wider data at these four places (A pooled Brier 0.1905 to 0.1885). Good news for new places, but the four are within about 60 km (37 mi) of each other, so it says nothing yet about places far from any scored place.
+- Equal weights after the pooled habit fix (a reference in B, not a candidate) beat the shipped rule at every place in both years: 2026 pooled +1.7 points (interval +0.1 to +3.3), 2025 +2.6 (+0.5 to +4.7). It changes the cloud class (habit-fixed daylit mean instead of the 24-hour median); the breaks count keeps the shipped k, over the models that have a habit fix.
+
+**Honest notes**
+- 2026 was already used by the first attempt, as stated in the pre-registration. No setting was changed after scoring 2026; the code was checked first with a dry run of the whole report on 2025 (inside the selection years). The `posthoc` step was added after the run, and one crash in it was fixed (a read-only array); it does not touch the registered numbers.
+- "Equal at 0 days by construction" held in 2026 for both tests. In the 2025 selection run, B at 0 days (58.75%) differed slightly from the other places' weights (58.66%): a model with too few other-place days falls back on the place's own record alone, as registered.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).

@@ -1,0 +1,72 @@
+{
+  "A": {
+    "test_days": 2889,
+    "enough": true,
+    "reliability_ok": false,
+    "reliability_bins_judged": 8,
+    "reliability_failing_bins": [
+      "20 to 30%",
+      "50 to 60%",
+      "60 to 70%"
+    ],
+    "brier_pooled_ok": true,
+    "places_ok": true,
+    "places_not_better": [],
+    "truncation_ok": {
+      "0": true,
+      "7": true,
+      "14": true,
+      "30": true,
+      "60": true,
+      "120": true,
+      "365": true
+    },
+    "pass": false
+  },
+  "B": {
+    "test_days": 4092,
+    "pooled_gain": 0.001710654936461388,
+    "interval_95": [
+      -0.017204145902547065,
+      0.02102482879847658
+    ],
+    "gain_ok": false,
+    "place_gain": {
+      "terrace": 0.03128054740957964,
+      "kitimat": -0.014662756598240456,
+      "mk-bay-marina": -0.014662756598240456,
+      "lakelse-lake": 0.004887585532746819
+    },
+    "places_ok": false,
+    "truncation_ok": {
+      "0": true,
+      "7": true,
+      "14": false,
+      "30": false,
+      "60": true,
+      "120": true,
+      "365": true
+    },
+    "pass": false
+  },
+  "frozen": {
+    "chosen_on": "walk-forward over 2025-01-01 to 2025-12-31, history from 2024-01-01; data after 2025-12-31 removed before selection",
+    "A": {
+      "m": "20",
+      "h": "365",
+      "mean_brier_8_lengths": 0.188551,
+      "inner_test_days": 3111
+    },
+    "B": {
+      "m": "10",
+      "mean_four_words_right_8_lengths": 0.591015,
+      "inner_test_days": 4296
+    },
+    "generated": "2026-12-11",
+    "seconds": 77.4
+  },
+  "window": [
+    "2026-01-01",
+    "2026-12-08"
+  ]
+}
