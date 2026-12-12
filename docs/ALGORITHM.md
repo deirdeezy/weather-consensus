@@ -602,6 +602,32 @@ Results (12 Dec 2026, `backend/scripts/pool_add.py`, `docs/research/pool_add/res
 - HGEFS: high -0.05% (-0.58% to +0.47%), low -0.82% (-1.59% to -0.11%), precipitation +1.45% (+0.79% to +2.18%) pooled; precipitation +1.43% at Kitimat and +1.47% at Terrace (fails a). Sky 63.1%, -0.98 points (within d). Days 8 to 14 not measured (over the call cap; cannot change the fail).
 - Both pass (b) on the low only. Not done: days 8 to 14 at Terrace A (about 2,360 weighted calls). HGEFS stays out and keeps being recorded from 12 Dec 2026 with no weight; AI-GFS is not added anywhere.
 
+## Snow or rain from our own temperature (pre-registered 12 Dec 2026, before any result)
+
+Why: on 12 Dec 2026 it snowed in Kitimat at +0.3 deg C (32.5 deg F), 100% humidity, while the app said cloudy now and rain later. The models decide rain or snow from their own temperature, which ran +1 to +4 deg C there; our habit fix corrects the temperature but not the phase. The snow test's report-only Kitimat section already showed it: on days the snow on the ground rose, the shipped method showed snow only 46.3% of the time.
+
+Question: does deciding the phase from our corrected temperature and the models' humidity (wet-bulb) show snow days as snow more often, without turning rain days into snow?
+
+Methods (day forecasts, 06 to 06 UTC climate day, the 9 deterministic models, Open-Meteo Previous Runs):
+- **P0 (shipped):** median over the wet models (day total 1 mm or more) of each model's snow share (snowfall cm / 0.7 / precipitation mm, capped at 1); snow at 0.8 or more, rain at 0.2 or less, mixed between (`wxc.hourly`).
+- **P1 (candidate):** for every hour of the day, Tc = the equal-weight mean over models of (the model's hourly temperature minus its habit fix for that lead, the mean of its 30-day high and low habit fixes, windows ending lead + 1 days before the day, as shipped); RH = the median of the models' hourly relative humidity; Tw = wet-bulb from Tc and RH (Stull 2011). Hour phase: snow (1) if Tw is 0.5 deg C or below, rain (0) if 1.5 or above, mixed (0.5) between. Day share = the hour phases weighted by the models' median hourly precipitation (hours with 0.1 mm or more; if none, every hour equally). Day class: snow at 0.8 or more, rain at 0.2 or less, mixed between (the shipped cutoffs).
+- Phase only: both methods classify every truth day, whatever the chance of precipitation.
+
+Truth:
+- **Kitimat (primary)**, ECCC climate-daily, Kitimat Forest Ave 1064324: a **snow day** has a rise of 1 cm or more in snow on the ground (next morning's reading, as in the snow test) and 1 mm or more of station precipitation. A **rain day** has 2 mm or more of precipitation, no rise in snow on the ground, and a station daily mean of 2.0 deg C or more. Other wet days are left out and counted.
+- **Terrace A (guard)**, ECCC 1068134: snow day TOTAL_SNOW 1 cm or more and TOTAL_RAIN 0; rain day TOTAL_RAIN 2 mm or more and TOTAL_SNOW 0.
+- Winters 2024-25 and 2025-26 (1 Nov to 31 Mar). Leads 1 to 3 pooled are primary; leads 4 and 5 report only.
+
+Measures: share of snow days shown as snow (hit); share of rain days shown as snow (false snow). Also reported: the same with "snow or mixed".
+
+Pass (all four):
+- (a) Kitimat hit: P1 at least 15 points above P0.
+- (b) Kitimat false snow: P1 no more than 5 points above P0.
+- (c) Kitimat hit: P1 above P0 in each winter.
+- (d) Terrace A: false snow no more than 5 points above P0, and hit not lower.
+
+If it passes, the app and website use P1 for the hourly and daily rain or snow word and the snow amount's phase, and "now" uses the station's measured wet-bulb with the same thresholds when something is falling. The thresholds are fixed here; a threshold sweep is report only and is not used to choose. If it fails, nothing ships.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
