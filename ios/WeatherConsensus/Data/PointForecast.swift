@@ -6,28 +6,56 @@ nonisolated struct ForecastChoice: Codable, Equatable, Sendable {
     let placeID: String?
     let latitude: Double
     let longitude: Double
+    let timeZoneID: String?
+
+    init(name: String, placeID: String?, latitude: Double, longitude: Double, timeZoneID: String? = nil) {
+        self.name = name
+        self.placeID = placeID
+        self.latitude = latitude
+        self.longitude = longitude
+        self.timeZoneID = timeZoneID
+    }
 
     static let kitimat = Self(name: "Kitimat", placeID: "kitimat", latitude: 54.0536, longitude: -128.6336)
 
     /// Stable identifier for SwiftUI lists that mix named places and rounded-area point choices.
     var listID: String { placeID ?? "\(name)@\(latitude),\(longitude)" }
 
+    /// Valid `ForecastStore` id for a named place or a rounded point cell.
+    var storageID: String? {
+        if let placeID { return placeID }
+        guard let cell = Self.cell(name: name, latitude: latitude, longitude: longitude, timeZoneID: timeZoneID) else {
+            return nil
+        }
+        return PlaceForecast.pointStorageID(latitude: cell.latitude, longitude: cell.longitude)
+    }
+
     func isInLocality(of point: Self) -> Bool {
         abs(latitude - point.latitude) < 0.1 && abs(longitude - point.longitude) < 0.1
     }
 
-    static func cell(name: String, latitude: Double, longitude: Double) -> Self? {
+    static func cell(name: String, latitude: Double, longitude: Double, timeZoneID: String? = nil) -> Self? {
         guard (-90...90).contains(latitude), (-180...180).contains(longitude) else { return nil }
         let lat = (latitude * 100).rounded() / 100
         // Whole hundredths of a degree. Increase the longitude step at high latitudes.
         let columns = max(1, (36_000 * cos(lat * .pi / 180)).rounded())
         let step = max(1, (36_000 / columns).rounded()) / 100
         let lon = min(180, max(-180, ((longitude / step).rounded() * step * 100).rounded() / 100))
-        return Self(name: name, placeID: nil, latitude: lat, longitude: lon)
+        return Self(name: name, placeID: nil, latitude: lat, longitude: lon, timeZoneID: timeZoneID)
     }
 }
 
 nonisolated enum PointForecast {
+    typealias Transport = @Sendable (URL) async throws -> (Data, URLResponse)
+    typealias Sleep = @Sendable (Duration) async throws -> Void
+
+    /// Cap concurrent meta reads at 4 so 1 forecast request + meta reads stay within Open-Meteo's 5-concurrent limit.
+    static let maxMetaConcurrency = 4
+    /// Maximum `Retry-After` wait in seconds before giving up instead of retrying.
+    static let retryAfterMaxSeconds: TimeInterval = 60
+    /// Default wait in seconds before retrying HTTP 429 or 5xx when no valid `Retry-After` is present.
+    static let defaultRetryDelaySeconds: TimeInterval = 5
+
     /// Model-update metadata paths from `config/sources.json` (`meta_paths`).
     static let metaPaths: [String: [String]] = [
         "ecmwf_ifs": ["ecmwf_ifs"],
@@ -49,7 +77,8 @@ nonisolated enum PointForecast {
     /// Build the multi-model Open-Meteo hourly URL for a rounded point cell on today's climate issue date.
     static func requestURL(for point: ForecastChoice, now: Date = .now) throws -> (cell: ForecastChoice, url: URL) {
         guard point.placeID == nil,
-              let cell = ForecastChoice.cell(name: point.name, latitude: point.latitude, longitude: point.longitude)
+              let cell = ForecastChoice.cell(name: point.name, latitude: point.latitude,
+                                             longitude: point.longitude, timeZoneID: point.timeZoneID)
         else {
             throw LoadProblem.network("Invalid forecast point")
         }
@@ -62,6 +91,24 @@ nonisolated enum PointForecast {
 
     static func credits(for usedModels: Set<String>) -> [PlaceForecast.Credit] {
         PointDocument.credits(for: usedModels)
+    }
+
+    /// Retry wait for an HTTP 429 or 5xx response. Returns `nil` when the response should not be retried
+    /// (non-retryable status, or `Retry-After` longer than `retryAfterMaxSeconds`).
+    static func retryDelay(for response: HTTPURLResponse) -> TimeInterval? {
+        guard response.statusCode == 429 || (500...599).contains(response.statusCode) else {
+            return nil
+        }
+        if let raw = response.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !raw.isEmpty,
+           let seconds = TimeInterval(raw),
+           seconds.isFinite {
+            if seconds > retryAfterMaxSeconds {
+                return nil
+            }
+            return seconds >= 0 ? seconds : defaultRetryDelaySeconds
+        }
+        return defaultRetryDelaySeconds
     }
 
     private struct ModelMeta: Decodable {
@@ -87,74 +134,134 @@ nonisolated enum PointForecast {
         return resolved
     }
 
-    private static func fetchRuns(session: URLSession, now: Date) async -> [String: Int] {
+    private static func fetchForecastData(url: URL, transport: Transport, sleep: Sleep) async throws -> Data {
+        for attempt in 0..<2 {
+            let (data, response) = try await transport(url)
+            guard let http = response as? HTTPURLResponse else {
+                throw LoadProblem.httpStatus(0)
+            }
+            if http.statusCode == 200 {
+                return data
+            }
+            if attempt == 0, let delay = retryDelay(for: http) {
+                try await sleep(.seconds(delay))
+                continue
+            }
+            throw LoadProblem.httpStatus(http.statusCode)
+        }
+        throw LoadProblem.httpStatus(0)
+    }
+
+    private static func fetchOneMeta(sourceID: String, url: URL, transport: Transport) async -> (String, Int?) {
+        do {
+            let (data, response) = try await transport(url)
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+                return (sourceID, nil)
+            }
+            let meta = try JSONDecoder().decode(ModelMeta.self, from: data)
+            guard meta.lastRunInitialisationTime.isFinite,
+                  meta.lastRunAvailabilityTime.isFinite
+            else {
+                return (sourceID, nil)
+            }
+            return (sourceID, Int(meta.lastRunInitialisationTime))
+        } catch {
+            return (sourceID, nil)
+        }
+    }
+
+    private static func fetchRuns(transport: @escaping Transport, now: Date) async -> [String: Int] {
+        var jobs: [(sourceID: String, url: URL)] = []
+        for source in PointRequest.sources {
+            for path in metaPaths[source.id] ?? [] {
+                jobs.append((source.id, metaURL(path: path)))
+            }
+        }
+
         var maxBySource: [String: Int] = [:]
+        var iterator = jobs.makeIterator()
         await withTaskGroup(of: (String, Int?).self) { group in
-            for source in PointRequest.sources {
-                for path in metaPaths[source.id] ?? [] {
-                    let url = metaURL(path: path)
-                    let sourceID = source.id
-                    group.addTask {
-                        do {
-                            let (data, response) = try await session.data(from: url)
-                            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-                                return (sourceID, nil)
-                            }
-                            let meta = try JSONDecoder().decode(ModelMeta.self, from: data)
-                            guard meta.lastRunInitialisationTime.isFinite,
-                                  meta.lastRunAvailabilityTime.isFinite
-                            else {
-                                return (sourceID, nil)
-                            }
-                            return (sourceID, Int(meta.lastRunInitialisationTime))
-                        } catch {
-                            return (sourceID, nil)
-                        }
-                    }
+            for _ in 0..<maxMetaConcurrency {
+                guard let job = iterator.next() else { break }
+                group.addTask {
+                    await fetchOneMeta(sourceID: job.sourceID, url: job.url, transport: transport)
                 }
             }
             for await (sourceID, runUnix) in group {
-                guard let runUnix else { continue }
-                if let existing = maxBySource[sourceID] {
-                    if runUnix > existing { maxBySource[sourceID] = runUnix }
-                } else {
-                    maxBySource[sourceID] = runUnix
+                if let runUnix {
+                    if let existing = maxBySource[sourceID] {
+                        if runUnix > existing { maxBySource[sourceID] = runUnix }
+                    } else {
+                        maxBySource[sourceID] = runUnix
+                    }
+                }
+                if let job = iterator.next() {
+                    group.addTask {
+                        await fetchOneMeta(sourceID: job.sourceID, url: job.url, transport: transport)
+                    }
                 }
             }
         }
         return resolveRuns(maxBySource, now: now)
     }
 
-    static func load(_ point: ForecastChoice) async throws -> PlaceForecast {
-        let now = Date()
+    static func loadDocument(
+        _ point: ForecastChoice,
+        now: Date = .now,
+        transport: Transport? = nil,
+        sleep: @escaping Sleep = { try await Task.sleep(for: $0) }
+    ) async throws -> (data: Data, forecast: PlaceForecast) {
         let (cell, endpoint) = try requestURL(for: point, now: now)
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.httpShouldSetCookies = false
-        configuration.urlCredentialStorage = nil
-        configuration.timeoutIntervalForRequest = 25
-        let session = URLSession(configuration: configuration)
-        defer { session.finishTasksAndInvalidate() }
-
-        async let forecastFetch = session.data(from: endpoint)
-        async let runsFetch = fetchRuns(session: session, now: now)
-
-        let (data, response) = try await forecastFetch
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            throw LoadProblem.httpStatus((response as? HTTPURLResponse)?.statusCode ?? 0)
+        let ownedSession: URLSession?
+        let activeTransport: Transport
+        if let transport {
+            ownedSession = nil
+            activeTransport = transport
+        } else {
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.httpShouldSetCookies = false
+            configuration.urlCredentialStorage = nil
+            configuration.timeoutIntervalForRequest = 25
+            let session = URLSession(configuration: configuration)
+            ownedSession = session
+            activeTransport = { url in try await session.data(from: url) }
         }
+        defer { ownedSession?.finishTasksAndInvalidate() }
+
+        async let forecastFetch = fetchForecastData(url: endpoint, transport: activeTransport, sleep: sleep)
+        async let runsFetch = fetchRuns(transport: activeTransport, now: now)
+
+        let data = try await forecastFetch
         let runs = await runsFetch
-        let document = try PointDocument.build(
-            replyData: data,
-            id: PlaceForecast.pointID,
-            name: cell.name,
-            latitude: cell.latitude,
-            longitude: cell.longitude,
-            timezone: nil,
-            runs: runs,
-            issuedAt: now,
-            fetchedAt: now,
-            skyBreaksK: nil
-        )
-        return try ForecastDecoder.decode(document)
+        let document: Data
+        do {
+            document = try PointDocument.build(
+                replyData: data,
+                id: cell.storageID ?? PlaceForecast.pointID,
+                name: cell.name,
+                latitude: cell.latitude,
+                longitude: cell.longitude,
+                timezone: cell.timeZoneID,
+                runs: runs,
+                issuedAt: now,
+                fetchedAt: now,
+                skyBreaksK: nil
+            )
+        } catch let problem as LoadProblem {
+            throw problem
+        } catch {
+            throw LoadProblem.unreadable(error.localizedDescription)
+        }
+        let forecast = try ForecastDecoder.decode(document)
+        return (document, forecast)
+    }
+
+    static func load(
+        _ point: ForecastChoice,
+        now: Date = .now,
+        transport: Transport? = nil,
+        sleep: @escaping Sleep = { try await Task.sleep(for: $0) }
+    ) async throws -> PlaceForecast {
+        try await loadDocument(point, now: now, transport: transport, sleep: sleep).forecast
     }
 }

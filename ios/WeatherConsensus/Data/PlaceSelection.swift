@@ -16,6 +16,8 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
         let lon: Double
     }
 
+    typealias TimeZoneLookup = @Sendable (CLLocation) async -> String?
+
     private(set) var choice: ForecastChoice
     private(set) var following: Bool
     private(set) var catalogue: [ForecastChoice] = [.kitimat]
@@ -24,14 +26,18 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
     private(set) var catalogueNote: String?
     private(set) var locationNote: String?
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let timeZoneLookup: TimeZoneLookup
     @ObservationIgnored private var manager: CLLocationManager?
+    @ObservationIgnored private var reverseGeocodeTask: Task<Void, Never>?
     @ObservationIgnored private var onSelectedFix: (() -> Void)?
     @ObservationIgnored private var requestedFix = false
     @ObservationIgnored private var search: MKLocalSearch?
     @ObservationIgnored private var indexTask: Task<Void, Never>?
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard,
+         timeZoneLookup: @escaping TimeZoneLookup = PlaceSelection.defaultTimeZoneLookup) {
         self.defaults = defaults
+        self.timeZoneLookup = timeZoneLookup
         choice = defaults.data(forKey: "forecastChoice").flatMap {
             try? JSONDecoder().decode(ForecastChoice.self, from: $0)
         } ?? .kitimat
@@ -39,6 +45,17 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
         super.init()
         if let cached = defaults.data(forKey: "publishedPlaceIndex") {
             try? acceptIndex(cached)
+        }
+    }
+
+    /// Looks up the IANA time zone id for a rounded cell via Apple Maps, returning nil on failure
+    /// so callers fall back to the device time zone.
+    nonisolated static func defaultTimeZoneLookup(for location: CLLocation) async -> String? {
+        guard let request = MKReverseGeocodingRequest(location: location) else { return nil }
+        do {
+            return try await request.mapItems.first?.timeZone?.identifier
+        } catch {
+            return nil
         }
     }
 
@@ -100,7 +117,8 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
             for item in results.mapItems {
                 guard let name = item.addressRepresentations?.cityWithContext ?? item.name,
                       let point = ForecastChoice.cell(name: name, latitude: item.location.coordinate.latitude,
-                                                      longitude: item.location.coordinate.longitude) else { continue }
+                                                      longitude: item.location.coordinate.longitude,
+                                                      timeZoneID: item.timeZone?.identifier) else { continue }
                 let match = catalogue.first {
                     $0.name.localizedCaseInsensitiveCompare(item.addressRepresentations?.cityName ?? item.name ?? "") == .orderedSame
                     && $0.isInLocality(of: point)
@@ -117,7 +135,8 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
     private func save(_ selection: ForecastChoice) {
         let stored: ForecastChoice
         if selection.placeID == nil,
-           let cell = ForecastChoice.cell(name: selection.name, latitude: selection.latitude, longitude: selection.longitude) {
+           let cell = ForecastChoice.cell(name: selection.name, latitude: selection.latitude,
+                                          longitude: selection.longitude, timeZoneID: selection.timeZoneID) {
             stored = cell
         } else {
             stored = selection
@@ -154,6 +173,8 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
         manager?.delegate = nil
         manager?.stopUpdatingLocation()
         manager = nil
+        reverseGeocodeTask?.cancel()
+        reverseGeocodeTask = nil
         onSelectedFix = nil
         requestedFix = false
     }
@@ -211,7 +232,9 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
         let onSelection = onSelectedFix
         cancelFix()
         guard let fix = locations.last(where: { $0.horizontalAccuracy >= 0 && abs($0.timestamp.timeIntervalSinceNow) <= 300 }),
-              applyLocationFix(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude) != nil else {
+              let cell = ForecastChoice.cell(name: String(localized: "Current location"),
+                                             latitude: fix.coordinate.latitude,
+                                             longitude: fix.coordinate.longitude) else {
             #if os(macOS)
             locationNote = String(localized: "A recent location was unavailable. Choose a place in the sidebar.")
             #else
@@ -219,14 +242,45 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
             #endif
             return
         }
-        onSelection?()
+        #if os(macOS)
+        if nearbyPlace(for: cell) != nil {
+            applyLocationFix(latitude: cell.latitude, longitude: cell.longitude)
+            onSelection?()
+            return
+        }
+        #endif
+        reverseGeocodeTask = Task {
+            let resolved = await resolveLocationFix(latitude: cell.latitude, longitude: cell.longitude)
+            guard !Task.isCancelled else { return }
+            reverseGeocodeTask = nil
+            if resolved != nil { onSelection?() }
+        }
+    }
+
+    /// Rounds the fix to a privacy cell, looks up the cell's time zone (never sending raw coordinates),
+    /// and saves the resulting choice. Falls back to nil (device time zone) if the lookup fails.
+    @discardableResult
+    func resolveLocationFix(latitude: Double, longitude: Double) async -> ForecastChoice? {
+        guard let cell = ForecastChoice.cell(name: String(localized: "Current location"),
+                                             latitude: latitude, longitude: longitude) else {
+            return nil
+        }
+        #if os(macOS)
+        if nearbyPlace(for: cell) != nil {
+            return applyLocationFix(latitude: cell.latitude, longitude: cell.longitude)
+        }
+        #endif
+        let resolvedZone = await timeZoneLookup(CLLocation(latitude: cell.latitude, longitude: cell.longitude))
+        guard !Task.isCancelled else { return nil }
+        return applyLocationFix(latitude: cell.latitude, longitude: cell.longitude, timeZoneID: resolvedZone)
     }
 
     /// Saves a rounded-area location fix (or on macOS, a nearby named place when one is in the locality).
     @discardableResult
-    func applyLocationFix(latitude: Double, longitude: Double) -> ForecastChoice? {
+    func applyLocationFix(latitude: Double, longitude: Double, timeZoneID: String? = nil) -> ForecastChoice? {
         guard let point = ForecastChoice.cell(name: String(localized: "Current location"),
-                                              latitude: latitude, longitude: longitude) else {
+                                              latitude: latitude, longitude: longitude,
+                                              timeZoneID: timeZoneID) else {
             return nil
         }
         #if os(macOS)

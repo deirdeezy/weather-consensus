@@ -135,8 +135,19 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
 
     /// A forecast the phone fetched from Open-Meteo for a searched place or the current location (`PointForecast`).
     /// Its reply carries no model run time, so its data time is unknown.
-    var isPointForecast: Bool { place.id == PlaceForecast.pointID }
+    var isPointForecast: Bool {
+        place.id == PlaceForecast.pointID || place.id.hasPrefix("\(PlaceForecast.pointID)-")
+    }
     static let pointID = "point"
+
+    /// Stable `ForecastStore` id (`^[a-z0-9-]+$`) for a rounded point cell.
+    static func pointStorageID(latitude: Double, longitude: Double) -> String {
+        let latH = Int((latitude * 100).rounded())
+        let lonH = Int((longitude * 100).rounded())
+        let latDir = latH < 0 ? "s" : "n"
+        let lonDir = lonH < 0 ? "w" : "e"
+        return "\(pointID)-\(abs(latH))\(latDir)-\(abs(lonH))\(lonDir)"
+    }
 
     /// The hourly entries, then the 3-hour blocks, as the strip shows them (beta, unverified).
     var hourlyStrip: [ForecastHour] { (hourly?.entries ?? []) + (blocks?.entries ?? []) }

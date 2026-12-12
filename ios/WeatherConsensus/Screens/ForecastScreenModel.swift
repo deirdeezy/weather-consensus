@@ -17,19 +17,24 @@ final class ForecastScreenModel {
     /// When the last load started (automatic or pulled), by `clock`.
     private(set) var lastAttempt: Date?
 
+    typealias PointDocumentLoader = @Sendable (ForecastChoice) async throws -> (data: Data, forecast: PlaceForecast)
+
     let point: ForecastChoice?
     private let loader: ForecastLoader
     private let backtests: BacktestLoader?
     private let clock: () -> Date
+    private let pointLoader: PointDocumentLoader
     private var inFlight: Task<Void, Never>?
 
     init(placeID: String, loader: ForecastLoader, backtests: BacktestLoader? = nil,
-         point: ForecastChoice? = nil, clock: @escaping () -> Date = { Date() }) {
+         point: ForecastChoice? = nil, clock: @escaping () -> Date = { Date() },
+         pointLoader: @escaping PointDocumentLoader = { try await PointForecast.loadDocument($0) }) {
         self.point = point
         self.placeID = placeID
         self.loader = loader
         self.backtests = backtests
         self.clock = clock
+        self.pointLoader = pointLoader
     }
 
     /// A model that already holds a forecast (previews).
@@ -39,6 +44,7 @@ final class ForecastScreenModel {
         self.loader = loader
         self.backtests = nil
         self.clock = { Date() }
+        self.pointLoader = { try await PointForecast.loadDocument($0) }
         self.point = point
         self.forecast = forecast
         self.origin = .savedCopy
@@ -70,7 +76,15 @@ final class ForecastScreenModel {
     /// time of day (the launch screen hands over to it) instead of the default day sky. Does nothing if a
     /// forecast is already showing or nothing is saved.
     func showSavedCopy() {
-        if point == nil, forecast == nil, let saved = loader.savedForecast(placeID: placeID) {
+        guard forecast == nil else { return }
+        if let point {
+            guard let storageID = point.storageID,
+                  let saved = loader.savedForecast(placeID: storageID) else { return }
+            forecast = saved
+            origin = .savedCopy
+            return
+        }
+        if let saved = loader.savedForecast(placeID: placeID) {
             forecast = saved
             origin = .savedCopy
             backtest = backtests?.saved(placeID: placeID, ref: saved.backtestFile)
@@ -136,11 +150,35 @@ final class ForecastScreenModel {
         if let point {
             defer { isLoading = false }
             do {
-                forecast = try await PointForecast.load(point)
-                origin = .network
-                problem = nil
+                let (data, loaded) = try await pointLoader(point)
+                do {
+                    let saved = try await loader.store.acceptInBackground(data, forecast: loaded)
+                    problem = saved.result.problem
+                    if let accepted = saved.result.forecast,
+                       accepted.issuedAt >= (forecast?.issuedAt ?? .distantPast) {
+                        forecast = accepted
+                        origin = saved.result.origin
+                    }
+                } catch {
+                    problem = ForecastLoader.problem(from: error)
+                    if let storageID = point.storageID,
+                       let saved = loader.savedForecast(placeID: storageID),
+                       saved.issuedAt > loaded.issuedAt {
+                        forecast = saved
+                        origin = .savedCopy
+                    } else if loaded.issuedAt >= (forecast?.issuedAt ?? .distantPast) {
+                        forecast = loaded
+                        origin = .network
+                    }
+                }
             } catch {
                 problem = ForecastLoader.problem(from: error)
+                if let storageID = point.storageID,
+                   let saved = loader.savedForecast(placeID: storageID),
+                   saved.issuedAt >= (forecast?.issuedAt ?? .distantPast) {
+                    forecast = saved
+                    origin = .savedCopy
+                }
             }
             return
         }
