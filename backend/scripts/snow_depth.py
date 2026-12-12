@@ -196,6 +196,62 @@ def qualifies(obs: pd.DataFrame) -> bool:
     return snow_share_reported(obs) >= QUALIFY_SHARE
 
 
+# --- Amendment (lead, 12 Dec 2026): stations on ECCC's 06 to 06 UTC day ---------
+# A qualifying station stays in if ECCC climate-hourly has a reading for 80% or
+# more of its winter hours in BOTH winters. A reading: an hourly record with at
+# least one measured value. Winter hours: 1 Nov 00:00 to 31 Mar 23:00 in the
+# record's LOCAL_DATE (local standard time), 3,624 a winter.
+
+HOURLY_SHARE = 0.80
+READING_FIELDS = ("TEMP", "DEW_POINT_TEMP", "RELATIVE_HUMIDITY", "WIND_SPEED", "WIND_DIRECTION",
+                  "STATION_PRESSURE", "VISIBILITY", "PRECIP_AMOUNT")
+
+
+def winter_hours(winter: str) -> int:
+    a, b = WINTERS[winter]
+    return ((b - a).days + 1) * 24
+
+
+def _hourly_url(cid: str, winter: str, limit: int, fields=None) -> str:
+    a, b = WINTERS[winter]
+    q = {"f": "json", "CLIMATE_IDENTIFIER": cid, "datetime": f"{a}T00:00:00/{b}T23:59:59",
+         "limit": limit, "skipGeometry": "true", "sortby": "LOCAL_DATE"}
+    if fields:
+        q["properties"] = ",".join(fields)
+    return f"{ECCC}/climate-hourly/items?" + urllib.parse.urlencode(q)
+
+
+def count_readings(features: list[dict], winter: str) -> int:
+    """Distinct winter hours (LOCAL_DATE) with at least one measured value."""
+    a, b = WINTERS[winter]
+    hours = set()
+    for f in features:
+        p = f["properties"]
+        t = p.get("LOCAL_DATE")
+        if not t or not any(p.get(k) is not None for k in READING_FIELDS):
+            continue
+        d = dt.date.fromisoformat(t[:10])
+        if a <= d <= b:
+            hours.add(t[:13])
+    return len(hours)
+
+
+def hourly_coverage(cid: str, winter: str) -> float:
+    """Share of the winter's hours with a reading. One small count request
+    first; the full hours only when the record count could reach 80%."""
+    n = winter_hours(winter)
+    head = cached(CACHE / "eccc" / "hourly" / f"count_{cid}_{winter}.json",
+                  lambda: eccc_get(_hourly_url(cid, winter, 1)))
+    if (head.get("numberMatched") or 0) < HOURLY_SHARE * n:
+        return (head.get("numberMatched") or 0) / n  # an upper bound, already under 80%
+    full = cached(CACHE / "eccc" / "hourly" / f"hours_{cid}_{winter}.json",
+                  lambda: eccc_get(_hourly_url(cid, winter, 5000, ("LOCAL_DATE",) + READING_FIELDS)))
+    return count_readings(full["features"], winter) / n
+
+
+def keeps_hourly(coverage: dict[str, float]) -> bool:
+    return all(coverage.get(w, 0.0) >= HOURLY_SHARE for w in WINTERS)
+
 # --- Open-Meteo Previous Runs (archived runs only) ------------------------------
 
 VARIABLES = ("precipitation", "snowfall", "temperature_2m")
@@ -271,7 +327,37 @@ def point_of(cid: str, meta: dict[str, dict]) -> tuple[float, float, float | Non
     return round(lat, 4), round(lon, 4), elev
 
 
-def fetch_models(stations: list[str], meta: dict[str, dict], budget: float) -> None:
+HOUR_BUDGET = 4500.0  # weighted calls a UTC clock hour from this machine (lead, 12 Dec 2026)
+DAY_BUDGET = 9000.0   # ... and a UTC day; other jobs use the rest
+
+
+class Pacer:
+    """Keeps this run under HOUR_BUDGET a clock hour and DAY_BUDGET a UTC day,
+    counting what was already spent (spent: {"YYYY-MM-DDTHH": cost})."""
+
+    def __init__(self, spent: dict[str, float] | None = None, now=lambda: dt.datetime.now(dt.timezone.utc),
+                 pause=time.sleep):
+        self.spent = dict(spent or {})
+        self.now, self.pause = now, pause
+
+    def day_total(self, day: str) -> float:
+        return sum(c for h, c in self.spent.items() if h.startswith(day))
+
+    def take(self, cost: float) -> None:
+        while True:
+            t = self.now()
+            hour, day = t.strftime("%Y-%m-%dT%H"), t.strftime("%Y-%m-%d")
+            if self.day_total(day) + cost > DAY_BUDGET:
+                raise SystemExit(f"UTC day budget reached ({self.day_total(day):.1f} of {DAY_BUDGET:.0f}): stopped")
+            if self.spent.get(hour, 0.0) + cost <= HOUR_BUDGET:
+                self.spent[hour] = self.spent.get(hour, 0.0) + cost
+                return
+            nxt = (t.replace(minute=0, second=0, microsecond=0) + dt.timedelta(hours=1, seconds=30))
+            print(f"hour budget reached ({self.spent[hour]:.1f}): waiting until {nxt:%H:%M:%S} UTC", flush=True)
+            self.pause((nxt - t).total_seconds())
+
+
+def fetch_models(stations: list[str], meta: dict[str, dict], budget: float, pacer: Pacer | None = None) -> None:
     from wxc import openmeteo as om
     todo = [p for p in plan(stations) if not prev_path(p[0], p[1], p[2]).exists()]
     n = len(VARIABLES) * len(LEADS)
@@ -284,6 +370,8 @@ def fetch_models(stations: list[str], meta: dict[str, dict], budget: float) -> N
         lat, lon, elev = point_of(cid, meta)
         url = om.previous_runs_url(lat, lon, elev, DOCS_IDS.get(m, m),
                                    a.isoformat(), b.isoformat(), leads=LEADS, variables=VARIABLES)
+        if pacer is not None:
+            pacer.take(weighted_cost(n, a, b))
         throttle(recent, weighted_cost(n, a, b))
         data = om.get_json(url)
         p = prev_path(cid, w, m)
@@ -805,6 +893,10 @@ def discover() -> tuple[pd.DataFrame, dict]:
                      "hourly_data": p.get("HAS_HOURLY_DATA"), "snow_reported_share": round(share, 3),
                      "daily_last_date": (p.get("DLY_LAST_DATE") or "")[:10],
                      "qualifies": share >= QUALIFY_SHARE})
+        cov = {w: hourly_coverage(cid, w) for w in WINTERS} if share >= QUALIFY_SHARE else {}
+        for w in WINTERS:
+            rows[-1][f"hourly_readings_{w}"] = round(cov[w], 3) if w in cov else None
+        rows[-1]["kept"] = bool(cov) and keeps_hourly(cov)
     return pd.DataFrame(rows), meta
 
 
@@ -830,90 +922,140 @@ def summary_table(s: dict) -> list[str]:
     return lines
 
 
+def precip_section(rows: pd.DataFrame, where: str, tag: str) -> list[str]:
+    """Report only: day 3 to 5 wet-day misses of 10 mm or more and the error by amount."""
+    big, bias = precip_misses(rows)
+    big.round(3).to_csv(OUT / f"precip_misses_{tag}.csv", index=False)
+    bias.round(3).to_csv(OUT / f"precip_bias_{tag}.csv", index=False)
+    L = [f"## Report only: day 3 to 5 precipitation misses of 10 mm or more ({where})", "",
+         "Wet days (station 1 mm or more), shipped amount (`precip_mm`) against ECCC TOTAL_PRECIPITATION.", "",
+         "| Winter | Lead | Wet days | Miss 10 mm+ | Under by 10+ | Over by 10+ |", "|---|---|---|---|---|---|"]
+    for x in big.itertuples():
+        L.append(f"| {x.winter} | {x.lead} | {x.days} | {pct(x.miss_10mm)} | {pct(x.under_10mm)} | {pct(x.over_10mm)} |")
+    L += ["", "Mean error (forecast minus station, mm) by amount, leads 3 to 5. Binned by station amount, "
+          "small days look over and big days under even without a habit (the bins select on the truth); "
+          "binned by forecast amount is the fairer read of a habit the forecast could correct.", "",
+          "| Binned by | Amount, mm | " + " | ".join(f"{w} days | {w} mean | {w} median" for w in WINTERS) + " |",
+          "|---|---|" + "---|---|---|" * len(WINTERS)]
+    for (by, amt), g in bias.groupby(["binned_by", "amount_mm"], observed=True, sort=False):
+        cells = []
+        for w in WINTERS:
+            x = g[g["winter"] == w]
+            cells += ["0", "n/a", "n/a"] if x.empty else [str(int(x["days"].iloc[0])), fmt(x["mean_error"].iloc[0], 1),
+                                                           fmt(x["median_error"].iloc[0], 1)]
+        L.append(f"| {by} | {amt} | " + " | ".join(cells) + " |")
+    return L + [""]
+
+
+MF = "meteofrance_seamless"
+
+
+def without_mf(r: pd.DataFrame, rows_nomf: pd.DataFrame) -> dict:
+    """Report only: S0 and S1 on the registered scored days with Meteo-France
+    left out of every step (weights, chance, share, snowfall)."""
+    key = ["station", "date", "lead"]
+    j = r.merge(rows_nomf[key + ["S0", "S1", "condition"]], on=key, suffixes=("", "_nomf"))
+    out = {"days": int(len(j)), "word_changed": float((j["condition"] != j["condition_nomf"]).mean())}
+    for k in ("S0", "S1"):
+        for lab, col in (("with", k), ("without", f"{k}_nomf")):
+            e = j[col] - j["truth"]
+            out[f"{k}_{lab}"] = {"mae": float(e.abs().mean()), "bias": float(e.mean()), "mean_cm": float(j[col].mean()),
+                                 "big_miss": float((e.abs() >= BIG_MISS_CM).mean())}
+    d_with = (j["S1"] - j["truth"]).abs() - (j["S0"] - j["truth"]).abs()
+    d_wo = (j["S1_nomf"] - j["truth"]).abs() - (j["S0_nomf"] - j["truth"]).abs()
+    out["S1_minus_S0_with"], out["S1_minus_S0_without"] = float(d_with.mean()), float(d_wo.mean())
+    return out
+
+
 def run(pilot_cache: Path, case_store: Path | None, case_now: int | None) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     st, meta = discover()
     st.to_csv(OUT / "stations.csv", index=False)
-    q = st[st["qualifies"]]
+    qual = st[st["qualifies"]]
+    q = st[st["kept"]]
+    names = dict(zip(st["climate_id"], st["name"]))
     complete = [c for c in q["climate_id"] if cached_complete(c)]
     missing = [c for c in q["climate_id"] if c not in complete]
     n15 = len(VARIABLES) * len(LEADS)
     cost_missing = sum(weighted_cost(n15, a, b) for *_, a, b in plan(missing))
-    per_station_cost = sum(weighted_cost(n15, a, b) for *_, a, b in plan(["x"]))
-    no_t = sum(weighted_cost(10, a, b) for *_, a, b in plan(["x"]))
-    day24 = q[(q["hourly_data"] == "Y") | (q["station_type"] == "Aviation-Staffed")]
     L = ["# Snow depth from each model's own snowfall: results",
          "",
-         "Pre-registered 12 Dec 2026 in `docs/ALGORITHM.md` (commit 6c5d0cda), before any result. "
-         "Written by `backend/scripts/snow_depth.py`; every number below is that script's output.",
+         "Pre-registered 12 Dec 2026 in `docs/ALGORITHM.md` (commit 6c5d0cda), before any result; truth set "
+         "amended by the lead (b3434b13) to stations on ECCC's 06 to 06 UTC day before any station other than "
+         "Terrace A and Kitimat was scored. Written by `backend/scripts/snow_depth.py`; every number below is "
+         "that script's output.",
+         "",
+         f"Stations: {len(qual)} BC stations report TOTAL_SNOW on 80% or more of the {len(winter_days())} winter days; "
+         f"{len(q)} of them have an ECCC climate-hourly reading for 80% or more of the winter hours in both "
+         f"winters (amendment) and form the truth set (`stations.csv`, columns `hourly_readings_*` and `kept`).",
          ""]
-    rows_all = []
-    if not missing:
+    if not missing and len(q):
+        rows_all, rows_nomf = [], []
         for cid in q["climate_id"]:
-            rows_all.append(station_rows(cid, station_daily(cid), load_models(cid)))
+            obs, models = station_daily(cid), load_models(cid)
+            rows_all.append(station_rows(cid, obs, models))
+            rows_nomf.append(station_rows(cid, obs, {m: v for m, v in models.items() if m != MF}))
         rows = pd.concat(rows_all, ignore_index=True)
         r = scored(rows)
         v = verdict(r)
-        per_station(r).merge(st[["climate_id", "name"]], left_on="station", right_on="climate_id") \
-            .drop(columns="climate_id").round(3).to_csv(OUT / "per_station.csv", index=False)
+        ps = per_station(r)
+        ps.insert(1, "name", ps["station"].map(names))
+        ps.round(3).to_csv(OUT / "per_station.csv", index=False)
         lo, hi = v["primary"]["ci95"]
-        L += [f"## Verdict: {'PASS' if v['pass'] else 'FAIL'}", "",
-              f"- Primary: S1 minus S0 mean absolute error {fmt(v['primary']['S1_minus_S0'])} cm, "
-              f"95% week-block interval {fmt(lo)} to {fmt(hi)} ({len(r)} scored days, {len(q)} stations).",
-              *[f"- {k.replace('_', ' ')}: {'yes' if ok else 'no'}" for k, ok in v["parts"].items()], ""]
-        L += summary_table(v["summary"]) + [""]
+        s = v["summary"]
+        L += [f"## Verdict: {'PASS' if v['pass'] else 'FAIL'} (keep S0)" if not v["pass"] else "## Verdict: PASS", "",
+              f"- Primary: S1 minus S0 mean absolute error {fmt(v['primary']['S1_minus_S0'])} cm "
+              f"({fmt(v['primary']['S1_minus_S0'] / 2.54)} in), 95% week-block interval {fmt(lo)} to {fmt(hi)} cm "
+              f"({len(r)} scored days, {r['station'].nunique()} stations, leads 1 to 5). Interval entirely below 0: "
+              f"{'yes' if v['parts']['interval_below_0'] else 'no'}.",
+              f"- Big misses (5 cm or more): S0 {pct(s['S0']['big_miss'])}, S1 {pct(s['S1']['big_miss'])}. "
+              f"S1 not higher: {'yes' if v['parts']['big_miss_not_higher'] else 'no'}.",
+              f"- No station worse by more than 0.5 cm in either winter: "
+              f"{'yes' if v['parts']['no_station_worse_by_0_5'] else 'no'} (largest S1 minus S0: "
+              f"{fmt(v['worst_station']['S1_minus_S0'])} cm, {names.get(v['worst_station']['station'])} "
+              f"{v['worst_station']['winter']}).",
+              f"- Truth snow days (1 cm or more): {s['truth_snow_days']}; shown as snow (1 cm or more): "
+              f"S0 {pct(s['S0']['snow_days_shown'])}, S1 {pct(s['S1']['snow_days_shown'])}, S2 {pct(s['S2']['snow_days_shown'])}.",
+              ""]
+        L += summary_table(s) + [""]
+        best = min(METHODS, key=lambda k: s[k]["mae"])
+        if best == "S2":
+            L += ["S2 has the lowest mean absolute error here. Per the amendment it is not shipped from this test: "
+                  "it becomes a new candidate, to be pre-registered and tested on data this test did not use.", ""]
+        L += ["### By winter (all kept stations)", "", "| Winter | Days | S0 | S1 | S2 | S1 minus S0 | Big misses S0 / S1 |",
+              "|---|---|---|---|---|---|---|"]
+        for w, g in r.groupby("winter"):
+            sw = summary(g)
+            L.append(f"| {w} | {len(g)} | {fmt(sw['S0']['mae'])} | {fmt(sw['S1']['mae'])} | {fmt(sw['S2']['mae'])} | "
+                     f"{fmt(sw['S1']['mae'] - sw['S0']['mae'])} | {pct(sw['S0']['big_miss'])} / {pct(sw['S1']['big_miss'])} |")
+        L += ["", "### By lead", "", "| Lead | Days | S0 | S1 | S2 |", "|---|---|---|---|---|"]
+        for lead, g in r.groupby("lead"):
+            L.append(f"| {lead} | {len(g)} | " + " | ".join(fmt(g[f'err_{k}'].abs().mean()) for k in METHODS) + " |")
+        L += ["", "### By station and winter (mean absolute error, cm; `per_station.csv`)", "",
+              "| Station | Winter | Days | S0 | S1 | S2 | S1 minus S0 |", "|---|---|---|---|---|---|---|"]
+        for x in ps.itertuples():
+            flag = " (over 0.5)" if x.S1_minus_S0 > STATION_SLACK_CM else ""
+            L.append(f"| {x.name} ({x.station}) | {x.winter} | {x.days} | {fmt(x.mae_S0)} | {fmt(x.mae_S1)} | "
+                     f"{fmt(x.mae_S2)} | {fmt(x.S1_minus_S0)}{flag} |")
+        L += ["", f"Day words on all {len(rows)} forecast days: " +
+              ", ".join(f"{k} {n}" for k, n in rows["condition"].fillna("none").value_counts().items()) + ".", ""]
+        L += precip_section(rows, f"all {len(q)} kept stations", "kept")
+        mf = without_mf(r, pd.concat(rows_nomf, ignore_index=True))
+        (OUT / "meteofrance_note.json").write_text(json.dumps(mf, indent=1) + "\n")
+        L += ["## Note, report only: Meteo-France's snowfall", "",
+              "Meteo-France's archived snowfall is near zero where other models have snow (Terrace A, both winters: "
+              "19.4 cm against 112 to 398 cm for the others). Same scored days, Meteo-France left out of every step:", "",
+              "| | Mean abs. error, cm | Bias, cm | Mean depth, cm | Big misses |", "|---|---|---|---|---|"]
+        for k in ("S0", "S1"):
+            for lab in ("with", "without"):
+                x = mf[f"{k}_{lab}"]
+                L.append(f"| {k} {lab} Meteo-France | {fmt(x['mae'])} | {fmt(x['bias'])} | {fmt(x['mean_cm'])} | {pct(x['big_miss'])} |")
+        L += ["", f"S1 minus S0: {fmt(mf['S1_minus_S0_with'])} cm with, {fmt(mf['S1_minus_S0_without'])} cm without. "
+              f"The shipped day word changes on {pct(mf['word_changed'])} of the {mf['days']} days.", ""]
     else:
-        L += ["## Status: not run as registered (inputs missing)", "",
-              f"- {len(q)} BC stations meet the 80% rule (TOTAL_SNOW on 80% or more of the "
-              f"{len(winter_days())} winter days); {len(complete)} have their archived model runs cached, "
-              f"{len(missing)} do not.",
-              f"- Fetching the rest costs about {cost_missing:,.0f} weighted Open-Meteo calls "
-              f"({per_station_cost:.1f} a station: {len(plan(['x']))} Previous Runs calls of precipitation, snowfall and "
-              f"temperature, leads 1 to 5, 28 Aug to 1 Apr of each winter; {no_t:.1f} a station without temperature, "
-              "which S2 and the shipped no-snowfall fallback need). The brief's cap is 2,000.",
-              f"- {len(day24)} of the {len(q)} keep a 24-hour day (hourly data or staffed aviation stations); "
-              "the others are mostly volunteer sites whose day is morning to morning (climate day check below).",
-              "- No verdict. The lead chooses how to proceed (options in the hand-off report).", ""]
-    # Terrace A alone: the pipeline end to end, not the test.
-    if cached_complete(TERRACE_A):
-        tr = station_rows(TERRACE_A, station_daily(TERRACE_A), load_models(TERRACE_A))
-        r = scored(tr)
-        if len(r):
-            p0, lo, hi = bootstrap_diff(r)
-            ps = per_station(r)
-            L += ["## Terrace A only (1068134): pipeline check, NOT the pre-registered test", "",
-                  "One station of the registered set. No pass or fail is drawn from it.", "",
-                  f"- S1 minus S0: {fmt(p0)} cm, 95% week-block interval {fmt(lo)} to {fmt(hi)}, {len(r)} scored days.", ""]
-            L += summary_table(summary(r)) + ["", "| Winter | Days | S0 | S1 | S2 | S1 minus S0 |", "|---|---|---|---|---|---|"]
-            for x in ps.itertuples():
-                L.append(f"| {x.winter} | {x.days} | {fmt(x.mae_S0)} | {fmt(x.mae_S1)} | {fmt(x.mae_S2)} | {fmt(x.S1_minus_S0)} |")
-            L += ["", "| Lead | Days | S0 | S1 | S2 |", "|---|---|---|---|---|"]
-            for lead, g in r.groupby("lead"):
-                L.append(f"| {lead} | {len(g)} | " + " | ".join(fmt(g[f'err_{k}'].abs().mean()) for k in METHODS) + " |")
-            L += ["", f"Day words on all {len(tr)} Terrace A forecast days: " +
-                  ", ".join(f"{k} {n}" for k, n in tr["condition"].fillna("none").value_counts().items()) + ".", ""]
-            rows_all = rows_all or [tr]
-            big, bias = precip_misses(tr)
-            big.round(3).to_csv(OUT / "precip_misses_terrace.csv", index=False)
-            bias.round(3).to_csv(OUT / "precip_bias_terrace.csv", index=False)
-            L += ["## Report only: day 3 to 5 precipitation misses of 10 mm or more (Terrace A only)", "",
-                  "Wet days (station 1 mm or more), shipped amount (`precip_mm`) against ECCC TOTAL_PRECIPITATION.", "",
-                  "| Winter | Lead | Wet days | Miss 10 mm+ | Under by 10+ | Over by 10+ |", "|---|---|---|---|---|---|"]
-            for x in big.itertuples():
-                L.append(f"| {x.winter} | {x.lead} | {x.days} | {pct(x.miss_10mm)} | {pct(x.under_10mm)} | {pct(x.over_10mm)} |")
-            L += ["", "Mean error (forecast minus station, mm) by amount, leads 3 to 5. Binned by station amount, "
-                  "small days look over and big days under even without a habit (the bins select on the truth); "
-                  "binned by forecast amount is the fairer read of a habit the forecast could correct.", "",
-                  "| Binned by | Amount, mm | " + " | ".join(f"{w} days | {w} mean | {w} median" for w in WINTERS) + " |",
-                  "|---|---|" + "---|---|---|" * len(WINTERS)]
-            for (by, amt), g in bias.groupby(["binned_by", "amount_mm"], observed=True, sort=False):
-                cells = []
-                for w in WINTERS:
-                    x = g[g["winter"] == w]
-                    cells += ["0", "n/a", "n/a"] if x.empty else [str(int(x["days"].iloc[0])), fmt(x["mean_error"].iloc[0], 1),
-                                                                   fmt(x["median_error"].iloc[0], 1)]
-                L.append(f"| {by} | {amt} | " + " | ".join(cells) + " |")
-            L.append("")
+        L += ["## Status: not run (inputs missing)", "",
+              f"- {len(complete)} of the {len(q)} kept stations have their archived runs cached; "
+              f"the rest cost about {cost_missing:,.0f} weighted Open-Meteo calls.", ""]
     # Kitimat, report only.
     if all(kitimat_snow_path(w, m).exists() for w, span in fetch_spans().items() for m in POOL if model_span(m, span)) \
             and (pilot_cache / "prev").exists():
@@ -977,21 +1119,24 @@ def main(argv=None) -> None:
                     help="download archived runs for these stations (default: every qualifying station)")
     ap.add_argument("--fetch-kitimat", action="store_true")
     ap.add_argument("--budget", type=float, default=0.0, help="refuse a fetch above this many weighted calls")
+    ap.add_argument("--spent", action="append", default=[], metavar="YYYY-MM-DDTHH=COST",
+                    help="weighted calls already used from this machine in that UTC hour (for the pacer)")
     ap.add_argument("--pilot-cache", type=Path, default=ROOT / "data" / "cache")
     ap.add_argument("--case-store", type=Path)
     ap.add_argument("--case-now", type=int)
     a = ap.parse_args(argv)
     if a.discover or a.cost:
         st, _ = discover()
-        q = st[st["qualifies"]]
+        q = st[st["kept"]]
         print(st.to_string(index=False))
         todo = [c for c in q["climate_id"] if not cached_complete(c)]
-        print(f"{len(q)} qualify; {len(todo)} not cached; fetch cost about "
+        print(f"{int(st['qualifies'].sum())} qualify, {len(q)} kept (amendment); {len(todo)} not cached; fetch cost about "
               f"{sum(weighted_cost(len(VARIABLES) * len(LEADS), x, y) for *_, x, y in plan(todo)):,.1f} weighted calls")
     elif a.fetch is not None:
         st, meta = discover()
-        ids = a.fetch or list(st[st["qualifies"]]["climate_id"])
-        fetch_models(ids, meta, a.budget)
+        ids = a.fetch or list(st[st["kept"]]["climate_id"])
+        spent = {k: float(v) for k, v in (x.split("=") for x in a.spent)}
+        fetch_models(ids, meta, a.budget, Pacer(spent))
     elif a.fetch_kitimat:
         fetch_kitimat_snowfall(a.budget)
     else:
