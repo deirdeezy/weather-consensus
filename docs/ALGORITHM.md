@@ -634,6 +634,36 @@ If it passes, the app and website use P1 for the hourly and daily rain or snow w
 
 Published hours, three-hour blocks, today and daily words and snow shares use P1 where a model has a daily fix. Only corrected models contribute temperature. Humidity and precipitation use all available models. Today and now use lead 1. When precipitation is falling, now uses the final station temperature and humidity or dew point, then the nearest forecast hour's P1 phase. Where P1 is unavailable, P0 remains. Searched places keep P0. The test measured daily phase only.
 
+## "Now" when the gauge misses light snow (pre-registered 12 Dec 2026, before any result)
+
+Why: on 12 Dec 2026 light snow fell in Kitimat for hours while "now" said cloudy. Forest Ave's weighing gauge read 0.0 mm (light snow at +0.3 deg C (32.5 deg F) does not reach the 0.1 mm in 10 minutes the falling rule needs), and a measured "not falling" overrides the forecast, even a forecast hour where every model had precipitation.
+
+Question: when the gauge says dry, should "now" say precipitation is falling when the forecast hour is wet and the air is saturated?
+
+Detector D (fires for a station hour): the shipped `nowcast.forecast_hour` chance for that hour (share of models with `WET_MM` or more, the newest run issued at least 1 hour before, Open-Meteo Previous Runs at lead 1 day, the 9 deterministic models) is 70% or more, AND the station's relative humidity is 95% or more. Phase when it fires: the station's wet-bulb (Stull 2011, `wxc.phase`), snow at 0.5 deg C or below, rain at 1.5 or above, mixed between.
+
+Truth: ECCC climate-hourly weather descriptions (`WEATHER_ENG_DESC`), winters 2024-25 and 2025-26 (1 Nov to 31 Mar):
+- Precipitation hour: the description names Rain, Drizzle, Snow, Flurries, Snow Grains, Ice Pellets, Hail or Freezing anything (showers included). Snow hour: names Snow, Flurries, Snow Grains or Ice Pellets and no Rain or Drizzle.
+- Dry hour: a description with none of those (Fog, Haze, Clear, Mainly Clear, Mostly Cloudy, Cloudy and the like).
+- "NA" or missing: left out and counted.
+- **Terrace A (1068134) primary.** Prince Rupert A and Smithers A report only, if their hourly descriptions cover both winters. Kitimat has no hourly descriptions.
+
+Measures (Terrace A, both winters pooled, then each winter):
+- Snow-hour hit: share of snow hours where D fires.
+- Precipitation-hour hit: share of precipitation hours where D fires.
+- False alarm: share of dry hours where D fires.
+- Phase: of snow hours where D fires, share whose phase is snow (and snow or mixed).
+- Report only: the same with a 50% and 90% chance cutoff, and RH 90% and 98%.
+
+Pass (all three):
+- (a) false alarm 10% or less;
+- (b) snow-hour hit 40% or more;
+- (c) both in each winter.
+
+If it passes, "now" says precipitation is falling when the gauge says dry and D fires (basis "forecast and station humidity"), with D's phase. The gauge still wins when it reads 0.1 mm or more. If it fails, nothing ships.
+
+Report only, not in the pass rule: how often the gauge misses light snow, from the saved SWOB records (Kitimat from 27 Nov 2026) and ECCC's last 30 days for Terrace A, against Terrace A's descriptions.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
