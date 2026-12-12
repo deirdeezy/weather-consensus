@@ -139,7 +139,7 @@ Why: on 25 Nov 2026 the 19:37 UTC nightly got "Daily API request limit exceeded"
 - **Failure handling**: stops cleanly after `--max-minutes` (default 6) and records missing scans; if the script fails, `nightly.sh` prints a warning and carries on without failing the job or blocking Pages.
 
 ### Stale data
-Unchanged from Stage 1: `kitimat.json` sets `stale: true` after 6 hours without a new pull, and the app also checks the times itself (`docs/JSON_SCHEMA.md`). There is no failure alert for missed runs yet (see "What starts the runs"). Second route (home Mac or Google Cloud VM) is a plan, not built: switch only if the shadow run shows refusals above about 1 in 20.
+Unchanged from Stage 1: `kitimat.json` sets `stale: true` after 6 hours without a new pull, and the app also checks the times itself (`docs/JSON_SCHEMA.md`). There is no failure alert for missed runs yet (see "What starts the runs"). Second route (home Mac or Google Cloud VM) is a plan, not built: switch only if the shadow run shows refusals above about 1 in 20. Setup guide for the always-on home Mac mini and its external SSD: `docs/MAC_MINI.md`.
 
 ## Limits (GitHub docs, checked 25 Nov 2026)
 | Limit | Value | Our use |
