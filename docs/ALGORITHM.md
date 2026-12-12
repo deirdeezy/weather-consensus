@@ -583,6 +583,18 @@ Results, first attempt (11 Dec 2026, `backend/scripts/snow_depth.py`, `docs/rese
 
 Amendment (lead, 12 Dec 2026, written before any station other than Terrace A and Kitimat was scored): the truth set is cut to the stations whose daily snowfall uses ECCC's climatological day, 06 UTC to 06 UTC (ECCC glossary, https://climate.weather.gc.ca/glossary_e.html), the same day our forecasts use. Volunteer stations total morning to morning local time, several hours off that day, so scoring them against our day would mix a timing error into the depth error. Rule, decided from data and not from results: a station from the 78 that meet the 80% TOTAL_SNOW rule stays in if ECCC climate-hourly has a reading for 80% or more of its winter hours in both winters. Terrace A was already seen (pipeline check above) and stays in, as it meets the rule. Everything else in the pre-registration is unchanged: S1 is the only candidate, S2 stays a reference, the measures and the pass rule are the same. If S2 turns out better than S0 and S1, it is not shipped from this test; it becomes a new candidate, pre-registered and tested on data this test did not use.
 
+## Adding NOAA AI-GFS and NOAA HGEFS (pre-registered 12 Dec 2026, before any result)
+
+Owner asked to test both (12 Dec 2026), after comparing with an app that shows 12 models. Checked live 12 Dec at Kitimat: Open-Meteo serves `ncep_aigfs025` (16 days) and `ncep_hgefs025_ensemble_mean` (9 days); Australia's ACCESS-G, Korea's KMA and GraphCast returned no data.
+
+Methods: P, the shipped pool of 9 deterministic models; P+A, P plus AI-GFS as a tenth source; P+H, P plus HGEFS (the ensemble mean, as one source). Same weights, guardrails, habit fix and climate day as shipped; the new source enters the 60-day error and 30-day habit windows like any other.
+
+Data and days: archived runs only (Open-Meteo Previous Runs, `backend/scripts/backtest.py`), Kitimat Forest Ave and Terrace A station truth. AI-GFS's archive starts January 2026, so January and February 2026 warm up the windows and days scored run from 1 Mar 2026 to the last archived day, the same days for every method. HGEFS: the same, if Previous Runs keeps it from early enough; if not, it is recorded and scored live from now on with no weight (the locked rule for ensembles: no weight until 60 days of our own record and a backtest show it helps), and tested on those days with this rule once 60 days exist.
+
+Measures: mean absolute error of the daily high, the daily low (°C) and precipitation (mm); primary pooled over both places and leads 1 to 7; days 8 to 14 separately; week-block bootstrap 95% intervals (1,000 draws, seed 0). Secondary: share of sky words right against GOES-18 at the four starting places, days 1 to 3, with the live sky rule.
+
+Pass (a source is added to the pool, in Python, Swift and the website together): (a) none of high, low or precipitation is worse than P by more than 1% at either place, leads 1 to 7; (b) at least one of the three is better pooled with its whole interval below 0; (c) days 8 to 14 are not worse by more than 2% on any of the three; (d) the sky share right is not lower by more than 1 point. Otherwise it stays out (and HGEFS keeps being recorded). Before and after numbers go to the owner either way.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
