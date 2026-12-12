@@ -7,6 +7,7 @@ __pycache__/
 # Data
 data/cache/
 data/store/
+data/archive/
 data/backtest_scores.csv
 data/backtest_scores_terrace.csv
 data/horizon_scores.csv

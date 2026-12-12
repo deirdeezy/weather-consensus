@@ -16,6 +16,7 @@ Research only, 11 Dec 2026. No code or app change. Sources are numbered [Sn] and
 - Usage at "86,400 requests per day or higher (about 1 request per second)" means contacting MSC. Sustained use above that level may lead to limited or revoked access. MSC may block users and may change the policy. No SLA is stated. [S1]
 - Retention: "a 30-day retention period is in effect" on the Datamart and on its HPFX mirror. Paths are `dd.weather.gc.ca/YYYYMMDD/WXO-DD/...`, with `/today` as a shortcut [S3]. For data older than 30 days there is no online service. Retrieval is cost recovered at $118 an hour, with a $118 minimum. Forecast data are kept 5 years. [S4]
 - Licence: the ECCC Data Server End-use Licence allows any lawful use, commercial included. Credit as "Data Source: Environment and Climate Change Canada" and name any third-party contributor [S2].
+- Archive started 12 Dec 2026 (owner approved): `backend/scripts/hrdpa_archive.py` saves the final 6 h (00, 06, 12, 18 UTC) and 24 h (06, 12 UTC) files whole, about 36 MB a day, into `data/archive/hrdpa/` (git-ignored), twice a day on the development Mac by a launchd job until the Mac mini takes over. First run saved 12 Nov to 11 Dec 2026 (180 files, about 1 GB).
 - Check (ours, 11 Dec): the documented HRDPA path `.../today/model_hrdpa/2.5km/00/` returned 404. The dated path `.../20261211/WXO-DD/model_hrdpa/2.5km/00/` worked, with files of about 6 MB each. Confirm paths before coding, and use AMQP rather than listings.
 
 ### Sky: GOES-18 ABI on the NOAA open data bucket
