@@ -22,7 +22,7 @@ Not on the mini: GitHub Actions stays the main route. GitHub's own docs say a se
 2. Open **Disk Utility** (Applications > Utilities).
 3. **View > Show All Devices.** In the sidebar, click the SSD's **top line** (the device, not a volume under it).
 4. Click **Erase**. This deletes everything on the SSD. Copy off anything you want first.
-   - Name: `WXData`
+   - Name: `DevData`
    - Format: **APFS**
    - Scheme: **GUID Partition Map**
 5. Click **Erase**, then **Done**.
@@ -45,8 +45,8 @@ Not on the mini: GitHub Actions stays the main route. GitHub's own docs say a se
 Why: if FileVault is on, a restarted Mac waits for your password before any job runs (see A6).
 
 ### A4. Keep the SSD out of indexing and backups
-1. **System Settings > Spotlight** > Search Privacy (or Privacy): click **+** and add **WXData**. This stops constant indexing of millions of data files.
-2. If you use Time Machine: **System Settings > General > Time Machine > Options**: add **WXData** to the excluded items. All of it can be downloaded again.
+1. **System Settings > Spotlight** > Search Privacy (or Privacy): click **+** and add **DevData**. This stops constant indexing of millions of data files.
+2. If you use Time Machine: **System Settings > General > Time Machine > Options**: add **DevData** to the excluded items. All of it can be downloaded again.
 
 ### A5. Let the lead connect
 1. **System Settings > General > Sharing > Remote Login:** on.
@@ -85,10 +85,10 @@ Open **Terminal** on the Mac mini and run each line, one at a time:
 ## Part B: the lead, over the network (Monday and after)
 
 ### B1. Check and set up (Monday)
-- Read the chip, macOS version, free space, and that `/Volumes/WXData` is mounted.
-- Clone the repo to `/Volumes/WXData/weather-consensus` (a local disk, never iCloud or Google Drive), `uv sync`, and run the tests.
+- Read the chip, macOS version, free space, and that `/Volumes/DevData` is mounted.
+- Clone the repo to `/Volumes/DevData/weather-consensus` (a local disk, never iCloud or Google Drive), `uv sync`, and run the tests.
 - Folders on the SSD: `weather-consensus/` (code), `weather-consensus/data/` (cache and archive, git-ignored), `open-meteo/` (trial data).
-- Every job checks that `/Volumes/WXData` is mounted before it starts, and logs and stops if it isn't, so nothing writes to the internal disk by mistake.
+- Every job checks that `/Volumes/DevData` is mounted before it starts, and logs and stops if it isn't, so nothing writes to the internal disk by mistake.
 
 ### B2. Move the HRDPA saver (Monday)
 - Copy the saved rain maps (about 1 GB, 12 Nov on) from the laptop to the SSD.
@@ -131,5 +131,5 @@ Both Macs share the home internet address, and Open-Meteo counts its free daily 
 
 ## Undo
 - **Remove a job:** `launchctl bootout gui/$(id -u)/<job name>`.
-- **Stop Open-Meteo:** `container stop` with its name, then delete `/Volumes/WXData/open-meteo`.
+- **Stop Open-Meteo:** `container stop` with its name, then delete `/Volumes/DevData/open-meteo`.
 - **The SSD itself:** no other Mac depends on it.
