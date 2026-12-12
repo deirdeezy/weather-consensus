@@ -441,6 +441,58 @@ Script `backend/scripts/word_certainty.py` (tests `tests/test_word_certainty.py`
 - The word came true more often in 2026 than in the fit years (W1 pooled: 61.3% in the test, 59.0% in the fit years; `fit_came_true` in `summary.csv`), as phase 2 also found for the sky (2026 an easier year). Frozen 2024 to 2025 cells therefore say too little in the middle bins.
 - Not tested: W2 at Terrace (no 2024 to 2025 forecast temperature at Terrace in the cache); wet words at MK Bay Marina and Lakelse Lake (no precipitation truth until CaPA); rain against snow; today and leads 4 to 14.
 
+## Thin-history adaptive estimates (pre-registered 11 Dec 2026, second attempt on 2026)
+Lead session request, 11 Dec 2026, from the owner's priorities: accuracy first; the weather people see and feel (sky, rain or dry, snow) matters more than temperature or amounts; Certainty also covers the weather word (locked); every BC place, with or without a station, must get a track record. Owner rule for thin history: where a place is short of history for some weather metric, lean on wider data first and shift weight to the place's own record as it grows. Written and committed before any number below was computed; nothing here changes the app. Script to come: `backend/scripts/thin_history.py`, output `docs/research/thin_history/`.
+
+**This is a second attempt on the same test year.** The first weather-word test (above) used 2026 as its test year and failed on reliability only. This attempt tests on 2026 again, so 2026 is no longer an untouched year: what it showed (cautious middle bins; 2026 ran easier than 2024 and 2025) shaped this design. A pass here makes a candidate, not something to ship: it must hold again on the first months of 2027 (truth stored by the nightly job) before the app uses it, and the owner decides.
+
+**Why the design changed.**
+- The first attempt froze its cells on 2024 to 2025. 2026 ran easier (the word came true 61.3% vs 59.0% in the fit years), so the frozen cells said too little in the middle bins. The app would refit every night anyway, so here each test day is predicted only from days before it (walk-forward), with a recency term so the estimate can follow a year that runs easier or harder.
+- New places have no record. The first attempt shrank each place toward all places with a fixed 20 days and never asked what a new place would get. Here the place's own weight grows with its own day count, the wider data comes from the other places only (a "new" place never borrows its own record), and a learning curve shows each place with 0 to 365 days of its own.
+- Sky model weights get the same treatment: a new place has no sky record for weights either.
+
+**Shared rules**
+- Places: Terrace, Kitimat, MK Bay Marina, Lakelse Lake. Leads 1 to 3. The forecast word, agreement bands, seasons, truths and "came true" rules are the first attempt's (`word_certainty.py`), from the same git-ignored caches; no download, no network.
+- Walk-forward: a test day t at lead L is issued on day t - L. Only days up to t - L - 1 are used, from every place (as the daily method's windows, `consensus._trailing`).
+- Wider data for a place P: the other three places only. Kind: coastal (Kitimat, MK Bay Marina) or inland (Terrace, Lakelse Lake); "other places of similar kind" is the other place of P's pair.
+- Truncation (the learning curve, C): P's own days are limited to the T days before the issue day (t - L - T to t - L - 1), T = 0, 7, 14, 30, 60, 120, 365, and full (from 1 Jan 2024). The wider data always keeps every day before the issue day. T under 60 days is labelled thin.
+- Settings are chosen on 2024 to 2025 only: every day of 2025 is predicted walk-forward (history from 1 Jan 2024), at all four places, leads 1 to 3, at all eight history lengths; data after 31 Dec 2025 is removed before this step. The chosen settings go to `docs/research/thin_history/frozen.json` and are committed before any 2026 day is scored. Then 2026 (1 Jan to 8 Dec 2026, days with truth) is run once with them.
+
+**A. Weather-word Certainty (W1; W3 is the same estimate)**
+- Cell: lead, word, agreement band, season (as the first attempt).
+- Recency: each past day weighs 0.5^(age / h), age in days before the newest usable day (t - L - 1); h = infinity means equal weights. H and N are the weighted hits and days.
+- Wider rate from all other places: r0 = H / N at the lead (0.5 if none), then lead and word, then agreement band, then season, each (H + 20 x parent) / (N + 20), giving A. Then the other place of the same kind: K = (H + 20 x A) / (N + 20) in the cell. The 20 pseudo-days are the first attempt's, fixed, not tuned.
+- Same event at every level: for a target place without a station (sky words only), other places' days count with the sky-only check; for a target with a station, other places' days count as scored there (the gauge's dry check where they have one).
+- Own record: p = (H_own + m x K) / (N_own + m), so the place's own weight is N_own / (N_own + m), N_own its weighted days in the cell. Kept within 1% to 99%. m = infinity is the wider-data-only estimate (same h).
+- Grid: m in {5, 10, 20, 40, 80, 160, 320, infinity}; h in {30, 60, 120, 240, 365, 730, infinity} days. Chosen by the lowest mean pooled Brier over the eight history lengths on 2025; ties: larger m, then longer h.
+- Climatology (reference): the place's own hit rate by lead and calendar month from all its days before the issue day (place and lead if the month has fewer than 20), no recency weights.
+- Reported, not judged: the first attempt's frozen estimate on the same 2026 days, per lead, tiers, per place reliability, the learning curve per place.
+
+**Pass rule A** (2026, leads 1 to 3 together, full history unless stated). All three must hold:
+1. Reliability: in every 10-point bin with 100 or more test days, pooled over the four places, came true is within 5.0 points of the mean said.
+2. Brier lower than climatology's pooled, and lower at every place with 60 or more test days.
+3. At every truncation length T = 0, 7, 14, 30, 60, 120, 365, the pooled Brier is no higher than the wider-data-only estimate's (at T = 0 they are equal by construction).
+Fewer than 300 pooled test days: thin, not judged.
+
+**B. Sky model weights per place**
+- Truth: GOES-18 day cloud and four-word truth at each place's own point (every daylit hour, at least 3; `sky_truth.goes_day`), at all four places (Terrace too, so errors pool on one kind of truth).
+- Forecast: each model's mean cloud over the same daylit hours at the place's own point (at least half present). Error E = model minus truth.
+- Habit fix window 30 days, error window 60 days, both ending at t - L - 1 (the current method). Local bias b_loc = mean E over P's days in the window (n30 days); others' bias b_oth = mean E over the other places' days (at least 10). b = (n30 x b_loc + m x b_oth) / (n30 + m).
+- Error: local mse_loc = mean (E - b)^2 over P's days in the 60-day window (n60 days); others' mse_oth = mean (E - b_q)^2 over the other places' days, b_q each other place's own 30-day bias (a place with fewer than 10 such days is left out; at least 20 days in all). mse = (n60 x mse_loc + m x mse_oth) / (n60 + m). If one part is missing the other is used alone; if both are, the model gets no weight that day.
+- Weights 1 / mse among models present that day, then the 2% floor and 35% cap (`consensus.apply_guardrails`). Cloud = weighted mean of the habit-fixed daylit cloud, clipped to 0 to 100; classes at 30 and 70%. Cloudy becomes "Cloudy with sunny breaks" when (number of weighted models) x (weighted share of models whose raw daylit cloud is 70% or less) is at least k, the shipped `sky_breaks_k` for the place and lead (with equal weights this is exactly the shipped count). At least 5 weighted models, else the shipped rule's word that day.
+- Methods: S, the shipped rule (24-hour climate-day median plus count, as `sky_breaks_check.py` "Shipped (24h dry)"); E, equal weights after the same habit fix; W_all, other places only (m = infinity); W_local, the current method on P's own days only (habit fix needs 10 days, error 20); W_pool, m chosen.
+- Grid: m in {2, 5, 10, 20, 40, 80, 160, 320, infinity}, chosen by the highest mean pooled four-word right over the eight history lengths on 2025; ties: larger m. No separate recency half-life: the 30 and 60-day windows are the recency term.
+- Score: four sky words right (Sunny, Partly cloudy, Cloudy with sunny breaks, Cloudy) on every test day with truth and a shipped word, the same days for every method; sky only, precipitation not scored (as `shipped_check.md`). Reported, not judged: three classes right, a three-class Brier from each method's (weighted) share of models in each class, "sunny breaks" said and right, per lead.
+
+**Pass rule B** (2026, leads 1 to 3 together). All three must hold:
+1. Pooled four-word right of W_pool minus S: paired bootstrap by week (ISO weeks resampled with every place and lead in them, 1,000 draws, seed 0), 95% interval above 0.
+2. No place worse than S by more than 1.0 point.
+3. At every truncation length T = 0, 7, 14, 30, 60, 120, 365, pooled four-word right of W_pool no lower than W_all's (at T = 0 they are equal by construction).
+
+**C. Learning curve.** A and B at T = 0, 7, 14, 30, 60, 120, 365 and full, per place and pooled, on 2026 (A: Brier, said and came true; B: four words right), beside the wider-only and shipped references. Rows under 60 days labelled thin.
+
+**Not tested.** W2 (joint word and high): Kitimat only, so nothing to pool across places. Wet words at MK Bay Marina and Lakelse Lake (no precipitation truth until CaPA). Rain against snow. Today and leads 4 to 14.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
