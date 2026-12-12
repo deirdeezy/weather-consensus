@@ -14,6 +14,8 @@ import {
   moonPhaseSvg,
 } from "../icons/weather-icons.js";
 import { localDateOf, localTodayFor, upcomingDaysFor } from "./decode.js";
+import { searchState } from "./search.js";
+import { stationLines } from "./point/stations.js";
 import { solarTimes, isNight, sunProgress, moonPhase } from "./astronomy.js";
 import { sourceColor, tierColor, tierPillColors, PALETTE } from "./sky.js";
 import {
@@ -148,11 +150,13 @@ function renderBetaPill() {
 // MARK: Sidebar & Shell
 
 export function renderSidebar(state) {
-  const q = state.searchQuery.trim().toLowerCase();
-  const matches = state.places.filter((p) => !q || p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q));
+  // W3 place groups share the Mac's local-first search state.
+  const choices = [...state.places, ...(state.pointChoices ?? [])];
+  const search = searchState(state.searchQuery, choices, state.towns, state.searchNote);
   const savedSet = new Set(state.savedIds);
-  const saved = matches.filter((p) => savedSet.has(p.id));
-  const published = matches.filter((p) => !savedSet.has(p.id));
+  const saved = search.matches.filter(p => savedSet.has(p.id));
+  const published = search.matches.filter(p => !savedSet.has(p.id) && !p.id.startsWith("point-"));
+  const selected = search.matches.filter(p => !savedSet.has(p.id) && p.id === state.selectedId && p.id.startsWith("point-"));
 
   const renderGroup = (title, items) => {
     if (!items.length) return "";
@@ -190,7 +194,7 @@ export function renderSidebar(state) {
     <div class="search-field">
       <span class="search-icon">${uiIcon("search", 14)}</span>
       <input type="search" id="place-search" class="search-input" value="${esc(state.searchQuery)}"
-        placeholder="Search published places" aria-label="Search published places" autocomplete="off">
+        placeholder="Search for a town or city" aria-label="Search for a town or city" autocomplete="off">
       ${
         state.searchQuery
           ? `<button type="button" class="search-clear" data-action="clear-search" aria-label="Clear search">${uiIcon("x-circle", 14)}</button>`
@@ -198,25 +202,25 @@ export function renderSidebar(state) {
       }
     </div>
     <div class="sidebar-list">
+      ${renderGroup("Selected forecast", selected)}
       ${renderGroup("Saved places", saved)}
-      ${renderGroup("Published places", published)}
-      ${
-        matches.length === 0
-          ? `<p class="sidebar-empty">No published places match "${esc(state.searchQuery)}".</p>`
-          : ""
-      }
+      ${renderGroup("More places", published)}
+      ${search.noLocalMatches ? '<p class="sidebar-empty">None of your places match. Press Return to search Open-Meteo.</p>' : ""}
+      ${search.canSearch ? '<button type="button" class="location-btn" data-action="search-towns">Search Open-Meteo</button>' : ""}
+      <div class="sidebar-note" role="status">${esc(state.searchNote)}</div>
+      ${renderGroup("Open-Meteo", state.towns ?? [])}
     </div>
     <div class="sidebar-divider"></div>
     <div class="sidebar-footer">
-      <button type="button" class="location-btn" disabled aria-disabled="true">
+      <button type="button" class="location-btn" data-action="current-location">
         ${uiIcon("pin", 14)}
         <span>Use current location</span>
       </button>
-      <label class="follow-row is-disabled" aria-disabled="true">
+      <label class="follow-row">
         <span>Follow me</span>
-        <input type="checkbox" class="follow-switch" disabled>
+        <input type="checkbox" class="follow-switch" data-action="toggle-follow" ${state.location?.following ? "checked" : ""}>
       </label>
-      <div class="sidebar-note">Coming soon on the web</div>
+      <div class="sidebar-note" role="status">${esc(state.location?.note)}</div>
     </div>
   </aside>`;
 }
@@ -463,10 +467,13 @@ function renderNowCard(forecast, now, state) {
     </button>
   </div>`;
 
-  const staleLines =
-    age.state !== "fresh"
-      ? `<div class="now-stale-lines">${nowLabelLines(obs, age).map((l) => `<div>${esc(l)}</div>`).join("")}</div>`
-      : "";
+  const labels = age.state === "fresh" ? [] : nowLabelLines(obs, age);
+  if (forecast.isPointForecast && obs.station) {
+    labels.splice(0, 1, ...stationLines(obs.station));
+  }
+  const staleLines = labels.length
+    ? `<div class="now-stale-lines">${labels.map(l => `<div>${esc(l)}</div>`).join("")}</div>`
+    : "";
 
   if (hidden) {
     return `<section class="card now-card" aria-label="Latest observation">
@@ -1106,7 +1113,7 @@ function renderDayPanel(day, forecast, dayHours, dayFog, now) {
   const certHead = emptyRing
     ? "Certainty not measured"
     : `${formatPercent(day.certainty)} Certainty · ${day.certaintyTier ?? MISSING}`;
-  const certNote = noStation
+  const certNote = forecast.isPointForecast ? "Local track record unavailable" : noStation
     ? "No weather station here to check against"
     : emptyRing
       ? "Not checked this far ahead yet"
@@ -1300,7 +1307,7 @@ export function renderWeatherPage(state, sky) {
   const localTime = formatPlaceDateTime(now, place.timeZone);
   let infoBtn = "";
   if (place.consensusOnly) {
-    infoBtn = `<button type="button" class="place-info-btn is-no-station" style="background:${sky.headerBackdrop}" data-action="open-no-station-info" aria-label="No local weather station">
+    infoBtn = `<button type="button" class="place-info-btn is-no-station" style="background:${sky.headerBackdrop}" data-action="open-no-station-info" aria-label="${forecast.isPointForecast ? "Local track record unavailable" : "No local weather station"}">
       ${uiIcon("info-filled", 22)}
     </button>`;
   } else if (place.isTownBlend) {
@@ -1330,10 +1337,12 @@ export function renderWeatherPage(state, sky) {
         <div class="place-pill-text">
           <h1>${esc(place.name)}</h1>
           <div class="place-pill-time">${esc(localTime)}</div>
+          ${forecast.isPointForecast ? '<div class="place-pill-time">Local track record unavailable</div>' : ""}
         </div>
       </div>
       ${infoBtn}
     </header>
+    ${state.showingSaved ? '<div role="status">Showing the last saved forecast. <button type="button" class="retry-btn" data-action="retry-load">Try again</button></div>' : ""}
     ${renderAlertsSection(forecast, now)}
     ${topCard}
     ${middleColumns}
@@ -1353,7 +1362,10 @@ export function renderModal(state) {
   let title = "";
   let body = "";
 
-  if (modal.type === "no-station" && forecast) {
+  if (forecast?.isPointForecast && ["no-station", "certainty-info"].includes(modal.type)) {
+    title = "Local track record unavailable";
+    body = `<p>Each model counts equally here. Certainty stays empty until the forecast has a local track record.</p>`;
+  } else if (modal.type === "no-station" && forecast) {
     const count = forecast.modelIDs.length;
     const models = count === 1 ? "1 model" : `${count} models`;
     title = "No local weather station";
@@ -1500,7 +1512,7 @@ export function renderModal(state) {
             <div class="cert-box-top">
               ${renderCertaintyBadge(day, true)}
               <p>${esc(
-                noStation
+                forecast.isPointForecast ? "Local track record unavailable" : noStation
                   ? "Certainty needs readings from a local weather station, and there isn't one here."
                   : "This far ahead the models are a plain average here, not yet checked against the stations, so there is no Certainty."
               )}</p>

@@ -507,7 +507,7 @@ export function decodeForecast(raw) {
     alerts: decodeAlerts(raw.alerts),
     fog: decodeFog(raw.fog),
     normals,
-    isPointForecast: false,
+    isPointForecast: place.id === "point" || place.id.startsWith("point-"),
   };
 }
 

@@ -1,8 +1,9 @@
 // Weather Consensus web app entry point.
 // Fetches ../places.json and ../<place>.json over relative same-origin URLs.
-// No external requests, no cookies, no analytics.
+// W3 point and search requests are handled by place-controls.
 
 import { decodeForecast, decodePlacesCatalogue, ForecastDecodeError } from "./decode.js";
+import { placeControls } from "./place-controls.js";
 import { skyStyleFor } from "./sky.js";
 import {
   renderSidebar,
@@ -68,7 +69,12 @@ const appRoot = document.getElementById("app");
 const skyBackdrop = document.getElementById("sky-backdrop");
 const modalRoot = document.getElementById("modal-root");
 
+// W3: keep the current request and point choices separate from page navigation.
+const controls = placeControls(state, {read: readStorageJson, write: writeStorageJson, render, load: loadPlace});
+let forecastRequest;
+
 function render() {
+  state.pointChoices = controls.choices();
   const sky = skyStyleFor(state.forecast, state.now);
   skyBackdrop.style.background = sky.backgroundCss;
   document.documentElement.style.setProperty("--card-opacity", String(sky.cardOpacity));
@@ -109,6 +115,11 @@ function render() {
 }
 
 async function loadPlace(placeId) {
+  forecastRequest?.abort();
+  const request = new AbortController();
+  forecastRequest = request;
+  state.forecast = null;
+  state.showingSaved = false;
   state.selectedId = placeId;
   state.loading = true;
   state.error = null;
@@ -116,6 +127,12 @@ async function loadPlace(placeId) {
   state.nowTilesExpanded = false;
   state.drawerOpen = false;
   state.modal = null;
+  const point = placeId.startsWith("point-") ? controls.find(placeId) : null;
+  if (point) {
+    const cached = controls.service.cached(point);
+    if (cached) state.forecast = decodeForecast(cached);
+  }
+  controls.savePoints();
   writeStorageJson(STORAGE_SELECTED, placeId);
 
   // Keep the chosen place in Saved places if none are saved yet.
@@ -126,15 +143,22 @@ async function loadPlace(placeId) {
   render();
 
   try {
-    const res = await fetch(`../${encodeURIComponent(placeId)}.json`, { cache: "no-cache" });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+    let raw;
+    if (point) {
+      const result = await controls.service.load(point, resolveClock().getTime(), request.signal);
+      raw = result.document;
+      if (!request.signal.aborted) state.showingSaved = result.saved;
+    } else {
+      const res = await fetch(`../${encodeURIComponent(placeId)}.json`, {cache: "no-cache", signal: request.signal});
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      raw = await res.json();
     }
-    const raw = await res.json();
+    if (request.signal.aborted) return;
     state.forecast = decodeForecast(raw);
     state.loading = false;
     state.error = null;
   } catch (err) {
+    if (request.signal.aborted) return;
     state.loading = false;
     if (err instanceof ForecastDecodeError && err.code === "unsupportedSchemaVersion") {
       state.error = "This forecast needs a newer version of the site.";
@@ -158,7 +182,7 @@ async function init() {
   }
 
   const storedSaved = readStorageJson(STORAGE_SAVED, []);
-  const validIds = new Set(state.places.map((p) => p.id));
+  const validIds = new Set([...state.places, ...controls.choices()].map((p) => p.id));
   state.savedIds = Array.isArray(storedSaved) ? storedSaved.filter((id) => validIds.has(id)) : [];
 
   const params = new URLSearchParams(window.location.search);
@@ -175,7 +199,9 @@ async function init() {
     writeStorageJson(STORAGE_SAVED, state.savedIds);
   }
 
-  await loadPlace(initialId);
+  const firstLoad = loadPlace(initialId);
+  controls.start();
+  await firstLoad;
 
   // Refresh the clock every minute when using the live clock.
   if (!params.get("now")) {
@@ -202,12 +228,7 @@ document.addEventListener("click", (event) => {
   switch (action) {
     case "select-place": {
       const id = target.dataset.placeId;
-      if (id && id !== state.selectedId) {
-        loadPlace(id);
-      } else {
-        state.drawerOpen = false;
-        render();
-      }
+      if (id) controls.select(id);
       break;
     }
     case "toggle-save": {
@@ -218,12 +239,16 @@ document.addEventListener("click", (event) => {
       } else {
         state.savedIds = [...state.savedIds, id];
       }
+      controls.remember(id);
       writeStorageJson(STORAGE_SAVED, state.savedIds);
       render();
       break;
     }
+    case "search-towns": controls.submit(); break;
+    case "current-location": state.location.once(); break;
+    case "toggle-follow": state.location.toggle(target.checked); break;
     case "clear-search":
-      state.searchQuery = "";
+      controls.reset();
       render();
       break;
     case "select-page":
@@ -308,12 +333,16 @@ document.addEventListener("click", (event) => {
 
 document.addEventListener("input", (event) => {
   if (event.target?.id === "place-search") {
-    state.searchQuery = event.target.value;
+    controls.reset(event.target.value);
     render();
   }
 });
 
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && event.target?.id === "place-search" && !event.isComposing) {
+    event.preventDefault();
+    controls.submit();
+  }
   if (event.key === "Escape") {
     if (state.modal) {
       state.modal = null;
