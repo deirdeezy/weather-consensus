@@ -705,6 +705,18 @@ From `backend/scripts/now_fog.py`, full output in `docs/research/now_fog/results
 
 Report only: D caught 70% of fog hours with visibility under 1 km (0.6 mi) and 36% of thinner fog. Two thirds of fog-naming hours also named precipitation (shown as rain or snow already). The grid cannot pick a rule; any new rule needs its own pre-registration on data it was not chosen from.
 
+## "Now" says Fog, second attempt on unseen years (pre-registered 13 Dec 2026, before any result)
+
+Why: the first attempt failed on hit. Its report-only grid showed the wind limit was the main cause. That grid came from Dec 2024 to Nov 2026, so the looser rule is tested here only on years it was not chosen from.
+
+Detector D2: relative humidity 97% or more, AND air temperature minus dew point 1.0 deg C (1.8 deg F) or less, AND wind speed **10 km/h (6 mph)** or less. Same station-hour fields and missing-value handling as D.
+
+Truth, measures and pass rule: exactly as in the first attempt (precipitation, fog and clear-air hours from `WEATHER_ENG_DESC`; hit, false alarm, right when shown; pass (a) hit 50% or more, (b) false alarm 10% or less, (c) right when shown 50% or more, (d) (a) and (c) in each year on its own), on **Terrace A (1068134), 1 Dec 2022 to 30 Nov 2024** (years Dec 2022 to Nov 2023 and Dec 2023 to Nov 2024). These years were not looked at before this was written.
+
+Report only: D2 on Dec 2024 to Nov 2026 by year (already seen, so it cannot decide anything); the same split by visibility, season and day or night as before.
+
+If it passes, "now" says Fog as described in the first attempt, with D2. If it fails, nothing ships and fog stays the forecast tag only.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
