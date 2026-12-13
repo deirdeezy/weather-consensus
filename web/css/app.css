@@ -1022,6 +1022,8 @@ a {
   padding: 4px 10px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.18);
+  /* Red ring so the note catches the eye (owner, 13 Dec 2026). */
+  border: 2px solid #ff5c64;
   font-size: 12px;
   font-weight: 800;
 }

@@ -192,6 +192,8 @@ struct NowCard: View {
             .foregroundStyle(.white)
             .padding(.horizontal, 9).padding(.vertical, 4)
             .background(Capsule().fill(Color.white.opacity(0.18)))
+            // Red ring so the note catches the eye (owner, 13 Dec 2026).
+            .overlay(Capsule().strokeBorder(Color(red: 1, green: 0x5C / 255, blue: 0x64 / 255), lineWidth: 2))
             .padding(.vertical, 8)
             .contentShape(Rectangle())
             .padding(.vertical, -8)
