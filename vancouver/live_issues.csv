@@ -1,1 +1,3 @@
 slot,slot_start,issue_date,issued_at,lead,target_date,high,obs_high,low,obs_low,precip_mm,precip_chance,obs_precip,certainty
+morning,2026-12-12T13:00:00Z,2026-12-12,2026-12-12T18:56:36Z,1,2026-12-13,7.1,,3.9,,15.9,100,,92
+evening,2026-12-13T01:00:00Z,2026-12-12,2026-12-13T01:22:12Z,1,2026-12-13,7.1,,3.7,,16.6,100,,94
