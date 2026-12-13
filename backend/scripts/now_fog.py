@@ -21,6 +21,7 @@ from wxc import eccc
 
 CACHE = sd.CACHE.parent / "now_fog"
 OUT = sd.OUT.parent / "now_fog"
+OUT_FOG2 = sd.OUT.parent / "now_fog2"
 STATION = "Terrace A"
 CLIMATE_ID = sd.TERRACE_A
 
@@ -31,6 +32,15 @@ YEARS = {
 YEAR_LABELS = {
     "2024-25": "Dec 2024 to Nov 2025",
     "2025-26": "Dec 2025 to Nov 2026",
+}
+
+FOG2_YEARS = {
+    "2022-23": (dt.date(2022, 12, 1), dt.date(2023, 11, 30)),
+    "2023-24": (dt.date(2023, 12, 1), dt.date(2024, 11, 30)),
+}
+FOG2_YEAR_LABELS = {
+    "2022-23": "Dec 2022 to Nov 2023",
+    "2023-24": "Dec 2023 to Nov 2024",
 }
 
 PROPERTIES = (
@@ -50,6 +60,30 @@ NUMERIC_COLS = ("LOCAL_HOUR", "TEMP", "DEW_POINT_TEMP", "RELATIVE_HUMIDITY", "WI
 RH_MIN = 97.0
 SPREAD_MAX_C = 1.0
 WIND_MAX_KMH = 5.0
+FOG2_WIND_MAX_KMH = 10.0
+
+TESTS = {
+    "fog1": {
+        "years": YEARS,
+        "year_labels": YEAR_LABELS,
+        "wind_max_kmh": WIND_MAX_KMH,
+        "detector_name": "D",
+        "date_range_label": "1 Dec 2024 to 30 Nov 2026",
+        "title": '# "Now" Fog test at Terrace A',
+        "already_seen_years": None,
+        "already_seen_labels": None,
+    },
+    "fog2": {
+        "years": FOG2_YEARS,
+        "year_labels": FOG2_YEAR_LABELS,
+        "wind_max_kmh": FOG2_WIND_MAX_KMH,
+        "detector_name": "D2",
+        "date_range_label": "1 Dec 2022 to 30 Nov 2024",
+        "title": '# "Now" Fog test at Terrace A (second attempt, unseen years)',
+        "already_seen_years": YEARS,
+        "already_seen_labels": YEAR_LABELS,
+    },
+}
 
 PASS_HIT = 0.50
 PASS_FALSE_ALARM = 0.10
@@ -92,12 +126,15 @@ def climate(cid: str, start: dt.date, end: dt.date) -> list[dict]:
     return out
 
 
-def fetch() -> None:
-    """Download and cache Terrace A ECCC climate-hourly data for both years."""
-    for year, (start, end) in YEARS.items():
+def fetch(test: str = "fog1") -> None:
+    """Download and cache Terrace A ECCC climate-hourly data for the selected test."""
+    cfg = TESTS[test]
+    years = cfg["years"]
+    labels = cfg["year_labels"]
+    for year, (start, end) in years.items():
         path = CACHE / f"{CLIMATE_ID}_{year}.json"
         rows = sd.cached(path, lambda s=start, e=end: climate(CLIMATE_ID, s, e))
-        print(f"{STATION} ({CLIMATE_ID}) {YEAR_LABELS[year]}: {len(rows)} rows -> {path.name}", flush=True)
+        print(f"{STATION} ({CLIMATE_ID}) {labels[year]}: {len(rows)} rows -> {path.name}", flush=True)
     print(f"ECCC requests: {sd.eccc_requests[0]}", flush=True)
 
 
@@ -161,12 +198,12 @@ def fires(rows: pd.DataFrame, rh: float = RH_MIN, spread: float = SPREAD_MAX_C,
     return (ok & has_inputs).fillna(False).astype(bool)
 
 
-def detector(rows: pd.DataFrame) -> pd.DataFrame:
-    """Attach spread, completeness flag, and primary detector D result."""
+def detector(rows: pd.DataFrame, wind: float | None = WIND_MAX_KMH) -> pd.DataFrame:
+    """Attach spread, completeness flag, and primary detector result."""
     out = rows.copy()
     out["spread_c"] = (out["TEMP"] - out["DEW_POINT_TEMP"]).round(6)
     out["has_inputs"] = out[list(DETECTOR_COLS)].notna().all(axis=1)
-    out["fires"] = fires(out)
+    out["fires"] = fires(out, wind=wind)
     out["scored"] = out["truth"].isin(["fog", "clear"]) & out["has_inputs"]
     return out
 
@@ -200,10 +237,11 @@ def metrics(rows: pd.DataFrame, fire: pd.Series | None = None) -> dict:
     }
 
 
-def verdict(rows: pd.DataFrame) -> dict:
+def verdict(rows: pd.DataFrame, years: dict | None = None) -> dict:
     """Evaluate pre-registered pass rule parts (a) to (d)."""
+    use_years = YEARS if years is None else years
     pooled = metrics(rows)
-    by_year = {y: metrics(rows[rows["year"] == y]) for y in YEARS}
+    by_year = {y: metrics(rows[rows["year"] == y]) for y in use_years}
     part_a = pooled["hit"] is not None and pooled["hit"] >= PASS_HIT
     part_b = pooled["false_alarm"] is not None and pooled["false_alarm"] <= PASS_FALSE_ALARM
     part_c = pooled["right_when_shown"] is not None and pooled["right_when_shown"] >= PASS_RIGHT
@@ -232,34 +270,47 @@ def fmt_metric_row(m: dict) -> str:
     ))
 
 
+def wind_value_label(wind: float) -> str:
+    int_w = int(wind)
+    mph = {5: 3, 10: 6}[int_w]
+    return f"{int_w} km/h ({mph} mph)"
+
+
 def wind_label(wind: int | None) -> str:
     if wind is None:
         return "No limit"
-    mph = {5: 3, 10: 6}[wind]
-    return f"<= {wind} km/h ({mph} mph)"
+    return f"<= {wind_value_label(wind)}"
 
 
-def periods(rows: pd.DataFrame):
+def periods(rows: pd.DataFrame, years: dict | None = None, year_labels: dict | None = None):
+    use_years = YEARS if years is None else years
+    use_labels = YEAR_LABELS if year_labels is None else year_labels
     yield "Pooled (2 years)", rows
-    for y in YEARS:
-        yield YEAR_LABELS[y], rows[rows["year"] == y]
+    for y in use_years:
+        yield use_labels[y], rows[rows["year"] == y]
 
 
-def build_report(rows: pd.DataFrame, res: dict) -> str:
+def build_report(rows: pd.DataFrame, res: dict, test: str = "fog1",
+                 seen_rows: pd.DataFrame | None = None) -> str:
+    cfg = TESTS[test]
+    years = cfg["years"]
+    year_labels = cfg["year_labels"]
+    wind_max = cfg["wind_max_kmh"]
+    det = cfg["detector_name"]
     overall = "PASS" if res["pass"] else "FAIL"
     p = res["pooled"]
-    y1, y2 = list(YEARS)
+    y1, y2 = list(years)
     m1, m2 = res["by_year"][y1], res["by_year"][y2]
 
     lines = [
-        '# "Now" Fog test at Terrace A',
+        cfg["title"],
         "",
         f"**{overall}**",
         "",
         (f"Pre-registered test of station-only Fog detection at {STATION} (ECCC {CLIMATE_ID}), "
-         f"1 Dec 2024 to 30 Nov 2026 (two full years, UTC hours). "
-         f"Detector D fires when relative humidity is 97% or more, air temperature minus dew point is "
-         f"1.0 deg C (1.8 deg F) or less, and wind speed is 5 km/h (3 mph) or less."),
+         f"{cfg['date_range_label']} (two full years, UTC hours). "
+         f"Detector {det} fires when relative humidity is 97% or more, air temperature minus dew point is "
+         f"1.0 deg C (1.8 deg F) or less, and wind speed is {wind_value_label(wind_max)} or less."),
         "",
         "## Pass rule check",
         "",
@@ -269,8 +320,8 @@ def build_report(rows: pd.DataFrame, res: dict) -> str:
         f"| (b) | Pooled false alarm at most 10% | {fmt_rate(p['fp'], p['clear_n'])} | {'PASS' if res['parts']['b'] else 'FAIL'} |",
         f"| (c) | Pooled right when shown at least 50% | {fmt_rate(p['tp'], p['shown_n'])} | {'PASS' if res['parts']['c'] else 'FAIL'} |",
         (f"| (d) | (a) and (c) hold in each year on its own | "
-         f"{YEAR_LABELS[y1]}: hit {fmt_rate(m1['tp'], m1['fog_n'])}, right {fmt_rate(m1['tp'], m1['shown_n'])}; "
-         f"{YEAR_LABELS[y2]}: hit {fmt_rate(m2['tp'], m2['fog_n'])}, right {fmt_rate(m2['tp'], m2['shown_n'])} "
+         f"{year_labels[y1]}: hit {fmt_rate(m1['tp'], m1['fog_n'])}, right {fmt_rate(m1['tp'], m1['shown_n'])}; "
+         f"{year_labels[y2]}: hit {fmt_rate(m2['tp'], m2['fog_n'])}, right {fmt_rate(m2['tp'], m2['shown_n'])} "
          f"| {'PASS' if res['parts']['d'] else 'FAIL'} |"),
         "",
         "## Primary measures (pooled and per year)",
@@ -278,16 +329,16 @@ def build_report(rows: pd.DataFrame, res: dict) -> str:
         "| Period | Hit (fog caught) | False alarm (clear air called fog) | Right when shown |",
         "|---|---:|---:|---:|",
         f"| Pooled (2 years) | {fmt_metric_row(p)} |",
-        f"| {YEAR_LABELS[y1]} | {fmt_metric_row(m1)} |",
-        f"| {YEAR_LABELS[y2]} | {fmt_metric_row(m2)} |",
+        f"| {year_labels[y1]} | {fmt_metric_row(m1)} |",
+        f"| {year_labels[y2]} | {fmt_metric_row(m2)} |",
         "",
         "## Hour counts and exclusions",
         "",
-        ("| Period | Total hours | Fog (scored) | Clear air (scored) | Left out: precipitation | "
-         "Left out: NA or missing desc | Left out: missing D input (non-precip) | Any D input missing (all hours) |"),
+        (f"| Period | Total hours | Fog (scored) | Clear air (scored) | Left out: precipitation | "
+         f"Left out: NA or missing desc | Left out: missing {det} input (non-precip) | Any {det} input missing (all hours) |"),
         "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
-    for label, sub in periods(rows):
+    for label, sub in periods(rows, years=years, year_labels=year_labels):
         t = sub["truth"]
         hi = sub["has_inputs"]
         fog_s = int((t.eq("fog") & hi).sum())
@@ -309,7 +360,7 @@ def build_report(rows: pd.DataFrame, res: dict) -> str:
         "## Humidity and wind grid (report only)",
         "",
         ("Temperature minus dew point at most 1.0 deg C (1.8 deg F) is kept in every row. "
-         "The primary rule is RH >= 97% and wind <= 5 km/h (3 mph). "
+         f"The primary rule is RH >= 97% and wind {wind_label(int(wind_max))}. "
          "This grid is for understanding only and cannot be used to pick a rule after the fact."),
         "",
         "| RH cutoff | Wind cutoff | Hit | False alarm | Right when shown |",
@@ -318,12 +369,12 @@ def build_report(rows: pd.DataFrame, res: dict) -> str:
     for rh in GRID_RH:
         for wind in GRID_WIND:
             m = metrics(rows, fires(rows, rh=rh, spread=SPREAD_MAX_C, wind=wind))
-            marker = " (primary)" if (rh == 97 and wind == 5) else ""
+            marker = " (primary)" if (rh == 97 and wind == int(wind_max)) else ""
             lines.append(f"| >= {rh}% | {wind_label(wind)}{marker} | {fmt_metric_row(m)} |")
 
     lines += [
         "",
-        "## By season (report only, detector D)",
+        f"## By season (report only, detector {det})",
         "",
         "Seasons follow UTC month: DJF (Dec to Feb), MAM (Mar to May), JJA (Jun to Aug), SON (Sep to Nov).",
         "",
@@ -337,7 +388,7 @@ def build_report(rows: pd.DataFrame, res: dict) -> str:
 
     lines += [
         "",
-        "## Day or night (report only, detector D)",
+        f"## Day or night (report only, detector {det})",
         "",
         ("Day is defined as local hour 7 to 18 inclusive (07:00 to 18:00 local time); "
          "night is local hour 0 to 6 and 19 to 23."),
@@ -355,11 +406,11 @@ def build_report(rows: pd.DataFrame, res: dict) -> str:
 
     lines += [
         "",
-        "## Fog hours by visibility (report only, detector D)",
+        f"## Fog hours by visibility (report only, detector {det})",
         "",
         "Scored fog hours split by station visibility under 1 km (0.6 mi) versus 1 km (0.6 mi) or more.",
         "",
-        "| Visibility | Fog (scored) | Hit (detector D fires) |",
+        f"| Visibility | Fog (scored) | Hit (detector {det} fires) |",
         "|---|---:|---:|",
     ]
     scored_fog = rows[rows["scored"] & rows["truth"].eq("fog")]
@@ -380,7 +431,7 @@ def build_report(rows: pd.DataFrame, res: dict) -> str:
         "| Period | Fog with precipitation | Fog without precipitation | All fog-naming hours | Share with precipitation |",
         "|---|---:|---:|---:|---:|",
     ]
-    for label, sub in periods(rows):
+    for label, sub in periods(rows, years=years, year_labels=year_labels):
         all_fog = sub[sub["names_fog"]]
         with_pcp = int(all_fog["truth"].eq("precip").sum())
         without_pcp = int(all_fog["truth"].eq("fog").sum())
@@ -388,20 +439,44 @@ def build_report(rows: pd.DataFrame, res: dict) -> str:
             f"| {label} | {with_pcp} | {without_pcp} | {len(all_fog)} | {fmt_rate(with_pcp, len(all_fog))} |"
         )
 
+    if cfg["already_seen_years"] is not None:
+        seen_years = cfg["already_seen_years"]
+        seen_labels = cfg["already_seen_labels"]
+        lines += [
+            "",
+            f"## Already-seen years: Dec 2024 to Nov 2026 (report only, detector {det})",
+            "",
+            (f"Detector {det} with wind speed {wind_value_label(wind_max)} or less, scored on Dec 2024 to Nov 2026 "
+             "for reference only. These years were already seen in the first Fog test (where the grid suggested "
+             "the looser wind limit) and cannot decide anything."),
+            "",
+        ]
+        if seen_rows is not None:
+            lines += [
+                "| Period | Fog (scored) | Clear air (scored) | Hit (fog caught) | False alarm (clear air called fog) | Right when shown |",
+                "|---|---:|---:|---:|---:|---:|",
+            ]
+            for label, sub in periods(seen_rows, years=seen_years, year_labels=seen_labels):
+                m = metrics(sub)
+                seen_label = "Pooled (2 years, already seen)" if label == "Pooled (2 years)" else f"{label} (already seen)"
+                lines.append(f"| {seen_label} | {m['fog_n']} | {m['clear_n']} | {fmt_metric_row(m)} |")
+        else:
+            lines.append("Cached files for Dec 2024 to Nov 2026 were not found; run `--fetch --test fog1` to include them.")
+
     lines += [
         "",
         "## Notes",
         "",
         ("- Data source: ECCC climate-hourly (`https://api.weather.gc.ca/collections/climate-hourly/items`), "
-         f"{STATION} ({CLIMATE_ID}), 1 Dec 2024 to 30 Nov 2026 in UTC (17,520 hours)."),
+         f"{STATION} ({CLIMATE_ID}), {cfg['date_range_label']} in UTC ({len(rows):,} hours)."),
         ("- Weather classification: precipitation words (Rain, Drizzle, Snow, Flurries, Snow Grains, "
          "Ice Pellets, Hail, Thunderstorm, or Freezing precipitation) take priority and are left out "
          "because \"now\" already shows precipitation then. Freezing Fog, Ice Fog, Fog Patches, and Fog "
          "without precipitation count as Fog hours. Other described hours count as Clear-air hours. "
          "NA or missing descriptions are left out and counted."),
-        ("- Detector D requires all four values (`RELATIVE_HUMIDITY`, `TEMP`, `DEW_POINT_TEMP`, `WIND_SPEED`) "
-         "from the same station hour: RH >= 97%, TEMP minus DEW_POINT_TEMP <= 1.0 deg C (1.8 deg F), "
-         "WIND_SPEED <= 5 km/h (3 mph). Any hour missing one or more inputs is left out and counted. "
+        (f"- Detector {det} requires all four values (`RELATIVE_HUMIDITY`, `TEMP`, `DEW_POINT_TEMP`, `WIND_SPEED`) "
+         f"from the same station hour: RH >= 97%, TEMP minus DEW_POINT_TEMP <= 1.0 deg C (1.8 deg F), "
+         f"WIND_SPEED {wind_label(int(wind_max))}. Any hour missing one or more inputs is left out and counted. "
          "The same complete-input set is used across the report-only grid so cells share one denominator."),
         ("- Known limit: Kitimat has no hourly weather descriptions or visibility, so Terrace A stands in. "
          "The live rule would read Kitimat Forest Ave."),
@@ -411,15 +486,15 @@ def build_report(rows: pd.DataFrame, res: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def run() -> dict:
-    """Read cached ECCC files, score detector D, and write results.md and per_hour.csv."""
+def load_years(years: dict[str, tuple[dt.date, dt.date]], wind_max_kmh: float) -> pd.DataFrame:
+    """Load cached ECCC hourly files for the given years and attach detector outputs."""
     parts = []
-    for year, (start, end) in YEARS.items():
+    for year, (start, end) in years.items():
         path = CACHE / f"{CLIMATE_ID}_{year}.json"
         if not path.exists():
             raise SystemExit(f"Missing cache file {path}. Run with --fetch first.")
         frame = station_frame(path, start, end)
-        frame = detector(frame)
+        frame = detector(frame, wind=wind_max_kmh)
         frame["year"] = year
         frame["season"] = frame.index.month.map(MONTH_TO_SEASON)
         frame["day_night"] = pd.Series(pd.NA, index=frame.index, dtype="object")
@@ -427,36 +502,65 @@ def run() -> dict:
         frame.loc[is_day, "day_night"] = "Day (local hour 7 to 18)"
         frame.loc[frame["LOCAL_HOUR"].notna() & ~is_day, "day_night"] = "Night (local hour 0 to 6, 19 to 23)"
         parts.append(frame)
+    return pd.concat(parts)
 
-    rows = pd.concat(parts)
-    res = verdict(rows)
-    report = build_report(rows, res)
 
-    OUT.mkdir(parents=True, exist_ok=True)
-    rows.to_csv(OUT / "per_hour.csv", index_label="UTC_DATE")
-    (OUT / "results.md").write_text(report)
+def run(test: str = "fog1") -> dict:
+    """Read cached ECCC files, score the selected detector, and write results.md and per_hour.csv."""
+    cfg = TESTS[test]
+    years = cfg["years"]
+    year_labels = cfg["year_labels"]
+    wind_max = cfg["wind_max_kmh"]
+    out_dir = OUT if test == "fog1" else OUT_FOG2
+
+    rows = load_years(years, wind_max)
+    seen_rows = None
+    if cfg["already_seen_years"] is not None:
+        seen_years = cfg["already_seen_years"]
+        if all((CACHE / f"{CLIMATE_ID}_{y}.json").exists() for y in seen_years):
+            seen_rows = load_years(seen_years, wind_max)
+
+    res = verdict(rows, years=years)
+    report = build_report(rows, res, test=test, seen_rows=seen_rows)
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    rows.to_csv(out_dir / "per_hour.csv", index_label="UTC_DATE")
+    (out_dir / "results.md").write_text(report)
 
     overall = "PASS" if res["pass"] else "FAIL"
     p = res["pooled"]
-    y1, y2 = list(YEARS)
+    y1, y2 = list(years)
     m1, m2 = res["by_year"][y1], res["by_year"][y2]
-    print(f"Terrace A Fog test: {overall}")
+    print(f"Terrace A Fog test ({test}): {overall}")
     print(f"- (a) Pooled hit >= 50%: {fmt_rate(p['tp'], p['fog_n'])} -> {'PASS' if res['parts']['a'] else 'FAIL'}")
     print(f"- (b) Pooled false alarm <= 10%: {fmt_rate(p['fp'], p['clear_n'])} -> {'PASS' if res['parts']['b'] else 'FAIL'}")
     print(f"- (c) Pooled right when shown >= 50%: {fmt_rate(p['tp'], p['shown_n'])} -> {'PASS' if res['parts']['c'] else 'FAIL'}")
     print(
         f"- (d) (a) and (c) in each year: "
-        f"{YEAR_LABELS[y1]} hit {fmt_rate(m1['tp'], m1['fog_n'])}, right {fmt_rate(m1['tp'], m1['shown_n'])}; "
-        f"{YEAR_LABELS[y2]} hit {fmt_rate(m2['tp'], m2['fog_n'])}, right {fmt_rate(m2['tp'], m2['shown_n'])} "
+        f"{year_labels[y1]} hit {fmt_rate(m1['tp'], m1['fog_n'])}, right {fmt_rate(m1['tp'], m1['shown_n'])}; "
+        f"{year_labels[y2]} hit {fmt_rate(m2['tp'], m2['fog_n'])}, right {fmt_rate(m2['tp'], m2['shown_n'])} "
         f"-> {'PASS' if res['parts']['d'] else 'FAIL'}"
     )
+    if seen_rows is not None:
+        seen_labels = cfg["already_seen_labels"]
+        print("Already-seen years (report only, cannot decide anything):")
+        for label, sub in periods(seen_rows, years=cfg["already_seen_years"], year_labels=seen_labels):
+            m = metrics(sub)
+            print(
+                f"  {label}: hit {fmt_rate(m['tp'], m['fog_n'])}, "
+                f"false alarm {fmt_rate(m['fp'], m['clear_n'])}, "
+                f"right {fmt_rate(m['tp'], m['shown_n'])}"
+            )
     return res
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fetch", action="store_true", help="download and cache ECCC hourly data only")
-    if parser.parse_args().fetch:
-        fetch()
+    parser.add_argument("--test", choices=tuple(TESTS), default="fog1",
+                        help="which pre-registered test to run (default: fog1)")
+    args = parser.parse_args()
+    if args.fetch:
+        fetch(test=args.test)
     else:
-        run()
+        run(test=args.test)

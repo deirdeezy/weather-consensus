@@ -231,3 +231,116 @@ def test_fetch_caches_without_openmeteo(tmp_path, monkeypatch):
     calls.clear()
     nf.fetch()
     assert not calls
+
+
+def test_wind_limit_parameter_and_fog1_defaults():
+    # Fog1 defaults stay unchanged
+    assert nf.WIND_MAX_KMH == 5.0
+    assert list(nf.YEARS) == ["2024-25", "2025-26"]
+    assert nf.YEARS["2024-25"] == (nf.dt.date(2024, 12, 1), nf.dt.date(2025, 11, 30))
+    assert nf.YEARS["2025-26"] == (nf.dt.date(2025, 12, 1), nf.dt.date(2026, 11, 30))
+    assert nf.TESTS["fog1"]["wind_max_kmh"] == 5.0
+    assert nf.TESTS["fog1"]["years"] == nf.YEARS
+
+    # Wind limit parameter: 10.0 fires, 10.1 does not
+    obs = pd.DataFrame({
+        "RELATIVE_HUMIDITY": [97.0, 97.0, 97.0, 97.0],
+        "TEMP":              [2.0,  2.0,  2.0,  2.0],
+        "DEW_POINT_TEMP":    [1.0,  1.0,  1.0,  1.0],
+        "WIND_SPEED":        [5.0,  5.1, 10.0, 10.1],
+        "WEATHER_ENG_DESC":  ["Fog"] * 4,
+    })
+    obs["truth"] = obs["WEATHER_ENG_DESC"].map(nf.classify_description)
+
+    # Default detector uses wind=5.0
+    d1 = nf.detector(obs)
+    assert d1["fires"].tolist() == [True, False, False, False]
+
+    # Detector with wind=10.0 fires at 10.0, not at 10.1
+    d2 = nf.detector(obs, wind=10.0)
+    assert d2["fires"].tolist() == [True, True, True, False]
+    assert nf.fires(obs, wind=10.0).tolist() == [True, True, True, False]
+
+
+def test_fog2_year_windows_and_config():
+    cfg = nf.TESTS["fog2"]
+    assert cfg["wind_max_kmh"] == 10.0
+    assert list(cfg["years"]) == ["2022-23", "2023-24"]
+    assert cfg["years"]["2022-23"] == (nf.dt.date(2022, 12, 1), nf.dt.date(2023, 11, 30))
+    assert cfg["years"]["2023-24"] == (nf.dt.date(2023, 12, 1), nf.dt.date(2024, 11, 30))
+    assert cfg["already_seen_years"] == nf.YEARS
+    assert nf.OUT.name == "now_fog"
+    assert nf.OUT_FOG2.name == "now_fog2"
+
+
+def test_fog2_offline_run_and_fetch(tmp_path, monkeypatch):
+    cache_dir = tmp_path / "cache"
+    out_dir = tmp_path / "now_fog2"
+    cache_dir.mkdir()
+    monkeypatch.setattr(nf, "CACHE", cache_dir)
+    monkeypatch.setattr(nf, "OUT_FOG2", out_dir)
+
+    # Test fetch --test fog2 only requests 2022-23 and 2023-24
+    calls = []
+
+    def fake_pages(collection, **params):
+        assert collection == "climate-hourly"
+        assert params["CLIMATE_IDENTIFIER"] == nf.CLIMATE_ID
+        calls.append(params["datetime"])
+        start = params["datetime"].split("T")[0]
+        day = nf.dt.date.fromisoformat(start) + nf.sp.DAY
+        yield {
+            "UTC_DATE": f"{day}T00:00:00",
+            "LOCAL_DATE": f"{day} 16:00:00",
+            "LOCAL_HOUR": 16,
+            "TEMP": 1.0,
+            "DEW_POINT_TEMP": 0.5,
+            "RELATIVE_HUMIDITY": 98,
+            "WIND_SPEED": 10.0,
+            "VISIBILITY": 0.5,
+            "WEATHER_ENG_DESC": "Fog",
+        }
+
+    monkeypatch.setattr(nf.ns, "pages", fake_pages)
+    nf.fetch(test="fog2")
+    assert len(calls) == 2
+    assert (cache_dir / f"{nf.CLIMATE_ID}_2022-23.json").exists()
+    assert (cache_dir / f"{nf.CLIMATE_ID}_2023-24.json").exists()
+    assert not (cache_dir / f"{nf.CLIMATE_ID}_2024-25.json").exists()
+
+    # Overwrite with richer synthetic data for both unseen (2022-24) and already-seen (2024-26) years
+    for year, (start, _) in {**nf.FOG2_YEARS, **nf.YEARS}.items():
+        rows = [
+            {"UTC_DATE": f"{start}T00:00:00", "LOCAL_DATE": f"{start} 16:00:00", "LOCAL_HOUR": 16,
+             "TEMP": 1.0, "DEW_POINT_TEMP": 0.5, "RELATIVE_HUMIDITY": 98, "WIND_SPEED": 10.0,
+             "VISIBILITY": 0.4, "WEATHER_ENG_DESC": "Fog"},
+            {"UTC_DATE": f"{start}T01:00:00", "LOCAL_DATE": f"{start} 17:00:00", "LOCAL_HOUR": 17,
+             "TEMP": 1.0, "DEW_POINT_TEMP": 0.5, "RELATIVE_HUMIDITY": 98, "WIND_SPEED": 10.1,
+             "VISIBILITY": 2.0, "WEATHER_ENG_DESC": "Fog"},
+            {"UTC_DATE": f"{start}T02:00:00", "LOCAL_DATE": f"{start} 18:00:00", "LOCAL_HOUR": 18,
+             "TEMP": 5.0, "DEW_POINT_TEMP": 1.0, "RELATIVE_HUMIDITY": 70, "WIND_SPEED": 12.0,
+             "VISIBILITY": 32.2, "WEATHER_ENG_DESC": "Mostly Cloudy"},
+        ]
+        (cache_dir / f"{nf.CLIMATE_ID}_{year}.json").write_text(json.dumps(rows))
+
+    res = nf.run(test="fog2")
+    assert res["pass"] is True
+    assert res["pooled"]["tp"] == 2
+    assert res["pooled"]["fn"] == 2
+    assert res["pooled"]["hit"] == pytest.approx(0.5)
+
+    report = (out_dir / "results.md").read_text()
+    assert "\u2014" not in report
+    assert "--" not in report.replace("|---", "").replace("---:|", "")
+    assert "Dec 2022 to Nov 2023" in report
+    assert "Dec 2023 to Nov 2024" in report
+    assert "<= 10 km/h (6 mph) (primary)" in report
+    assert "cannot be used to pick a rule" in report
+    assert "Already-seen years: Dec 2024 to Nov 2026" in report
+    assert "cannot decide anything" in report
+    assert "Dec 2024 to Nov 2025" in report
+    assert "Dec 2025 to Nov 2026" in report
+
+    csv_df = pd.read_csv(out_dir / "per_hour.csv")
+    # 2022-23 has 365 days (8760 h) + 2023-24 has 366 days including Feb 29, 2024 (8784 h) = 17544 h
+    assert len(csv_df) == 17544
