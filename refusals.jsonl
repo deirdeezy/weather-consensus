@@ -1589,3 +1589,4 @@
 {"time": "2026-12-13T12:17:32Z", "place": "victoria", "source": "ecmwf_aifs025_single", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure centralus (runner setup record)"}
 {"time": "2026-12-13T12:24:08Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure centralus (runner setup record)"}
 {"time": "2026-12-13T14:11:31Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-12-13T15:15:11Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure eastus (runner setup record)"}
