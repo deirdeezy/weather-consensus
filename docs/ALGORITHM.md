@@ -728,6 +728,34 @@ From `backend/scripts/now_fog.py --test fog2`, full output in `docs/research/now
 
 Fails (d): hit under 50% in Dec 2022 to Nov 2023. Report only: in that year Terrace A's humidity during fog hours had a median of 96% and never passed 99%, against 97 to 100% in later years, so any fixed humidity cutoff depends on how the sensor reads that year. Fog stays the ECCC forecast tag only.
 
+## "Possible fog" tag (shipped 13 Dec 2026, owner decision)
+
+The main "now" word is unchanged. A small "Possible fog" tag shows when ECCC's public forecast names fog or mist for the current part of the day, or when the gauge station's own measured reading meets D2 (`now.fog_hint`) and nothing is falling. Why a tag and not the word: D2 failed on hit (it misses about half of fog) but passed right when shown in all four years tested (72 to 80%), so "possible" is what the tests support. The tag's popup says it misses about half of fog.
+
+## "Possible fog" while rain, drizzle or snow falls (pre-registered 13 Dec 2026, before any result)
+
+Why: on 13 Dec 2026 Kitimat stayed in thick fog with light drizzle; the gauge read falling, so "now" said Rain and the station tag was hidden. At Terrace A two thirds of fog-naming hours also name precipitation. Fog matters for driving, flying and boating.
+
+Question: when precipitation is falling, is D2 on the station's own reading right often enough to show "Possible fog" beside the rain or snow word?
+
+Detector: D2 unchanged (relative humidity 97% or more, air temperature minus dew point 1.0 deg C (1.8 deg F) or less, wind 10 km/h (6 mph) or less), on precipitation hours only.
+
+Truth: ECCC climate-hourly descriptions, **Terrace A (1068134), 1 Dec 2022 to 30 Nov 2026** (four years; D2 was never scored on precipitation hours before this was written):
+- Wet fog hour: a precipitation hour (word list as in the first attempt) whose description also names Fog.
+- Wet clear hour: a precipitation hour with no Fog.
+- "NA" or missing, or any D2 input missing: left out and counted.
+
+Measures: hit (share of wet fog hours where D2 fires), false alarm (share of wet clear hours where D2 fires), right when shown (of wet hours where D2 fires, share that are wet fog hours); pooled and each year Dec to Nov.
+
+Pass (all three), matching what the shipped tag claims:
+- (a) right when shown 70% or more pooled, and 60% or more in each of the four years;
+- (b) false alarm 25% or less pooled;
+- (c) hit 30% or more pooled.
+
+Report only: the share of all precipitation hours that name fog (the base rate; right when shown is only useful well above it); split by rain, drizzle and snow; visibility under 1 km (0.6 mi) among hits; the RH 99% variant. Nothing in the report-only part can pick a rule.
+
+If it passes, the station tag also shows while precipitation falls (backend `fog_hint` no longer requires nothing falling), app and website together. If it fails, the station tag stays dry-hours only; ECCC's forecast fog still shows in any weather.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
