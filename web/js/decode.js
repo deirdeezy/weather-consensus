@@ -151,6 +151,7 @@ function decodeNow(raw) {
           windKMH: asNum(fhRaw.wind_kmh),
           observedAt: parseDate(fhRaw.observed_at),
           rule: asStr(fhRaw.rule),
+          whileFalling: asBool(fhRaw.while_falling) === true,
         }
       : null;
 

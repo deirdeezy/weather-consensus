@@ -1009,7 +1009,8 @@ export function formatTempDiff(deltaC, tempUnit = "celsius") {
 export function fogHintReadingLine(hint, units) {
   const tempUnit = units?.temperature ?? "celsius";
   const windUnit = units?.wind ?? "kilometresPerHour";
-  return `Humidity ${formatPercent(hint.humidity)}, air and dew point ${formatTempDiff(hint.spreadC, tempUnit)} apart, wind ${formatWind(hint.windKMH, windUnit)}.`;
+  const base = `Humidity ${formatPercent(hint.humidity)}, air and dew point ${formatTempDiff(hint.spreadC, tempUnit)} apart, wind ${formatWind(hint.windKMH, windUnit)}.`;
+  return hint.whileFalling ? `${base} Rain or snow can also cut visibility.` : base;
 }
 
 export function footerMiddle(modelCount) {

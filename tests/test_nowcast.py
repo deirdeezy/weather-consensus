@@ -389,8 +389,17 @@ def test_fog_hint_absent_outside_d2_thresholds(overrides):
     {"condition": {"class": "mixed", "falling": False, "phase": "mixed", "cloud_pct": 100, "method": nc.METHOD}},
     {"condition": {"class": None, "falling": True, "phase": None, "cloud_pct": 100, "method": nc.METHOD}},
 ])
-def test_fog_hint_absent_when_falling_or_precip_class(overrides):
-    assert nc.fog_hint(fog_now_block(**overrides)) is None
+def test_fog_hint_fires_with_while_falling_when_precipitating(overrides):
+    hint = nc.fog_hint(fog_now_block(**overrides))
+    assert hint == {
+        "basis": "station",
+        "humidity": 97,
+        "spread_c": 1.0,
+        "wind_kmh": 10.0,
+        "observed_at": "2026-12-13T16:00:00Z",
+        "rule": "D2, docs/ALGORITHM.md",
+        "while_falling": True,
+    }
 
 
 def test_fog_hint_uses_station_values_not_blended_or_unmeasured():
@@ -440,6 +449,29 @@ def test_publish_fog_hint_schema_with_and_without(tmp_path):
         "wind_kmh": 2.0,
         "observed_at": doc_on["now"]["observed_at"],
         "rule": "D2, docs/ALGORITHM.md",
+    }
+
+    # With D2 met while precipitation is falling: includes while_falling: True and validates strictly.
+    store_wet = tb.kitimat_store(tmp_path / "wet")
+    pw = store_wet / "kitimat" / "now.json"
+    stw = json.loads(pw.read_text())
+    stw["precip_now"] = {
+        "observed_at": stw["observed_at"],
+        "falling": True,
+        "phase": "rain",
+        "gauge_10min_mm": 0.2,
+    }
+    pw.write_text(json.dumps(stw))
+    doc_wet = tb.publish(tmp_path / "wet", store_wet, now_only=True)
+    tb.tp.validate(doc_wet, tb.tp.strict(tb.tp.SCHEMA))
+    assert doc_wet["now"]["fog_hint"] == {
+        "basis": "station",
+        "humidity": 97,
+        "spread_c": 0.4,
+        "wind_kmh": 2.0,
+        "observed_at": doc_wet["now"]["observed_at"],
+        "rule": "D2, docs/ALGORITHM.md",
+        "while_falling": True,
     }
 
     # Without D2 met (humidity 90): no fog_hint, still validates strictly.

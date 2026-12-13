@@ -1848,6 +1848,9 @@
     "Humidity %1$@, air and dew point %2$@ apart, wind %3$@." : {
       "comment" : "Possible fog popover: station's humidity, temperature-dew point spread and wind speed"
     },
+    "Rain or snow can also cut visibility." : {
+      "comment" : "Possible fog popover: note added when precipitation is falling alongside a station fog reading"
+    },
     "When the station reads like this, fog was there about 3 times in 4 in our tests at Terrace airport. It misses about half of fog, so no tag does not mean no fog." : {
       "comment" : "Possible fog popover: how accurate the station reading rule was at Terrace airport"
     },

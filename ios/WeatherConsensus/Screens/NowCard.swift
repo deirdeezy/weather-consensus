@@ -181,6 +181,11 @@ struct NowCard: View {
         .padding(.vertical, compact ? -12 : 0)
     }
 
+    /// True when the Now card shows the "Possible fog" chip (station hint or ECCC fog mention, in any weather).
+    nonisolated static func showsFogChip(observation: StationObservation, mentions: [FogForecast.Mention]) -> Bool {
+        observation.fogHint != nil || !mentions.isEmpty
+    }
+
     /// "Possible fog" from the station's own reading (rule D2) or Environment Canada's forecast for this part of
     /// the day; tap for whichever applies, station first.
     private func fogChip(fogHint: StationObservation.FogHint?, mentions: [FogForecast.Mention], fog: FogForecast?) -> some View {
@@ -384,7 +389,7 @@ struct NowCard: View {
             }
             let fogHint = observation.fogHint
             let fogNow = self.fogNow
-            let hasFog = fogHint != nil || !fogNow.isEmpty
+            let hasFog = Self.showsFogChip(observation: observation, mentions: fogNow)
             if dynamicTypeSize.isAccessibilitySize {
                 // Larger text has no room on the right: the word stays here with a small icon.
                 if let condition = observation.condition?.condition {

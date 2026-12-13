@@ -344,3 +344,180 @@ def test_fog2_offline_run_and_fetch(tmp_path, monkeypatch):
     csv_df = pd.read_csv(out_dir / "per_hour.csv")
     # 2022-23 has 365 days (8760 h) + 2023-24 has 366 days including Feb 29, 2024 (8784 h) = 17544 h
     assert len(csv_df) == 17544
+
+
+@pytest.mark.parametrize("term,expected", [
+    ("Rain,Fog", "wet_fog"),
+    ("Rain", "wet_clear"),
+    ("Snow,Fog", "wet_fog"),
+    ("Snow,Freezing Fog", "wet_fog"),
+    ("Drizzle,Fog", "wet_fog"),
+    ("Freezing Drizzle,Fog", "wet_fog"),
+    ("Rain Showers,Fog", "wet_fog"),
+    ("Moderate Rain", "wet_clear"),
+    ("Drizzle", "wet_clear"),
+    ("Snow", "wet_clear"),
+    ("Flurries", "wet_clear"),
+    ("Freezing Rain", "wet_clear"),
+    ("Fog", None),
+    ("Freezing Fog", None),
+    ("Fog Patches", None),
+    ("Mostly Cloudy", None),
+    ("Clear", None),
+    ("NA", None),
+    ("", None),
+    (None, None),
+    (np.nan, None),
+])
+def test_classify_wet(term, expected):
+    assert nf.classify_wet(term) == expected
+
+
+def test_fogwet_year_windows_and_config():
+    cfg = nf.TESTS["fogwet"]
+    assert cfg["wind_max_kmh"] == 10.0
+    assert cfg["detector_name"] == "D2"
+    assert list(cfg["years"]) == ["2022-23", "2023-24", "2024-25", "2025-26"]
+    assert cfg["years"]["2022-23"] == (nf.dt.date(2022, 12, 1), nf.dt.date(2023, 11, 30))
+    assert cfg["years"]["2023-24"] == (nf.dt.date(2023, 12, 1), nf.dt.date(2024, 11, 30))
+    assert cfg["years"]["2024-25"] == (nf.dt.date(2024, 12, 1), nf.dt.date(2025, 11, 30))
+    assert cfg["years"]["2025-26"] == (nf.dt.date(2025, 12, 1), nf.dt.date(2026, 11, 30))
+    assert nf.OUT_FOGWET.name == "now_fog_wet"
+
+
+def _wet_year_frame(year, tp, fn, fp, tn):
+    return pd.DataFrame({
+        "wet_truth": ["wet_fog"] * (tp + fn) + ["wet_clear"] * (fp + tn),
+        "fires": [True] * tp + [False] * fn + [True] * fp + [False] * tn,
+        "has_inputs": [True] * (tp + fn + fp + tn),
+        "year": [year] * (tp + fn + fp + tn),
+    })
+
+
+def test_fogwet_pass_rule_edges_and_base_rate_guard():
+    years = list(nf.FOGWET_YEARS)
+    # Passing case: per year wet_fog=50, wet_clear=50 -> base_rate=50%,
+    # tp=20, fn=30 (hit 40% >= 30%), fp=5, tn=45 (fa 10% <= 25%),
+    # right_when_shown=20/25=80% (>= 70% pooled, >= 60% each year), lift=+30pp (>= 10pp)
+    rows = pd.concat([_wet_year_frame(y, tp=20, fn=30, fp=5, tn=45) for y in years], ignore_index=True)
+    v = nf.wet_verdict(rows)
+    assert v["pass"] is True
+    assert v["parts"] == {"a": True, "b": True, "c": True, "d": True}
+    assert v["pooled"]["base_rate"] == pytest.approx(0.50)
+    assert v["pooled"]["lift"] == pytest.approx(0.30)
+
+    # Exact boundary for (a) pooled 70%, (b) fa 25%, (c) hit 30%, (d) lift 10pp:
+    # base_rate=60% (60 wet_fog, 40 wet_clear), tp=21, fn=39 (hit=35%), fp=9, tn=31 (fa=22.5%),
+    # right_when_shown=21/30=70.0%, lift=70% - 60% = 10.0pp
+    rows_edge = pd.concat([_wet_year_frame(y, tp=21, fn=39, fp=9, tn=31) for y in years], ignore_index=True)
+    v_edge = nf.wet_verdict(rows_edge)
+    assert v_edge["pass"] is True
+    assert v_edge["parts"] == {"a": True, "b": True, "c": True, "d": True}
+
+    # Fails (d) base-rate guard even when (a), (b), (c) pass:
+    # base_rate=65% (65 wet_fog, 35 wet_clear), tp=21, fn=44 (hit=32.3%), fp=8, tn=27 (fa=22.9%),
+    # right_when_shown=21/29=72.4% (>=70%), lift=7.4pp (<10pp) -> fails (d)
+    rows_d = pd.concat([_wet_year_frame(y, tp=21, fn=44, fp=8, tn=27) for y in years], ignore_index=True)
+    v_d = nf.wet_verdict(rows_d)
+    assert v_d["pass"] is False
+    assert v_d["parts"] == {"a": True, "b": True, "c": True, "d": False}
+
+    # Fails (d) in one year only
+    rows_d_one = pd.concat([
+        _wet_year_frame(years[0], tp=21, fn=44, fp=8, tn=27),
+        _wet_year_frame(years[1], tp=20, fn=30, fp=5, tn=45),
+        _wet_year_frame(years[2], tp=20, fn=30, fp=5, tn=45),
+        _wet_year_frame(years[3], tp=20, fn=30, fp=5, tn=45),
+    ], ignore_index=True)
+    v_d_one = nf.wet_verdict(rows_d_one)
+    assert v_d_one["pass"] is False
+    assert v_d_one["parts"] == {"a": True, "b": True, "c": True, "d": False}
+
+    # Fails (a) in one year (< 60% right when shown) while pooled >= 70%
+    rows_a_one = pd.concat([
+        _wet_year_frame(years[0], tp=11, fn=39, fp=9, tn=41),  # right 55%, base 50%
+        _wet_year_frame(years[1], tp=25, fn=25, fp=2, tn=48),  # right 92.6%
+        _wet_year_frame(years[2], tp=25, fn=25, fp=2, tn=48),
+        _wet_year_frame(years[3], tp=25, fn=25, fp=2, tn=48),
+    ], ignore_index=True)
+    v_a_one = nf.wet_verdict(rows_a_one)
+    assert v_a_one["pass"] is False
+    assert v_a_one["parts"]["a"] is False
+
+    # Fails (b) false alarm > 25%
+    rows_b = pd.concat([_wet_year_frame(y, tp=40, fn=10, fp=13, tn=37) for y in years], ignore_index=True)
+    v_b = nf.wet_verdict(rows_b)
+    assert v_b["pass"] is False
+    assert v_b["parts"] == {"a": True, "b": False, "c": True, "d": True}
+
+    # Fails (c) hit < 30%
+    rows_c = pd.concat([_wet_year_frame(y, tp=14, fn=36, fp=2, tn=48) for y in years], ignore_index=True)
+    v_c = nf.wet_verdict(rows_c)
+    assert v_c["pass"] is False
+    assert v_c["parts"] == {"a": True, "b": True, "c": False, "d": True}
+
+
+def test_fogwet_offline_run_and_outputs(tmp_path, monkeypatch):
+    cache_dir = tmp_path / "cache"
+    out_dir = tmp_path / "now_fog_wet"
+    cache_dir.mkdir()
+    monkeypatch.setattr(nf, "CACHE", cache_dir)
+    monkeypatch.setattr(nf, "OUT_FOGWET", out_dir)
+
+    for year, (start, _) in nf.FOGWET_YEARS.items():
+        rows = [
+            # Wet fog, D2 fires, vis < 1 km, RH 99
+            {"UTC_DATE": f"{start}T00:00:00", "LOCAL_DATE": f"{start} 16:00:00", "LOCAL_HOUR": 16,
+             "TEMP": 1.0, "DEW_POINT_TEMP": 0.5, "RELATIVE_HUMIDITY": 99, "WIND_SPEED": 8.0,
+             "VISIBILITY": 0.4, "WEATHER_ENG_DESC": "Rain,Fog"},
+            # Wet fog, D2 fires, vis >= 1 km, RH 97
+            {"UTC_DATE": f"{start}T01:00:00", "LOCAL_DATE": f"{start} 17:00:00", "LOCAL_HOUR": 17,
+             "TEMP": 0.0, "DEW_POINT_TEMP": -0.5, "RELATIVE_HUMIDITY": 97, "WIND_SPEED": 10.0,
+             "VISIBILITY": 2.4, "WEATHER_ENG_DESC": "Snow,Fog"},
+            # Wet fog, D2 does not fire (wind 12)
+            {"UTC_DATE": f"{start}T02:00:00", "LOCAL_DATE": f"{start} 18:00:00", "LOCAL_HOUR": 18,
+             "TEMP": 2.0, "DEW_POINT_TEMP": 1.5, "RELATIVE_HUMIDITY": 98, "WIND_SPEED": 12.0,
+             "VISIBILITY": 1.6, "WEATHER_ENG_DESC": "Drizzle,Fog"},
+            # Wet clear, D2 does not fire
+            {"UTC_DATE": f"{start}T03:00:00", "LOCAL_DATE": f"{start} 19:00:00", "LOCAL_HOUR": 19,
+             "TEMP": 4.0, "DEW_POINT_TEMP": 1.0, "RELATIVE_HUMIDITY": 80, "WIND_SPEED": 15.0,
+             "VISIBILITY": 16.0, "WEATHER_ENG_DESC": "Rain"},
+            # Wet clear, D2 does not fire
+            {"UTC_DATE": f"{start}T04:00:00", "LOCAL_DATE": f"{start} 20:00:00", "LOCAL_HOUR": 20,
+             "TEMP": -1.0, "DEW_POINT_TEMP": -3.0, "RELATIVE_HUMIDITY": 85, "WIND_SPEED": 14.0,
+             "VISIBILITY": 16.0, "WEATHER_ENG_DESC": "Snow"},
+            # Wet clear, D2 does not fire
+            {"UTC_DATE": f"{start}T05:00:00", "LOCAL_DATE": f"{start} 21:00:00", "LOCAL_HOUR": 21,
+             "TEMP": 3.0, "DEW_POINT_TEMP": 1.0, "RELATIVE_HUMIDITY": 86, "WIND_SPEED": 6.0,
+             "VISIBILITY": 12.0, "WEATHER_ENG_DESC": "Drizzle"},
+            # Non-precip Fog alone: NOT scored here
+            {"UTC_DATE": f"{start}T06:00:00", "LOCAL_DATE": f"{start} 22:00:00", "LOCAL_HOUR": 22,
+             "TEMP": 1.0, "DEW_POINT_TEMP": 0.8, "RELATIVE_HUMIDITY": 99, "WIND_SPEED": 2.0,
+             "VISIBILITY": 0.2, "WEATHER_ENG_DESC": "Fog"},
+            # Precip with missing D2 input: left out and counted
+            {"UTC_DATE": f"{start}T07:00:00", "LOCAL_DATE": f"{start} 23:00:00", "LOCAL_HOUR": 23,
+             "TEMP": 1.0, "DEW_POINT_TEMP": None, "RELATIVE_HUMIDITY": 99, "WIND_SPEED": 2.0,
+             "VISIBILITY": 0.8, "WEATHER_ENG_DESC": "Rain,Fog"},
+        ]
+        (cache_dir / f"{nf.CLIMATE_ID}_{year}.json").write_text(json.dumps(rows))
+
+    res = nf.run(test="fogwet")
+    assert res["pass"] is True
+    assert res["pooled"]["fog_n"] == 12
+    assert res["pooled"]["clear_n"] == 12
+    assert res["pooled"]["tp"] == 8
+    assert res["pooled"]["fp"] == 0
+    assert res["pooled"]["base_rate"] == pytest.approx(0.5)
+
+    report = (out_dir / "results.md").read_text()
+    assert "\u2014" not in report
+    assert "--" not in report.replace("|---", "").replace("---:|", "")
+    assert "report only, cannot pick a rule" in report
+    assert "Dec 2022 to Nov 2023" in report
+    assert "Dec 2025 to Nov 2026" in report
+    assert "RH 99%" in report
+    assert "Under 1 km (0.6 mi)" in report
+
+    csv_df = pd.read_csv(out_dir / "per_hour.csv")
+    # 365 + 366 + 365 + 365 = 1461 days = 35064 hours
+    assert len(csv_df) == 35064

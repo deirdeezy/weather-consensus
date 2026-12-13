@@ -52,7 +52,7 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
     /// nil in older files and for places without nearby stations.
     var blend: NowBlend? = nil
 
-    /// `now.fog_hint` (docs/JSON_SCHEMA.md): station-only reading that met rule D2 while nothing was falling.
+    /// `now.fog_hint` (docs/JSON_SCHEMA.md): station-only reading that met rule D2.
     nonisolated struct FogHint: Codable, Equatable, Sendable {
         let basis: String?
         let humidity: Int
@@ -60,15 +60,17 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
         let windKMH: Double
         let observedAt: Date?
         let rule: String?
+        let whileFalling: Bool
 
         init(basis: String? = "station", humidity: Int, spreadC: Double, windKMH: Double,
-             observedAt: Date? = nil, rule: String? = nil) {
+             observedAt: Date? = nil, rule: String? = nil, whileFalling: Bool = false) {
             self.basis = basis
             self.humidity = humidity
             self.spreadC = spreadC
             self.windKMH = windKMH
             self.observedAt = observedAt
             self.rule = rule
+            self.whileFalling = whileFalling
         }
 
         init(from decoder: any Decoder) throws {
@@ -79,6 +81,7 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
             windKMH = try c.decode(Double.self, forKey: .windKMH)
             observedAt = c.lenient(Date.self, .observedAt)
             rule = c.lenient(String.self, .rule)
+            whileFalling = c.lenient(Bool.self, .whileFalling) ?? false
         }
 
         enum CodingKeys: String, CodingKey {
@@ -86,6 +89,7 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
             case spreadC = "spread_c"
             case windKMH = "wind_kmh"
             case observedAt = "observed_at"
+            case whileFalling = "while_falling"
         }
     }
 

@@ -22,6 +22,7 @@ from wxc import eccc
 CACHE = sd.CACHE.parent / "now_fog"
 OUT = sd.OUT.parent / "now_fog"
 OUT_FOG2 = sd.OUT.parent / "now_fog2"
+OUT_FOGWET = sd.OUT.parent / "now_fog_wet"
 STATION = "Terrace A"
 CLIMATE_ID = sd.TERRACE_A
 
@@ -41,6 +42,15 @@ FOG2_YEARS = {
 FOG2_YEAR_LABELS = {
     "2022-23": "Dec 2022 to Nov 2023",
     "2023-24": "Dec 2023 to Nov 2024",
+}
+
+FOGWET_YEARS = {
+    **FOG2_YEARS,
+    **YEARS,
+}
+FOGWET_YEAR_LABELS = {
+    **FOG2_YEAR_LABELS,
+    **YEAR_LABELS,
 }
 
 PROPERTIES = (
@@ -83,11 +93,27 @@ TESTS = {
         "already_seen_years": YEARS,
         "already_seen_labels": YEAR_LABELS,
     },
+    "fogwet": {
+        "years": FOGWET_YEARS,
+        "year_labels": FOGWET_YEAR_LABELS,
+        "wind_max_kmh": FOG2_WIND_MAX_KMH,
+        "detector_name": "D2",
+        "date_range_label": "1 Dec 2022 to 30 Nov 2026",
+        "title": '# "Possible fog" while precipitation falls at Terrace A',
+        "already_seen_years": None,
+        "already_seen_labels": None,
+    },
 }
 
 PASS_HIT = 0.50
 PASS_FALSE_ALARM = 0.10
 PASS_RIGHT = 0.50
+
+FOGWET_PASS_RIGHT_POOLED = 0.70
+FOGWET_PASS_RIGHT_YEAR = 0.60
+FOGWET_PASS_FALSE_ALARM = 0.25
+FOGWET_PASS_HIT = 0.30
+FOGWET_PASS_LIFT = 0.10
 
 GRID_RH = (93, 95, 97, 99)
 GRID_WIND = (5, 10, None)
@@ -106,6 +132,9 @@ PRECIP_RE = re.compile(r"\b(rain|drizzle|snow|flurries|ice pellets|hail|thunders
 FREEZING_RE = re.compile(r"\bfreezing\b")
 FREEZING_FOG_RE = re.compile(r"\bfreezing\s+fog\b")
 FOG_RE = re.compile(r"\bfog\b")
+RAIN_RE = re.compile(r"\brain\b")
+DRIZZLE_RE = re.compile(r"\bdrizzle\b")
+SNOW_RE = re.compile(r"\b(?:snow|flurries)\b")
 
 
 def climate(cid: str, start: dt.date, end: dt.date) -> list[dict]:
@@ -166,6 +195,13 @@ def names_fog(term) -> bool:
     if cleaned.upper() in ("", "NA"):
         return False
     return bool(FOG_RE.search(cleaned.lower()))
+
+
+def classify_wet(term) -> str | None:
+    """Classify precipitation hours into 'wet_fog', 'wet_clear', or None (non-precip / NA / missing)."""
+    if classify_description(term) != "precip":
+        return None
+    return "wet_fog" if names_fog(term) else "wet_clear"
 
 
 def station_frame(path, start: dt.date, end: dt.date) -> pd.DataFrame:
@@ -256,6 +292,98 @@ def verdict(rows: pd.DataFrame, years: dict | None = None) -> dict:
         "pooled": pooled,
         "by_year": by_year,
     }
+
+
+def wet_metrics(rows: pd.DataFrame, fire: pd.Series | None = None) -> dict:
+    """Compute Hit, False alarm, Right when shown, Base rate, and Lift on scored precipitation hours."""
+    has_inputs = rows["has_inputs"] if "has_inputs" in rows else pd.Series(True, index=rows.index)
+    wet_truth = rows["wet_truth"] if "wet_truth" in rows else rows["WEATHER_ENG_DESC"].map(classify_wet)
+    mask = wet_truth.isin(["wet_fog", "wet_clear"]) & has_inputs
+    sub_truth = wet_truth.loc[mask]
+    f = (rows["fires"] if fire is None else fire).loc[mask].astype(bool)
+    fog = sub_truth == "wet_fog"
+    clear = sub_truth == "wet_clear"
+    tp = int((f & fog).sum())
+    fn = int((~f & fog).sum())
+    fp = int((f & clear).sum())
+    tn = int((~f & clear).sum())
+    fog_n = tp + fn
+    clear_n = fp + tn
+    scored_n = fog_n + clear_n
+    shown_n = tp + fp
+    right_when_shown = tp / shown_n if shown_n else None
+    base_rate = fog_n / scored_n if scored_n else None
+    lift = (right_when_shown - base_rate) if (right_when_shown is not None and base_rate is not None) else None
+    return {
+        "tp": tp,
+        "fn": fn,
+        "fp": fp,
+        "tn": tn,
+        "fog_n": fog_n,
+        "clear_n": clear_n,
+        "scored_n": scored_n,
+        "shown_n": shown_n,
+        "hit": tp / fog_n if fog_n else None,
+        "false_alarm": fp / clear_n if clear_n else None,
+        "right_when_shown": right_when_shown,
+        "base_rate": base_rate,
+        "lift": lift,
+    }
+
+
+def wet_verdict(rows: pd.DataFrame, years: dict | None = None) -> dict:
+    """Evaluate pre-registered pass rule parts (a) to (d) for fog while precipitation falls."""
+    use_years = FOGWET_YEARS if years is None else years
+    pooled = wet_metrics(rows)
+    by_year = {y: wet_metrics(rows[rows["year"] == y]) for y in use_years}
+    part_a_pooled = (
+        pooled["right_when_shown"] is not None
+        and round(pooled["right_when_shown"], 12) >= FOGWET_PASS_RIGHT_POOLED
+    )
+    part_a_years = all(
+        m["right_when_shown"] is not None
+        and round(m["right_when_shown"], 12) >= FOGWET_PASS_RIGHT_YEAR
+        for m in by_year.values()
+    )
+    part_a = part_a_pooled and part_a_years
+    part_b = (
+        pooled["false_alarm"] is not None
+        and round(pooled["false_alarm"], 12) <= FOGWET_PASS_FALSE_ALARM
+    )
+    part_c = (
+        pooled["hit"] is not None
+        and round(pooled["hit"], 12) >= FOGWET_PASS_HIT
+    )
+    part_d_pooled = (
+        pooled["lift"] is not None
+        and round(pooled["lift"], 12) >= FOGWET_PASS_LIFT
+    )
+    part_d_years = all(
+        m["lift"] is not None
+        and round(m["lift"], 12) >= FOGWET_PASS_LIFT
+        for m in by_year.values()
+    )
+    part_d = part_d_pooled and part_d_years
+    return {
+        "pass": part_a and part_b and part_c and part_d,
+        "parts": {"a": part_a, "b": part_b, "c": part_c, "d": part_d},
+        "pooled": pooled,
+        "by_year": by_year,
+    }
+
+
+def fmt_pp(diff: float | None) -> str:
+    return f"{diff * 100:+.2f} pp" if diff is not None else "n/a"
+
+
+def fmt_wet_metric_row(m: dict) -> str:
+    return " | ".join((
+        fmt_rate(m["fog_n"], m["scored_n"]),
+        fmt_rate(m["tp"], m["fog_n"]),
+        fmt_rate(m["fp"], m["clear_n"]),
+        fmt_rate(m["tp"], m["shown_n"]),
+        fmt_pp(m["lift"]),
+    ))
 
 
 def fmt_rate(num: int, den: int) -> str:
@@ -486,6 +614,189 @@ def build_report(rows: pd.DataFrame, res: dict, test: str = "fog1",
     return "\n".join(lines) + "\n"
 
 
+def build_wet_report(rows: pd.DataFrame, res: dict) -> str:
+    cfg = TESTS["fogwet"]
+    years = cfg["years"]
+    year_labels = cfg["year_labels"]
+    wind_max = cfg["wind_max_kmh"]
+    det = cfg["detector_name"]
+    overall = "PASS" if res["pass"] else "FAIL"
+    p = res["pooled"]
+    by_year = res["by_year"]
+
+    part_a_detail = (
+        f"Pooled {fmt_rate(p['tp'], p['shown_n'])}; "
+        + "; ".join(f"{year_labels[y]}: {fmt_rate(by_year[y]['tp'], by_year[y]['shown_n'])}" for y in years)
+    )
+    part_d_detail = (
+        f"Pooled {fmt_pp(p['lift'])} (right {fmt_rate(p['tp'], p['shown_n'])} vs base {fmt_rate(p['fog_n'], p['scored_n'])}); "
+        + "; ".join(
+            f"{year_labels[y]}: {fmt_pp(by_year[y]['lift'])} "
+            f"(right {fmt_rate(by_year[y]['tp'], by_year[y]['shown_n'])} vs base {fmt_rate(by_year[y]['fog_n'], by_year[y]['scored_n'])})"
+            for y in years
+        )
+    )
+
+    lines = [
+        cfg["title"],
+        "",
+        f"**{overall}**",
+        "",
+        (f"Pre-registered test of station-only \"Possible fog\" detection during precipitation at {STATION} "
+         f"(ECCC {CLIMATE_ID}), {cfg['date_range_label']} (four full years, UTC hours). "
+         f"Detector {det} fires when relative humidity is 97% or more, air temperature minus dew point is "
+         f"1.0 deg C (1.8 deg F) or less, and wind speed is {wind_value_label(wind_max)} or less. "
+         "Only precipitation hours are scored."),
+        "",
+        "## Pass rule check",
+        "",
+        "| Part | Rule | Result | Status |",
+        "|---|---|---|---|",
+        f"| (a) | Right when shown >= 70% pooled and >= 60% in each year | {part_a_detail} | {'PASS' if res['parts']['a'] else 'FAIL'} |",
+        f"| (b) | Pooled false alarm <= 25% | {fmt_rate(p['fp'], p['clear_n'])} | {'PASS' if res['parts']['b'] else 'FAIL'} |",
+        f"| (c) | Pooled hit >= 30% | {fmt_rate(p['tp'], p['fog_n'])} | {'PASS' if res['parts']['c'] else 'FAIL'} |",
+        f"| (d) | Right when shown >= base rate + 10 pp pooled and in each year | {part_d_detail} | {'PASS' if res['parts']['d'] else 'FAIL'} |",
+        "",
+        "## Primary measures (pooled and per year)",
+        "",
+        "| Period | Base rate (wet fog share) | Hit (wet fog caught) | False alarm (wet clear called fog) | Right when shown | Above base rate |",
+        "|---|---:|---:|---:|---:|---:|",
+        f"| Pooled (4 years) | {fmt_wet_metric_row(p)} |",
+    ]
+    for y in years:
+        lines.append(f"| {year_labels[y]} | {fmt_wet_metric_row(by_year[y])} |")
+
+    lines += [
+        "",
+        "## Hour counts and exclusions",
+        "",
+        (f"| Period | Total hours | Wet fog (scored) | Wet clear (scored) | Left out: non-precipitation | "
+         f"Left out: NA or missing desc | Left out: missing {det} input (precip) | Any {det} input missing (all hours) |"),
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    wet_periods = [("Pooled (4 years)", rows)] + [(year_labels[y], rows[rows["year"] == y]) for y in years]
+    for label, sub in wet_periods:
+        wt = sub["wet_truth"]
+        t = sub["truth"]
+        hi = sub["has_inputs"]
+        wf_s = int((wt.eq("wet_fog") & hi).sum())
+        wc_s = int((wt.eq("wet_clear") & hi).sum())
+        non_pcp = int(t.isin(["fog", "clear"]).sum())
+        na_n = int(t.isna().sum())
+        miss_d_pcp = int((t.eq("precip") & ~hi).sum())
+        miss_d_all = int((~hi).sum())
+        lines.append(
+            f"| {label} | {len(sub)} | {wf_s} | {wc_s} | {non_pcp} | {na_n} | {miss_d_pcp} | {miss_d_all} |"
+        )
+
+    lines += [
+        "",
+        "Missing detector input breakdown across all hours (pooled): "
+        + ", ".join(f"{col}: {int(rows[col].isna().sum())}" for col in DETECTOR_COLS)
+        + ".",
+        "",
+        "## Base rate by year (report only, cannot pick a rule)",
+        "",
+        "Share of scored precipitation hours whose weather description also names fog.",
+        "",
+        "| Period | Wet fog (scored) | Wet clear (scored) | Scored precipitation hours | Base rate |",
+        "|---|---:|---:|---:|---:|",
+        f"| Pooled (4 years) | {p['fog_n']} | {p['clear_n']} | {p['scored_n']} | {fmt_rate(p['fog_n'], p['scored_n'])} |",
+    ]
+    for y in years:
+        m = by_year[y]
+        lines.append(
+            f"| {year_labels[y]} | {m['fog_n']} | {m['clear_n']} | {m['scored_n']} | {fmt_rate(m['fog_n'], m['scored_n'])} |"
+        )
+
+    lines += [
+        "",
+        f"## Split by precipitation type (report only, cannot pick a rule, detector {det})",
+        "",
+        ("Scored precipitation hours grouped by weather description words: Rain (`rain`), Drizzle (`drizzle`), "
+         "and Snow (`snow` or `flurries`). Hours naming more than one type (for example `Rain,Snow`) appear in "
+         "each matching row; hours naming only ice pellets or thunderstorms are outside these three rows. "
+         "Report only, cannot pick a rule."),
+        "",
+        "| Precipitation type | Wet fog (scored) | Wet clear (scored) | Base rate | Hit | False alarm | Right when shown | Above base rate |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    desc_lower = rows["WEATHER_ENG_DESC"].fillna("").astype(str).str.lower()
+    for label, pattern in (("Rain", RAIN_RE), ("Drizzle", DRIZZLE_RE), ("Snow", SNOW_RE)):
+        sub = rows[desc_lower.str.contains(pattern, regex=True)]
+        m = wet_metrics(sub)
+        lines.append(f"| {label} | {m['fog_n']} | {m['clear_n']} | {fmt_wet_metric_row(m)} |")
+
+    lines += [
+        "",
+        f"## Visibility under 1 km (0.6 mi) among hits (report only, cannot pick a rule, detector {det})",
+        "",
+        ("Hits (scored wet fog hours where detector D2 fires) split by station visibility under 1 km (0.6 mi) "
+         "versus 1 km (0.6 mi) or more, alongside all scored wet fog hours for reference. Report only, cannot pick a rule."),
+        "",
+        f"| Visibility | Hits (detector {det} fires on wet fog) | Share of hits | All wet fog (scored) | Hit rate in band |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    scored_wet_fog = rows[rows["scored"] & rows["wet_truth"].eq("wet_fog")]
+    hits = scored_wet_fog[scored_wet_fog["fires"]]
+    hits_low = hits[hits["VISIBILITY"].lt(VIS_CUTOFF_KM)]
+    hits_high = hits[hits["VISIBILITY"].ge(VIS_CUTOFF_KM)]
+    hits_na = hits[hits["VISIBILITY"].isna()]
+    wf_low = scored_wet_fog[scored_wet_fog["VISIBILITY"].lt(VIS_CUTOFF_KM)]
+    wf_high = scored_wet_fog[scored_wet_fog["VISIBILITY"].ge(VIS_CUTOFF_KM)]
+    wf_na = scored_wet_fog[scored_wet_fog["VISIBILITY"].isna()]
+    lines.append(
+        f"| Under 1 km (0.6 mi) | {len(hits_low)} | {fmt_rate(len(hits_low), len(hits))} | "
+        f"{len(wf_low)} | {fmt_rate(len(hits_low), len(wf_low))} |"
+    )
+    lines.append(
+        f"| 1 km (0.6 mi) or more | {len(hits_high)} | {fmt_rate(len(hits_high), len(hits))} | "
+        f"{len(wf_high)} | {fmt_rate(len(hits_high), len(wf_high))} |"
+    )
+    if len(hits_na) or len(wf_na):
+        lines.append(
+            f"| Missing visibility | {len(hits_na)} | {fmt_rate(len(hits_na), len(hits))} | "
+            f"{len(wf_na)} | {fmt_rate(len(hits_na), len(wf_na))} |"
+        )
+
+    lines += [
+        "",
+        "## RH 99% variant (report only, cannot pick a rule)",
+        "",
+        (f"Same spread (<= 1.0 deg C / 1.8 deg F) and wind (<= {wind_value_label(wind_max)}) limits as {det}, "
+         "with relative humidity >= 99%. Report only, cannot pick a rule."),
+        "",
+        "| Period | Base rate | Hit | False alarm | Right when shown | Above base rate |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    rh99_fire = fires(rows, rh=99.0, spread=SPREAD_MAX_C, wind=wind_max)
+    for label, sub in wet_periods:
+        m = wet_metrics(sub, rh99_fire.loc[sub.index])
+        lines.append(f"| {label} | {fmt_wet_metric_row(m)} |")
+
+    lines += [
+        "",
+        "## Notes",
+        "",
+        ("- Data source: ECCC climate-hourly (`https://api.weather.gc.ca/collections/climate-hourly/items`), "
+         f"{STATION} ({CLIMATE_ID}), {cfg['date_range_label']} in UTC ({len(rows):,} hours)."),
+        ("- Weather classification: precipitation words (Rain, Drizzle, Snow, Flurries, Snow Grains, "
+         "Ice Pellets, Hail, Thunderstorm, or Freezing precipitation) select the scored precipitation hours. "
+         "Among precipitation hours, any description that also names Fog (for example Rain,Fog; Snow,Fog; "
+         "Snow,Freezing Fog; Drizzle,Fog) counts as a wet fog hour; precipitation hours without Fog count as "
+         "wet clear hours. Non-precipitation hours (including Fog alone) and NA or missing descriptions are "
+         "left out and counted."),
+        (f"- Detector {det} requires all four values (`RELATIVE_HUMIDITY`, `TEMP`, `DEW_POINT_TEMP`, `WIND_SPEED`) "
+         f"from the same station hour: RH >= 97%, TEMP minus DEW_POINT_TEMP <= 1.0 deg C (1.8 deg F), "
+         f"WIND_SPEED {wind_label(int(wind_max))}. Any precipitation hour missing one or more inputs is left out and counted."),
+        ("- Known limit: Kitimat has no hourly weather descriptions or visibility, so Terrace A stands in. "
+         "The live rule would read Kitimat Forest Ave."),
+        "",
+        eccc.CREDIT,
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def load_years(years: dict[str, tuple[dt.date, dt.date]], wind_max_kmh: float) -> pd.DataFrame:
     """Load cached ECCC hourly files for the given years and attach detector outputs."""
     parts = []
@@ -511,6 +822,49 @@ def run(test: str = "fog1") -> dict:
     years = cfg["years"]
     year_labels = cfg["year_labels"]
     wind_max = cfg["wind_max_kmh"]
+
+    if test == "fogwet":
+        out_dir = OUT_FOGWET
+        rows = load_years(years, wind_max)
+        rows["wet_truth"] = rows["WEATHER_ENG_DESC"].map(classify_wet)
+        rows["scored"] = rows["wet_truth"].isin(["wet_fog", "wet_clear"]) & rows["has_inputs"]
+
+        res = wet_verdict(rows, years=years)
+        report = build_wet_report(rows, res)
+
+        out_dir.mkdir(parents=True, exist_ok=True)
+        rows.to_csv(out_dir / "per_hour.csv", index_label="UTC_DATE")
+        (out_dir / "results.md").write_text(report)
+
+        overall = "PASS" if res["pass"] else "FAIL"
+        p = res["pooled"]
+        by_year = res["by_year"]
+        print(f"Terrace A Fog-while-precipitating test ({test}): {overall}")
+        print(
+            f"- (a) Right when shown >= 70% pooled and >= 60% each year: "
+            f"pooled {fmt_rate(p['tp'], p['shown_n'])}; "
+            + "; ".join(f"{year_labels[y]} {fmt_rate(by_year[y]['tp'], by_year[y]['shown_n'])}" for y in years)
+            + f" -> {'PASS' if res['parts']['a'] else 'FAIL'}"
+        )
+        print(
+            f"- (b) Pooled false alarm <= 25%: {fmt_rate(p['fp'], p['clear_n'])} "
+            f"-> {'PASS' if res['parts']['b'] else 'FAIL'}"
+        )
+        print(
+            f"- (c) Pooled hit >= 30%: {fmt_rate(p['tp'], p['fog_n'])} "
+            f"-> {'PASS' if res['parts']['c'] else 'FAIL'}"
+        )
+        print(
+            f"- (d) Right when shown >= base rate + 10 pp pooled and each year: "
+            f"pooled {fmt_pp(p['lift'])} (base {fmt_rate(p['fog_n'], p['scored_n'])}); "
+            + "; ".join(
+                f"{year_labels[y]} {fmt_pp(by_year[y]['lift'])} (base {fmt_rate(by_year[y]['fog_n'], by_year[y]['scored_n'])})"
+                for y in years
+            )
+            + f" -> {'PASS' if res['parts']['d'] else 'FAIL'}"
+        )
+        return res
+
     out_dir = OUT if test == "fog1" else OUT_FOG2
 
     rows = load_years(years, wind_max)

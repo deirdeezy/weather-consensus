@@ -227,14 +227,18 @@ def _station_measured(now_block: dict, key: str) -> float | None:
 
 def fog_hint(now_block: dict | None) -> dict | None:
     """Rule D2 from docs/ALGORITHM.md on the gauge station's own measured reading:
-    RH >= 97%, temp - dew_point <= 1.0 deg C, wind <= 10 km/h, and nothing falling.
+    RH >= 97%, temp - dew_point <= 1.0 deg C, wind <= 10 km/h (whether or not
+    precipitation is falling). Adds while_falling: True when precipitation is falling.
     Returns the optional now.fog_hint object, or None."""
     if not isinstance(now_block, dict):
         return None
     pn = now_block.get("precip_now") or {}
     cond = now_block.get("condition") or {}
-    if pn.get("falling") is True or cond.get("falling") is True or cond.get("class") in PRECIP_CLASSES:
-        return None
+    falling = (
+        pn.get("falling") is True
+        or cond.get("falling") is True
+        or cond.get("class") in PRECIP_CLASSES
+    )
     basis = now_block.get("basis") or {}
     vf = now_block.get("values_from") or {}
     if basis.get("wind_kmh") != "measured" or vf.get("wind") == "blend":
@@ -250,7 +254,7 @@ def fog_hint(now_block: dict | None) -> dict | None:
     spread = round(temp - dew_point, 6)
     if rh < FOG_RH_MIN or spread > FOG_SPREAD_MAX_C or wind < 0 or round(wind, 6) > FOG_WIND_MAX_KMH:
         return None
-    return {
+    hint = {
         "basis": "station",
         "humidity": int(round(rh)),
         "spread_c": round(max(0.0, temp - dew_point), 1) + 0.0,
@@ -258,6 +262,9 @@ def fog_hint(now_block: dict | None) -> dict | None:
         "observed_at": observed_at,
         "rule": FOG_RULE,
     }
+    if falling:
+        hint["while_falling"] = True
+    return hint
 
 
 def with_fog_hint(now_block: dict) -> dict:

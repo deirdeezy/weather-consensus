@@ -206,13 +206,20 @@ nonisolated enum FogText {
         return (tenths == 0 ? 0 : tenths).formatted(.number.precision(.fractionLength(1))) + ValueText.nbsp + symbol
     }
 
-    /// "Humidity 98%, air and dew point 0.5 °C apart, wind 2 km/h." in the user's chosen units.
+    /// Possible fog popover: extra note on the station line when precipitation is falling too.
+    static let stationWhileFallingNote = String(localized: "Rain or snow can also cut visibility.",
+                                                comment: "Possible fog popover: note added when precipitation is falling alongside a station fog reading")
+
+    /// "Humidity 98%, air and dew point 0.5 °C apart, wind 2 km/h." in the user's chosen units,
+    /// plus the rain/snow visibility note when precipitation is falling.
     static func stationReading(_ hint: StationObservation.FogHint, units: UnitChoice) -> String {
         let humidity = ValueText.percent(hint.humidity)
         let spreadText = spread(hint.spreadC, in: units.temperature)
         let wind = ValueText.wind(hint.windKMH, in: units.wind)
-        return String(localized: "Humidity \(humidity), air and dew point \(spreadText) apart, wind \(wind).",
-                      comment: "Possible fog popover: station's humidity, temperature-dew point spread and wind speed")
+        let reading = String(localized: "Humidity \(humidity), air and dew point \(spreadText) apart, wind \(wind).",
+                             comment: "Possible fog popover: station's humidity, temperature-dew point spread and wind speed")
+        guard hint.whileFalling else { return reading }
+        return reading + " " + stationWhileFallingNote
     }
 
     /// VoiceOver label for the Now card's "Possible fog" chip.

@@ -339,7 +339,7 @@
           }
         },
         "fog_hint": {
-          "description": "Optional (added 13 Dec 2026, beta). Station reading looks like fog by rule D2 (docs/ALGORITHM.md: humidity 97% or more, air temperature minus dew point 1.0 deg C or less, wind 10 km/h or less, nothing falling), from the gauge station's own measured values only. Shown as \"Possible fog\"; not a forecast.",
+          "description": "Optional (added 13 Dec 2026, beta). Station reading looks like fog by rule D2 (docs/ALGORITHM.md: humidity 97% or more, air temperature minus dew point 1.0 deg C or less, wind 10 km/h or less), from the gauge station's own measured values only, whether or not precipitation is falling. Shown as \"Possible fog\"; not a forecast.",
           "type": "object",
           "required": ["basis", "humidity", "spread_c", "wind_kmh", "observed_at", "rule"],
           "properties": {
@@ -348,7 +348,11 @@
             "spread_c": {"type": "number", "minimum": 0},
             "wind_kmh": {"type": "number", "minimum": 0},
             "observed_at": {"$ref": "#/$defs/utc"},
-            "rule": {"type": "string"}
+            "rule": {"type": "string"},
+            "while_falling": {
+              "type": "boolean",
+              "description": "Optional (added 13 Dec 2026). True when precipitation is falling at the same time (precip_now.falling or condition.falling is true, or condition.class is rain, snow or mixed). Absent otherwise."
+            }
           }
         },
         "basis": {

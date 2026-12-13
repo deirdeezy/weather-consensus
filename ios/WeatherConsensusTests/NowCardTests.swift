@@ -112,6 +112,35 @@ struct NowDecodingTests {
         // Malformed fog_hint is ignored without dropping the observation.
         let malformed = try NowFixture.observation(["fog_hint": ["humidity": "high"]])
         #expect(malformed.fogHint == nil && malformed.temp == 3.5)
+
+        // Rain, snow, or mixed condition with a while_falling fog_hint keeps the chip visible and adds the visibility note.
+        for condClass in ["rain", "snow", "mixed"] {
+            let wet = try NowFixture.observation([
+                "condition": [
+                    "class": condClass,
+                    "falling": true,
+                    "phase": condClass,
+                    "cloud_pct": 100,
+                    "method": "median_v0",
+                ],
+                "fog_hint": [
+                    "basis": "station",
+                    "humidity": 98,
+                    "spread_c": 0.5,
+                    "wind_kmh": 2.0,
+                    "observed_at": "2026-11-25T21:00:00Z",
+                    "rule": "D2, docs/ALGORITHM.md",
+                    "while_falling": true,
+                ],
+            ])
+            let wetHint = try #require(wet.fogHint)
+            #expect(wetHint.whileFalling == true)
+            #expect(NowCard.showsFogChip(observation: wet, mentions: []) == true)
+            #expect(FogText.stationReading(wetHint, units: .metric) ==
+                    "Humidity 98%, air and dew point 0.5\(nbsp)°C apart, wind 2\(nbsp)km/h. Rain or snow can also cut visibility.")
+            #expect(FogText.spokenNow(hint: wetHint, mentions: [], units: .metric)
+                    .contains("Rain or snow can also cut visibility."))
+        }
     }
 }
 

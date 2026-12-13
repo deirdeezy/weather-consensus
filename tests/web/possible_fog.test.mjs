@@ -28,12 +28,21 @@ const SAMPLE_HINT = {
   rule: "D2, docs/ALGORITHM.md",
 };
 
-function makeForecast({ withHint = false, withEccc = false, mistOnly = false } = {}) {
+function makeForecast({ withHint = false, withEccc = false, mistOnly = false, whileFalling = false, conditionClass = null } = {}) {
   const raw = JSON.parse(fs.readFileSync(FIXTURE_PATH, "utf8"));
   if (withHint) {
-    raw.now.fog_hint = { ...SAMPLE_HINT };
+    raw.now.fog_hint = whileFalling ? { ...SAMPLE_HINT, while_falling: true } : { ...SAMPLE_HINT };
   } else {
     delete raw.now.fog_hint;
+  }
+  if (conditionClass) {
+    raw.now.condition = {
+      class: conditionClass,
+      falling: conditionClass === "rain" || conditionClass === "snow" || conditionClass === "mixed",
+      phase: conditionClass === "rain" || conditionClass === "snow" || conditionClass === "mixed" ? conditionClass : null,
+      cloud_pct: 100,
+      method: "median_v0",
+    };
   }
   if (!withEccc) {
     delete raw.fog;
@@ -73,7 +82,12 @@ test("decodeForecast decodes now.fog_hint when present and tolerates absence or 
     windKMH: 2.0,
     observedAt: new Date("2026-11-29T16:15:00Z"),
     rule: "D2, docs/ALGORITHM.md",
+    whileFalling: false,
   });
+
+  const wetHint = makeForecast({ withHint: true, whileFalling: true, conditionClass: "rain" });
+  assert.equal(wetHint.now.fogHint.whileFalling, true);
+  assert.equal(wetHint.now.condition.condition, "rain");
 
   const withoutHint = makeForecast({ withHint: false });
   assert.equal(withoutHint.now.fogHint, null);
@@ -153,4 +167,29 @@ test("fog-now modal renders station section, ECCC section, or both in order with
   // Neither present: modal stays empty
   const neither = makeForecast({ withHint: false, withEccc: false });
   assert.equal(renderModal(makeState(neither, { modal: { type: "fog-now" } })), "");
+});
+
+test("Possible fog chip and popup show during rain, snow and mixed with visibility note when while_falling is true", () => {
+  for (const cond of ["rain", "snow", "mixed"]) {
+    const forecast = makeForecast({ withHint: true, withEccc: false, whileFalling: true, conditionClass: cond });
+    const sky = skyStyleFor(forecast, NOW, true);
+    const html = renderWeatherPage(makeState(forecast), sky);
+    assert.match(html, /class="fog-chip"[^>]*>[\s\S]*?<span>Possible fog<\/span>/, `chip visible in ${cond}`);
+
+    const modal = renderModal(makeState(forecast, { modal: { type: "fog-now" } }));
+    assert.ok(
+      modal.includes(
+        `Humidity 98%, air and dew point 0.5${NBSP}°C apart, wind 2${NBSP}km/h. Rain or snow can also cut visibility.`
+      ),
+      `station line includes visibility note in ${cond}`
+    );
+    assert.ok(!modal.includes("\u2014"));
+    assert.ok(!modal.includes("--"));
+    assert.ok(!/\bblends?\b|\bblended\b/i.test(stripTags(modal)));
+  }
+
+  // Dry hint does not include the rain/snow visibility note.
+  const dry = makeForecast({ withHint: true, withEccc: false, whileFalling: false });
+  const dryModal = renderModal(makeState(dry, { modal: { type: "fog-now" } }));
+  assert.ok(!dryModal.includes("Rain or snow can also cut visibility."));
 });
