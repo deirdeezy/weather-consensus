@@ -717,6 +717,17 @@ Report only: D2 on Dec 2024 to Nov 2026 by year (already seen, so it cannot deci
 
 If it passes, "now" says Fog as described in the first attempt, with D2. If it fails, nothing ships and fog stays the forecast tag only.
 
+### Result (run 13 Dec 2026): FAIL, nothing ships
+From `backend/scripts/now_fog.py --test fog2`, full output in `docs/research/now_fog2/results.md`. Terrace A, 1,044 fog hours and 3,764 clear-air hours scored.
+
+| Part | Pooled | Dec 2022 to Nov 2023 | Dec 2023 to Nov 2024 | Mark |
+|---|---|---|---|---|
+| (a) hit | 50.4% | 40.8% | 59.3% | 50% or more pooled: PASS; each year: FAIL |
+| (b) false alarm | 4.6% | 2.6% | 6.7% | 10% or less: PASS |
+| (c) right when shown | 75.1% | 80.4% | 72.1% | 50% or more: PASS |
+
+Fails (d): hit under 50% in Dec 2022 to Nov 2023. Report only: in that year Terrace A's humidity during fog hours had a median of 96% and never passed 99%, against 97 to 100% in later years, so any fixed humidity cutoff depends on how the sensor reads that year. Fog stays the ECCC forecast tag only.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
