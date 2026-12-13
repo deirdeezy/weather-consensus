@@ -747,12 +747,13 @@ Truth: ECCC climate-hourly descriptions, **Terrace A (1068134), 1 Dec 2022 to 30
 
 Measures: hit (share of wet fog hours where D2 fires), false alarm (share of wet clear hours where D2 fires), right when shown (of wet hours where D2 fires, share that are wet fog hours); pooled and each year Dec to Nov.
 
-Pass (all three), matching what the shipped tag claims:
+Pass (all four), matching what the shipped tag claims:
 - (a) right when shown 70% or more pooled, and 60% or more in each of the four years;
 - (b) false alarm 25% or less pooled;
-- (c) hit 30% or more pooled.
+- (c) hit 30% or more pooled;
+- (d) right when shown at least 10 percentage points above the base rate (the share of scored precipitation hours that are wet fog hours), pooled and in each year. Added before any result: ECCC often writes "Rain,Fog", so a high base rate alone could pass (a).
 
-Report only: the share of all precipitation hours that name fog (the base rate; right when shown is only useful well above it); split by rain, drizzle and snow; visibility under 1 km (0.6 mi) among hits; the RH 99% variant. Nothing in the report-only part can pick a rule.
+Report only: split by rain, drizzle and snow; visibility under 1 km (0.6 mi) among hits; the RH 99% variant. Nothing in the report-only part can pick a rule.
 
 If it passes, the station tag also shows while precipitation falls (backend `fog_hint` no longer requires nothing falling), app and website together. If it fails, the station tag stays dry-hours only; ECCC's forecast fog still shows in any weather.
 
