@@ -664,6 +664,36 @@ If it passes, "now" says precipitation is falling when the gauge says dry and D 
 
 Report only, not in the pass rule: how often the gauge misses light snow, from the saved SWOB records (Kitimat from 27 Nov 2026) and ECCC's last 30 days for Terrace A, against Terrace A's descriptions.
 
+## "Now" says Fog from the station's own reading (pre-registered 13 Dec 2026, before any result)
+
+Why: on 13 Dec 2026 Kitimat was in thick fog while "now" said Cloudy. When nothing is falling, the "now" word comes only from model cloud cover; no Kitimat station measures visibility. Forest Ave read 1.8 deg C (35.2 deg F), dew point 1.3 (34.3), humidity 96%, wind 1.7 km/h (1 mph). ECCC's public forecast named fog patches that afternoon (shown only as the small Fog tag).
+
+Question: when nothing is falling, can the station's own humidity, dew point and wind say "Fog" well enough to replace the cloud word?
+
+Detector D (fires for a station hour): relative humidity 97% or more, AND air temperature minus dew point 1.0 deg C (1.8 deg F) or less, AND wind speed 5 km/h (3 mph) or less. All three from the same station hour (ECCC climate-hourly `RELATIVE_HUMIDITY`, `TEMP`, `DEW_POINT_TEMP`, `WIND_SPEED`). An hour missing any of the three is left out and counted.
+
+Truth: ECCC climate-hourly weather descriptions (`WEATHER_ENG_DESC`), **Terrace A (1068134)**, 1 Dec 2024 to 30 Nov 2026 (two full years, every season):
+- Precipitation hour: the description names Rain, Drizzle, Snow, Flurries, Snow Grains, Ice Pellets, Hail, Thunderstorm or Freezing anything (showers included). Left out: "now" already shows rain or snow then.
+- Fog hour: a non-precipitation hour whose description names Fog (Fog, Freezing Fog, Ice Fog, Fog Patches).
+- Clear-air hour: a non-precipitation hour with no Fog (Clear, Mainly Clear, Mostly Cloudy, Cloudy, Haze, Smoke and the like).
+- "NA" or missing: left out and counted.
+- Kitimat has no hourly descriptions or visibility, so Terrace A stands in. The live rule would read Forest Ave; that difference is a known limit of this test.
+
+Measures (Terrace A, both years pooled, then each year Dec to Nov):
+- Hit: share of fog hours where D fires.
+- False alarm: share of clear-air hours where D fires.
+- Right when shown: of hours where D fires, share that are fog hours.
+
+Pass (all four):
+- (a) hit 50% or more;
+- (b) false alarm 10% or less;
+- (c) right when shown 50% or more;
+- (d) (a) and (c) hold in each year on its own.
+
+Report only, not in the pass rule: the same measures with humidity 93, 95 and 99%, wind 10 km/h (6 mph) and no wind limit; by season and by day or night; fog hours split by visibility under 1 km (0.6 mi) and 1 km or more; how often fog comes with precipitation. The grid is for understanding only and cannot be used to pick a rule after the fact.
+
+If it passes, "now" says Fog (a new `fog` class, same icon as the Fog tag) when nothing is falling and the gauge station's own latest reading meets D, with basis "measured"; app and website change in the same merge. If it fails, nothing ships and the Fog tag from ECCC's forecast stays as it is.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
