@@ -694,6 +694,17 @@ Report only, not in the pass rule: the same measures with humidity 93, 95 and 99
 
 If it passes, "now" says Fog (a new `fog` class, same icon as the Fog tag) when nothing is falling and the gauge station's own latest reading meets D, with basis "measured"; app and website change in the same merge. If it fails, nothing ships and the Fog tag from ECCC's forecast stays as it is.
 
+### Result (run 13 Dec 2026): FAIL, nothing ships
+From `backend/scripts/now_fog.py`, full output in `docs/research/now_fog/results.md`. Terrace A, 1,274 fog hours and 3,562 clear-air hours scored.
+
+| Part | Pooled | Dec 2024 to Nov 2025 | Dec 2025 to Nov 2026 | Mark |
+|---|---|---|---|---|
+| (a) hit | 41.4% | 48.9% | 31.1% | 50% or more: FAIL |
+| (b) false alarm | 4.0% | 5.4% | 2.7% | 10% or less: PASS |
+| (c) right when shown | 78.5% | 78.8% | 78.0% | 50% or more: PASS |
+
+Report only: D caught 70% of fog hours with visibility under 1 km (0.6 mi) and 36% of thinner fog. Two thirds of fog-naming hours also named precipitation (shown as rain or snow already). The grid cannot pick a rule; any new rule needs its own pre-registration on data it was not chosen from.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
