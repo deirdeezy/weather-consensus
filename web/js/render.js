@@ -90,6 +90,8 @@ import {
   fogMentionsForDate,
   fogActiveAlerts,
   fogShortLabel,
+  FOG_HINT_EXPLAINER,
+  fogHintReadingLine,
   footerMiddle,
 } from "./format.js";
 
@@ -535,6 +537,8 @@ function renderNowCard(forecast, now, state, units) {
   const localNow = localDateOf(now, tz);
   const currentSlot = Math.floor(localHourOf(now, tz) / 6);
   const fogNow = forecast.fog ? fogMentionsForSlot(forecast.fog, localNow, currentSlot, now) : [];
+  const fogHint = obs.fogHint ?? null;
+  const showFogChip = Boolean(fogHint) || fogNow.length > 0;
 
   const tempUnitSym = units.temperature === "fahrenheit" ? "°F" : "°C";
   const hiVal = hasToday ? today.high : hasSoFar ? obs.highSoFar : null;
@@ -575,8 +579,8 @@ function renderNowCard(forecast, now, state, units) {
         <div class="now-details">
           <div class="now-feels">${esc(feelsLikeLine(feels, units.temperature))}</div>
           ${
-            fogNow.length
-              ? `<button type="button" class="fog-chip" data-action="open-fog-now">${uiIcon("fog", 12)} <span>${esc(fogShortLabel(fogNow))}</span></button>`
+            showFogChip
+              ? `<button type="button" class="fog-chip" data-action="open-fog-now">${uiIcon("fog", 12)} <span>Possible fog</span></button>`
               : ""
           }
           ${hiLoHtml}
@@ -1480,14 +1484,30 @@ export function renderModal(state) {
         </div>
         ${last ? `<p>Certainty is measured on days 1 to ${last} here. Later rings stay empty.</p>` : ""}`;
     }
-  } else if (modal.type === "fog-now" && forecast?.fog) {
+  } else if (modal.type === "fog-now" && forecast) {
     const tz = forecast.place.timeZone;
     const localNow = localDateOf(now, tz);
     const slot = Math.floor(localHourOf(now, tz) / 6);
-    const mentions = fogMentionsForSlot(forecast.fog, localNow, slot, now);
-    title = "Fog and mist";
-    body = `${mentions.map((m) => `<p class="modal-strong">${esc(m.periodName ? `${m.periodName}: ${m.text}` : m.text)}</p>`).join("")}
-      <p class="modal-muted">Issued ${esc(formatClock(forecast.fog.issuedAt, tz))}<br>${esc(forecast.fog.credit)}</p>`;
+    const mentions = forecast.fog ? fogMentionsForSlot(forecast.fog, localNow, slot, now) : [];
+    const fogHint = forecast.now?.fogHint ?? null;
+    if (!fogHint && !mentions.length) return "";
+    title = "Possible fog";
+    const sections = [];
+    if (fogHint) {
+      sections.push(
+        `<h4 class="modal-section-head">Station reading</h4>
+         <p class="modal-strong">${esc(fogHintReadingLine(fogHint, units))}</p>
+         <p class="modal-muted">${esc(FOG_HINT_EXPLAINER)}</p>`
+      );
+    }
+    if (mentions.length && forecast.fog) {
+      if (fogHint) sections.push(`<hr class="modal-hr">`);
+      sections.push(
+        `${mentions.map((m) => `<p class="modal-strong">${esc(m.periodName ? `${m.periodName}: ${m.text}` : m.text)}</p>`).join("")}
+         <p class="modal-muted">Issued ${esc(formatClock(forecast.fog.issuedAt, tz))}<br>${esc(forecast.fog.credit)}</p>`
+      );
+    }
+    body = sections.join("");
   } else if (modal.type === "agreement" && modal.detail) {
     const d = modal.detail;
     title = "Consensus strength";

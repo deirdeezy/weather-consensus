@@ -45,9 +45,49 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
     let valuesFrom: ValuesFrom?
     /// Added 28 Nov 2026: precipitation measured now, cloud from the forecast (Data/BetaForecast.swift).
     var condition: NowCondition? = nil
+    /// Added 13 Dec 2026 (beta): station reading looks like fog by rule D2 (docs/ALGORITHM.md),
+    /// shown as "Possible fog". nil when absent or missing required numbers.
+    var fogHint: FogHint? = nil
     /// Added 28 Nov 2026 evening: temperature, dew point and humidity blended from nearby stations (`now.blend`).
     /// nil in older files and for places without nearby stations.
     var blend: NowBlend? = nil
+
+    /// `now.fog_hint` (docs/JSON_SCHEMA.md): station-only reading that met rule D2 while nothing was falling.
+    nonisolated struct FogHint: Codable, Equatable, Sendable {
+        let basis: String?
+        let humidity: Int
+        let spreadC: Double
+        let windKMH: Double
+        let observedAt: Date?
+        let rule: String?
+
+        init(basis: String? = "station", humidity: Int, spreadC: Double, windKMH: Double,
+             observedAt: Date? = nil, rule: String? = nil) {
+            self.basis = basis
+            self.humidity = humidity
+            self.spreadC = spreadC
+            self.windKMH = windKMH
+            self.observedAt = observedAt
+            self.rule = rule
+        }
+
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            basis = c.lenient(String.self, .basis)
+            humidity = try c.decode(Int.self, forKey: .humidity)
+            spreadC = try c.decode(Double.self, forKey: .spreadC)
+            windKMH = try c.decode(Double.self, forKey: .windKMH)
+            observedAt = c.lenient(Date.self, .observedAt)
+            rule = c.lenient(String.self, .rule)
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case basis, humidity, rule
+            case spreadC = "spread_c"
+            case windKMH = "wind_kmh"
+            case observedAt = "observed_at"
+        }
+    }
 
     struct StationValues: Codable, Equatable, Sendable { let temp: Double? }
     var stationValues: StationValues? = nil
@@ -234,6 +274,7 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
         case soFarHours = "so_far_hours"
         case valuesFrom = "values_from"
         case condition, blend
+        case fogHint = "fog_hint"
         case stationValues = "station_values"
     }
 
@@ -243,7 +284,7 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
          pressureTendency: String? = nil, pressureChange3hKPA: Double? = nil, precip1hMM: Double? = nil,
          highSoFar: Double? = nil, lowSoFar: Double? = nil, precipSoFarMM: Double? = nil,
          soFarSince: Date? = nil, soFarHours: Int? = nil, valuesFrom: ValuesFrom? = nil,
-         condition: NowCondition? = nil, blend: NowBlend? = nil) {
+         condition: NowCondition? = nil, fogHint: FogHint? = nil, blend: NowBlend? = nil) {
         self.observedAt = observedAt
         self.fetchedAt = fetchedAt
         self.source = source
@@ -265,6 +306,7 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
         self.soFarHours = soFarHours
         self.valuesFrom = valuesFrom
         self.condition = condition
+        self.fogHint = fogHint
         self.blend = blend
     }
 
@@ -291,6 +333,7 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
         soFarHours = c.lenient(Int.self, .soFarHours)
         valuesFrom = c.lenient(ValuesFrom.self, .valuesFrom)
         condition = c.lenient(NowCondition.self, .condition)
+        fogHint = c.lenient(FogHint.self, .fogHint)
         blend = c.lenient(NowBlend.self, .blend)
         stationValues = c.lenient(StationValues.self, .stationValues)
     }

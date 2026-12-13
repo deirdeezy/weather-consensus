@@ -82,6 +82,37 @@ struct NowDecodingTests {
         #expect(now.dewPoint == 3.5)
         #expect(NowText.bigTemperature(now.temp, unit: .celsius) == ValueText.missing)
     }
+
+    @Test func decodesFogHintAndToleratesAbsenceOrBadShape() throws {
+        let without = try NowFixture.observation()
+        #expect(without.fogHint == nil)
+
+        let obsAt = ISO8601DateFormatter().date(from: "2026-11-25T21:00:00Z")!
+        let withHint = try NowFixture.observation([
+            "fog_hint": [
+                "basis": "station",
+                "humidity": 98,
+                "spread_c": 0.5,
+                "wind_kmh": 2.0,
+                "observed_at": "2026-11-25T21:00:00Z",
+                "rule": "D2, docs/ALGORITHM.md",
+            ]
+        ])
+        let hint = try #require(withHint.fogHint)
+        #expect(hint == StationObservation.FogHint(basis: "station", humidity: 98, spreadC: 0.5, windKMH: 2.0,
+                                                   observedAt: obsAt, rule: "D2, docs/ALGORITHM.md"))
+        #expect(FogText.possibleFog == "Possible fog")
+        #expect(FogText.stationReading(hint, units: .metric) ==
+                "Humidity 98%, air and dew point 0.5\(nbsp)°C apart, wind 2\(nbsp)km/h.")
+        #expect(FogText.stationReading(hint, units: UnitChoice(temperature: .fahrenheit, rain: .inches,
+                                                               wind: .milesPerHour, pressure: .inchesOfMercury)) ==
+                "Humidity 98%, air and dew point 0.9\(nbsp)°F apart, wind 1\(nbsp)mph.")
+        #expect(UnitSpacingTests.offenders(in: FogText.stationReading(hint, units: .metric)).isEmpty)
+
+        // Malformed fog_hint is ignored without dropping the observation.
+        let malformed = try NowFixture.observation(["fog_hint": ["humidity": "high"]])
+        #expect(malformed.fogHint == nil && malformed.temp == 3.5)
+    }
 }
 
 @Suite("Now card")

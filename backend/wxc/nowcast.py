@@ -198,6 +198,76 @@ STATION_VALUES = ("temp", "dew_point", "humidity", "wind_kmh", "wind_dir_deg", "
                   "pressure_kpa", "pressure_tendency", "pressure_change_3h_kpa", "precip_1h_mm",
                   "high_so_far", "low_so_far", "precip_so_far_mm")
 
+FOG_RH_MIN = 97
+FOG_SPREAD_MAX_C = 1.0
+FOG_WIND_MAX_KMH = 10.0
+FOG_RULE = "D2, docs/ALGORITHM.md"
+PRECIP_CLASSES = ("rain", "snow", "mixed")
+
+
+def _finite_number(value) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    return float(value)
+
+
+def _station_measured(now_block: dict, key: str) -> float | None:
+    """The gauge station's own measured value for temp, dew_point or humidity.
+    Uses station_values when a blend exists, else now_block only when its basis
+    is 'measured' (never blended or forecast values)."""
+    sv = now_block.get("station_values")
+    if isinstance(sv, dict):
+        return _finite_number(sv.get(key))
+    basis = now_block.get("basis") or {}
+    vf = now_block.get("values_from") or {}
+    if basis.get(key) != "measured" or vf.get(key) == "blend":
+        return None
+    return _finite_number(now_block.get(key))
+
+
+def fog_hint(now_block: dict | None) -> dict | None:
+    """Rule D2 from docs/ALGORITHM.md on the gauge station's own measured reading:
+    RH >= 97%, temp - dew_point <= 1.0 deg C, wind <= 10 km/h, and nothing falling.
+    Returns the optional now.fog_hint object, or None."""
+    if not isinstance(now_block, dict):
+        return None
+    pn = now_block.get("precip_now") or {}
+    cond = now_block.get("condition") or {}
+    if pn.get("falling") is True or cond.get("falling") is True or cond.get("class") in PRECIP_CLASSES:
+        return None
+    basis = now_block.get("basis") or {}
+    vf = now_block.get("values_from") or {}
+    if basis.get("wind_kmh") != "measured" or vf.get("wind") == "blend":
+        return None
+    temp = _station_measured(now_block, "temp")
+    dew_point = _station_measured(now_block, "dew_point")
+    rh = _station_measured(now_block, "humidity")
+    wind = _finite_number(now_block.get("wind_kmh"))
+    observed_at = now_block.get("observed_at")
+    if (temp is None or dew_point is None or rh is None or wind is None
+            or not isinstance(observed_at, str) or not observed_at):
+        return None
+    spread = round(temp - dew_point, 6)
+    if rh < FOG_RH_MIN or spread > FOG_SPREAD_MAX_C or wind < 0 or round(wind, 6) > FOG_WIND_MAX_KMH:
+        return None
+    return {
+        "basis": "station",
+        "humidity": int(round(rh)),
+        "spread_c": round(max(0.0, temp - dew_point), 1) + 0.0,
+        "wind_kmh": round(wind, 1) + 0.0,
+        "observed_at": observed_at,
+        "rule": FOG_RULE,
+    }
+
+
+def with_fog_hint(now_block: dict) -> dict:
+    """A copy of the published now block with fog_hint added when rule D2 fires."""
+    hint = fog_hint(now_block)
+    out = {k: v for k, v in now_block.items() if k != "fog_hint"}
+    if hint is not None:
+        out["fog_hint"] = hint
+    return out
+
 
 def _station_phase(values):
     from .nowblend import humidity

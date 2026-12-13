@@ -185,4 +185,41 @@ nonisolated enum FogText {
         let time = date.formatted(Date.FormatStyle(timeZone: timeZone).weekday(.abbreviated).hour().minute())
         return String(localized: "Until \(time)", comment: "When Environment Canada's alert expires. Value: local time, with the weekday when not today")
     }
+
+    /// Now card fog chip and popover title (owner, 13 Dec 2026).
+    static let possibleFog = String(localized: "Possible fog",
+                                    comment: "Now card chip and popover title: fog possible from the station reading or Environment Canada's forecast")
+
+    /// Possible fog popover: heading for the station reading section.
+    static let stationReadingHeading = String(localized: "Station reading",
+                                              comment: "Possible fog popover: heading for the station's own reading")
+
+    /// Possible fog popover: honest accuracy note from the Terrace airport tests (docs/ALGORITHM.md, rule D2).
+    static let stationHintExplainer = String(localized: "When the station reads like this, fog was there about 3 times in 4 in our tests at Terrace airport. It misses about half of fog, so no tag does not mean no fog.",
+                                             comment: "Possible fog popover: how accurate the station reading rule was at Terrace airport")
+
+    /// A temperature difference in deg C converted to the chosen unit (x 1.8 for deg F, one decimal, joined with NBSP).
+    static func spread(_ celsius: Double, in unit: TemperatureUnit) -> String {
+        let scaled = unit == .celsius ? celsius : celsius * 1.8
+        let tenths = (abs(scaled) * 10).rounded() / 10
+        let symbol = unit == .celsius ? "°C" : "°F"
+        return (tenths == 0 ? 0 : tenths).formatted(.number.precision(.fractionLength(1))) + ValueText.nbsp + symbol
+    }
+
+    /// "Humidity 98%, air and dew point 0.5 °C apart, wind 2 km/h." in the user's chosen units.
+    static func stationReading(_ hint: StationObservation.FogHint, units: UnitChoice) -> String {
+        let humidity = ValueText.percent(hint.humidity)
+        let spreadText = spread(hint.spreadC, in: units.temperature)
+        let wind = ValueText.wind(hint.windKMH, in: units.wind)
+        return String(localized: "Humidity \(humidity), air and dew point \(spreadText) apart, wind \(wind).",
+                      comment: "Possible fog popover: station's humidity, temperature-dew point spread and wind speed")
+    }
+
+    /// VoiceOver label for the Now card's "Possible fog" chip.
+    static func spokenNow(hint: StationObservation.FogHint?, mentions: [FogForecast.Mention], units: UnitChoice) -> String {
+        var parts: [String] = [possibleFog]
+        if let hint { parts.append(stationReading(hint, units: units)) }
+        if !mentions.isEmpty { parts.append(spoken(mentions)) }
+        return parts.joined(separator: ". ")
+    }
 }

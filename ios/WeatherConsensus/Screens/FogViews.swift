@@ -65,6 +65,59 @@ struct FogAlertCard: View {
     }
 }
 
+/// Popover for the Now card's "Possible fog" chip (owner, 13 Dec 2026): shows the station reading section
+/// (when rule D2 fired), Environment Canada's forecast sentences (when present), or both, station first.
+struct FogNowPopover: View {
+    let fogHint: StationObservation.FogHint?
+    let mentions: [FogForecast.Mention]
+    let fog: FogForecast?
+    let timeZone: TimeZone
+    let units: UnitChoice
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(verbatim: FogText.possibleFog)
+                .font(.inter(17, .extraBold, relativeTo: .headline))
+                .accessibilityAddTraits(.isHeader)
+            if let fogHint {
+                Text(verbatim: FogText.stationReadingHeading)
+                    .font(.inter(13, .bold, relativeTo: .caption))
+                    .foregroundStyle(Color(Palette.textSecondary))
+                    .accessibilityAddTraits(.isHeader)
+                Text(verbatim: FogText.stationReading(fogHint, units: units))
+                    .font(.inter(15, .semibold, relativeTo: .body))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: FogText.stationHintExplainer)
+                    .font(.inter(12.5, .regular, relativeTo: .caption))
+                    .foregroundStyle(Color(Palette.textSecondary))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !mentions.isEmpty, let fog {
+                if fogHint != nil {
+                    Divider().overlay(Color.white.opacity(0.14))
+                }
+                ForEach(mentions) { m in
+                    Text(verbatim: FogText.sentence(m))
+                        .font(.inter(15, .semibold, relativeTo: .body))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: FogText.issued(fog, timeZone: timeZone))
+                    Text(verbatim: fog.credit)
+                }
+                .font(.inter(12.5, .regular, relativeTo: .caption))
+                .foregroundStyle(Color(Palette.textSecondary))
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(16)
+        .frame(idealWidth: 300, maxWidth: 340, alignment: .leading)
+        .presentationBackground(Color(Palette.card))
+        .presentationCompactAdaptation(.popover)
+    }
+}
+
 #if DEBUG
 /// SAMPLE for previews only: a real file published 29 Nov 2026 16:16 UTC from the `data` branch, with its real
 /// `fog` block (Kitimat: no fog named) replaced by one built from real ECCC text for other places that day:

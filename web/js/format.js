@@ -994,6 +994,24 @@ export function fogShortLabel(mentions) {
   return "Fog";
 }
 
+export const FOG_HINT_EXPLAINER =
+  "When the station reads like this, fog was there about 3 times in 4 in our tests at Terrace airport. It misses about half of fog, so no tag does not mean no fog.";
+
+export function formatTempDiff(deltaC, tempUnit = "celsius") {
+  if (typeof deltaC !== "number" || !Number.isFinite(deltaC)) return MISSING;
+  const scaled = tempUnit === "fahrenheit" ? deltaC * 1.8 : deltaC;
+  const tenths = roundHalfAway(Math.abs(scaled) * 10) / 10;
+  const val = tenths === 0 ? 0 : tenths;
+  const symbol = tempUnit === "fahrenheit" ? "°F" : "°C";
+  return `${val.toFixed(1)}${NBSP}${symbol}`;
+}
+
+export function fogHintReadingLine(hint, units) {
+  const tempUnit = units?.temperature ?? "celsius";
+  const windUnit = units?.wind ?? "kilometresPerHour";
+  return `Humidity ${formatPercent(hint.humidity)}, air and dew point ${formatTempDiff(hint.spreadC, tempUnit)} apart, wind ${formatWind(hint.windKMH, windUnit)}.`;
+}
+
 export function footerMiddle(modelCount) {
   if (modelCount === 0) return " · via ";
   if (modelCount === 1) return " · 1 model via ";

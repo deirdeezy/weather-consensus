@@ -333,3 +333,121 @@ def test_precip_now_computes_wet_bulb_from_minute_air_and_humidity():
          "air_temp": 0.3, "air_temp-qa": 100, "rel_hum": 100, "rel_hum-qa": 100}
     pn = obs.precip_now([m], None, now)
     assert pn["wet_bulb_from"] == "minute" and abs(pn["wet_bulb"] - 0.3) < 0.3
+
+
+# --- FOG3: station fog_hint (rule D2, docs/ALGORITHM.md) -------------------------
+
+def fog_now_block(**overrides):
+    base = {
+        "observed_at": "2026-12-13T16:00:00Z",
+        "temp": 2.0,
+        "dew_point": 1.0,
+        "humidity": 97,
+        "wind_kmh": 10.0,
+        "precip_now": {"observed_at": "2026-12-13T16:00:00Z", "falling": False, "phase": None},
+        "condition": {"class": "cloudy", "falling": False, "phase": None, "cloud_pct": 90,
+                      "forecast_hour": "2026-12-13T16:00:00Z", "method": nc.METHOD},
+        "basis": {"temp": "measured", "dew_point": "measured", "humidity": "measured",
+                  "wind_kmh": "measured", "falling": "measured", "condition": "forecast",
+                  "cloud_pct": "forecast"},
+    }
+    base.update(overrides)
+    return base
+
+
+def test_fog_hint_fires_at_d2_boundaries():
+    hint = nc.fog_hint(fog_now_block())
+    assert hint == {
+        "basis": "station",
+        "humidity": 97,
+        "spread_c": 1.0,
+        "wind_kmh": 10.0,
+        "observed_at": "2026-12-13T16:00:00Z",
+        "rule": "D2, docs/ALGORITHM.md",
+    }
+    # Float subtraction edge: 10.1 - 9.1 = 1.0000000000000009 -> still fires with spread_c 1.0.
+    edge = nc.fog_hint(fog_now_block(temp=10.1, dew_point=9.1, humidity=98, wind_kmh=2.04))
+    assert edge["spread_c"] == 1.0 and edge["humidity"] == 98 and edge["wind_kmh"] == 2.0
+    # Slight negative spread (minute temp vs hourly dew point) clamps spread_c to 0.0.
+    neg = nc.fog_hint(fog_now_block(temp=0.5, dew_point=0.7, humidity=99, wind_kmh=0.0))
+    assert neg["spread_c"] == 0.0 and neg["wind_kmh"] == 0.0
+
+
+@pytest.mark.parametrize("overrides", [
+    {"humidity": 96},
+    {"temp": 2.1, "dew_point": 1.0},   # spread 1.1
+    {"wind_kmh": 10.1},
+])
+def test_fog_hint_absent_outside_d2_thresholds(overrides):
+    assert nc.fog_hint(fog_now_block(**overrides)) is None
+
+
+@pytest.mark.parametrize("overrides", [
+    {"precip_now": {"observed_at": "2026-12-13T16:00:00Z", "falling": True, "phase": "rain"}},
+    {"condition": {"class": "rain", "falling": True, "phase": "rain", "cloud_pct": 100, "method": nc.METHOD}},
+    {"condition": {"class": "snow", "falling": False, "phase": "snow", "cloud_pct": 100, "method": nc.METHOD}},
+    {"condition": {"class": "mixed", "falling": False, "phase": "mixed", "cloud_pct": 100, "method": nc.METHOD}},
+    {"condition": {"class": None, "falling": True, "phase": None, "cloud_pct": 100, "method": nc.METHOD}},
+])
+def test_fog_hint_absent_when_falling_or_precip_class(overrides):
+    assert nc.fog_hint(fog_now_block(**overrides)) is None
+
+
+def test_fog_hint_uses_station_values_not_blended_or_unmeasured():
+    # Blended-only without station_values: no fog_hint.
+    blended_only = fog_now_block(
+        basis={"temp": "blended", "dew_point": "blended", "humidity": "blended", "wind_kmh": "measured"},
+        values_from={"minute_at": None, "hourly_at": "2026-12-13T16:00:00Z",
+                     "temp": "blend", "dew_point": "blend", "humidity": "blend", "wind": "hourly", "gust": "hourly"},
+    )
+    assert nc.fog_hint(blended_only) is None
+
+    # Blended values do NOT meet D2, but station_values DO: fires using station_values.
+    blended_with_station = {
+        **blended_only,
+        "temp": 5.0, "dew_point": 1.0, "humidity": 75,
+        "station_values": {"temp": 1.8, "dew_point": 1.3, "humidity": 98},
+    }
+    hint = nc.fog_hint(blended_with_station)
+    assert hint is not None and hint["humidity"] == 98 and hint["spread_c"] == 0.5
+
+    # Blended values DO meet D2, but station_values do NOT: absent.
+    station_dry = {
+        **blended_only,
+        "temp": 1.5, "dew_point": 1.5, "humidity": 100,
+        "station_values": {"temp": 3.0, "dew_point": 1.0, "humidity": 90},
+    }
+    assert nc.fog_hint(station_dry) is None
+
+    # Wind not measured or missing, or any station input missing: absent.
+    assert nc.fog_hint(fog_now_block(basis={"temp": "measured", "dew_point": "measured",
+                                            "humidity": "measured", "wind_kmh": "forecast"})) is None
+    for missing in ("temp", "dew_point", "humidity", "wind_kmh", "observed_at"):
+        assert nc.fog_hint(fog_now_block(**{missing: None})) is None
+
+
+def test_publish_fog_hint_schema_with_and_without(tmp_path):
+    import test_nowblend as tb
+
+    # With D2 met on station_values (default station_block has temp=5.2, dew=4.8, humidity=97, wind=2.0).
+    store_on = tb.kitimat_store(tmp_path / "on")
+    doc_on = tb.publish(tmp_path / "on", store_on, now_only=True)
+    tb.tp.validate(doc_on, tb.tp.strict(tb.tp.SCHEMA))
+    assert doc_on["now"]["fog_hint"] == {
+        "basis": "station",
+        "humidity": 97,
+        "spread_c": 0.4,
+        "wind_kmh": 2.0,
+        "observed_at": doc_on["now"]["observed_at"],
+        "rule": "D2, docs/ALGORITHM.md",
+    }
+
+    # Without D2 met (humidity 90): no fog_hint, still validates strictly.
+    store_off = tb.kitimat_store(tmp_path / "off")
+    p = store_off / "kitimat" / "now.json"
+    st = json.loads(p.read_text())
+    st["humidity"] = 90
+    p.write_text(json.dumps(st))
+    doc_off = tb.publish(tmp_path / "off", store_off, now_only=True)
+    tb.tp.validate(doc_off, tb.tp.strict(tb.tp.SCHEMA))
+    assert "fog_hint" not in doc_off["now"]

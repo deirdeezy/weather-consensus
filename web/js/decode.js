@@ -138,6 +138,22 @@ function decodeNow(raw) {
       }
     : null;
 
+  const fhRaw = raw.fog_hint && typeof raw.fog_hint === "object" ? raw.fog_hint : null;
+  const fogHint =
+    fhRaw &&
+    asInt(fhRaw.humidity) != null &&
+    asNum(fhRaw.spread_c) != null &&
+    asNum(fhRaw.wind_kmh) != null
+      ? {
+          basis: asStr(fhRaw.basis) ?? "station",
+          humidity: asInt(fhRaw.humidity),
+          spreadC: asNum(fhRaw.spread_c),
+          windKMH: asNum(fhRaw.wind_kmh),
+          observedAt: parseDate(fhRaw.observed_at),
+          rule: asStr(fhRaw.rule),
+        }
+      : null;
+
   const stationRaw = raw.station && typeof raw.station === "object" ? raw.station : null;
   const station = stationRaw
     ? {
@@ -174,6 +190,7 @@ function decodeNow(raw) {
     soFarHours: asInt(raw.so_far_hours),
     valuesFrom,
     condition,
+    fogHint,
     blend,
     isBlended,
     shownAsOf,

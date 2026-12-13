@@ -2129,6 +2129,13 @@ a {
   margin-top: -4px;
 }
 
+.modal-section-head {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
 .modal-muted {
   font-size: 12.5px;
   color: var(--text-secondary);

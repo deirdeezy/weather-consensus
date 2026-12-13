@@ -1836,6 +1836,21 @@
     "Shows Environment Canada's fog forecast" : {
       "comment" : "VoiceOver hint, Now card Fog chip"
     },
+    "Shows why fog is possible" : {
+      "comment" : "VoiceOver hint, Now card Possible fog chip"
+    },
+    "Possible fog" : {
+      "comment" : "Now card chip and popover title: fog possible from the station reading or Environment Canada's forecast"
+    },
+    "Station reading" : {
+      "comment" : "Possible fog popover: heading for the station's own reading"
+    },
+    "Humidity %1$@, air and dew point %2$@ apart, wind %3$@." : {
+      "comment" : "Possible fog popover: station's humidity, temperature-dew point spread and wind speed"
+    },
+    "When the station reads like this, fog was there about 3 times in 4 in our tests at Terrace airport. It misses about half of fog, so no tag does not mean no fog." : {
+      "comment" : "Possible fog popover: how accurate the station reading rule was at Terrace airport"
+    },
     "Shows how the sources reached this day's forecast" : {
 
     },

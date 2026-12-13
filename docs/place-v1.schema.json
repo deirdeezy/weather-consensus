@@ -338,6 +338,19 @@
             "method": {"type": "string"}
           }
         },
+        "fog_hint": {
+          "description": "Optional (added 13 Dec 2026, beta). Station reading looks like fog by rule D2 (docs/ALGORITHM.md: humidity 97% or more, air temperature minus dew point 1.0 deg C or less, wind 10 km/h or less, nothing falling), from the gauge station's own measured values only. Shown as \"Possible fog\"; not a forecast.",
+          "type": "object",
+          "required": ["basis", "humidity", "spread_c", "wind_kmh", "observed_at", "rule"],
+          "properties": {
+            "basis": {"const": "station"},
+            "humidity": {"type": "integer", "minimum": 0, "maximum": 100},
+            "spread_c": {"type": "number", "minimum": 0},
+            "wind_kmh": {"type": "number", "minimum": 0},
+            "observed_at": {"$ref": "#/$defs/utc"},
+            "rule": {"type": "string"}
+          }
+        },
         "basis": {
           "description": "Added 28 Nov 2026. For each value of this block that has one, \"measured\" (the station), \"blended\" (several stations and the forecast, see blend) or \"forecast\". Keys are this block's field names, and condition's: condition, falling, phase, cloud_pct.",
           "type": "object",

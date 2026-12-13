@@ -181,13 +181,13 @@ struct NowCard: View {
         .padding(.vertical, compact ? -12 : 0)
     }
 
-    /// "Fog" from Environment Canada's forecast for this part of the day; tap for ECCC's own sentence, when it was
-    /// issued and the credit. Not measured and not ours: no accuracy claim.
-    private func fogChip(_ mentions: [FogForecast.Mention], fog: FogForecast) -> some View {
+    /// "Possible fog" from the station's own reading (rule D2) or Environment Canada's forecast for this part of
+    /// the day; tap for whichever applies, station first.
+    private func fogChip(fogHint: StationObservation.FogHint?, mentions: [FogForecast.Mention], fog: FogForecast?) -> some View {
         Button { showsFog = true } label: {
             HStack(spacing: 4) {
                 Image(systemName: "cloud.fog.fill").font(.system(size: 11, weight: .bold))
-                Text(verbatim: FogText.short(mentions)).font(.inter(12, .extraBold, relativeTo: .caption))
+                Text(verbatim: FogText.possibleFog).font(.inter(12, .extraBold, relativeTo: .caption))
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 9).padding(.vertical, 4)
@@ -197,28 +197,10 @@ struct NowCard: View {
             .padding(.vertical, -8)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: FogText.spoken(mentions)))
-        .accessibilityHint(Text("Shows Environment Canada's fog forecast", comment: "VoiceOver hint, Now card Fog chip"))
+        .accessibilityLabel(Text(verbatim: FogText.spokenNow(hint: fogHint, mentions: mentions, units: units)))
+        .accessibilityHint(Text("Shows why fog is possible", comment: "VoiceOver hint, Now card Possible fog chip"))
         .popover(isPresented: $showsFog) {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(mentions) { m in
-                    Text(verbatim: FogText.sentence(m))
-                        .font(.inter(15, .semibold, relativeTo: .body))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: FogText.issued(fog, timeZone: placeTimeZone))
-                    Text(verbatim: fog.credit)
-                }
-                .font(.inter(12.5, .regular, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundStyle(.white)
-            .padding(16)
-            .frame(idealWidth: 300, maxWidth: 340, alignment: .leading)
-            .presentationBackground(Color(Palette.card))
-            .presentationCompactAdaptation(.popover)
+            FogNowPopover(fogHint: fogHint, mentions: mentions, fog: fog, timeZone: placeTimeZone, units: units)
         }
     }
 
@@ -398,13 +380,19 @@ struct NowCard: View {
                     .foregroundStyle(Color(Palette.textBody))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let condition = observation.condition?.condition {
+            let fogHint = observation.fogHint
+            let fogNow = self.fogNow
+            let hasFog = fogHint != nil || !fogNow.isEmpty
+            if dynamicTypeSize.isAccessibilitySize {
                 // Larger text has no room on the right: the word stays here with a small icon.
-                let fogNow = self.fogNow
-                HStack(spacing: 8) {
-                    if dynamicTypeSize.isAccessibilitySize { conditionWord(condition) }
-                    if !fogNow.isEmpty, let fog { fogChip(fogNow, fog: fog) }
+                if let condition = observation.condition?.condition {
+                    conditionWord(condition)
                 }
+                if hasFog {
+                    fogChip(fogHint: fogHint, mentions: fogNow, fog: fog)
+                }
+            } else if hasFog {
+                fogChip(fogHint: fogHint, mentions: fogNow, fog: fog)
             }
             if let today = NowText.today(today, unit: units.temperature) {
                 let layout = AnyLayout(VStackLayout(alignment: .leading, spacing: 6))

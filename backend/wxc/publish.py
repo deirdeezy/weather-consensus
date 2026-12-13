@@ -779,6 +779,8 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
         now_block, sources, now, fixes=hr.phase_fixes(sources, scores, 1),
         station_values=(blended or {}).get("values")) if now_block else None
     now_pub = nowblend.apply(now_station, blended) if blended else now_station
+    if now_pub is not None:
+        now_pub = nowcast.with_fog_hint(now_pub)
     doc = build(place, cfg, scores, pulls, load_normal(store, place), now,
                 now_pub, backtest, used_out=used,
                 hourly_inputs={"sources": sources, "hourly_scores": hscores, "store": store, "sky_habit": sky_in,
