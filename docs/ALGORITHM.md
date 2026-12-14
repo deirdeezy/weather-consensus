@@ -757,6 +757,19 @@ Report only: split by rain, drizzle and snow; visibility under 1 km (0.6 mi) amo
 
 If it passes, the station tag also shows while precipitation falls (backend `fog_hint` no longer requires nothing falling), app and website together. If it fails, the station tag stays dry-hours only; ECCC's forecast fog still shows in any weather.
 
+### Result (run 13 Dec 2026): PASS, shipped
+From `backend/scripts/now_fog.py --test fogwet`, full output in `docs/research/now_fog_wet/results.md`. Terrace A, 4,420 wet fog hours and 6,248 wet clear hours scored.
+
+| Period | Base rate | Hit | False alarm | Right when shown |
+|---|---|---|---|---|
+| Pooled | 41.4% | 48.5% | 14.0% | 71.1% |
+| Dec 2022 to Nov 2023 | 31.7% | 30.1% | 5.7% | 71.0% |
+| Dec 2023 to Nov 2024 | 37.1% | 53.1% | 17.3% | 64.4% |
+| Dec 2024 to Nov 2025 | 46.2% | 57.4% | 20.3% | 70.9% |
+| Dec 2025 to Nov 2026 | 49.2% | 48.0% | 13.6% | 77.3% |
+
+All four parts pass. Report only: in drizzle the base rate is already 87% (right when shown 90%), so the station adds little there; in rain it adds 29 points and in snow 17 (right when shown in snow only 37%). Only 5% of hits had visibility under 1 km (0.6 mi): ECCC's "Fog" includes thin fog. The station tag now shows in any weather, with `while_falling` set when precipitation falls.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
