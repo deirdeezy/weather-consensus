@@ -842,6 +842,18 @@ If all pass, W ships in backend, website and app together, with `temperature_925
 
 Report only: each station alone; freezing rain, freezing drizzle and ice pellet hours switched to Rain; Mixed hours W would have turned to Rain; which models lacked 925 hPa data.
 
+### Result (run 14 Dec 2026): FAIL, nothing ships
+From `backend/scripts/now_rain_warm.py`, full output in `docs/research/now_rain_warm/results.md`. All 5 airports usable.
+
+| Part | 2024-25 | 2025-26 |
+|---|---|---|
+| (Wa) rain fixed vs snow lost, need 2 to 1 | 8 to 31, FAIL | 12 to 12, FAIL |
+| (Wb) snow lost, limit 3% | 31 of 446 (6.95%), FAIL | 12 of 182 (6.59%), FAIL |
+| (Wc) at least 10 fixed | 8, FAIL | 12, PASS |
+| (Wd) Kitimat regression | 11 of 11, PASS | |
+
+Every airport switch came at Castlegar A and Kamloops A (interior, 345 to 496 m); the three coastal airports never switched. A warm 925 hPa layer often still gave snow inland, so model air aloft alone is not safe.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
