@@ -1,0 +1,2 @@
+# Append-only logs: keep both sides when two writers add lines at once (refresh failed 14 Dec 2026 on refusals.jsonl).
+*.jsonl merge=union
