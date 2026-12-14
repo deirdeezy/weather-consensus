@@ -820,6 +820,28 @@ Report only: each station alone; which model lacked snowfall and when; freezing 
 ### Result (run 14 Dec 2026): FAIL, nothing ships
 From `backend/scripts/now_rain_switch.py --test unseen`, full output in `docs/research/now_rain_switch_2/results.md`. Pooled Prince Rupert A and Smithers A: 2024-25 (2a) 0 to 0, FAIL (tie); (2b) 0 of 295 lost. 2025-26 (2a) 1 to 0, PASS; (2b) 0 of 579 lost. Across both attempts R never turned true snow into Rain, but it almost never fired. Second review (`docs/research/now_phase_near_zero_review.md`): ECMWF AIFS has no snowfall values in the Previous Runs archive (live pulls do), which blocked most candidate hours; R also flips at exactly 0.0 deg C over a melting snowpack; the physical cause (a warm layer near 925 hPa, about 750 m (2,460 ft)) is visible in model upper-air temperature, which Previous Runs does not serve.
 
+## "Now" says Rain when the air aloft is above freezing (rule W, pre-registered 14 Dec 2026, before any result)
+
+Why: rule R failed twice for lack of firing (above). The second review (`docs/research/now_phase_near_zero_review.md`) found the physical cause of the 14 Dec miss, a warm layer near 925 hPa (about 750 m, 2,460 ft) above a valley at 0 deg C (32 deg F), visible in model upper-air temperature. Thresholds below were chosen with the 12 and 14 Dec Kitimat storms in view, so those storms are regression checks only, never evidence.
+
+Baseline: the shipped rule. Rule W (airport form): in an hour with precipitation where the baseline says Snow, say **Rain** only if all hold:
+1. Station air temperature is 0.0 deg C (32.0 deg F) or above.
+2. At least 5 deterministic models have a valid `temperature_925hPa` for that hour; their median is +1.0 deg C (33.8 deg F) or above; and at least two thirds of them are above 0.0 deg C.
+Live form (Kitimat and every gauge station) adds three vetoes: no switch if snow depth rose 1 cm (0.4 in) or more in the latest completed hour; no switch unless the tipping-bucket gauge collected 0.2 mm (0.008 in) or more in the latest completed hour; no switch if any wet model shows a freezing code (56, 57, 66, 67). Air uses the QA-passed minute reading at most 20 minutes old. When W switches: class "rain", phase "rain", falling basis "measured", phase basis "forecast".
+
+Model inputs for the test: Open-Meteo Historical Forecast API (stitched short-lead runs, close to what "now" uses live: the newest run's current hour), `temperature_925hPa` at each airport for the 9 deterministic models in `config/sources.json`. This is not an issue-time archive; the result says so.
+
+Stations (never used to design or test R or W): **Abbotsford A, Comox A, Victoria Int'l A, Castlegar A, Kamloops A**. Truth: ECCC climate-hourly `WEATHER_ENG_DESC`, classes as in the light-snow test; hourly wet-bulb from air and RH. Period: 1 Nov to 31 Mar of winters 2024-25 and 2025-26 (if a model has no 925 hPa data for part of it, that model is missing for those hours). A station with no weather descriptions is dropped and named; at least 3 stations must remain or the test is void (not a pass).
+
+Pass (all, in each winter, stations pooled):
+- (Wa) Hours switched from Snow to Rain that truly had rain are at least twice the hours switched that truly had snow.
+- (Wb) Snow hours lost are 3% or less of truth-snow hours the baseline called Snow.
+- (Wc) At least 10 corrected hours (switched, truly rain), so the rule actually does something.
+- (Wd) Kitimat regression with Historical Forecast 925 hPa values and the archived Forest Ave readings: Snow stays Snow at 12 Dec 22:55, 23:16, 23:22, 23:55 and 14 Dec 04:13, 04:54, 06:18, 06:54, 07:53 UTC; Rain at 14 Dec 15:09 and 15:58 UTC (live form).
+If all pass, W ships in backend, website and app together, with `temperature_925hPa` added to the stored model pulls. If any fails, nothing ships.
+
+Report only: each station alone; freezing rain, freezing drizzle and ice pellet hours switched to Rain; Mixed hours W would have turned to Rain; which models lacked 925 hPa data.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
