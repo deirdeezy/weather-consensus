@@ -1760,3 +1760,4 @@
 {"time": "2026-12-14T13:13:06Z", "place": "vancouver", "source": "icon_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus3 (runner setup record)"}
 {"time": "2026-12-14T13:13:35Z", "place": "ottawa", "source": "icon_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus3 (runner setup record)"}
 {"time": "2026-12-14T13:13:41Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure eastus3 (runner setup record)"}
+{"time": "2026-12-14T14:11:29Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-east-1 (runner setup record)"}
