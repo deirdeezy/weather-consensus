@@ -112,6 +112,7 @@
       "elevation_m": 61,
       "timezone": "America/Vancouver",
       "truth": {"network": "ECCC", "climate_id": "1108446", "station": "Vancouver Harbour CS", "note": "Station is 11.5 km from the forecast point (49.2954, -123.1219, 2.5 m), nearest valid 24-hour MSC station."},
+      "normal": {"climate_id": "1105669", "station": "N Vancouver Wharves", "period": "1991-2020", "note": "Borrowed from Vancouver's normal station, about 12 km from the forecast point (owner decision, 13 Dec 2026)."},
       "eccc_city_forecast": {"site": "s0000141", "province": "BC", "name": "Vancouver"},
       "sky_breaks_k": {"1": 2, "2": 2, "3": 2},
       "status": "catalogue"
