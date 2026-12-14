@@ -770,6 +770,28 @@ From `backend/scripts/now_fog.py --test fogwet`, full output in `docs/research/n
 
 All four parts pass. Report only: in drizzle the base rate is already 87% (right when shown 90%), so the station adds little there; in rain it adds 29 points and in snow 17 (right when shown in snow only 37%). Only 5% of hits had visibility under 1 km (0.6 mi): ECCC's "Fog" includes thin fog. The station tag now shows in any weather, with `while_falling` set when precipitation falls.
 
+## "Now" says Rain, not Snow, when the liquid gauge and every wet model agree (pre-registered 14 Dec 2026, before any result)
+
+Why: on 14 Dec 2026 Kitimat rained from about 09 UTC while "now" said Snow. Forest Ave read 0.0 to 0.2 deg C (32.0 to 32.4 deg F) at 100% humidity, so the minute wet-bulb rule (51689914) called snow; a warm layer aloft melted the snow before it landed. Diagnosis: `docs/research/now_rain_phase_14dec.md`. The 12 and 14 Dec storms shaped this rule, so they are regression checks only, not evidence.
+
+Baseline: the shipped rule. Challenger R: when precipitation is measured falling and the baseline says Snow, say **Rain** only if all hold:
+1. The station's QA-passed minute air temperature is above 0.0 deg C (32.0 deg F) and at most 20 minutes old.
+2. In each of the two most recent completed UTC hours already archived at issue time, the tipping-bucket rain gauge AND the weighing gauge each collected 0.2 mm (0.008 in) or more. A missing or late hour blocks the switch.
+3. For the forecast hour "now" already uses: at least 5 of the 9 deterministic models have valid precipitation, a strict majority of those are wet (0.2 mm or more), and every wet model has zero snowfall and a liquid weather code (51, 53, 55, 61, 63, 65, 80, 81, 82). Any missing code on a wet model, any freezing code (56, 57, 66, 67) or any snow code (71 to 77, 85, 86) blocks the switch.
+Falling, dry and fog decisions are unchanged. When R switches, the phase basis is "forecast" (the models settle the type; the falling flag stays measured).
+
+Test 1, Kitimat replay (Forest Ave SWOB archive and `now_log.jsonl` from 27 Nov 2026, first publication of each observation, inputs as available at issue):
+- (1a) Regression: Snow stays Snow at 12 Dec 22:55, 23:16, 23:22, 23:55 and 14 Dec 04:13, 04:54, 06:18, 06:19, 06:54, 07:53 UTC; Rain at 14 Dec 15:09 and 15:58 UTC; no switch on the 15:55 republication of 15:09.
+- (1b) R never switches in an hour where Forest Ave snow depth rose 1 cm (0.4 in) or more in that hour or the next.
+- Report only: every switch with time, gauges, depth and models.
+
+Test 2, Terrace A stress test (1068134, 1 Nov to 31 Mar, winters 2024-25 and 2025-26; truth `WEATHER_ENG_DESC`, classes as in the light-snow test; hourly wet-bulb from air and RH; lead-1 Previous Runs precipitation and snowfall at the airport). Gauges and weather codes are not in this history, so R here uses only parts 1 and 3 without codes (air above 0.0 deg C, at least 5 valid models, strict majority wet, every wet model zero snowfall). This is a harder test than live R (fewer gates).
+- (2a) In each winter, hours switched from Snow to Rain that truly had rain (no snow word) outnumber hours switched that truly had snow.
+- (2b) Snow hours lost (truth snow, baseline Snow, R Rain) are 3% or less of truth-snow hours the baseline called Snow, in each winter.
+- Report only: freezing rain and freezing drizzle hours switched to plain Rain; pellets; missing models.
+
+Pass: (1a), (1b), (2a) and (2b) all hold. Then R ships in backend, website and app together. If any fails, nothing ships and the miss stays recorded here.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
