@@ -854,6 +854,27 @@ From `backend/scripts/now_rain_warm.py`, full output in `docs/research/now_rain_
 
 Every airport switch came at Castlegar A and Kamloops A (interior, 345 to 496 m); the three coastal airports never switched. A warm 925 hPa layer often still gave snow inland, so model air aloft alone is not safe.
 
+## "Now" says "Rain or snow" when the station and the models disagree (rule H, pre-registered 14 Dec 2026, before any result)
+
+Why: rules R and W (above) tried to switch Snow to Rain and failed: safe versions almost never fired, and a version that fired often turned real snow into Rain. Owner decision (14 Dec 2026): when the signals disagree, say **"Rain or snow"** with an i button that explains why, instead of a confident wrong word. Thresholds below were chosen with the 12 and 14 Dec Kitimat storms in view, so those are regression checks only.
+
+Baseline: the shipped rule. Rule H (airport form): in an hour with precipitation where the baseline says Snow, show **Rain or snow** only if all hold:
+1. Station air temperature is 0.0 deg C (32.0 deg F) or above.
+2. Of the 9 deterministic models, those with both precipitation and snowfall valid for the hour number at least 5 (a model missing either value is left out, not a veto).
+3. A strict majority of those are wet (0.2 mm, 0.008 in, or more), and a strict majority of the wet ones have zero snowfall.
+Live form (every gauge station) adds two vetoes: keep Snow if snow depth rose 1 cm (0.4 in) or more in the latest completed hour, or if any wet model shows a freezing code (56, 57, 66, 67). Air uses the QA-passed minute reading at most 20 minutes old; model values are the newest stored run's current hour.
+
+Test inputs: lead-1 Open-Meteo Previous Runs precipitation and snowfall at each airport; truth ECCC climate-hourly `WEATHER_ENG_DESC`, classes as in the light-snow test; hourly wet-bulb from air and RH. Stations: **Abbotsford A, Comox A, Victoria Int'l A, Castlegar A, Kamloops A, Prince Rupert A, Smithers A** (none used to design H). Period 1 Nov to 31 Mar, winters 2024-25 and 2025-26.
+
+Pass (all, in each winter, stations pooled):
+- (Ha) At least 50% of hours shown "Rain or snow" truly had rain or drizzle (with or without snow).
+- (Hb) Pure-snow hours shown "Rain or snow" are 10% or less of truth-snow hours the baseline called Snow.
+- (Hc) At least 20 hours shown "Rain or snow" truly had rain or drizzle.
+- (Hd) Kitimat replay (live form, archived Forest Ave readings and stored pulls): 14 Dec 15:09 and 15:58 UTC are not Snow; 12 Dec 22:55, 23:16, 23:22 and 23:55 UTC are not Rain (Snow or "Rain or snow" both pass; which one is reported).
+If all pass, H ships in backend, website and app together: label "Rain or snow" with an i popup that says which signals disagreed. If any fails, nothing ships.
+
+Report only: each station alone; freezing rain, freezing drizzle and ice pellet hours shown "Rain or snow"; the 14 Dec overnight snow times; models missing snowfall.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
