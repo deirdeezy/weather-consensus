@@ -817,6 +817,9 @@ The Kitimat parts (1a, 1b) already passed and are unchanged. If both pass, R shi
 
 Report only: each station alone; which model lacked snowfall and when; freezing rain and freezing drizzle hours switched to plain Rain. Nothing in the report-only part can pick a rule.
 
+### Result (run 14 Dec 2026): FAIL, nothing ships
+From `backend/scripts/now_rain_switch.py --test unseen`, full output in `docs/research/now_rain_switch_2/results.md`. Pooled Prince Rupert A and Smithers A: 2024-25 (2a) 0 to 0, FAIL (tie); (2b) 0 of 295 lost. 2025-26 (2a) 1 to 0, PASS; (2b) 0 of 579 lost. Across both attempts R never turned true snow into Rain, but it almost never fired. Second review (`docs/research/now_phase_near_zero_review.md`): ECMWF AIFS has no snowfall values in the Previous Runs archive (live pulls do), which blocked most candidate hours; R also flips at exactly 0.0 deg C over a melting snowpack; the physical cause (a warm layer near 925 hPa, about 750 m (2,460 ft)) is visible in model upper-air temperature, which Previous Runs does not serve.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
