@@ -1,4 +1,5 @@
 """Registered Rain switch and offline replay. Run from the project root."""
+import argparse
 import json
 import math
 import re
@@ -7,6 +8,7 @@ import sys
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlencode
 
 import pandas as pd
 
@@ -14,12 +16,20 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
 import now_snow as ns  # noqa: E402
+import snow_depth as sd  # noqa: E402
 from now_rain_phase import LABELS  # noqa: E402
 from snow_depth import WINTERS, TERRACE_A, POOL, model_span, prev_path  # noqa: E402
-from wxc import hourly, nowcast, obs, phase, swob_archive  # noqa: E402
+from wxc import eccc, hourly, nowcast, obs, openmeteo as om, phase, swob_archive  # noqa: E402
 from wxc.refresh import iso  # noqa: E402
 
 DATA = "1df0ba94c025ac38305ed3cc1bee6e6294e0907c"
+UNSEEN_STATIONS = (
+    ("1066482", "Prince Rupert A"),
+    ("1077498", "Smithers A"),
+)
+UNSEEN_CACHE = ROOT / "data" / "cache" / "now_rain_switch_2"
+UNSEEN_OUT = ROOT / "docs" / "research" / "now_rain_switch_2" / "results.md"
+UNSEEN_BUDGET = 400.0
 LIQUID = {51, 53, 55, 61, 63, 65, 80, 81, 82}
 VETO = {56, 57, 66, 67, *range(71, 78), 85, 86}
 SNOW = "12T22:55 12T23:16 12T23:22 12T23:55 14T04:13 14T04:54 14T06:18 14T06:19 14T06:54 14T07:53"
@@ -366,9 +376,339 @@ def report(replay, winters):
     return "\n\n".join(parts) + "\n"
 
 
-if __name__ == "__main__":
+def unseen_om_path(cid, winter, model):
+    return UNSEEN_CACHE / "om" / cid / f"{winter}_{model}.json"
+
+
+def station_meta_by_id(cid):
+    query = urlencode({"f": "json", "CLIMATE_IDENTIFIER": cid, "skipGeometry": "true"})
+    data = sd.eccc_get(f"{sd.ECCC}/climate-stations/items?{query}")
+    features = data.get("features") or []
+    if not features:
+        raise ValueError(f"ECCC station not found: {cid}")
+    return features[0]["properties"]
+
+
+def fetch_unseen(budget=UNSEEN_BUDGET):
+    """Fetch missing ECCC hourly truth and fresh Open-Meteo lead-1 Previous Runs
+    for the pre-registered unseen stations (Prince Rupert A and Smithers A)."""
+    UNSEEN_CACHE.mkdir(parents=True, exist_ok=True)
+    meta = sd.cached(
+        UNSEEN_CACHE / "stations.json",
+        lambda: {cid: station_meta_by_id(cid) for cid, _ in UNSEEN_STATIONS},
+    )
+    for cid, name in UNSEEN_STATIONS:
+        print(f"Station {name} ({cid}): {meta[cid]['STATION_NAME']}", flush=True)
+        for winter, (start, end) in WINTERS.items():
+            sd.cached(ns.CACHE / f"{cid}_{winter}.json",
+                      lambda cid=cid, start=start, end=end: ns.climate(cid, start, end))
+
+    todo = [
+        (cid, name, winter, model, start, end)
+        for cid, name in UNSEEN_STATIONS
+        for winter, (start, end) in WINTERS.items()
+        for model in POOL
+        if not unseen_om_path(cid, winter, model).exists()
+    ]
+    est = sum(sd.weighted_cost(2, start, end) for *_, start, end in todo)
+    print(f"Open-Meteo estimate: {len(todo)} calls, {est:.2f} weighted (budget {budget:.0f})", flush=True)
+    if est > budget:
+        raise SystemExit(f"Estimated cost {est:.2f} exceeds budget {budget:.0f}: nothing fetched")
+
+    om.usage.clear()
+    recent = []
+    for cid, name, winter, model, start, end in todo:
+        lat, lon, elev = sd.point_of(cid, meta)
+        url = om.previous_runs_url(
+            lat, lon, elev, sd.DOCS_IDS.get(model, model),
+            start.isoformat(), end.isoformat(),
+            leads=(1,), variables=("precipitation", "snowfall"),
+        )
+        sd.throttle(recent, sd.weighted_cost(2, start, end))
+        data = om.get_json(url)
+        h = data.get("hourly") or {}
+        expected = pd.date_range(start, periods=24 * ((end - start).days + 1), freq="h")
+        if (not pd.to_datetime(h.get("time", [])).equals(expected)
+                or len(h.get("precipitation_previous_day1", [])) != len(expected)
+                or len(h.get("snowfall_previous_day1", [])) != len(expected)):
+            raise ValueError(f"Incomplete Previous Runs response for {name} {winter} {model}")
+        path = unseen_om_path(cid, winter, model)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data))
+
+    log_path = UNSEEN_CACHE / "fetch_log.json"
+    prior = json.loads(log_path.read_text()) if log_path.exists() else {"calls": []}
+    prior["calls"].extend(om.usage)
+    prior["total_calls"] = len(prior["calls"])
+    prior["total_weighted_cost"] = round(sum(float(c.get("cost") or 0) for c in prior["calls"]), 4)
+    prior["eccc_requests_last_run"] = sd.eccc_requests[0]
+    log_path.write_text(json.dumps(prior, indent=2))
+    print(om.usage_summary(), flush=True)
+    print(f"Cumulative logged Open-Meteo: {prior['total_calls']} calls, "
+          f"{prior['total_weighted_cost']:.2f} weighted", flush=True)
+    print(f"ECCC requests: {sd.eccc_requests[0]}", flush=True)
+
+
+def missing_spans(index, mask):
+    """Describe contiguous UTC hour spans where mask is True."""
+    count = int(mask.sum())
+    if count == 0:
+        return "none"
+    if count == len(index):
+        return f"all ({index[0]:%Y-%m-%d %H:%M} to {index[-1]:%Y-%m-%d %H:%M})"
+    spans = []
+    in_span = False
+    start = None
+    prev = None
+    for ts, flag in zip(index, mask):
+        if flag and not in_span:
+            start = ts
+            in_span = True
+        elif not flag and in_span:
+            spans.append((start, prev))
+            in_span = False
+        prev = ts
+    if in_span:
+        spans.append((start, prev))
+    fmt = lambda a, b: (f"{a:%Y-%m-%d %H:%M}" if a == b
+                        else f"{a:%Y-%m-%d %H:%M} to {b:%Y-%m-%d %H:%M}")
+    if len(spans) <= 3:
+        return "; ".join(fmt(a, b) for a, b in spans)
+    return f"{len(spans)} spans ({spans[0][0]:%Y-%m-%d %H:%M} to {spans[-1][1]:%Y-%m-%d %H:%M})"
+
+
+def airport_winter(cid, winter, om_path_fn=unseen_om_path):
+    """Test 2 airport form of R for one station and winter."""
+    start, end = WINTERS[winter]
+    hours = pd.date_range(start, periods=24 * ((end - start).days + 1), freq="h", tz="UTC")
+    station = ns.station_frame(ns.CACHE / f"{cid}_{winter}.json")
+    if station.index.has_duplicates:
+        station = station[~station.index.duplicated(keep="last")]
+    rows = station.reindex(hours)
+    rows["absent"] = ~hours.isin(station.index)
+    mm, snow = pd.DataFrame(index=hours), pd.DataFrame(index=hours)
+    for m in POOL:
+        path = om_path_fn(cid, winter, m)
+        if not path.exists():
+            raise FileNotFoundError(f"Missing Open-Meteo cache: {path}. Run with --test unseen --fetch.")
+        h = json.loads(path.read_text())["hourly"]
+        index = pd.to_datetime(h["time"], utc=True)
+        for field, frame in (("precipitation_previous_day1", mm), ("snowfall_previous_day1", snow)):
+            vals = h.get(field)
+            frame[m] = pd.Series(vals, index=index, dtype=float) if vals is not None else float("nan")
+    rows["tw"] = phase.wet_bulb(rows.TEMP, rows.RELATIVE_HUMIDITY)
+    rows["baseline"] = rows.tw.map(phase.hour_share).eq(1)
+    rows["rain"], rows["snow"] = zip(*(truth_classes(t) if pd.notna(t) else (False, False)
+                                       for t in rows.WEATHER_ENG_DESC))
+    rows["falling"] = rows.truth.isin(["snow", "precip"])
+    rows["switch"] = [
+        rain_switch(falling=falling, baseline="snow" if baseline else None, air=air,
+                    models=zip(p, s, [None] * len(POOL)), terrace=True)
+        for falling, baseline, air, p, s in zip(rows.falling, rows.baseline, rows.TEMP,
+                                               mm.to_numpy(), snow.to_numpy(), strict=True)]
+    rows["valid"] = mm.ge(0).sum(axis=1)
+    rows["wet_missing"] = (mm.ge(nowcast.WET_MM) & snow.isna()).any(axis=1)
+    missing = {
+        m: (
+            int(mm[m].isna().sum()),
+            int(snow[m].isna().sum()),
+            int((mm[m].ge(nowcast.WET_MM) & snow[m].isna()).sum()),
+            missing_spans(hours, snow[m].isna()),
+        )
+        for m in POOL
+    }
+    return rows, missing
+
+
+def unseen_report(winters_by_station, meta=None, fetch_log=None):
+    """Build docs/research/now_rain_switch_2/results.md for the pre-registered unseen test."""
+    gates = []
+    scores = []
+    station_scores = []
+    counts_rows = []
+    exclusion_rows = []
+    switched_rows = []
+    hazard_rows = []
+    gap_rows = []
+
+    def add_counts(winter, sample, rows):
+        changed = rows.switch
+        baseline = int((rows.baseline & rows.snow).sum())
+        candidate = rows.falling & rows.baseline & rows.TEMP.gt(0)
+        counts_rows.append([
+            winter, sample, len(rows), int(rows.absent.sum()),
+            int((rows.truth.isna() & ~rows.absent).sum()),
+            int(rows.truth.eq("dry").sum()), int(rows.falling.sum()),
+            int(rows.snow.sum()), baseline,
+        ])
+        exclusion_rows.append([
+            winter, sample, int((rows.falling & rows.tw.isna()).sum()),
+            int((rows.falling & rows.baseline).sum()), int(candidate.sum()),
+            int((candidate & rows.valid.lt(5)).sum()),
+            int((candidate & rows.wet_missing).sum()), int(changed.sum()),
+        ])
+
+    def add_hazards(winter, sample, rows):
+        changed = rows.switch
+        for term in ("Freezing Rain", "Freezing Drizzle", "Ice Pellets"):
+            mask = rows.WEATHER_ENG_DESC.str.contains(term, case=False, na=False)
+            hazard_rows.append([
+                winter, sample, term, int(mask.sum()),
+                int((mask & rows.baseline).sum()), int((mask & changed).sum()),
+            ])
+
+    for winter in WINTERS:
+        station_frames = []
+        for cid, name in UNSEEN_STATIONS:
+            rows, missing = winters_by_station[winter][cid]
+            station_frames.append(rows)
+            changed = rows.switch
+            rain = int((changed & rows.rain).sum())
+            lost = int((changed & rows.snow).sum())
+            baseline = int((rows.baseline & rows.snow).sum())
+            a, b = winter_gates(rain, lost, baseline)
+            pct = f"{lost / baseline:.2%}" if baseline else "n/a"
+            station_scores.append([
+                winter, name, f"{rain} rain vs {lost} snow ({mark(a)})",
+                f"{lost}/{baseline} ({pct}, {mark(b)})",
+            ])
+            for t, row in rows[changed].iterrows():
+                outcome = "rain" if row.rain else ("snow loss" if row.snow else "other")
+                air_s = f"{row.TEMP:.1f} [{32 + row.TEMP * 1.8:.1f}]"
+                tw_s = f"{row.tw:.2f} [{32 + row.tw * 1.8:.2f}]"
+                switched_rows.append([
+                    winter, name, t.strftime("%Y-%m-%d %H:%M"),
+                    row.WEATHER_ENG_DESC, air_s, tw_s, int(row.valid), outcome,
+                ])
+            for m, (mp, ms, wms, span) in missing.items():
+                gap_rows.append([winter, name, LABELS[m], mp, ms, wms, span])
+
+        pooled = pd.concat(station_frames)
+        changed = pooled.switch
+        rain = int((changed & pooled.rain).sum())
+        lost = int((changed & pooled.snow).sum())
+        baseline = int((pooled.baseline & pooled.snow).sum())
+        a, b = winter_gates(rain, lost, baseline)
+        gates.extend([a, b])
+        pct = f"{lost / baseline:.2%}" if baseline else "n/a"
+        rain_word = "rain correction" if rain == 1 else "rain corrections"
+        loss_word = "snow loss" if lost == 1 else "snow losses"
+        scores.extend([
+            ["2a", f"{winter} (pooled)", f"{rain} {rain_word} vs {lost} {loss_word}", mark(a)],
+            ["2b", f"{winter} (pooled)", f"{lost}/{baseline} snow calls lost ({pct})", mark(b)],
+        ])
+        add_counts(winter, "Pooled", pooled)
+        add_hazards(winter, "Pooled", pooled)
+        for cid, name in UNSEEN_STATIONS:
+            rows, _ = winters_by_station[winter][cid]
+            add_counts(winter, name, rows)
+            add_hazards(winter, name, rows)
+
+    station_meta_rows = []
+    if meta:
+        for cid, name in UNSEEN_STATIONS:
+            p = meta[cid]
+            lat, lon, elev = sd.point_of(cid, meta)
+            elev_s = f"{elev:.1f} m [{elev * 3.28084:.0f} ft]" if elev is not None else "?"
+            station_meta_rows.append([name, cid, p.get("STATION_NAME", ""), f"{lat:.4f}", f"{lon:.4f}", elev_s])
+
+    parts = [
+        mark(all(gates)),
+        "## Registered Rain switch, second attempt on unseen stations, 14 December 2026",
+        table(["Gate", "Sample", "Result", "Mark"], scores),
+        "Pre-registered in `docs/ALGORITHM.md` (14 December 2026). Both gates must pass in each winter on "
+        "Prince Rupert A (1066482) and Smithers A (1077498) pooled. Gate 2a requires strictly more rain "
+        "corrections than snow losses (a tie fails). Gate 2b allows at most 3% snow calls lost per winter. "
+        "Kitimat checks 1a and 1b already passed in the first attempt and are unchanged.",
+        "## Counts and exclusions",
+        "1 November to 31 March UTC in both winters. Absent hours, unknown descriptions (NA) and dry hours "
+        "are excluded from phase scoring. Classes and hourly wet-bulb match Test 2 of the first attempt: "
+        "snow, flurries or ice pellets without rain or drizzle count as snow; rain or drizzle without a snow "
+        "term count as rain; mixed descriptions earn no correction. The airport form of R uses positive air "
+        "temperature (above 0.0 °C [32.0 °F]), at least 5 valid models, a strict wet majority at 0.2 mm "
+        "[0.008 in] or more, and explicit zero snowfall on every wet model (no gauges or weather codes).",
+    ]
+    if station_meta_rows:
+        parts.append(table(["Station", "Climate ID", "ECCC name", "Lat", "Lon", "Elevation"], station_meta_rows))
+    parts.extend([
+        table(["Winter", "Sample", "Hours", "Absent", "NA", "Dry", "Precipitation", "True snow",
+               "True snow called Snow"], counts_rows),
+        table(["Winter", "Sample", "Precipitation missing Tw", "Baseline Snow", "Air above freezing",
+               "Under 5 valid", "Wet model missing snowfall", "Switched"], exclusion_rows),
+        "## Each station alone, report only",
+        "Report only; the pass rule uses the two stations pooled per winter.",
+        table(["Winter", "Station", "2a (rain vs snow loss)", "2b (snow calls lost)"], station_scores),
+    ])
+    if switched_rows:
+        parts.append("All switched hours (air and wet-bulb in °C [°F]):")
+        parts.append(table(
+            ["Winter", "Station", "Hour ending UTC", "Weather description",
+             "Air °C [°F]", "Tw °C [°F]", "Valid models", "Outcome"],
+            switched_rows,
+        ))
+    else:
+        parts.append("No hours were switched in either winter at either station.")
+    parts.extend([
+        "## Freezing precipitation and pellets, report only",
+        "Counts include descriptions with more than one term.",
+        table(["Winter", "Sample", "Term", "Hours", "Baseline Snow", "Switched to Rain"], hazard_rows),
+        "## Missing snowfall by model and span, report only",
+        "Lead-1 Open-Meteo Previous Runs precipitation and snowfall in all 3,624 UTC hours per winter. "
+        "Wet missing snowfall counts hours where a model had 0.2 mm [0.008 in] or more precipitation and no snowfall value.",
+        table(["Winter", "Station", "Model", "Missing precipitation", "Missing snowfall",
+               "Wet missing snowfall", "Missing snowfall span (UTC)"], gap_rows),
+        "## Reproduction and API usage",
+    ])
+    if fetch_log:
+        parts.append(
+            f"Fresh Open-Meteo Previous Runs fetch logged {fetch_log['total_calls']} calls and "
+            f"{fetch_log['total_weighted_cost']:.2f} weighted calls (from `X-RateLimit-Cost` headers; "
+            f"limit 400 weighted calls)."
+        )
+    parts.append(
+        "Run `uv run python backend/scripts/now_rain_switch.py --test unseen --fetch` then "
+        "`uv run python backend/scripts/now_rain_switch.py --test unseen`. "
+        "[Registration](../../ALGORITHM.md). " + eccc.CREDIT + " " + om.CREDIT + "."
+    )
+    return "\n\n".join(parts) + "\n"
+
+
+def run_unseen():
+    meta_path = UNSEEN_CACHE / "stations.json"
+    meta = json.loads(meta_path.read_text()) if meta_path.exists() else None
+    log_path = UNSEEN_CACHE / "fetch_log.json"
+    fetch_log = json.loads(log_path.read_text()) if log_path.exists() else None
+    winters_by_station = {
+        winter: {cid: airport_winter(cid, winter) for cid, _ in UNSEEN_STATIONS}
+        for winter in WINTERS
+    }
+    result = unseen_report(winters_by_station, meta=meta, fetch_log=fetch_log)
+    UNSEEN_OUT.parent.mkdir(parents=True, exist_ok=True)
+    UNSEEN_OUT.write_text(result)
+    print(result, end="")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--test", choices=("rain1", "unseen"), default="rain1",
+                        help="which registered test to run (default: rain1)")
+    parser.add_argument("--fetch", action="store_true",
+                        help="fetch missing ECCC and Open-Meteo inputs for --test unseen")
+    args = parser.parse_args(argv)
+    if args.test == "unseen":
+        if args.fetch:
+            fetch_unseen()
+        else:
+            run_unseen()
+        return
+    if args.fetch:
+        raise SystemExit("--fetch is only supported with --test unseen")
     result = report(kitimat(), {winter: terrace(winter) for winter in WINTERS})
     path = ROOT / "docs/research/now_rain_switch/results.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(result)
     print(result, end="")
+
+
+if __name__ == "__main__":
+    main()

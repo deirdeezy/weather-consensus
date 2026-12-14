@@ -118,3 +118,84 @@ def test_minute_provenance():
     assert r.minute_air(block, "15:08") is None
     block["values_from"]["temp"] = "hourly"
     assert r.minute_air(block, "15:09") is None
+
+
+def test_missing_spans_formats_none_all_and_ranges():
+    import pandas as pd
+
+    idx = pd.date_range("2024-11-01", periods=5, freq="h", tz="UTC")
+    assert r.missing_spans(idx, pd.Series([False] * 5, index=idx)) == "none"
+    assert r.missing_spans(idx, pd.Series([True] * 5, index=idx)) == (
+        "all (2024-11-01 00:00 to 2024-11-01 04:00)"
+    )
+    assert r.missing_spans(idx, pd.Series([True, True, False, True, False], index=idx)) == (
+        "2024-11-01 00:00 to 2024-11-01 01:00; 2024-11-01 03:00"
+    )
+
+
+def test_unseen_report_pools_stations_and_enforces_both_winters():
+    import pandas as pd
+
+    def make_rows(records):
+        idx = pd.date_range("2024-11-01", periods=len(records), freq="h", tz="UTC")
+        df = pd.DataFrame(records, index=idx)
+        return df, {m: (0, 0, 0, "none") for m in r.POOL}
+
+    snow_row = dict(absent=False, truth="snow", WEATHER_ENG_DESC="Snow", TEMP=-1.0, tw=-1.1,
+                    baseline=True, rain=False, snow=True, falling=True, switch=False,
+                    valid=9, wet_missing=False)
+    rain_switch_row = dict(absent=False, truth="precip", WEATHER_ENG_DESC="Rain", TEMP=0.2, tw=0.1,
+                           baseline=True, rain=True, snow=False, falling=True, switch=True,
+                           valid=9, wet_missing=False)
+    # 2024-25: Prince Rupert switches 1 rain, Smithers switches 0 -> pooled 1 vs 0 PASS.
+    # 2025-26: both stations switch 0 -> pooled 0 vs 0 FAIL (tie fails).
+    data = {
+        "2024-25": {
+            "1066482": make_rows([snow_row, rain_switch_row]),
+            "1077498": make_rows([snow_row]),
+        },
+        "2025-26": {
+            "1066482": make_rows([snow_row]),
+            "1077498": make_rows([snow_row]),
+        },
+    }
+    md = r.unseen_report(data, fetch_log={"total_calls": 36, "total_weighted_cost": 77.66})
+    assert md.startswith("FAIL\n")
+    assert "| 2a | 2024-25 (pooled) | 1 rain correction vs 0 snow losses | PASS |" in md
+    assert "| 2a | 2025-26 (pooled) | 0 rain corrections vs 0 snow losses | FAIL |" in md
+    assert "77.66 weighted calls" in md
+    assert "\u2014" not in md and "--" not in md.replace("--test unseen", "").replace("--fetch", "")
+
+    # If 2025-26 also has a rain correction and no snow loss, pooled passes both winters.
+    data["2025-26"]["1077498"] = make_rows([snow_row, rain_switch_row])
+    md_pass = r.unseen_report(data)
+    assert md_pass.startswith("PASS\n")
+
+
+def test_airport_winter_matches_rain_switch_rule(tmp_path, monkeypatch):
+    import json
+    import now_snow as ns
+
+    monkeypatch.setattr(ns, "CACHE", tmp_path)
+    winter = "2024-25"
+    cid = "1066482"
+    # Two hours: hour 0 snow at -1 C; hour 1 rain at +0.2 C, 100% RH (baseline Snow), all 9 models wet with 0 snow.
+    (tmp_path / f"{cid}_{winter}.json").write_text(json.dumps([
+        {"UTC_DATE": "2024-11-01T00:00:00", "TEMP": -1.0, "RELATIVE_HUMIDITY": 100, "WEATHER_ENG_DESC": "Snow"},
+        {"UTC_DATE": "2024-11-01T01:00:00", "TEMP": 0.2, "RELATIVE_HUMIDITY": 100, "WEATHER_ENG_DESC": "Rain"},
+    ]))
+    om_dir = tmp_path / "om" / cid
+    om_dir.mkdir(parents=True)
+    for m in r.POOL:
+        (om_dir / f"{winter}_{m}.json").write_text(json.dumps({
+            "hourly": {
+                "time": ["2024-11-01T00:00", "2024-11-01T01:00"],
+                "precipitation_previous_day1": [1.0, 1.0],
+                "snowfall_previous_day1": [0.7, 0.0],
+            }
+        }))
+    rows, missing = r.airport_winter(cid, winter, om_path_fn=lambda c, w, m: om_dir / f"{w}_{m}.json")
+    assert int(rows.switch.sum()) == 1
+    assert bool(rows.loc["2024-11-01 01:00:00+00:00", "switch"]) is True
+    assert bool(rows.loc["2024-11-01 00:00:00+00:00", "switch"]) is False
+    assert all(missing[m][2] == 0 for m in r.POOL)
