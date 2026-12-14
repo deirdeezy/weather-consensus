@@ -191,7 +191,7 @@ def kitimat():
             models = model_hour(git, rev, entry)
             change = rain_switch(falling=pn["falling"], baseline=baseline, air=air, issued=issued,
                                  observed=observed, gauges=gauges, models=models.values())
-            row = dict(observed=stamp, issue=issue, baseline=baseline, result="rain" if change else baseline,
+            row = dict(rev=rev, observed=stamp, issue=issue, baseline=baseline, result="rain" if change else baseline,
                        air=air, gauges=gauges, models=models, forecast=entry["now"]["condition"]["forecast_hour"],
                        minute=(pn["rain_gauge_10min_mm"], pn["gauge_10min_mm"]))
             if key in EXPECTED and stamp.startswith("2026-12"):
@@ -477,8 +477,8 @@ def missing_spans(index, mask):
     return f"{len(spans)} spans ({spans[0][0]:%Y-%m-%d %H:%M} to {spans[-1][1]:%Y-%m-%d %H:%M})"
 
 
-def airport_winter(cid, winter, om_path_fn=unseen_om_path):
-    """Test 2 airport form of R for one station and winter."""
+def airport_inputs(cid, winter, om_path_fn, *, require_full_grid=False):
+    """Shared hourly truth, shipped baseline and lead-one values for R and H."""
     start, end = WINTERS[winter]
     hours = pd.date_range(start, periods=24 * ((end - start).days + 1), freq="h", tz="UTC")
     station = ns.station_frame(ns.CACHE / f"{cid}_{winter}.json")
@@ -493,14 +493,25 @@ def airport_winter(cid, winter, om_path_fn=unseen_om_path):
             raise FileNotFoundError(f"Missing Open-Meteo cache: {path}. Run with --test unseen --fetch.")
         h = json.loads(path.read_text())["hourly"]
         index = pd.to_datetime(h["time"], utc=True)
+        if require_full_grid and not index.equals(hours):
+            raise ValueError(f"Incomplete hour grid for {cid} {winter} {m}")
         for field, frame in (("precipitation_previous_day1", mm), ("snowfall_previous_day1", snow)):
             vals = h.get(field)
+            if require_full_grid and (vals is None or len(vals) != len(hours)):
+                raise ValueError(f"Incomplete {field} array for {cid} {winter} {m}")
             frame[m] = pd.Series(vals, index=index, dtype=float) if vals is not None else float("nan")
     rows["tw"] = phase.wet_bulb(rows.TEMP, rows.RELATIVE_HUMIDITY)
     rows["baseline"] = rows.tw.map(phase.hour_share).eq(1)
     rows["rain"], rows["snow"] = zip(*(truth_classes(t) if pd.notna(t) else (False, False)
                                        for t in rows.WEATHER_ENG_DESC))
     rows["falling"] = rows.truth.isin(["snow", "precip"])
+    return rows, mm, snow
+
+
+def airport_winter(cid, winter, om_path_fn=unseen_om_path):
+    """Test 2 airport form of R for one station and winter."""
+    rows, mm, snow = airport_inputs(cid, winter, om_path_fn)
+    hours = rows.index
     rows["switch"] = [
         rain_switch(falling=falling, baseline="snow" if baseline else None, air=air,
                     models=zip(p, s, [None] * len(POOL)), terrace=True)
