@@ -875,6 +875,18 @@ If all pass, H ships in backend, website and app together: label "Rain or snow" 
 
 Report only: each station alone; freezing rain, freezing drizzle and ice pellet hours shown "Rain or snow"; the 14 Dec overnight snow times; models missing snowfall.
 
+### Result (run 14 Dec 2026): FAIL, nothing ships
+From `backend/scripts/now_rain_hedge.py`, full output in `docs/research/now_rain_hedge/results.md`.
+
+| Part | 2024-25 | 2025-26 |
+|---|---|---|
+| (Ha) hedges with rain, need 50% | 14 of 93 (15.05%), FAIL | 82 of 158 (51.90%), PASS |
+| (Hb) snow hours hedged, limit 10% | 79 of 741 (10.66%), FAIL | 76 of 761 (9.99%), PASS |
+| (Hc) at least 20 with rain | 14, FAIL | 82, PASS |
+| (Hd) Kitimat regression | 6 of 6, PASS (all six, including the 12 Dec heavy snow, showed "Rain or snow") | |
+
+Model surface snowfall near 0 deg C is not reliable enough even as a hedge: in 2024-25 most hedged hours were real snow.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
