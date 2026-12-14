@@ -887,6 +887,32 @@ From `backend/scripts/now_rain_hedge.py`, full output in `docs/research/now_rain
 
 Model surface snowfall near 0 deg C is not reliable enough even as a hedge: in 2024-25 most hedged hours were real snow.
 
+## "Now" Rain from the station's own gauges (rule G, live test this winter, pre-registered 14 Dec 2026, before any data it is scored on)
+
+Why: rules R, W and H (above) failed because model surface snowfall near 0 deg C is not reliable. On 14 Dec the clear signal was at Forest Ave itself: the liquid-only tipping bucket caught almost nothing during the overnight snow and most of the water once rain began, while snow depth stopped growing. Our hourly SWOB archive only starts 27 Nov 2026, and ECCC history does not keep the two gauges apart, so this can only be tested going forward. Thresholds were chosen with the 12 and 14 Dec storms in view; those are regression checks only.
+
+Rule G (hourly form, every station that reports both gauges): for a completed hour where the baseline (hourly wet-bulb from air and RH, P1 thresholds) says Snow and the weighing gauge has 0.2 mm (0.008 in) or more, say **Rain** only if all hold:
+1. Air temperature in that hour is 0.0 deg C (32.0 deg F) or above.
+2. In that hour and the hour before, each: weighing gauge 0.5 mm (0.020 in) or more, and tipping bucket at least half of the weighing gauge.
+3. Where the station reports snow depth, depth did not rise 1 cm (0.4 in) or more across those two hours (a station with no depth sensor has no veto).
+Live form (later, if it passes): the same tests on the two latest completed hours, applied to the "now" word.
+
+Data: our hourly SWOB archive on the `data` branch, hours from **15 Dec 2026 00 UTC** onward only (nothing before registration counts). Stations and truth (ECCC climate-hourly `WEATHER_ENG_DESC` of the nearest staffed airport, same hour, classes as in the light-snow test):
+- Ottawa CDA RCS with Ottawa Intl A (6106001)
+- Victoria Gonzales CS with Victoria Intl A (1018621)
+- Vancouver's obs station with Vancouver Intl A (1108395)
+- Powell River with Powell River A (1046395)
+- Kitimat Forest Ave and Squamish Airport: no staffed airport nearby, report only (with snow depth and, for Kitimat, Terrace A as context).
+
+Looks: one at **15 Feb 2027** (hours to 14 Feb) and a final at **1 Apr 2027** (hours to 31 Mar). G passes at the first look only if all marks hold; otherwise it is judged again at the final look on all hours.
+- (Ga) Hours switched to Rain that truly had rain or drizzle are at least twice the hours switched that truly had snow only.
+- (Gb) Snow-only hours switched are 3% or less of truth snow-only hours the baseline called Snow.
+- (Gc) At least 15 switched hours truly had rain or drizzle.
+- (Gd) Regression on archived Forest Ave hours: Snow at 12 Dec 23 and 13 Dec 00 and 01 UTC and at 14 Dec 05 to 08 UTC; Rain at 14 Dec 13 to 15 UTC.
+If all pass, G ships in the "now" word in backend, website and app together. If not, nothing ships.
+
+Report only: each station alone; Kitimat and Squamish switches with depth; freezing rain, freezing drizzle and ice pellet hours switched; hours lost to missing gauge data.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
