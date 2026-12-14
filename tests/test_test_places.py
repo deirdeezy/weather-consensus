@@ -1,4 +1,4 @@
-"""Job 31: eight family test places, archive gate, light refresh, missing normal, Yuma/NOAA."""
+"""Job 31 and 32: eight family test places, archive gate, full 14-day scoring, missing normal, Yuma/NOAA."""
 import datetime as dt
 import json
 import sys
@@ -17,6 +17,8 @@ from wxc import citypage, eccc, eccc_shadow, noaa, obs, places  # noqa: E402
 from wxc import publish as pb  # noqa: E402
 from wxc import refresh as rf  # noqa: E402
 from wxc import score as sc  # noqa: E402
+from wxc import townblend as tb  # noqa: E402
+import backtest as bt  # noqa: E402
 import refresh as refresh_script  # noqa: E402
 import score as score_script  # noqa: E402
 import test_publish as tp  # noqa: E402
@@ -39,7 +41,7 @@ EXPECTED_IDS = [
 ]
 
 PLAIN_IDS = {"lakelse-lake", "mk-bay-marina", "tsawwassen"}
-LIGHT_TRUTH_IDS = {"victoria", "powell-river", "squamish", "burnaby", "vancouver", "ottawa", "yuma"}
+CATALOGUE_TRUTH_IDS = {"victoria", "powell-river", "squamish", "burnaby", "vancouver", "ottawa", "yuma"}
 
 
 def quiet(*a, **k):
@@ -80,6 +82,9 @@ def test_real_config_selects_all_12_places_with_catalogue_enabled(monkeypatch):
     assert "eccc_city_forecast" not in by_id["yuma"]
     assert "obs_station" not in by_id["yuma"]
     assert "normal" not in by_id["yuma"]
+    for pid in CATALOGUE_TRUTH_IDS:
+        assert not by_id[pid].get("light")
+        assert pid in bt.PLACES
 
 
 def test_plain_place_without_pending_still_requires_archive(monkeypatch, tmp_path):
@@ -106,21 +111,22 @@ def test_pending_archive_plain_place_publishes_model_mean_with_unverified_note(t
     assert all(d["certainty"] is None and d["tier"] is None for d in doc["days"])
 
 
-# --- light refresh & nightly scoring -----------------------------------------
+# --- catalogue refresh & full nightly scoring --------------------------------
 
-def test_light_truth_places_refresh_plain_but_score_nightly(tmp_path, monkeypatch):
+def test_catalogue_truth_places_refresh_plain_and_score_all_14_days(tmp_path, monkeypatch):
     monkeypatch.setenv("PLACE_CATALOGUE", "1")
     by_id = {p["id"]: p for p in places.selected()}
-    for pid in LIGHT_TRUTH_IDS:
+    for pid in CATALOGUE_TRUTH_IDS:
         p = by_id[pid]
+        assert not p.get("light")
         assert places.refresh_plain(p) is True
         assert places.plain(p) is False
+        assert all(tb.scored(p, L, var) for L in range(1, 15) for var in ("tmax", "tmin", "pcp"))
 
-    light_place = {**tr.PLACE, "status": "catalogue",
-                   "truth": {"network": "ECCC", "climate_id": "1018611", "station": "Victoria Gonzales CS"},
-                   "light": True}
+    cat_place = {**tr.PLACE, "status": "catalogue",
+                 "truth": {"network": "ECCC", "climate_id": "1018611", "station": "Victoria Gonzales CS"}}
     api = tr.FakeAPI(tr.all_meta())
-    r = rf.refresh(light_place, tr.CFG, tmp_path, now=tr.NOW, get=api, echo=quiet)
+    r = rf.refresh(cat_place, tr.CFG, tmp_path, now=tr.NOW, get=api, echo=quiet)
     assert r["checked"] == 2  # deterministic only, no ensemble
     assert r["pulled"] == ["ecmwf_ifs", "gfs_seamless"]
     assert api.extra == []  # no shadow extra hourly variables
@@ -157,7 +163,7 @@ def test_refresh_script_dry_run_lists_all_12_places_without_counted_calls(monkey
 @pytest.mark.parametrize("normal_val", ["absent", None])
 def test_missing_normal_skips_normal_source_in_score_and_publish(tmp_path, monkeypatch, normal_val):
     monkeypatch.setattr(sc.hz, "PACE_S", 0)
-    place = {**ts.PLACE, "name": "Victoria", "timezone": "America/Vancouver", "status": "catalogue", "light": True}
+    place = {**ts.PLACE, "name": "Victoria", "timezone": "America/Vancouver", "status": "catalogue"}
     if normal_val is None:
         place["normal"] = None
 
@@ -171,15 +177,20 @@ def test_missing_normal_skips_normal_source_in_score_and_publish(tmp_path, monke
     assert scores["method"]["normal_from_lead"] is None
     assert scores["method"]["pcp_normal_from_lead"] is None
     assert scores["method"]["pop_mix_from_lead"] is None
+    assert "scored" not in scores
+    assert set(scores["long_sources_with_history"]) == set(ts.CFG["deterministic_pool"])
     for L in range(8, 15):
+        lead_stats = scores["leads"][str(L)]
+        assert lead_stats["tmax"]["consensus_mae"] is not None
         for var in ("tmax", "tmin", "pcp"):
-            assert sc.NORMAL not in (((scores["leads"].get(str(L)) or {}).get(var) or {}).get("sources") or {})
-    assert scores["scored"] == {"leads": list(range(1, 8)), "vars": ["tmax", "tmin", "pcp"]}
+            srcs = lead_stats[var]["sources"]
+            assert sc.NORMAL not in srcs
+            assert any(st.get("weight") is not None for st in srcs.values())
     assert not sc.why_unusable(scores)
 
-    # Now publish using the scored place with no normal.
+    # Now publish using the full-scored catalogue place with no normal: days 8 to 14 get Certainty.
     store = tp.make_store(tmp_path / "pub")
-    pub_place = {**tp.PLACE, "status": "catalogue", "light": True}
+    pub_place = {**tp.PLACE, "status": "catalogue"}
     if normal_val is None:
         pub_place["normal"] = None
     doc = pb.publish(pub_place, tp.CFG, store, tmp_path / "out", now=tp.NOW, echo=quiet)
@@ -188,9 +199,53 @@ def test_missing_normal_skips_normal_source_in_score_and_publish(tmp_path, monke
     assert all("normal" not in d for d in doc["days"])
     assert all(s["id"] != sc.NORMAL for s in doc["sources"])
     assert all(w["id"] != sc.NORMAL for d in doc["days"] for w in d["weights"])
-    # Job 31: a light place is scored on days 1 to 7 only; days 8 to 14 are a plain average.
-    assert all(d["scored"] == {"high": i < 7, "low": i < 7, "precip": i < 7} for i, d in enumerate(doc["days"]))
-    assert all(d["certainty"] is None for d in doc["days"][7:])
+    assert all("scored" not in d for d in doc["days"])
+    assert all(d["certainty"] is not None and d["tier"] is not None for d in doc["days"])
+
+
+def test_catalogue_place_with_normal_scores_and_publishes_days_8_to_14(tmp_path, monkeypatch):
+    monkeypatch.setattr(sc.hz, "PACE_S", 0)
+    place = {
+        **ts.PLACE,
+        "id": "vancouver",
+        "name": "Vancouver",
+        "timezone": "America/Vancouver",
+        "status": "catalogue",
+        "normal": {"climate_id": "1105669", "station": "N Vancouver Wharves", "period": "1991-2020"},
+    }
+    norm_days = [dt.date(1995, 1, 1) + dt.timedelta(days=i) for i in range(365)]
+    norm_payload = [{
+        "type": "FeatureCollection",
+        "features": [
+            {"properties": {"LOCAL_DATE": f"{d} 00:00:00", "MAX_TEMPERATURE": 10.0,
+                            "MIN_TEMPERATURE": 4.0, "TOTAL_PRECIPITATION": 3.0}}
+            for d in norm_days
+        ],
+    }]
+
+    res = sc.score(place, ts.CFG, tmp_path, issue=ts.ISSUE, get=ts.fake_get, fetch_obs=ts.obs_payload,
+                   fetch_normal=lambda cid: norm_payload, echo=quiet)
+    scores = res["scores"]
+    assert scores["normal"] is not None
+    assert scores["method"]["normal_from_lead"] == sc.hz.NORMAL_FROM_LEAD
+    assert "scored" not in scores
+    assert sc.NORMAL in scores["leads"]["14"]["tmax"]["sources"]
+    assert not sc.why_unusable(scores)
+
+    store = tp.make_store(tmp_path / "pub")
+    (store / tp.PLACE["id"] / "history").mkdir(parents=True, exist_ok=True)
+    (store / tp.PLACE["id"] / "history" / "normal_records_1105669.json").write_text(json.dumps(norm_payload))
+    pub_place = {
+        **tp.PLACE,
+        "status": "catalogue",
+        "normal": {"climate_id": "1105669", "station": "N Vancouver Wharves", "period": "1991-2020"},
+    }
+    doc = pb.publish(pub_place, tp.CFG, store, tmp_path / "out", now=tp.NOW, echo=quiet)
+    tp.validate(doc, tp.strict(tp.SCHEMA))
+    assert doc["normals"]["station"]["id"] == "1105669"
+    assert all("normal" in d for d in doc["days"])
+    assert all("scored" not in d for d in doc["days"])
+    assert all(d["certainty"] is not None and d["tier"] is not None for d in doc["days"])
 
 
 # --- NOAA module & Yuma end-to-end -------------------------------------------
@@ -247,7 +302,6 @@ def test_yuma_noaa_scoring_with_lag_and_publish_without_eccc(tmp_path, monkeypat
             "icao": "KNYL",
         },
         "sky_breaks_k": {"1": 2, "2": 2, "3": 2},
-        "light": True,
         "status": "catalogue",
     }
 
@@ -270,6 +324,8 @@ def test_yuma_noaa_scoring_with_lag_and_publish_without_eccc(tmp_path, monkeypat
     scores = res["scores"]
     assert called and called[0][0] == "USW00003145"
     assert scores["obs_through"] == lag_cutoff.isoformat()
+    assert "scored" not in scores
+    assert all(str(L) in scores["leads"] for L in range(8, 15))
     assert (tmp_path / "yuma" / "history" / "noaa_daily_USW00003145.json").exists()
     assert noaa.CREDIT in scores["credit"]
     assert eccc.CREDIT not in scores["credit"]
@@ -298,6 +354,8 @@ def test_yuma_noaa_scoring_with_lag_and_publish_without_eccc(tmp_path, monkeypat
     tp.validate(doc, tp.strict(tp.SCHEMA))
     assert doc["place"]["truth_station"] == {"network": "NOAA", "id": "USW00003145", "name": "Yuma MCAS"}
     assert doc["place"]["consensus_only"] is False
+    assert all("scored" not in d for d in doc["days"])
+    assert all(d["certainty"] is not None and d["tier"] is not None for d in doc["days"])
     assert "fog" not in doc and "alerts" not in doc and "now" not in doc and "normals" not in doc
     credit_texts = [c["text"] for c in doc["credits"]]
     assert any("NOAA" in t for t in credit_texts)
