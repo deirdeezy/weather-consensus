@@ -804,6 +804,19 @@ From `backend/scripts/now_rain_switch.py`, full output in `docs/research/now_rai
 
 R never turned true snow into Rain anywhere, but in 2025-26 it never fired at Terrace: of 195 baseline-Snow hours with air above 0 deg C, 176 had a wet model with no snowfall value in the archive, which blocks R. A tie fails as registered.
 
+## "Now" Rain switch, second attempt on unseen stations (pre-registered 14 Dec 2026, before any result)
+
+Why: the first attempt failed only on (2a) at Terrace A in 2025-26, a 0 to 0 tie, because most candidate hours had a wet model with no snowfall value in our cached history. Rule R is unchanged (exactly as registered above); only the stations are new.
+
+Stations: **Prince Rupert A (1066482) and Smithers A (1077498)**, 1 Nov to 31 Mar, winters 2024-25 and 2025-26. Neither was used to design or test R. Truth, classes, hourly wet-bulb and the airport form of R (parts 1 and 3 without gauges or codes) exactly as in Test 2 of the first attempt. Model inputs: lead-1 Open-Meteo Previous Runs precipitation and snowfall at each airport for the 9 deterministic models, fetched fresh.
+
+Pass (both, in each winter, the two stations pooled):
+- (2a) Hours switched from Snow to Rain that truly had rain outnumber hours switched that truly had snow (a tie fails).
+- (2b) Snow hours lost are 3% or less of truth-snow hours the baseline called Snow.
+The Kitimat parts (1a, 1b) already passed and are unchanged. If both pass, R ships in backend, website and app together. If either fails, nothing ships.
+
+Report only: each station alone; which model lacked snowfall and when; freezing rain and freezing drizzle hours switched to plain Rain. Nothing in the report-only part can pick a rule.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
