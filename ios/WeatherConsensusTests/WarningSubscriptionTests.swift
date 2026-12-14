@@ -1,5 +1,6 @@
 import CloudKit
 import Foundation
+import os
 import Testing
 import UserNotifications
 @testable import WeatherConsensus
@@ -29,6 +30,7 @@ struct WarningSubscriptionTests {
         let info = sub.notificationInfo
         #expect(info?.titleLocalizationArgs == ["placeName", "level"])
         #expect(info?.alertLocalizationArgs == ["bodyPrefix", "headline"])
+        #expect(info?.shouldSendContentAvailable == true)
         #expect(String(format: NSLocalizedString(info!.titleLocalizationKey!, comment: ""), "Terrace", "orange") == "Terrace orange warning")
         #expect(String(format: NSLocalizedString(info!.alertLocalizationKey!, comment: ""), "", "WIND") == "WIND")
         #expect(String(format: NSLocalizedString(info!.alertLocalizationKey!, comment: ""), "Warning ended: ", "WIND") == "Warning ended: WIND")
@@ -85,6 +87,36 @@ struct WarningSubscriptionTests {
         client.status = .noAccount
         await store.refresh()
         #expect(!store.available && store.confirmed.isEmpty)
+    }
+
+    @Test func warningPushHandlerFetchesPlaceAndReloadsAllWidgets() async throws {
+        let store = makeTemporaryStore()
+        let fixtureData = try Fixture.data()
+        let fetched = OSAllocatedUnfairLock(initialState: [String]())
+        let reloads = OSAllocatedUnfairLock(initialState: 0)
+        let loader = ForecastLoader(store: store, fetch: { url in
+            fetched.withLock { $0.append(url.lastPathComponent) }
+            return fixtureData
+        })
+        let handler = WarningPushHandler(
+            fetchPlace: { id in await loader.load(placeID: id) },
+            reloadWidgets: { reloads.withLock { $0 += 1 } }
+        )
+
+        let updated = await handler.handle(subscription: "warn-kitimat", place: nil)
+        #expect(updated)
+        #expect(fetched.withLock { $0 } == ["kitimat.json"])
+        #expect(reloads.withLock { $0 } == 1)
+        #expect(store.savedForecast(placeID: "kitimat") != nil)
+
+        // Test channel subscription also resolves to kitimat.
+        #expect(WarningRoute.placeID(subscription: "warn-test-kitimat", place: nil) == "kitimat")
+        // Unknown subscription falls back to a valid placeID field, and rejects invalid ids.
+        #expect(WarningRoute.placeID(subscription: nil, place: "victoria") == "victoria")
+        #expect(WarningRoute.placeID(subscription: nil, place: "../bad") == nil)
+        let ignored = await handler.handle(subscription: nil, place: "../bad")
+        #expect(!ignored)
+        #expect(reloads.withLock { $0 } == 1)
     }
 }
 

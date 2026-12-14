@@ -55,18 +55,18 @@ struct ForecastProvider: AppIntentTimelineProvider {
         let prefs = WidgetPreferences.load()
         let place = selection(configuration, prefs)
         var forecast: PlaceForecast?
+        let now = Date()
         if let store = WidgetPreferences.store, let id = place.id {
             let loader = ForecastLoader(store: store, fetch: ForecastLoader.liveFetch())
             forecast = loader.savedForecast(placeID: id)
-            if RefreshPolicy.isDue(issuedAt: forecast?.issuedAt, lastAttempt: nil, now: .now) {
+            if WidgetSchedule.shouldFetch(forecast, at: now) {
                 forecast = await loader.load(placeID: id).forecast
             }
         }
-        let now = Date()
         let entries = WidgetSchedule.dates(forecast, from: now).map {
             entry(forecast, preferences: prefs, place: place, context: context, date: $0)
         }
-        return Timeline(entries: entries, policy: .after(WidgetSchedule.reload(after: now)))
+        return Timeline(entries: entries, policy: .after(WidgetSchedule.reload(for: forecast, after: now)))
     }
 }
 

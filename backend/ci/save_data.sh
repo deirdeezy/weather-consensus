@@ -8,7 +8,10 @@
 set -euo pipefail
 msg="${1:?commit message}"
 branch="${DATA_BRANCH:-data}"
-readme="$(cd "$(dirname "$0")" && pwd)/data_branch/README.md"
+ci_dir="$(cd "$(dirname "$0")" && pwd)"
+repo_root="$(cd "$ci_dir/../.." && pwd)"
+readme="$ci_dir/data_branch/README.md"
+sync_script="$repo_root/backend/scripts/sync_eccc_alerts.py"
 cd "${DATA_DIR:-data/store}"
 
 # Keep the branch's README the same as backend/ci/data_branch/README.md on main
@@ -36,7 +39,36 @@ for try in 1 2 3; do
   fi
   echo "Push refused (try $try); rebasing on the newest $branch branch."
   sleep $((try * 10))
-  git pull -q --rebase origin "$branch"
+  if ! git pull -q --rebase origin "$branch"; then
+    resolved=1
+    while [ -d "$(git rev-parse --git-path rebase-merge)" ] || [ -d "$(git rev-parse --git-path rebase-apply)" ]; do
+      conflicts="$(git diff --name-only --diff-filter=U)"
+      if [ -z "$conflicts" ]; then
+        resolved=0
+        break
+      fi
+      while IFS= read -r rel; do
+        [ -z "$rel" ] && continue
+        if uv run --project "$repo_root" --no-sync python "$sync_script" --store "$PWD" --resolve-conflict "$rel"; then
+          git add "$rel"
+        else
+          resolved=0
+          break
+        fi
+      done <<< "$conflicts"
+      if [ "$resolved" -ne 1 ]; then
+        git rebase --abort 2>/dev/null || true
+        break
+      fi
+      if GIT_EDITOR=true git rebase --continue >/dev/null 2>&1; then
+        break
+      fi
+    done
+    if [ "$resolved" -ne 1 ]; then
+      echo "::error::Rebase conflict on the $branch branch could not be resolved"
+      exit 1
+    fi
+  fi
 done
 echo "::error::Could not push the $branch branch"
 exit 1

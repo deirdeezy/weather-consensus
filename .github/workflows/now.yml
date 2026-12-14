@@ -23,7 +23,7 @@ concurrency:
 jobs:
   now:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 8
     permissions:
       contents: write  # push the data branch
     steps:
@@ -73,7 +73,10 @@ jobs:
   deploy:
     needs: now
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
     permissions:
       pages: write     # deploy to GitHub Pages
       id-token: write  # prove the deployment comes from this workflow

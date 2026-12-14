@@ -104,13 +104,17 @@ def _usable(m) -> bool:
         for k in ("last_run_initialisation_time", "last_run_availability_time"))
 
 
-def read_meta(sources, get, log) -> dict:
+def read_meta(sources, get, log, deadline: float | None = None, clock=time.monotonic) -> dict:
     """Metadata per (path, ensemble). None where it could not be read."""
     out: dict = {}
     for s in sources:
         for p in s.meta_paths:
             key = (p, s.ensemble_api)
             if key in out:
+                continue
+            if deadline is not None and clock() >= deadline:
+                out[key] = None
+                log(s.id, "meta", f"{p}: refresh time budget exhausted")
                 continue
             try:
                 m = get(om.meta_url(p, s.ensemble_api), tries=META_TRIES, log=lambda k, d: None)
@@ -267,7 +271,8 @@ def refusal_logger(store: Path, place_id: str, echo=print):
 
 
 def refresh(place: dict, cfg: dict, store: Path, now: int | None = None,
-            get=om.get_json, echo=print, dry_run: bool = False, trim_shadow: bool = False) -> dict:
+            get=om.get_json, echo=print, dry_run: bool = False, trim_shadow: bool = False,
+            deadline: float | None = None, clock=time.monotonic) -> dict:
     """One refresh pass for one place. Returns what was pulled and what failed."""
     now = int(time.time() if now is None else now)
     pid = place["id"]
@@ -276,7 +281,7 @@ def refresh(place: dict, cfg: dict, store: Path, now: int | None = None,
     sources = sources_from_config(cfg)
     if refresh_plain(place):
         sources = [source for source in sources if not source.ensemble]
-    meta = read_meta(sources, get, log)
+    meta = read_meta(sources, get, log, deadline=deadline, clock=clock)
     state = load_state(store, pid)
     todo = decide(sources, meta, state, now)
     result = {"place": pid, "checked": len(sources), "new": [s.id for s, _ in todo],
@@ -288,6 +293,10 @@ def refresh(place: dict, cfg: dict, store: Path, now: int | None = None,
     if trim_shadow:
         shadow_variables = tuple(v for v in shadow_variables if v not in OMIT_SHADOW)
     for s, ready in todo:
+        if deadline is not None and clock() >= deadline:
+            log(s.id, "gave_up", "refresh time budget exhausted")
+            result["failed"].append(s.id)
+            continue
         if s.ensemble_api:
             url = om.ensemble_url(place["lat"], place["lon"], place["elevation_m"], s.api_model, FORECAST_DAYS)
         elif s.ensemble:  # an ensemble mean on the forecast API: the ensembles' two variables
@@ -325,8 +334,12 @@ def refresh(place: dict, cfg: dict, store: Path, now: int | None = None,
         result["pulled"].append(s.id)
         echo(f"  pulled   {s.id} -> {path.relative_to(store)}")
         if not s.ensemble and not refresh_plain(place):  # shadow collection: extra hourly variables
-            extra = pull_extra(place, s, ready, store, get, log, now, shadow_variables)
-            result["extra" if extra else "extra_failed"].append(s.id)
-            if extra:
-                echo(f"  extra    {s.id} -> {extra.relative_to(store)}")
+            if deadline is not None and clock() >= deadline:
+                log(s.id, "extra", "skipped: refresh time budget exhausted")
+                result["extra_failed"].append(s.id)
+            else:
+                extra = pull_extra(place, s, ready, store, get, log, now, shadow_variables)
+                result["extra" if extra else "extra_failed"].append(s.id)
+                if extra:
+                    echo(f"  extra    {s.id} -> {extra.relative_to(store)}")
     return result

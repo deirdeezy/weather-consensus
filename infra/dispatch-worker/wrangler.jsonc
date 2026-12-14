@@ -1,7 +1,8 @@
-// Cloudflare Worker that starts the GitHub workflows on time (README.md).
-// No account id here: wrangler uses the logged-in account. The GitHub token is
-// the Worker secret GH_TOKEN, set once with `wrangler secret put GH_TOKEN`;
-// it is never in this repo.
+// Cloudflare Worker that starts the GitHub workflows on time and checks
+// MSC GeoMet weather-alerts every minute for fast alert dispatches (README.md).
+// No account id or KV namespace id is committed here: wrangler uses the
+// logged-in account. The GitHub token is the Worker secret GH_TOKEN, set once
+// with `wrangler secret put GH_TOKEN`; it is never in this repo.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "wxc-dispatch",
@@ -10,8 +11,16 @@
   // No public address: no workers.dev route and no preview URLs.
   "workers_dev": false,
   "preview_urls": false,
-  // Every 5 minutes; the slots are in worker.js.
-  "triggers": { "crons": ["*/5 * * * *"] },
+  // Every 1 minute: alerts change detector runs every minute; scheduled slots
+  // (refresh, nightly, now) run on 5-minute marks and their exact slot minute.
+  "triggers": { "crons": ["* * * * *"] },
+  // After creating the KV namespace (see README.md), bind ALERTS_STATE here
+  // locally or via the Cloudflare dashboard (do not commit real namespace IDs
+  // if you prefer keeping account identifiers out of git, or set the binding
+  // in Cloudflare dashboard / wrangler.local.jsonc):
+  // "kv_namespaces": [
+  //   { "binding": "ALERTS_STATE", "id": "<namespace-id-from-wrangler>" }
+  // ],
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,

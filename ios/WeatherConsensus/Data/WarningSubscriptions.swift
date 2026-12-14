@@ -9,12 +9,12 @@ import AppKit
 #endif
 
 struct WarningFilter: Equatable {
-    static let levels = ["yellow", "orange", "red"]
-    static let places = ["kitimat", "terrace", "lakelse-lake", "mk-bay-marina"]
+    nonisolated static let levels = ["yellow", "orange", "red"]
+    nonisolated static let places = ["kitimat", "terrace", "lakelse-lake", "mk-bay-marina"]
     var colours = Set(levels)
     var ended = true
 
-    static func id(_ place: String, _ test: Bool) -> String { test ? "warn-test-kitimat" : "warn-\(place)" }
+    nonisolated static func id(_ place: String, _ test: Bool) -> String { test ? "warn-test-kitimat" : "warn-\(place)" }
 
     func subscription(place: String, test: Bool = false) -> CKQuerySubscription {
         let sub = CKQuerySubscription(recordType: "WarningTransition", predicate: predicate(place: place, test: test),
@@ -47,6 +47,7 @@ struct WarningFilter: Equatable {
         info.subtitleLocalizationKey = "Data Source: Environment and Climate Change Canada"
         info.desiredKeys = ["placeID"]
         info.soundName = "default"
+        info.shouldSendContentAvailable = true
         return info
     }
 

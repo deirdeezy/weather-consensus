@@ -284,6 +284,37 @@ struct WidgetTests {
         #expect(WidgetSchedule.reload(after: publish) == publish.addingTimeInterval(3600))
     }
 
+    @Test func activeWarningSchedulesWidgetReloadWithin15MinutesAndFetches() throws {
+        var f = try BlendFixture.forecast()
+        // Pick a time 20 minutes past the hour so the regular publish slot (minute 15 of next hour) is 55 minutes away.
+        let now = try Date("2026-12-14T05:20:00Z", strategy: .iso8601)
+        let regular = WidgetSchedule.reload(after: now)
+        #expect(regular.timeIntervalSince(now) == 55 * 60)
+
+        // Without an active warning, uses the regular hourly reload boundary.
+        f.alerts = EcccAlerts(source: EcccAlerts.eccc, credit: EcccAlerts.ecccCredit, licenceURL: nil, siteName: "Kitimat",
+                              pageURL: nil, checkedAt: now, staleAfterMinutes: 90, events: [])
+        #expect(WidgetSchedule.reload(for: f, after: now) == regular)
+        #expect(!WidgetSchedule.hasActiveWarning(f, at: now))
+
+        // With an active warning, asks WidgetKit to reload within 15 minutes and fetches even between scheduled slots.
+        let warning = EcccAlerts.Event(type: "warning", priority: "urgent", colour: "yellow",
+                                       description: "SAMPLE - YELLOW WARNING - SNOWFALL",
+                                       issuedAt: now.addingTimeInterval(-60),
+                                       expiresAt: now.addingTimeInterval(3600), url: nil)
+        f.alerts = EcccAlerts(source: EcccAlerts.eccc, credit: EcccAlerts.ecccCredit, licenceURL: nil, siteName: "Kitimat",
+                              pageURL: nil, checkedAt: now, staleAfterMinutes: 90, events: [warning])
+        let fast = WidgetSchedule.reload(for: f, after: now)
+        #expect(fast == now.addingTimeInterval(15 * 60))
+        #expect(fast.timeIntervalSince(now) <= 15 * 60)
+        #expect(WidgetSchedule.hasActiveWarning(f, at: now))
+        #expect(WidgetSchedule.shouldFetch(f, at: now))
+
+        // If the regular publish slot is sooner than 15 minutes away (e.g., minute 10 -> minute 15), keep the sooner slot.
+        let nearSlot = try Date("2026-12-14T05:10:00Z", strategy: .iso8601)
+        #expect(WidgetSchedule.reload(for: f, after: nearSlot) == nearSlot.addingTimeInterval(5 * 60))
+    }
+
 
     #if os(iOS)
     @Test func lockScreenWetCallAndExtremaNeedEvidenceForThisDate() throws {

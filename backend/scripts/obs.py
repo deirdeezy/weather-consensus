@@ -50,6 +50,8 @@ STORE = ROOT / "data" / "store"
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--place")
+    ap.add_argument("--alerts-only", action="store_true",
+                    help="fetch ECCC city pages only (skip SWOB, archive and BC air)")
     args = ap.parse_args()
     places = catalogue_places.selected(args.place)
 
@@ -62,6 +64,8 @@ def main() -> int:
                   + (f"{c['file']} ({'new' if c['new'] else 'unchanged'}), issued {c['issued_at']}"
                      + (", new issue logged" if c.get("logged") else "")
                      if c else "not received (logged)"))
+        if args.alerts_only:
+            continue
         st = place.get("obs_station")
         if not st:
             print(f"{place['name']}: no approved station, no observations")

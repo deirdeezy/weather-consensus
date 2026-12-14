@@ -218,6 +218,30 @@ def _read_json(path: Path) -> dict | None:
         return None
 
 
+def _record_rank(rec: dict | None) -> tuple:
+    """Monotonic comparison key for an eccc_forecast.json or eccc_checked.json
+    record: newer file send time first, then verified receipt binding over None,
+    then newer checked_at / fetched_at timestamp."""
+    if not isinstance(rec, dict):
+        return (-1, "", -1, -1.0)
+    t, name = _file_key(rec.get("file"))
+    has_binding = 1 if rec.get("binding") else 0
+    stamp = _unix(rec.get("checked_at")) or _unix(rec.get("fetched_at")) or -1.0
+    return (t, name, has_binding, stamp)
+
+
+def prefer_record(a: dict | None, b: dict | None) -> dict | None:
+    """Return whichever of two ECCC forecast/receipt records is strictly newer
+    (never moving backwards in file send time). Returns None if neither is a dict."""
+    if not isinstance(a, dict) and not isinstance(b, dict):
+        return None
+    if not isinstance(a, dict):
+        return b
+    if not isinstance(b, dict):
+        return a
+    return b if _record_rank(b) > _record_rank(a) else a
+
+
 def site_newest(store: Path, site: str) -> str | None:
     """The newest file name any place has accepted or seen rejected for this
     city page site (Kitimat and MK Bay Marina share s0000756). City files are

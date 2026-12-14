@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,6 +25,7 @@ from wxc import openmeteo as om  # noqa: E402
 from wxc.refresh import refresh  # noqa: E402
 
 STORE = ROOT / "data" / "store"
+DEFAULT_MAX_SECONDS = 240.0  # cap total refresh wall time so a bad Open-Meteo run still publishes
 
 
 def main() -> int:
@@ -31,15 +33,18 @@ def main() -> int:
     ap.add_argument("--place", help="place id from config/places.json")
     ap.add_argument("--dry-run", action="store_true", help="check for new runs, pull nothing")
     ap.add_argument("--trim-shadow", action="store_true", help="omit visibility and cloud layers from shadow requests")
+    ap.add_argument("--max-seconds", type=float, default=DEFAULT_MAX_SECONDS,
+                    help="total wall-clock budget for Open-Meteo pulls across all places (0 to disable)")
     args = ap.parse_args()
 
     cfg = json.loads((ROOT / "config" / "sources.json").read_text())
     places = catalogue_places.selected(args.place)
+    deadline = time.monotonic() + args.max_seconds if args.max_seconds and args.max_seconds > 0 else None
 
     failed = False
     for place in places:
         print(f"{place['name']}:")
-        r = refresh(place, cfg, STORE, dry_run=args.dry_run, trim_shadow=args.trim_shadow)
+        r = refresh(place, cfg, STORE, dry_run=args.dry_run, trim_shadow=args.trim_shadow, deadline=deadline)
         print(f"  checked {r['checked']}, new {len(r['new'])}: {', '.join(r['new']) or 'none'}")
         if not args.dry_run:
             print(f"  pulled {len(r['pulled'])}, failed {len(r['failed'])}"

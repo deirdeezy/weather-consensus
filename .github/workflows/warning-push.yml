@@ -27,6 +27,9 @@ jobs:
     environment: cloudkit-development
     timeout-minutes: 5
     continue-on-error: true
+    concurrency:
+      group: warning-push
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
@@ -55,7 +58,7 @@ jobs:
           CLOUDKIT_KEY_ID: ${{ secrets.CLOUDKIT_KEY_ID }}
         run: |
           case "$PUBLISHER" in
-            hourly|now) bash "backend/ci/$PUBLISHER.sh" --push-only ;;
+            hourly|now|alerts) bash "backend/ci/$PUBLISHER.sh" --push-only ;;
             *) echo "::warning::Unknown warning publisher" ;;
           esac
       - if: failure()

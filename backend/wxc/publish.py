@@ -745,10 +745,15 @@ def sky_inputs(store: Path, pid: str, issue: dt.date) -> dict:
 
 def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None = None,
             echo=print, backtest_dir: Path | None = None, now_only: bool = False,
-            hourly_wind_fit: dict | None = None, ledger_out: list | None = None) -> dict:
+            hourly_wind_fit: dict | None = None, ledger_out: list | None = None,
+            alerts_only: bool = False) -> dict:
     """Write public/<place>.json and the logs. now_only (the light run at about
     minute 55): the same file and the now log, but the consensus log and the
     issue ledger are left alone (they belong to the hourly refresh).
+    alerts_only (.github/workflows/alerts.yml): when public/<place>.json already
+    exists for this place, rewrite only its alerts block; on a fresh runner where
+    public/ is empty, rebuild the place file from saved state without touching
+    consensus_log, issue_ledger, now_log or sky/latest.json.
     ledger_out (to-do #57): when given, the issue ledger line is appended to
     it as (store, place id, line) instead of being written, so the caller
     records it only once every place of the run has published.
@@ -757,6 +762,19 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
     or issue ledger line. No saved pulls is an error (RuntimeError)."""
     now = int(time.time() if now is None else now)
     pid = place["id"]
+    if alerts_only:
+        existing_path = out_dir / f"{pid}.json"
+        if existing_path.is_file():
+            try:
+                existing = json.loads(existing_path.read_text())
+            except Exception:
+                existing = None
+            if isinstance(existing, dict) and (existing.get("place") or {}).get("id") == pid:
+                alerts = citypage.load_alerts(store, place, now)
+                if alerts is not None:
+                    existing["alerts"] = alerts
+                _write_json(existing_path, existing)
+                return existing
     log = refusal_logger(store, pid, echo)
     pending = scores_pending(place, store)
     if pending:
@@ -794,6 +812,8 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
         tmp.write_bytes(backtest_bytes(backtest))
         tmp.replace(path)
     _write_json(out_dir / f"{pid}.json", doc)
+    if alerts_only:
+        return doc
     if sky_in["shadow"]:
         _write_json(sky_store.sky_dir(store, pid) / "latest.json",
                     {"issued_at": doc["issued_at"], "issue_date": doc["issue_date"],

@@ -29,7 +29,7 @@ concurrency:
 jobs:
   score:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 25
     permissions:
       contents: write  # push the data branch
     outputs:
@@ -127,7 +127,7 @@ jobs:
     needs: score
     if: needs.score.outputs.om_refused == 'true' && needs.score.outputs.skipped != 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 25
     permissions:
       contents: write  # push the data branch
     outputs:
@@ -197,7 +197,10 @@ jobs:
     needs: [score, retry]
     if: ${{ !cancelled() && needs.score.result == 'success' && needs.score.outputs.skipped != 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write

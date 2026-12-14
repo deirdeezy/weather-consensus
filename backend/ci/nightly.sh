@@ -42,6 +42,12 @@ py backend/scripts/score.py ${flags[@]+"${flags[@]}"}
 scored=$?
 [ $scored -eq 0 ] || echo "::error::Scoring failed (see refusals below); the previous scores stay in use"
 
+# Adopt any newer ECCC alert files pushed by alerts.yml while scoring ran, so
+# this nightly publish never overwrites a live warning with an older checkout.
+py backend/scripts/sync_eccc_alerts.py --fetch --branch "${DATA_BRANCH:-data}" \
+  --from-ref "origin/${DATA_BRANCH:-data}" --store "${DATA_DIR:-data/store}" \
+  || echo "::warning::Could not sync newer ECCC alerts before nightly publish"
+
 py backend/scripts/publish.py
 published=$?
 

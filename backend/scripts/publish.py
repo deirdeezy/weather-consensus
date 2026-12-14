@@ -51,6 +51,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--place")
     ap.add_argument("--now-only", action="store_true", help="leave the consensus log and issue ledger alone")
+    ap.add_argument("--alerts-only", action="store_true",
+                    help="fast alerts publish: update only alerts when public/<place>.json exists, no log writes")
     ap.add_argument("--hourly-wind-fit", type=Path, metavar="JSON",
                     help="experimental station wind correction for feels like")
     args = ap.parse_args()
@@ -66,7 +68,8 @@ def main() -> int:
         pending = scores_pending(place, STORE)
         try:
             doc = publish(place, cfg, STORE, OUT, backtest_dir=ROOT / "data" / "backtest",
-                          now_only=args.now_only, hourly_wind_fit=wind_fit, ledger_out=ledger)
+                          now_only=args.now_only, hourly_wind_fit=wind_fit, ledger_out=ledger,
+                          alerts_only=args.alerts_only)
         except Exception as e:
             print(f"  not published: {e}")
             ok = False

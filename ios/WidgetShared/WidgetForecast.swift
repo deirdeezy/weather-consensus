@@ -598,9 +598,28 @@ nonisolated enum WidgetSchedule {
         return dates.filter { $0 >= now && $0 <= now.addingTimeInterval(86400) }.sorted()
     }
 
+    /// While a place has an active warning, ask WidgetKit for a refresh within 15 minutes.
+    static let activeWarningReloadInterval: TimeInterval = 15 * 60
+
+    static func hasActiveWarning(_ forecast: PlaceForecast?, at now: Date) -> Bool {
+        guard let alerts = forecast?.alerts else { return false }
+        return !WidgetForecast.warnings(alerts, at: now).isEmpty
+    }
+
+    static func shouldFetch(_ forecast: PlaceForecast?, at now: Date) -> Bool {
+        RefreshPolicy.isDue(issuedAt: forecast?.issuedAt, lastAttempt: nil, now: now)
+            || hasActiveWarning(forecast, at: now)
+    }
+
     static func reload(after now: Date) -> Date {
         let hourStart = floor(now.timeIntervalSince1970 / 3600) * 3600
         let publish = Date(timeIntervalSince1970: hourStart + Double(RefreshPolicy.expectedMinute * 60))
         return publish > now ? publish : publish.addingTimeInterval(3600)
+    }
+
+    static func reload(for forecast: PlaceForecast?, after now: Date) -> Date {
+        let regular = reload(after: now)
+        guard hasActiveWarning(forecast, at: now) else { return regular }
+        return min(regular, now.addingTimeInterval(activeWarningReloadInterval))
     }
 }

@@ -140,6 +140,10 @@ def usage_summary() -> str:
 
 
 RETRY_AFTER_MAX_S = 120  # a refusal that asks for a longer wait is not retried
+REQUEST_TIMEOUT_S = 20.0  # per-request socket/TLS timeout for forecast/archive calls (was 120 s)
+META_TIMEOUT_S = 10.0     # per-request timeout for tiny static meta.json files
+NETWORK_MAX_TRIES = 3     # cap network/TLS retries so a hanging endpoint fails fast
+CALL_BUDGET_S = 45.0      # total wall-clock budget per get_json call across tries and sleeps
 
 # --- pacing (Open-Meteo refuses about 10 concurrent calls from one address) --
 MAX_IN_FLIGHT = 2   # counted calls at once from this process (the jobs run one at a time)
@@ -198,17 +202,28 @@ def _wait_too_long(reason: str, retry_after) -> bool:
         return False
 
 
-def get_json(url: str, tries: int = 8, log=print, sleep=time.sleep) -> dict:
-    """GET with retries. Raises LimitRefused if no try succeeds.
+def get_json(url: str, tries: int = 8, log=print, sleep=time.sleep,
+             timeout: float | None = None, budget_s: float | None = CALL_BUDGET_S,
+             network_tries: int = NETWORK_MAX_TRIES) -> dict:
+    """GET with retries and a capped per-request timeout and total retry budget.
+    Raises LimitRefused if no try succeeds.
 
     log(kind, detail) is called for every failed try; kind is "limit" (rate
     limit refusal) or "network" (no usable answer: reset, timeout, bad HTTP).
     """
-    last, limited = None, False
+    req_timeout = timeout if timeout is not None else (META_TIMEOUT_S if not counted(url) else REQUEST_TIMEOUT_S)
+    started = clock()
+    last, limited, net_failures = None, False, 0
     for k in range(tries):
+        call_timeout = req_timeout
+        if budget_s is not None and k > 0:
+            remaining = budget_s - (clock() - started)
+            if remaining <= 0:
+                break
+            call_timeout = min(req_timeout, max(1.0, remaining))
         retry_after = None
         try:
-            with pace(url), urllib.request.urlopen(url, timeout=120) as r:
+            with pace(url), urllib.request.urlopen(url, timeout=call_timeout) as r:
                 note_usage(url, getattr(r, "headers", None))
                 data = json.load(r)
         except urllib.error.HTTPError as e:
@@ -227,12 +242,21 @@ def get_json(url: str, tries: int = 8, log=print, sleep=time.sleep) -> dict:
             log("limit", f"try {k + 1}/{tries}: {last}")
             if _wait_too_long(str(last), retry_after):
                 break  # retrying for a minute or two cannot help
-            sleep(4 + 2 * k)
+            wait = 4 + 2 * k
+            if budget_s is not None and (clock() - started) + wait >= budget_s:
+                break
+            sleep(wait)
             continue
         if data is None:
             limited = False
+            net_failures += 1
             log("network", f"try {k + 1}/{tries}: {last}")
-            sleep(3 + 2 * k)
+            if net_failures >= network_tries or k == tries - 1:
+                break
+            wait = 3 + 2 * k
+            if budget_s is not None and (clock() - started) + wait >= budget_s:
+                break
+            sleep(wait)
             continue
         if data.get("error"):
             raise RuntimeError(f"open-meteo error: {data.get('reason')}")
