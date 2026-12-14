@@ -792,6 +792,18 @@ Test 2, Terrace A stress test (1068134, 1 Nov to 31 Mar, winters 2024-25 and 202
 
 Pass: (1a), (1b), (2a) and (2b) all hold. Then R ships in backend, website and app together. If any fails, nothing ships and the miss stays recorded here.
 
+### Result (run 14 Dec 2026): FAIL, nothing ships
+From `backend/scripts/now_rain_switch.py`, full output in `docs/research/now_rain_switch/results.md`.
+
+| Part | Result | Mark |
+|---|---|---|
+| (1a) Kitimat regression | 13 of 13 | PASS |
+| (1b) switches during a snow-depth rise | 0 of 5 | PASS |
+| (2a) Terrace rain corrections vs snow losses | 2024-25: 6 to 0; 2025-26: 0 to 0 | FAIL (a tie fails) |
+| (2b) Terrace snow calls lost | 0 of 397; 0 of 688 | PASS |
+
+R never turned true snow into Rain anywhere, but in 2025-26 it never fired at Terrace: of 195 baseline-Snow hours with air above 0 deg C, 176 had a wet model with no snowfall value in the archive, which blocks R. A tie fails as registered.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).
