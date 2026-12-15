@@ -1869,3 +1869,23 @@
 {"time": "2026-12-15T05:14:45Z", "place": "lakelse-lake", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-east-1 (runner setup record)"}
 {"time": "2026-12-15T05:14:46Z", "place": "mk-bay-marina", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-east-1 (runner setup record)"}
 {"time": "2026-12-15T05:14:54Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-12-15T12:20:28Z", "place": "ottawa", "source": "ecmwf_ifs", "kind": "network", "detail": "try 1/8: The read operation timed out", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-15T12:20:52Z", "place": "ottawa", "source": "ecmwf_ifs", "kind": "network", "detail": "try 2/8: The read operation timed out", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-15T12:20:52Z", "place": "ottawa", "source": "ecmwf_ifs", "kind": "error", "detail": "The read operation timed out", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-15T12:20:52Z", "place": "ottawa", "source": "ecmwf_ifs", "kind": "used_stale", "detail": "using saved copy from 2026-12-15T07:15:19Z", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-15T12:21:12Z", "place": "ottawa", "source": "ecmwf_aifs025_single", "kind": "network", "detail": "try 1/8: The read operation timed out", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-15T12:21:36Z", "place": "ottawa", "source": "ecmwf_aifs025_single", "kind": "network", "detail": "try 2/8: The read operation timed out", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-15T12:21:36Z", "place": "ottawa", "source": "ecmwf_aifs025_single", "kind": "error", "detail": "The read operation timed out", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-15T12:21:36Z", "place": "ottawa", "source": "ecmwf_aifs025_single", "kind": "used_stale", "detail": "using saved copy from 2026-12-15T07:15:20Z", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-15T12:21:57Z", "place": "ottawa", "source": "gfs_seamless", "kind": "network", "detail": "try 1/8: The read operation timed out", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-15T12:22:00Z", "place": "ottawa", "source": "gfs_seamless", "kind": "limit", "detail": "try 2/8: Too many concurrent requests", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-15T12:22:07Z", "place": "ottawa", "source": "gfs_seamless", "kind": "limit", "detail": "try 3/8: Too many concurrent requests", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-15T12:22:16Z", "place": "ottawa", "source": "gfs_seamless", "kind": "limit", "detail": "try 4/8: Too many concurrent requests", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-15T12:22:16Z", "place": "ottawa", "source": "gfs_seamless", "kind": "error", "detail": "Too many concurrent requests", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-15T12:22:16Z", "place": "ottawa", "source": "gfs_seamless", "kind": "used_stale", "detail": "using saved copy from 2026-12-15T07:15:21Z", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-15T12:22:16Z", "place": "ottawa", "source": "gem_seamless", "kind": "limit", "detail": "try 1/8: Too many concurrent requests", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-15T12:22:21Z", "place": "ottawa", "source": "gem_seamless", "kind": "limit", "detail": "try 2/8: Too many concurrent requests", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-15T12:22:28Z", "place": "ottawa", "source": "gem_seamless", "kind": "limit", "detail": "try 3/8: Too many concurrent requests", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-15T12:22:56Z", "place": "ottawa", "source": "gem_seamless", "kind": "network", "detail": "try 4/8: The read operation timed out", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-15T12:22:56Z", "place": "ottawa", "source": "gem_seamless", "kind": "error", "detail": "The read operation timed out", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-15T12:22:56Z", "place": "ottawa", "source": "gem_seamless", "kind": "used_stale", "detail": "using saved copy from 2026-12-15T07:15:21Z", "runner": "AWS us-west-2 (runner setup record)"}
