@@ -2283,3 +2283,4 @@
 {"time": "2026-12-17T11:10:56Z", "place": "lakelse-lake", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-west-2 (runner setup record)"}
 {"time": "2026-12-17T11:10:58Z", "place": "mk-bay-marina", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-west-2 (runner setup record)"}
 {"time": "2026-12-17T11:11:10Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-17T12:10:57Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-east-1 (runner setup record)"}
