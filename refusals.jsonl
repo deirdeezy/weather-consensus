@@ -2227,3 +2227,4 @@
 {"time": "2026-12-17T05:10:46Z", "place": "mk-bay-marina", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus2 (runner setup record)"}
 {"time": "2026-12-17T05:11:09Z", "place": "victoria", "source": "meteofrance_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus2 (runner setup record)"}
 {"time": "2026-12-17T05:11:34Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus2 (runner setup record)"}
+{"time": "2026-12-17T06:10:49Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-west-2 (runner setup record)"}
