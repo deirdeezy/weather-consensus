@@ -13,3 +13,6 @@
 {"issue_date":"2026-12-16","date":"2026-12-17","lead":1,"condition":"rain","sky_breaks":false,"sky_method":"equal-habit-v1","dry":false,"habit_word":false,"shipped_condition":"rain","shipped_sky_breaks":false}
 {"issue_date":"2026-12-16","date":"2026-12-18","lead":2,"condition":"rain","sky_breaks":false,"sky_method":"equal-habit-v1","dry":false,"habit_word":false,"shipped_condition":"rain","shipped_sky_breaks":false}
 {"issue_date":"2026-12-16","date":"2026-12-19","lead":3,"condition":"rain","sky_breaks":false,"sky_method":"equal-habit-v1","dry":false,"habit_word":false,"shipped_condition":"rain","shipped_sky_breaks":false}
+{"issue_date":"2026-12-17","date":"2026-12-18","lead":1,"condition":"rain","sky_breaks":false,"sky_method":"equal-habit-v1","dry":false,"habit_word":false,"shipped_condition":"rain","shipped_sky_breaks":false}
+{"issue_date":"2026-12-17","date":"2026-12-19","lead":2,"condition":"rain","sky_breaks":false,"sky_method":"equal-habit-v1","dry":false,"habit_word":false,"shipped_condition":"rain","shipped_sky_breaks":false}
+{"issue_date":"2026-12-17","date":"2026-12-20","lead":3,"condition":"rain","sky_breaks":false,"sky_method":"equal-habit-v1","dry":false,"habit_word":false,"shipped_condition":"rain","shipped_sky_breaks":false}
