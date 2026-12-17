@@ -2195,3 +2195,5 @@
 {"time": "2026-12-17T00:01:35Z", "place": "vancouver", "source": "eccc_citypage", "kind": "missing", "detail": "no s0000141 file in the last 4 hour folders", "runner": "AWS us-west-2 (runner setup record)"}
 {"time": "2026-12-17T00:01:35Z", "place": "tsawwassen", "source": "eccc_citypage", "kind": "missing", "detail": "no s0000862 file in the last 4 hour folders", "runner": "AWS us-west-2 (runner setup record)"}
 {"time": "2026-12-17T00:01:36Z", "place": "ottawa", "source": "eccc_citypage", "kind": "missing", "detail": "no s0000430 file in the last 4 hour folders", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-17T00:10:48Z", "place": "kitimat", "source": "gfs_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure southcentralus (runner setup record)"}
+{"time": "2026-12-17T00:12:31Z", "place": "squamish", "source": "gfs_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure southcentralus (runner setup record)"}
