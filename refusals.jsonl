@@ -2228,3 +2228,4 @@
 {"time": "2026-12-17T05:11:09Z", "place": "victoria", "source": "meteofrance_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus2 (runner setup record)"}
 {"time": "2026-12-17T05:11:34Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus2 (runner setup record)"}
 {"time": "2026-12-17T06:10:49Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-17T06:55:56Z", "place": "tsawwassen", "source": "eccc_swob", "kind": "network", "detail": "minute record: try 1/4: <urlopen error [Errno 111] Connection refused>", "runner": "Azure eastus2 (runner setup record)"}
