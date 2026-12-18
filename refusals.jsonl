@@ -2458,3 +2458,7 @@
 {"time": "2026-12-18T02:10:25Z", "place": "terrace", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure eastus (runner setup record)"}
 {"time": "2026-12-18T02:10:26Z", "place": "lakelse-lake", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure eastus (runner setup record)"}
 {"time": "2026-12-18T02:10:27Z", "place": "mk-bay-marina", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure eastus (runner setup record)"}
+{"time": "2026-12-18T02:56:26Z", "place": "kitimat", "source": "bc_air", "kind": "network", "detail": "try 1/3: <urlopen error timed out>", "runner": "Azure centralus (runner setup record)"}
+{"time": "2026-12-18T02:57:32Z", "place": "kitimat", "source": "bc_air", "kind": "network", "detail": "try 2/3: <urlopen error timed out>", "runner": "Azure centralus (runner setup record)"}
+{"time": "2026-12-18T02:58:42Z", "place": "kitimat", "source": "bc_air", "kind": "network", "detail": "try 3/3: <urlopen error timed out>", "runner": "Azure centralus (runner setup record)"}
+{"time": "2026-12-18T02:58:42Z", "place": "kitimat", "source": "bc_air", "kind": "gave_up", "detail": "no answer after 3 tries: <urlopen error timed out>", "runner": "Azure centralus (runner setup record)"}
