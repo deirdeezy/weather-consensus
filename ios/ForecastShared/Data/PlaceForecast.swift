@@ -404,6 +404,13 @@ extension PlaceForecast.Place {
     nonisolated static let stationPlaces: [(id: String, name: String, lat: Double, lon: Double)] = [
         ("kitimat", "Kitimat", 54.0536, -128.6336),
         ("terrace", "Terrace", 54.52167, -128.6075),
+        ("victoria", "Victoria", 48.4284, -123.3656),
+        ("powell-river", "Powell River", 49.8353, -124.5247),
+        ("squamish", "Squamish", 49.7016, -123.1558),
+        ("burnaby", "Burnaby", 49.2488, -122.9805),
+        ("vancouver", "Vancouver", 49.2827, -123.1207),
+        ("ottawa", "Ottawa", 45.4215, -75.6972),
+        ("yuma", "Yuma", 32.6927, -114.6277),
     ]
 
     /// A town blend (to-do #71): weights from the truth station, habit fix and Certainty from a town station, and

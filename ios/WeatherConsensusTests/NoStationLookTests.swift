@@ -45,6 +45,10 @@ struct NoStationLookTests {
         let nearest = try #require(terrace.nearestStationPlace())
         #expect(nearest.name == "Kitimat")
         #expect((50...55).contains(nearest.km)) // Terrace to Kitimat is about 52 km (32 mi) by great circle.
+        let richmond = PlaceForecast.Place(id: "point", name: "Current location", lat: 49.1666, lon: -123.1336,
+                                           elevationM: nil, timezone: "America/Vancouver", truthStation: nil,
+                                           consensusOnly: true)
+        #expect(richmond.nearestStationPlace()?.name == "Vancouver")
         // A station place names none; nor does a point far from every station place.
         #expect(try Fixture.forecast().place.nearestStationPlace() == nil)
         let far = PlaceForecast.Place(id: "point", name: "Current location", lat: 43.65, lon: -79.38, elevationM: nil,

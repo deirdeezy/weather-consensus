@@ -117,10 +117,15 @@ extension WarningDelegate: UIApplicationDelegate {
     }
 
     func application(_ application: UIApplication,
-                     didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
-        guard let target = WarningRoute.target(from: userInfo) else { return .noData }
-        let updated = await pushHandler.handle(subscription: target.subscription, place: target.place)
-        return updated ? .newData : .noData
+                     didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+                     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        // Not the async form: that sends the non-Sendable userInfo across actors (an error in Swift 6 mode).
+        guard let target = WarningRoute.target(from: userInfo) else { return completionHandler(.noData) }
+        let handler = pushHandler
+        Task {
+            let updated = await handler.handle(subscription: target.subscription, place: target.place)
+            completionHandler(updated ? .newData : .noData)
+        }
     }
 }
 #else
