@@ -293,8 +293,8 @@ def test_publish_p1_uses_final_station_values(tmp_path, monkeypatch):
     store = tb.kitimat_store(tmp_path)
     original = tb.nb.run
 
-    def cold_stations(*args):
-        result = original(*args)
+    def cold_stations(*args, **kwargs):
+        result = original(*args, **kwargs)
         result["values"] = {"temp": .3, "humidity": 98, "dew_point": 0.}
         return result
 

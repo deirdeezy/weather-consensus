@@ -5,7 +5,8 @@
 # 0 Open-Meteo calls, 0 SWOB/BC Air/marine fetches.
 # 1. obs.py --alerts-only: fetch ECCC city pages (backend/wxc/citypage.py).
 # 2. publish.py --alerts-only: rewrite published place files with the updated
-#    alerts block (no consensus_log, issue_ledger, now_log or sky/latest writes).
+#    alerts block (no consensus_log, issue_ledger, now_log, sky/latest
+#    or bc_air/checks.json writes).
 # 3. publish_marine.py --restore: keep the last hourly marine file (no fetch).
 # 4. Copy stations/bc.json and web/ into public/.
 # 5. Save data/store to the data branch (conflict-safe on ECCC alert files).

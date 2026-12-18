@@ -357,6 +357,20 @@ def test_now_only_run_leaves_the_consensus_log_and_ledger_alone(tmp_path):
     assert (store / "kitimat" / pb.CONSENSUS_LOG).exists() and (store / "kitimat" / pb.LEDGER).exists()
 
 
+def test_alerts_only_run_saves_nothing_in_the_store(tmp_path):
+    """The fast alerts job runs beside the refresh, now and nightly jobs. On
+    15 Dec 2026 it also saved bc_air/checks.json, and three of their runs failed
+    on the conflict. It must read the check state and never save it."""
+    store = kitimat_store(tmp_path)
+    publish(tmp_path / "hourly", store)  # the hourly job writes the state
+    before = {p.relative_to(store): p.read_bytes() for p in store.rglob("*") if p.is_file()}
+    assert bcair.folder(store, "kitimat").relative_to(store) / nb.CHECKS in before
+    doc = publish(tmp_path / "alerts", store, now=tp.NOW + 600, alerts_only=True)
+    assert doc["now"]["blend"]["status"] == "blended"
+    after = {p.relative_to(store): p.read_bytes() for p in store.rglob("*") if p.is_file()}
+    assert after == before
+
+
 def test_now_log_records_the_blend_and_every_reading(tmp_path):
     store = kitimat_store(tmp_path)
     doc = publish(tmp_path, store)

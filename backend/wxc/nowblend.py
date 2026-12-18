@@ -466,16 +466,18 @@ def apply(station_block: dict, out: dict) -> dict:
 
 
 def run(place: dict, store: Path, station_block: dict | None, sources: dict, scores: dict, hscores: dict,
-        now: int, issue: dt.date) -> dict | None:
-    """Blend for the place and save the check state. None for a place without
-    nearby stations or without a station block."""
+        now: int, issue: dt.date, save: bool = True) -> dict | None:
+    """Blend for the place and save the check state (save=False reads it only:
+    the fast alerts job runs beside the jobs that own it). None for a place
+    without nearby stations or without a station block."""
     if not station_block or not (place.get("nearby_stations") or {}).get("stations"):
         return None
     state = load_state(store, place["id"])
     lines = bcair.recent(store, place["id"], now, hours=KEEP_READINGS_H)
     out = blend(place, station_block, lines, sources, scores, hscores, now, issue, state)
-    update_state(state, out["results"], dt.datetime.fromtimestamp(now, dt.timezone.utc))
-    save_state(store, place["id"], state)
+    if save:
+        update_state(state, out["results"], dt.datetime.fromtimestamp(now, dt.timezone.utc))
+        save_state(store, place["id"], state)
     return out
 
 

@@ -753,7 +753,9 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
     alerts_only (.github/workflows/alerts.yml): when public/<place>.json already
     exists for this place, rewrite only its alerts block; on a fresh runner where
     public/ is empty, rebuild the place file from saved state without touching
-    consensus_log, issue_ledger, now_log or sky/latest.json.
+    consensus_log, issue_ledger, now_log, sky/latest.json or the nearby stations'
+    check state (bc_air/checks.json): that job runs beside the hourly and nightly
+    jobs, so a file both write is a conflict on the data branch.
     ledger_out (to-do #57): when given, the issue ledger line is appended to
     it as (store, place id, line) instead of being written, so the caller
     records it only once every place of the run has published.
@@ -792,7 +794,8 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
     now_block = obs.load_now(store, place)
     hscores = hr.load_scores(store, pid)
     sky_in = sky_inputs(store, pid, issue_date_at(now))
-    blended = nowblend.run(place, store, now_block, sources, scores, hscores, now, issue_date_at(now))
+    blended = nowblend.run(place, store, now_block, sources, scores, hscores, now, issue_date_at(now),
+                           save=not alerts_only)
     now_station = nowcast.with_condition(
         now_block, sources, now, fixes=hr.phase_fixes(sources, scores, 1),
         station_values=(blended or {}).get("values")) if now_block else None

@@ -52,6 +52,7 @@ for try in 1 2 3; do
         if uv run --project "$repo_root" --no-sync python "$sync_script" --store "$PWD" --resolve-conflict "$rel"; then
           git add "$rel"
         else
+          echo "::error::No rule to resolve the conflict on $rel"
           resolved=0
           break
         fi
