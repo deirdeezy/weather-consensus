@@ -2476,3 +2476,8 @@
 {"time": "2026-12-18T05:57:30Z", "place": "kitimat", "source": "bc_air", "kind": "network", "detail": "try 2/3: <urlopen error timed out>", "runner": "Azure eastus2 (runner setup record)"}
 {"time": "2026-12-18T05:58:40Z", "place": "kitimat", "source": "bc_air", "kind": "network", "detail": "try 3/3: <urlopen error timed out>", "runner": "Azure eastus2 (runner setup record)"}
 {"time": "2026-12-18T05:58:40Z", "place": "kitimat", "source": "bc_air", "kind": "gave_up", "detail": "no answer after 3 tries: <urlopen error timed out>", "runner": "Azure eastus2 (runner setup record)"}
+{"time": "2026-12-18T06:10:45Z", "place": "kitimat", "source": "meteofrance_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus (runner setup record)"}
+{"time": "2026-12-18T06:11:10Z", "place": "terrace", "source": "ecmwf_aifs025_single", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus (runner setup record)"}
+{"time": "2026-12-18T06:12:13Z", "place": "powell-river", "source": "gem_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus (runner setup record)"}
+{"time": "2026-12-18T06:12:43Z", "place": "burnaby", "source": "gem_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus (runner setup record)"}
+{"time": "2026-12-18T06:13:12Z", "place": "tsawwassen", "source": "gfs_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus (runner setup record)"}
