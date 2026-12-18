@@ -2483,3 +2483,4 @@
 {"time": "2026-12-18T06:13:12Z", "place": "tsawwassen", "source": "gfs_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus (runner setup record)"}
 {"time": "2026-12-18T10:20:17Z", "place": "powell-river", "source": "jma_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus2 (runner setup record)"}
 {"time": "2026-12-18T10:21:04Z", "place": "ottawa", "source": "ukmo_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus2 (runner setup record)"}
+{"time": "2026-12-18T10:55:24Z", "place": "kitimat", "source": "eccc_swob", "kind": "network", "detail": "try 1/4: <urlopen error [Errno 111] Connection refused>", "runner": "Azure eastus2 (runner setup record)"}
