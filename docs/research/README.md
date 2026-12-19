@@ -28,6 +28,7 @@ Studies behind the build plan. Each report leads with its answer; scripts and ta
 | `BC_TRUTH_SOURCES.md` | Open truth for sky, rain, snow, fog and feel at any BC point with no station; methods for places with no history; ranked next steps | |
 | `replay/` | Saver for past 00 UTC forecast runs from our own Open-Meteo server (12 places and BC stations, about three months back) | `backend/scripts/replay_archive.py` |
 | `rain_amount/` | Correcting a lasting too-wet habit in daily rain amounts (pre-registered 18 Dec 2026): FAIL, 14% closer on average but worse on heavy and cold days; nothing ships | `backend/scripts/rain_amount.py` |
+| `rain_amount/` (version two) | Trim ordinary rain days only, leave heavy and cold forecasts alone: PASS on 11 unseen BC stations over two winters, average miss 5.1% lower; not shipped, owner decides | `backend/scripts/rain_amount_v2.py` |
 | `rainmap/` | Rain or dry scored against ECCC's saved rain maps, 12 Nov to 18 Dec 2026, report only: map and gauge agree near gauges, untested far from one; 18 days at Lakelse Lake and MK Bay | `backend/scripts/rainmap_score.py` |
 | `recent_accuracy/` | Our live record, last 30 days, report only: next-day lows miss most and run too cold at Kitimat; too few cold days to judge warm highs | `backend/scripts/recent_accuracy.py` |
 | `case_dec2026/` | Two Kitimat days, 12 and 16 Dec 2026, report only: snow day called right and a little low; 12 Dec numbers close, words wrong | `backend/scripts/case_dec2026.py` |

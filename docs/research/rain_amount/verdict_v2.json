@@ -1,0 +1,166 @@
+{
+  "script_sha256": "622720a896c0b318927e58cf89116230cd66164f38b557ddb87916e81aca1e84",
+  "registration_sha256": "13772a7fa7c051bff0193c63aa797da04d70de6d14be105c1063588c8b16d6d1",
+  "chosen": "5/15 ordinary",
+  "development": {
+    "5/15 all": {
+      "heavy": 0.9164810595169159,
+      "points": 0.18779342723004577,
+      "cold": -1.4394843035368865,
+      "ratio": 1.125441226040599,
+      "heavy_ok": true,
+      "cold_ok": true,
+      "places": {
+        "kitimat": -5.274121047549318,
+        "ottawa": -2.883075497332055,
+        "powell-river": -6.349730442835721,
+        "squamish": -4.159554377060104,
+        "terrace": -9.075492879296954,
+        "vancouver": -6.7599772141045396,
+        "victoria": -6.365691900320092,
+        "yuma": -2.937754382311275
+      },
+      "mae": 2.4404454588611477,
+      "qualifies": true
+    },
+    "5/15 ordinary": {
+      "heavy": 0.8250438096588653,
+      "points": 0.18779342723004577,
+      "cold": -1.3709620804182698,
+      "ratio": 1.1257323538673216,
+      "heavy_ok": true,
+      "cold_ok": true,
+      "places": {
+        "kitimat": -6.78151405029932,
+        "ottawa": -1.4503533231293386,
+        "powell-river": -4.994678204970326,
+        "squamish": -5.273284782013188,
+        "terrace": -10.023287413868143,
+        "vancouver": -6.4824704681194945,
+        "victoria": -7.296386306085245,
+        "yuma": -3.6947003555134805
+      },
+      "mae": 2.4331745877753765,
+      "qualifies": true
+    },
+    "10/20 all": {
+      "heavy": 2.6333293563917115,
+      "points": 1.5962441314553988,
+      "cold": -2.0721665928855604,
+      "ratio": 1.118708482680457,
+      "heavy_ok": false,
+      "cold_ok": true,
+      "places": {
+        "kitimat": -7.62029181480256,
+        "ottawa": -3.184078711940319,
+        "powell-river": -8.84201616368443,
+        "squamish": -5.7264928740429095,
+        "terrace": -12.99561732867761,
+        "vancouver": -10.13444511438929,
+        "victoria": -7.138443546137574,
+        "yuma": -2.7875039544494773
+      },
+      "mae": 2.3815074976407895,
+      "qualifies": false
+    },
+    "10/20 ordinary": {
+      "heavy": 2.476516894044556,
+      "points": 1.690140845070423,
+      "cold": -1.8881233998794933,
+      "ratio": 1.1205887056313677,
+      "heavy_ok": false,
+      "cold_ok": true,
+      "places": {
+        "kitimat": -9.710883826004501,
+        "ottawa": -1.6691271216920378,
+        "powell-river": -7.785412623404264,
+        "squamish": -6.8592285851156065,
+        "terrace": -13.752775507486659,
+        "vancouver": -9.995688214587972,
+        "victoria": -7.875620200068967,
+        "yuma": -3.0268456428485413
+      },
+      "mae": 2.37112029794298,
+      "qualifies": false
+    },
+    "15/30 all": {
+      "heavy": 7.253140038144057,
+      "points": 4.788732394366196,
+      "cold": -2.395140379078764,
+      "ratio": 1.104803091031737,
+      "heavy_ok": false,
+      "cold_ok": true,
+      "places": {
+        "kitimat": -10.143111816454098,
+        "ottawa": -3.5568325960385283,
+        "powell-river": -12.194345248122552,
+        "squamish": -7.775066509265227,
+        "terrace": -15.015362019246847,
+        "vancouver": -15.223257145700797,
+        "victoria": -7.604279531685576,
+        "yuma": -2.5364779975180274
+      },
+      "mae": 2.3058640773157126,
+      "qualifies": false
+    },
+    "15/30 ordinary": {
+      "heavy": 7.283645068530342,
+      "points": 5.070422535211266,
+      "cold": -2.385798229509206,
+      "ratio": 1.10469003131447,
+      "heavy_ok": false,
+      "cold_ok": true,
+      "places": {
+        "kitimat": -12.654028053049016,
+        "ottawa": -1.3850265553633556,
+        "powell-river": -11.733706311639336,
+        "squamish": -8.452937824574857,
+        "terrace": -14.954229698703436,
+        "vancouver": -15.694671919716619,
+        "victoria": -7.8049264706478105,
+        "yuma": -2.5364779975180274
+      },
+      "mae": 2.2936283974228497,
+      "qualifies": false
+    }
+  },
+  "opened": true,
+  "verdict": "PASS",
+  "marks": [
+    {
+      "name": "Closer",
+      "result": "-5.111%, 95% interval [-0.12650, -0.08326] mm ([-0.00498, -0.00328] in)",
+      "pass": true
+    },
+    {
+      "name": "Both winters",
+      "result": "2024-25 -4.941%, 2025-26 -5.264%",
+      "pass": true
+    },
+    {
+      "name": "Total",
+      "result": "1.3026 to 1.2221, 9/11 closer",
+      "pass": true
+    },
+    {
+      "name": "Heavy",
+      "result": "+1.156%, under half +1.205 points",
+      "pass": true
+    },
+    {
+      "name": "Cold",
+      "result": "-0.294%, ratio 0.9922 to 0.9840",
+      "pass": true
+    },
+    {
+      "name": "No station hurt",
+      "result": "Worst of 11 is FORT ST. JOHN A -0.008%",
+      "pass": true
+    },
+    {
+      "name": "Root mean square",
+      "result": "4.067 mm (0.160 in) to 4.001 mm (0.158 in)",
+      "pass": true
+    }
+  ]
+}
