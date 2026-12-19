@@ -1,0 +1,202 @@
+{
+  "script_sha256": "e3d3d804d0787f1260af8e5ac4dfe0ee25f55e5ad287d5d5f31f0127355497a6",
+  "registration_sha256": "a33b8d38b82c286e63f3cc65abe6b32fd5629bf10b5dcb3a43d3c7e98d4604a6",
+  "verdict": "FAIL",
+  "chosen": "U(0.5,-2)",
+  "a": 0.5,
+  "b": -2.0,
+  "rows": 1230,
+  "stations_used": [
+    "1026271",
+    "1113542",
+    "1100031",
+    "1108395",
+    "1018621",
+    "1021267",
+    "1126146",
+    "1176745",
+    "1021830",
+    "1163781",
+    "1192946",
+    "1025369",
+    "1060845",
+    "1141456",
+    "1046395",
+    "1057052",
+    "1114738",
+    "1123939",
+    "1054921",
+    "1038204"
+  ],
+  "stations_over_500m": [],
+  "excluded_counts": {
+    "mixed": 7,
+    "freezing": 201,
+    "ice_pellets": 0,
+    "ice": 0,
+    "na": 18422,
+    "missing": 0,
+    "other": 6174,
+    "temp_out_of_range": 5901
+  },
+  "marks": [
+    {
+      "number": 0,
+      "name": "Enough data",
+      "needed": "150+ rain and 150+ snow hours, each from 6+ stations and 15+ dates",
+      "got": "rain 840 (16 stns, 29 dates); snow 390 (9 stns, 17 dates)",
+      "pass": true,
+      "numbers": {
+        "rain_rows": 840,
+        "snow_rows": 390,
+        "rain_unique_hours": 280,
+        "snow_unique_hours": 130,
+        "rain_stations": 16,
+        "snow_stations": 9,
+        "rain_dates": 29,
+        "snow_dates": 17
+      }
+    },
+    {
+      "number": 1,
+      "name": "Score gain",
+      "needed": "score >= +3.0 pts over P and 95% CI > 0",
+      "got": "79.18 to 78.03 (-1.15 pts), 95% CI [-3.27, +0.76] pts",
+      "pass": false,
+      "numbers": {
+        "p_score": 79.17811355311355,
+        "u_score": 78.03113553113553,
+        "diff_points": -1.1469780219780148,
+        "ci95_low": -3.267921443268665,
+        "ci95_high": 0.7573787851641096
+      }
+    },
+    {
+      "number": 2,
+      "name": "Rain and snow shares",
+      "needed": "neither rain nor snow share more than 2.0 pts below P",
+      "got": "rain 90.54% to 92.86% (+2.32 pts); snow 67.82% to 63.21% (-4.62 pts)",
+      "pass": false,
+      "numbers": {
+        "p_rain_share": 90.53571428571429,
+        "u_rain_share": 92.85714285714286,
+        "rain_diff_points": 2.3214285714285694,
+        "p_snow_share": 67.82051282051282,
+        "u_snow_share": 63.205128205128204,
+        "snow_diff_points": -4.615384615384613
+      }
+    },
+    {
+      "number": 3,
+      "name": "Each day ahead",
+      "needed": "score no lower than P on each of day 1, day 2 and day 3",
+      "got": "day 1: -1.16 pts, day 2: -1.52 pts, day 3: -0.76 pts",
+      "pass": false,
+      "numbers": {
+        "1": {
+          "rows": 410,
+          "rain_rows": 280,
+          "snow_rows": 130,
+          "p_score": 78.35851648351648,
+          "u_score": 77.1978021978022,
+          "diff_points": -1.1607142857142776,
+          "ok": false
+        },
+        "2": {
+          "rows": 410,
+          "rain_rows": 280,
+          "snow_rows": 130,
+          "p_score": 79.4848901098901,
+          "u_score": 77.96703296703296,
+          "diff_points": -1.5178571428571388,
+          "ok": false
+        },
+        "3": {
+          "rows": 410,
+          "rain_rows": 280,
+          "snow_rows": 130,
+          "p_score": 79.69093406593407,
+          "u_score": 78.92857142857143,
+          "diff_points": -0.7623626373626422,
+          "ok": false
+        }
+      }
+    },
+    {
+      "number": 4,
+      "name": "No station hurt",
+      "needed": "no station with 20+ rain and 20+ snow rows loses > 5.0 pts",
+      "got": "worst of 6: Bella Coola (1060845) -9.52 pts",
+      "pass": false,
+      "numbers": {
+        "eligible_stations": 6,
+        "worst_station": "1060845",
+        "worst_diff_points": -9.523809523809533,
+        "stations": {
+          "1060845": {
+            "name": "Bella Coola",
+            "rain_rows": 165,
+            "snow_rows": 21,
+            "p_score": 73.5930735930736,
+            "u_score": 64.06926406926407,
+            "diff_points": -9.523809523809533
+          },
+          "1123939": {
+            "name": "Kelowna",
+            "rain_rows": 96,
+            "snow_rows": 48,
+            "p_score": 78.64583333333333,
+            "u_score": 82.03125,
+            "diff_points": 3.3854166666666714
+          },
+          "1126146": {
+            "name": "Penticton",
+            "rain_rows": 54,
+            "snow_rows": 63,
+            "p_score": 69.31216931216932,
+            "u_score": 68.91534391534391,
+            "diff_points": -0.3968253968254061
+          },
+          "1141456": {
+            "name": "Castlegar",
+            "rain_rows": 99,
+            "snow_rows": 54,
+            "p_score": 81.64983164983164,
+            "u_score": 72.51683501683502,
+            "diff_points": -9.132996632996623
+          },
+          "1176745": {
+            "name": "Revelstoke",
+            "rain_rows": 45,
+            "snow_rows": 81,
+            "p_score": 61.04938271604938,
+            "u_score": 64.62962962962962,
+            "diff_points": 3.5802469135802397
+          },
+          "1192946": {
+            "name": "Fort Nelson",
+            "rain_rows": 39,
+            "snow_rows": 96,
+            "p_score": 91.66666666666667,
+            "u_score": 99.35897435897436,
+            "diff_points": 7.692307692307693
+          }
+        }
+      }
+    },
+    {
+      "number": 5,
+      "name": "Changed words",
+      "needed": "(changed to right) / (changed to right + changed from right) >= 0.65, mixed left out",
+      "got": "17/27 (63.0%), 33 mixed left out",
+      "pass": false,
+      "numbers": {
+        "changed_total": 60,
+        "changed_mixed_left_out": 33,
+        "changed_to_right": 17,
+        "changed_from_right": 10,
+        "precision": 0.6296296296296297
+      }
+    }
+  ]
+}
