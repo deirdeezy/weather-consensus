@@ -18,6 +18,7 @@ Saved state for the hourly and nightly jobs on `main` (`.github/workflows/`). Th
 
 - `<place>/eccc_forecast.json` (from 29 Nov 2026): Environment Canada's newest public city forecast for the place (`config/places.json` `eccc_city_forecast`): the file's name, when we read it, its issue time and UTC offset, each period's name and text, and the city page's alerts, as sent. Rewritten when ECCC sends a new file. Used for the place file's `fog` and `alerts` blocks (`backend/wxc/citypage.py`).
 - `<place>/eccc_checked.json` (from 30 Nov 2026): when the city page was last checked successfully, for the `alerts` block's freshness. Rewritten on every check.
+- `<place>/alerts_shadow.jsonl` (from 19 Dec 2026, shadow only, never published): where MSC GeoMet `weather-alerts` and the city page disagree on the alerts in effect, plus one line a day (`backend/wxc/geomet_alerts.py`, report: `backend/scripts/alerts_compare.py`). At most 2,000 lines.
 - `eccc_forecast_log/<site>/<YYYY-MM>.jsonl` (from 30 Nov 2026): every new ECCC city forecast issue for the site, with the XML's structured values (temperatures, chance and amounts of precipitation, winds, wind chill), append-only. Shadow only: never published. Format in `docs/JSON_SCHEMA.md` on `main`.
 - `<place>/eccc_shadow.csv`, `<place>/eccc_shadow.json` (from 30 Nov 2026): ECCC's city forecast scored nightly against the place's station on the same issue times as our Consensus (`backend/wxc/eccc_shadow.py`). Zero weight, not published.
 
