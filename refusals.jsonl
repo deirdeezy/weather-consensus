@@ -2647,3 +2647,5 @@
 {"time": "2026-12-19T13:12:45Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure southcentralus (runner setup record)"}
 {"time": "2026-12-19T14:10:41Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-east-1 (runner setup record)"}
 {"time": "2026-12-19T14:16:22Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure southcentralus (runner setup record)"}
+{"time": "2026-12-19T15:12:01Z", "place": "ottawa", "source": "cma_grapes_global", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus2 (runner setup record)"}
+{"time": "2026-12-19T15:12:05Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus2 (runner setup record)"}
