@@ -1,9 +1,15 @@
+import importlib.util
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
-from backend.scripts import rainmap_score as rs
-from backend.wxc.daily import hourly_to_daily
+from wxc.daily import hourly_to_daily
+
+_SPEC = importlib.util.spec_from_file_location(
+    "rainmap_score", Path(__file__).resolve().parents[1] / "backend/scripts/rainmap_score.py")
+rs = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(rs)
 
 
 def test_day_end_matches_daily_across_year():

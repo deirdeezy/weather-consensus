@@ -26,6 +26,8 @@ Studies behind the build plan. Each report leads with its answer; scripts and ta
 | `WORLD_MODE.md` | Feasibility of $0 "world mode": nightly trust map on an always-on home Mac + direct phone calls to Open-Meteo | |
 | `BC_WIDE_STAGE1.md` | Any BC place, Stage 1: every place-file field, the one Open-Meteo call, the porting plan with parity tests, "Right now" station rule, alerts | `backend/scripts/parity_fixtures.py` (to be written) |
 | `BC_TRUTH_SOURCES.md` | Open truth for sky, rain, snow, fog and feel at any BC point with no station; methods for places with no history; ranked next steps | |
+| `rainmap/` | Rain or dry scored against ECCC's saved rain maps, 12 Nov to 18 Dec 2026, report only: map and gauge agree near gauges, untested far from one; 18 days at Lakelse Lake and MK Bay | `backend/scripts/rainmap_score.py` |
+| `recent_accuracy/` | Our live record, last 30 days, report only: next-day lows miss most and run too cold at Kitimat; too few cold days to judge warm highs | `backend/scripts/recent_accuracy.py` |
 | `case_dec2026/` | Two Kitimat days, 12 and 16 Dec 2026, report only: snow day called right and a little low; 12 Dec numbers close, words wrong | `backend/scripts/case_dec2026.py` |
 | `snow_depth/` | Snow depth from each model's own snowfall (pre-registered 12 Dec 2026, amended to 12 stations on the 06 to 06 UTC day): FAIL, keep the shipped depth; Kitimat and precipitation misses report only | `backend/scripts/snow_depth.py` |
 | `CHATGPT_HANDOFF.md` | ChatGPT's tracker for the six studies, kept as a record | |
