@@ -30,3 +30,19 @@ The default history path in [the backfill script](../../backend/scripts/eccc_bac
 
 1. **Keep XML fidelity and allow a continuous subscriber.** Use an existing always-on host if it can operate within the budget. Subscribe to BC City Page notices, persist the announced revision per English site before acknowledging delivery, and make the resulting state available at each existing refresh. Track subscriber health and gaps separately from the saved XML. Before release, verify startup, an interruption and recovery, both configured sites, and the handling of an active or ended event. A broker gap must leave warning checks unverified until a current authoritative revision is established.
 2. **Keep Actions-only hosting and defer these features.** Remove the listing-based fetch from scheduled runs before launch, mark alerts unverified, retain the direct ECCC city-page link, and withhold warning push. Ask MSC whether it supports intentional hourly disconnects for this queue and how a runner can identify the current English file on startup or after expiry or purge. If MSC provides a recovery path, test a real reconnect and cold start against a continuous subscriber before enabling the features.
+
+## Switch plan, 19 Dec 2026
+
+**Plan.** Read alerts from MSC GeoMet OGC API `weather-alerts`, read the city forecast text for the fog tag from the GeoMet `citypageweather-realtime` item by its identifier, then remove the Datamart listing code from `backend/wxc/citypage.py`. Until the pass rule below is met, nothing switches: the published `alerts` and `fog` blocks keep coming from the city page route.
+
+1. **Alerts:** `weather-alerts` is a supported, non-experimental collection with one polygon per alert area. `backend/wxc/geomet_alerts.py` makes one request a run for every place with `eccc_city_forecast` (a bbox around them, padded 0.5 degrees), places each place by point in polygon, and builds a block in the same shape as `citypage.alerts_block` with the same stale and verified rules. A request failure, or an answer whose `numberMatched` is missing or larger than the features returned, is a failed check, never an all-clear. An alert with an unreadable field is kept and flagged; an alert whose geometry cannot be read makes the check unverified for every place in its province.
+2. **Shadow first (now):** `backend/scripts/obs.py` runs it after the city pages, in a step that can never fail the job, and appends a line to `data/store/<place>/alerts_shadow.jsonl` when the two routes' sets of (type, English alert name, colour) differ, when the new set changes, and once a day. `backend/scripts/alerts_compare.py` reports agreements, events only in one route, first-seen differences and the rule below.
+3. **Fog tag:** `citypage.load_fog` also needs the forecast text. After the switch it comes from the `citypageweather-realtime` item for the site, fetched by identifier. That collection is labelled experimental and its loader can skip an update or drop an English warning (above), so it is used for the fog tag only, never for alerts. A missing or old item publishes no fog block, as a missing saved forecast does today.
+4. **Then remove the listing code:** `newest_file`, `file_names` and the folder walk in `citypage.fetch`, with their tests, and the `alerts_shadow.jsonl` step.
+
+**Pass rule (fixed now, not changed after seeing results).** All of these, from the shadow files:
+- at least 14 days of shadow lines, AND at least 10 alert events across our places;
+- no event that the old route had and the new one missed for more than 10 minutes while it was in effect;
+- no check marked verified that was incomplete.
+
+The miss is measured between recorded lines, so its resolution is the run interval (about 30 minutes, sooner when the fast alerts job runs): in practice any miss seen on two lines in a row fails the rule. Events the new route has and the old one does not are reported but do not fail the rule; each is looked at by hand.
