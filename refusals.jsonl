@@ -2615,3 +2615,4 @@
 {"time": "2026-12-19T07:14:24Z", "place": "yuma", "source": "gfs_seamless", "kind": "gave_up", "detail": "refresh time budget exhausted", "runner": "Azure eastus2 (runner setup record)"}
 {"time": "2026-12-19T07:14:24Z", "place": "yuma", "source": "icon_seamless", "kind": "gave_up", "detail": "refresh time budget exhausted", "runner": "Azure eastus2 (runner setup record)"}
 {"time": "2026-12-19T07:14:24Z", "place": "yuma", "source": "cma_grapes_global", "kind": "gave_up", "detail": "refresh time budget exhausted", "runner": "Azure eastus2 (runner setup record)"}
+{"time": "2026-12-19T08:03:03Z", "place": "ottawa", "source": "ecmwf_aifs025_single", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus2 (runner setup record)"}
