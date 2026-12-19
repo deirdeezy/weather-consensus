@@ -1,0 +1,86 @@
+{
+  "script_sha256": "375781180b278e1fd44840d6530787c7f6c072e0ea034923898bc72246c92b60",
+  "registration_sha256": "36dc1151af86dcc17916beb8f22b02a20ce74ff7c82666fab4c129790d282aa1",
+  "chosen": "T120",
+  "development": {
+    "T60": {
+      "mae": 0.8612504522341305,
+      "rms": 0.9467627382675416
+    },
+    "T120": {
+      "mae": 0.8555240061423597,
+      "rms": 0.9532572656130369
+    },
+    "S60": {
+      "mae": 0.8695390120721624,
+      "rms": 0.9371079876671787
+    },
+    "S120": {
+      "mae": 0.860971354018029,
+      "rms": 0.9372681112112501
+    }
+  },
+  "development_missing": {
+    "squamish": 15,
+    "powell-river": 8,
+    "victoria": 20,
+    "vancouver": 15
+  },
+  "verdict": "FAIL",
+  "opened": true,
+  "holdout_missing": {
+    "kitimat": 2,
+    "terrace": 3,
+    "squamish": 0,
+    "powell-river": 0,
+    "victoria": 6,
+    "vancouver": 5,
+    "ottawa": 13,
+    "yuma": 0,
+    "burnaby": 5
+  },
+  "marks": [
+    {
+      "name": "Closer",
+      "result": "-13.666%, 95% interval [-0.51644, -0.28976] mm",
+      "limit": "at least 2% lower and upper end below zero",
+      "pass": true
+    },
+    {
+      "name": "Kitimat and Terrace",
+      "result": "-13.383%, -21.118%",
+      "limit": "both at or below 0%",
+      "pass": true
+    },
+    {
+      "name": "Total",
+      "result": "Kitimat 1.3053 to 1.0406, 6/6 closer",
+      "limit": "nearer 1 at Kitimat and at least 4/6",
+      "pass": true
+    },
+    {
+      "name": "Heavy",
+      "result": "+7.645%, under half +7.752 points",
+      "limit": "at most +2% and +2 percentage points",
+      "pass": false
+    },
+    {
+      "name": "Cold",
+      "result": "-3.099%, ratio 1.0104 to 0.8141",
+      "limit": "at most +2%, ratio at least 0.90 unless shipped below 0.90",
+      "pass": false
+    },
+    {
+      "name": "No place hurt",
+      "result": "worst yuma +4.571%, Yuma 10 wet days",
+      "limit": "at most +2% each, Yuma counts from 10 wet days",
+      "pass": false
+    },
+    {
+      "name": "Root mean square",
+      "result": "6.00036 to 5.74843 mm",
+      "limit": "no increase",
+      "pass": true
+    }
+  ]
+}
