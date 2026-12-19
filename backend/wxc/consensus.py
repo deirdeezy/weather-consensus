@@ -124,15 +124,53 @@ def temperature_stats(F: pd.DataFrame, obs: pd.Series, lead: int, issue) -> dict
             "consensus_days": _trailing_count(ce, lead, WEIGHT_DAYS).loc[target]}
 
 
-def precip_stats(F: pd.DataFrame, obs: pd.Series, lead: int, issue) -> dict:
+RAIN_LEADS = range(1, 6)
+RAIN_WINDOW = 120
+RAIN_MIN_PAIRS = 20
+RAIN_PRIOR_MM = 30
+RAIN_FULL_MM, RAIN_STOP_MM = 5, 15
+RAIN_STOP_C, RAIN_FULL_C = 1, 3
+
+
+def rain_temperature(high, low):
+    """Median raw source midpoint, for one target or a frame of history."""
+    return ((high + low) / 2).median(axis=1 if isinstance(high, pd.DataFrame) else 0)
+
+
+def rain_trim_stats(amount, temperature, gauge, issue):
+    """Inputs from precip_stats are on a continuous calendar with future gauges hidden."""
+    ordinary = (amount < RAIN_STOP_MM) & (temperature > RAIN_STOP_C) & gauge.notna()
+    paired = amount.where(ordinary).loc[amount.index < issue].tail(RAIN_WINDOW).dropna()
+    days = len(paired)
+    f = 1.0
+    if days >= RAIN_MIN_PAIRS:
+        ratio = (gauge.loc[paired.index].sum() + RAIN_PRIOR_MM) / (paired.sum() + RAIN_PRIOR_MM)
+        f = float(np.clip(ratio, .5, 1))
+    return {"f": f, "days": days}
+
+
+def rain_multiplier(amount, temperature, f):
+    """The registered 5/15 ordinary taper, applied before rounding."""
+    if not amount > 0 or pd.isna(temperature):
+        return 1.0
+    r = min(1., max(0., (RAIN_STOP_MM - amount) / (RAIN_STOP_MM - RAIN_FULL_MM)))
+    c = min(1., max(0., (temperature - RAIN_STOP_C) / (RAIN_FULL_C - RAIN_STOP_C)))
+    return 1 - (1 - f) * r * c
+
+
+def precip_stats(F: pd.DataFrame, obs: pd.Series, lead: int, issue, temperature=None) -> dict:
     """Mean absolute error per source as known on the issue date."""
     F, obs, target = _as_of_frame(F, obs, issue, lead)
     E = F.sub(obs, axis=0)
     mae = _trailing(E.abs(), lead, WEIGHT_DAYS, 20)
-    ce = precip_consensus(F, obs, lead).consensus - obs
-    return {"mae": mae.loc[target], "days": _trailing_count(E, lead, WEIGHT_DAYS).loc[target],
-            "consensus_mae": _trailing(ce.abs(), lead, WEIGHT_DAYS, 20).loc[target],
-            "consensus_days": _trailing_count(ce, lead, WEIGHT_DAYS).loc[target]}
+    amount = precip_consensus(F, obs, lead).consensus
+    ce = amount - obs
+    stats = {"mae": mae.loc[target], "days": _trailing_count(E, lead, WEIGHT_DAYS).loc[target],
+             "consensus_mae": _trailing(ce.abs(), lead, WEIGHT_DAYS, 20).loc[target],
+             "consensus_days": _trailing_count(ce, lead, WEIGHT_DAYS).loc[target]}
+    if temperature is not None:
+        stats["trim"] = rain_trim_stats(amount, temperature.reindex(F.index), obs, issue)
+    return stats
 
 
 def weights_from_error(err: pd.Series, present: pd.Series | None = None,

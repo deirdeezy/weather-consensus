@@ -52,7 +52,7 @@ The final forecast credit identifies the changes to Open-Meteo model data. Stati
 | `day` | integer | Lead day, 1 to 14. |
 | `date` | date | The climate day forecast (local day, UTC minus 6 h boundaries, as ECCC reports it). |
 | `high`, `low` | number or null | Consensus high and low, deg C, 1 decimal. |
-| `precip_mm` | number or null | Consensus precipitation amount, mm, 1 decimal. |
+| `precip_mm` | number or null | Consensus precipitation amount, mm, 1 decimal. Fully gauge-scored places can correct excess rain on days 1 to 5. Each hour uses its climate day's multiplier before rounding and three-hour totals. Source amounts and chances stay raw. |
 | `precip_chance` | integer or null | Chance of 1 mm or more, percent. |
 | `certainty` | integer or null | Chance the day's high lands within 2 deg C (3.6 deg F) of `high`, percent. Shown and published at most 99% (owner decision 6 Dec 2026, to-do #100): no forecast is certain. Always null when `high` is null (since 27 Nov 2026; the formal schema refuses a file that breaks this). |
 | `tier` | string or null | `High` (75+), `Medium` (50 to 74), `Low` (under 50), from the rounded `certainty`. Null when `certainty` is null. |
@@ -152,10 +152,10 @@ Two kinds of numbers, each labelled by `basis`:
 | `archive.miss_window` | object | `{"from", "to", "days"}`: the target dates a miss covers (60 days ending the day before `scored_on`). The same window at every lead. |
 | `archive.bias_window` | object | The same for the habit fix (30 days). |
 | `archive.min_days` | integer | `20`: a 60-day window needs this many days before it gives a miss (the algorithm's own minimum). |
-| `archive.consensus[]` | array | Per lead: `{"lead", "high", "low", "rain"}`, each `{"miss", "days"}`: the consensus's own average miss when rebuilt on the same archived forecasts with the same rules. |
+| `archive.consensus[]` | array | Per lead: `{"lead", "high", "low", "rain"}`, each `{"miss", "days"}`: the consensus's own average miss when rebuilt on the same archived forecasts. Rain uses the amount before correction. |
 | `archive.sources[]` | array | Per source and lead: `{"id", "lead", "high", "low", "rain"}`. A variable is missing when the source has no score for it at that lead. |
 | `...high`, `...low` | object | `weight`: share in today's published consensus for that lead and variable (0 to 1, 3 decimals; `high` equals `days[].weights`), null if the source has no forecast in today's blend (its run does not reach that day, it is late, or the normal before it joins). `miss`: average absolute miss of the raw forecast before the habit fix, deg C, null with fewer than `min_days` days. `days`: days behind the miss. `bias`: the habit, the average of forecast minus observed over `bias_window`, deg C: positive runs warm (the habit fix takes it off), negative runs cold (the fix adds it). `bias_days`: days behind it (the fix needs 10). |
-| `...rain` | object | `weight`, `miss` (mm) and `days`, as above. Rain has no habit fix. |
+| `...rain` | object | `weight`, `miss` (mm) and `days`, as above. Source rain amounts stay raw. Only the consensus can receive the rain correction. |
 | `live.basis` | string | `live`. |
 | `live.since` | date or null | Issue date of our first saved forecast. |
 | `live.window` | object | Same 60 days as `archive.miss_window`. |
@@ -211,6 +211,7 @@ One line per slot, compact (no spaces). Real values, but this line was made on t
 
 - `src`: every source with a saved run, in pool order, then `normal` if it had weight on any day. `run`: each one's newest run start (UTC), null for the normal. A source with a run but no weight on any day was late (its run more than 24 h behind the newest).
 - `days`: `[lead, high, low, precip_mm, precip_chance, certainty, high weights, low weights, precip weights]`. Values exactly as published. Weights in thousandths, in `src` order, null where the source had no weight that day.
+- `precip_before_trim_mm` (optional, ledger only) aligns with `days`. Each entry is the amount that would have been published before rain correction in mm to one decimal, or null when the multiplier is 1 or the day is ineligible. The field is absent without enabled rain correction and compatible scores. Nightly scoring still reads the published amount from `days`.
 - Optional `weather` stores three arrays in the same order as `days`. `condition` and `snow_share` copy each issued value, with null for an unavailable value. `wind_max_kmh` is the maximum published hourly sustained speed over the complete climate day, null if any hour is unavailable. An absent `weather` means the issue has no archived weather columns. [Offline verification](handoff/41-overall-weather.md)
 - `weights_as_of`, `scores_computed_at`, `stale`: as in the place file at that moment.
 - Kitimat's first production morning row with `weather` measured 3,119 bytes including its newline (30 November 2026, data snapshot `a7728c3`). Two rows of that size would occupy 6,238 bytes per day, about 2.28 MB per year. The snapshot contained only the morning row for that date. Actual sizes vary with available sources, nulls and slots recorded. The preceding complete day used 5,648 bytes without the new columns.

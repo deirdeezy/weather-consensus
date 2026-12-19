@@ -194,8 +194,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
           station_block: dict | None = None, fog: dict | None = None,
           alerts: dict | None = None) -> dict:
     """The public document for one place. Pure: no reading or writing.
-    used_out, if given, gets the weights used per lead and variable (for the
-    issue ledger). hourly_inputs ({"sources", "hourly_scores"}, from
+    used_out, if given, gets the weights and any pre-trim amount per lead for
+    the issue ledger. hourly_inputs ({"sources", "hourly_scores"}, from
     publish()) adds the beta blocks: today, hourly, blocks, each day's
     condition and the verification marker (backend/wxc/hourly.py). Without
     it the document is as before 28 Nov 2026. station_block: the place's own
@@ -219,6 +219,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
     labels = cfg.get("labels", {})
     shown = set()
     used_weights = {}
+    trim_enabled = cfg.get("rain_trim") and not unverified and not partial
+    rain_factors = {}
     days = []
     for L, T in zip(ALL_LEADS, targets):
         row = {}
@@ -249,6 +251,14 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             mm, w_pcp = _precip(_with_normal(row["pcp"], N, T, "pcp", L, hz.PCP_NORMAL_FROM_LEAD),
                                 _stats(scores, L, "pcp"))
         used_weights[L] = {"tmax": w, "tmin": w_lo, "pcp": w_pcp}
+        if trim_enabled and L in cs.RAIN_LEADS:
+            trim = scores.get("leads", {}).get(str(L), {}).get("pcp", {}).get("trim")
+            if trim:
+                temperature = cs.rain_temperature(row["tmax"], row["tmin"])
+                g = cs.rain_multiplier(mm, temperature, trim["f"])
+                rain_factors[L] = g
+                used_weights[L]["precip_before_trim_mm"] = _r(mm, 1) if g < 1 else None
+                mm *= g
         models_pcp = row["pcp"].dropna()
         pop = float((models_pcp >= cs.WET_MM).mean()) if len(models_pcp) else float("nan")
         if N is not None and L >= hz.POP_MIX_FROM_LEAD and not math.isnan(pop):
@@ -351,7 +361,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
     doc["credits"].append({
         "text": ("Forecasts are a consensus of Open-Meteo model data. "
                  + ("This place uses an uncorrected model average. " if unverified else
-                    "Temperatures are bias-corrected where station history supports it. ")
+                    "Temperatures and rain amounts are bias-corrected where station history supports it. "
+                    if rain_factors else "Temperatures are bias-corrected where station history supports it. ")
                  + "Forecast data including UK Met Office inputs are shared under CC BY-SA 4.0."),
         "licence": "CC BY-SA 4.0",
         "url": "https://open-meteo.com/en/docs/ukmo-api",
@@ -380,7 +391,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             nowcast.fill_earlier_hours(hourly_inputs["store"], place["id"], inputs["sources"], now)
         # A town or light place can have daily phase fixes even with plain hourly temperatures.
         add_beta(doc, inputs, hourly_scores, now, issue, station_block if station_block is not None else now_block,
-                 place=place, cfg=cfg, phase_scores=scores if partial else hourly_scores)
+                 place=place, cfg=cfg, phase_scores=scores if partial else hourly_scores,
+                 rain_factors=rain_factors)
         if ((now_block or {}).get("blend") or {}).get("status") == "blended":
             doc["verification"]["unverified"].append("now.blend")
     if fog is not None:
@@ -396,13 +408,15 @@ BETA_BLOCKS = ["days.condition", "days.snow_share", "days.sky_breaks", "today", 
 
 
 def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, now_block,
-             place: dict | None = None, cfg: dict | None = None, phase_scores=None) -> None:
+             place: dict | None = None, cfg: dict | None = None, phase_scores=None,
+             rain_factors=None) -> None:
     """Additive beta fields (28 Nov 2026), all unverified."""
     srcs = inputs["sources"]
     if phase_scores is None:
         phase_scores = scores
     b = hr.build(srcs, scores, inputs.get("hourly_scores") or {}, now, issue, now_block, doc["days"],
-                 wind_bias_kmh=inputs.get("wind_bias_kmh"), phase_scores=phase_scores)
+                 wind_bias_kmh=inputs.get("wind_bias_kmh"), phase_scores=phase_scores,
+                 rain_factors=rain_factors)
     k_by_lead = (place or {}).get("sky_breaks_k") or {}
     models = (cfg or {}).get("deterministic_pool") or []
     lat, lon = doc["place"]["lat"], doc["place"]["lon"]
@@ -580,18 +594,21 @@ def ledger_line(doc: dict, used: dict, pulls: dict, now: int) -> dict:
     had no weight. Values exactly as published."""
     slot, start = ledger_slot(now)
     ids = list(pulls)  # pool order (load_pulls)
-    if any(NORMAL in w.index for u in used.values() for w in u.values() if w is not None):
+    variables = ("tmax", "tmin", "pcp")
+    if any(NORMAL in u[v].index for u in used.values() for v in variables if u.get(v) is not None):
         ids.append(NORMAL)
     days = []
     for d in doc["days"]:
         u = used.get(d["day"]) or {}
         days.append([d["day"], d["high"], d["low"], d["precip_mm"], d["precip_chance"], d["certainty"]]
-                    + [[_permille(u.get(v), m) for m in ids] for v in ("tmax", "tmin", "pcp")])
+                    + [[_permille(u.get(v), m) for m in ids] for v in variables])
     line = {"slot": slot, "slot_start": start, "issue_date": doc["issue_date"],
             "issued_at": doc["issued_at"], "weights_as_of": doc["weights_as_of"],
             "scores_computed_at": doc.get("scores_computed_at"), "stale": doc["stale"],
             "src": ids, "run": [iso(pulls[m]["run_unix"]) if m in pulls else None for m in ids],
             "days": days}
+    if any("precip_before_trim_mm" in u for u in used.values()):
+        line["precip_before_trim_mm"] = [used[d["day"]].get("precip_before_trim_mm") for d in doc["days"]]
     if any("condition" in d for d in doc["days"]):
         strip = doc.get("hourly", {})
         wind = dict(zip(strip.get("time", []), strip.get("wind_kmh", [])))

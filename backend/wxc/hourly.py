@@ -526,7 +526,8 @@ def _columns(entries: list[dict]) -> dict:
 
 
 def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
-          now_block: dict | None, days: list[dict], wind_bias_kmh=None, phase_scores=None) -> dict:
+          now_block: dict | None, days: list[dict], wind_bias_kmh=None, phase_scores=None,
+          rain_factors=None) -> dict:
     """{"hourly", "blocks", "today", "day_conditions"} for publish.build.
     days: the published days (for the chance and high/low of each day)."""
     _WEIGHTS.clear()
@@ -536,6 +537,9 @@ def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
     for k in range(BLOCKS_TO_H):
         t = base + dt.timedelta(hours=k)
         vals[t] = hour_values(sources, t, issue, scores, hscores, phase_scores)
+        # Scale before summing blocks, which can straddle two climate days.
+        if rain_factors and vals[t]["precip_mm"] is not None:
+            vals[t]["precip_mm"] *= rain_factors.get(_lead(t, issue), 1.)
 
     hourly = [_hour_entry(vals[base + dt.timedelta(hours=k)], base + dt.timedelta(hours=k), offset, obs_t, wind_bias_kmh)
               for k in range(HOURS)]

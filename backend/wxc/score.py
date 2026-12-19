@@ -374,7 +374,8 @@ def fetch_long(place: dict, cfg: dict, store: Path, issue: dt.date, get=om.get_j
 def build_scores(obs: pd.DataFrame, prev: dict, pool: list[str], issue: dt.date,
                  long: dict | None = None, normal: pd.DataFrame | None = None,
                  rain_chance_mode: str | None = None, *,
-                 hour_ending_rain: bool = False, freshest_day: bool = False) -> dict:
+                 hour_ending_rain: bool = False, freshest_day: bool = False,
+                 rain_trim: bool = False) -> dict:
     """Stats per lead and variable as known on the issue date.
     Days 1 to 7 from Previous Runs, days 8 to 14 from Single Runs, plus the
     normal as one more source from NORMAL_FROM_LEAD."""
@@ -389,6 +390,7 @@ def build_scores(obs: pd.DataFrame, prev: dict, pool: list[str], issue: dt.date,
         if not any(lead in d for d in models.values()):
             continue
         out = {}
+        raw = {}
         for var in ("tmax", "tmin", "pcp"):
             first = hz.PCP_NORMAL_FROM_LEAD if var == "pcp" else hz.NORMAL_FROM_LEAD
             use_normal = N is not None and lead >= first
@@ -398,14 +400,19 @@ def build_scores(obs: pd.DataFrame, prev: dict, pool: list[str], issue: dt.date,
                 F[NORMAL] = N[var]
             F = F.reindex(columns=names)
             if var == "pcp":
-                st = cs.precip_stats(F, obs[var], lead, issue)
+                temperature = (cs.rain_temperature(raw["tmax"], raw["tmin"])
+                               if rain_trim and lead in cs.RAIN_LEADS else None)
+                st = cs.precip_stats(F, obs[var], lead, issue, temperature)
                 w = cs.weights_from_error(st["mae"], guardrails=False)
                 out[var] = {"consensus_mae": _num(st["consensus_mae"]),
                             "consensus_days": _int(st["consensus_days"]),
                             "sources": {m: {"mae": _num(st["mae"][m]), "weight": _num(w[m]),
                                             "days": _int(st["days"][m])}
                                         for m in names}}
+                if "trim" in st:
+                    out[var]["trim"] = st["trim"]
             else:
+                raw[var] = F
                 st = cs.temperature_stats(F, obs[var], lead, issue)
                 w = cs.weights_from_error(st["mse"])
                 out[var] = {"consensus_mae": _num(st["consensus_mae"]),
@@ -825,6 +832,7 @@ def score(place: dict, cfg: dict, store: Path, issue: dt.date | None = None,
     else:
         long, normal = fetch_long(place, cfg, store, issue, get, fetch_normal, log, echo, stale)
     flags = {k: bool(cfg.get(k, False)) for k in CLIMATE_DAY_FLAGS}
+    flags["rain_trim"] = bool(cfg.get("rain_trim") and not place.get("light"))
     scores = build_scores(obs, prev, cfg["deterministic_pool"], issue, long, normal,
                           rain_chance_mode=place.get("experimental_long_rain_chance"), **flags)
     if place.get("light"):  # job 31: only days 1 to 7 are scored (wxc.townblend.scored)
