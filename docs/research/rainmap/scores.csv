@@ -1,0 +1,673 @@
+brier,days,dry_brier,dry_far,dry_hit,far,hit,lead,place,threshold_mm,truth,wet_brier,wet_days,wet_far,wet_hit
+0.009411,18,0.833333,n/a,0.0,0.0,1.0,1,lakelse-lake,0.2,map,0.166667,15,0.166667,1.0
+0.114967,18,0.666667,n/a,0.0,0.2,1.0,1,lakelse-lake,1.0,map,0.333333,12,0.333333,1.0
+0.013524,17,0.882353,n/a,0.0,0.0,1.0,2,lakelse-lake,0.2,map,0.117647,15,0.117647,1.0
+0.151171,17,0.705882,n/a,0.0,0.2,1.0,2,lakelse-lake,1.0,map,0.294118,12,0.294118,1.0
+0.021175,16,0.875,n/a,0.0,0.0,1.0,3,lakelse-lake,0.2,map,0.125,14,0.125,1.0
+0.153675,16,0.6875,n/a,0.0,0.214286,1.0,3,lakelse-lake,1.0,map,0.3125,11,0.3125,1.0
+0.059367,15,0.866667,n/a,0.0,0.071429,1.0,4,lakelse-lake,0.2,map,0.133333,13,0.133333,1.0
+0.1767,15,0.733333,n/a,0.0,0.214286,1.0,4,lakelse-lake,1.0,map,0.266667,11,0.266667,1.0
+0.050821,14,0.928571,n/a,0.0,0.071429,1.0,5,lakelse-lake,0.2,map,0.071429,13,0.071429,1.0
+0.13225,14,0.785714,n/a,0.0,0.214286,1.0,5,lakelse-lake,1.0,map,0.214286,11,0.214286,1.0
+0.085046,13,0.923077,n/a,0.0,0.076923,1.0,6,lakelse-lake,0.2,map,0.076923,12,0.076923,1.0
+0.161969,13,0.769231,n/a,0.0,0.230769,1.0,6,lakelse-lake,1.0,map,0.230769,10,0.230769,1.0
+0.043333,12,0.916667,n/a,0.0,0.083333,1.0,7,lakelse-lake,0.2,map,0.083333,11,0.083333,1.0
+0.176667,12,0.75,n/a,0.0,0.25,1.0,7,lakelse-lake,1.0,map,0.25,9,0.25,1.0
+0.064172,18,0.777778,n/a,0.0,0.066667,1.0,1,mk-bay-marina,0.2,map,0.222222,14,0.222222,1.0
+0.064172,18,0.777778,n/a,0.0,0.066667,1.0,1,mk-bay-marina,1.0,map,0.222222,14,0.222222,1.0
+0.055006,17,0.823529,n/a,0.0,0.066667,1.0,2,mk-bay-marina,0.2,map,0.176471,14,0.176471,1.0
+0.055006,17,0.823529,n/a,0.0,0.066667,1.0,2,mk-bay-marina,1.0,map,0.176471,14,0.176471,1.0
+0.084369,16,0.8125,n/a,0.0,0.133333,1.0,3,mk-bay-marina,0.2,map,0.1875,13,0.1875,1.0
+0.084369,16,0.8125,n/a,0.0,0.133333,1.0,3,mk-bay-marina,1.0,map,0.1875,13,0.1875,1.0
+0.1151,15,0.8,n/a,0.0,0.142857,1.0,4,mk-bay-marina,0.2,map,0.2,12,0.2,1.0
+0.1151,15,0.8,n/a,0.0,0.142857,1.0,4,mk-bay-marina,1.0,map,0.2,12,0.2,1.0
+0.131664,14,0.857143,n/a,0.0,0.142857,1.0,5,mk-bay-marina,0.2,map,0.142857,12,0.142857,1.0
+0.131664,14,0.857143,n/a,0.0,0.142857,1.0,5,mk-bay-marina,1.0,map,0.142857,12,0.142857,1.0
+0.142738,13,0.846154,n/a,0.0,0.153846,1.0,6,mk-bay-marina,0.2,map,0.153846,11,0.153846,1.0
+0.142738,13,0.846154,n/a,0.0,0.153846,1.0,6,mk-bay-marina,1.0,map,0.153846,11,0.153846,1.0
+0.09,12,0.833333,n/a,0.0,0.166667,1.0,7,mk-bay-marina,0.2,map,0.166667,10,0.166667,1.0
+0.09,12,0.833333,n/a,0.0,0.166667,1.0,7,mk-bay-marina,1.0,map,0.166667,10,0.166667,1.0
+too few,5,too few,too few,too few,too few,too few,1,tsawwassen,0.2,map,too few,5,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,tsawwassen,1.0,map,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,tsawwassen,0.2,map,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,tsawwassen,1.0,map,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,tsawwassen,0.2,map,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,tsawwassen,1.0,map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,tsawwassen,0.2,map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,tsawwassen,1.0,map,too few,2,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,tsawwassen,0.2,map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,tsawwassen,1.0,map,too few,1,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,tsawwassen,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,tsawwassen,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,tsawwassen,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,tsawwassen,1.0,map,too few,0,too few,too few
+0.05594,20,0.75,n/a,0.0,0.0625,1.0,1,kitimat,0.2,map,0.25,15,0.25,1.0
+0.05594,20,0.75,n/a,0.0,0.0625,1.0,1,kitimat,0.2,live_map,0.25,15,0.25,1.0
+0.05594,20,0.75,n/a,0.0,0.0625,1.0,1,kitimat,0.2,live_gauge,0.25,15,0.25,1.0
+0.05594,20,0.75,n/a,0.0,0.0625,1.0,1,kitimat,0.2,extended_map,0.25,15,0.25,1.0
+0.05594,20,0.75,n/a,0.0,0.0625,1.0,1,kitimat,0.2,extended_gauge,0.25,15,0.25,1.0
+0.08394,20,0.7,n/a,0.0,0.125,1.0,1,kitimat,1.0,map,0.3,14,0.3,1.0
+0.08394,20,0.7,n/a,0.0,0.125,1.0,1,kitimat,1.0,live_map,0.3,14,0.3,1.0
+0.08394,20,0.7,n/a,0.0,0.125,1.0,1,kitimat,1.0,live_gauge,0.3,14,0.3,1.0
+0.08394,20,0.7,n/a,0.0,0.125,1.0,1,kitimat,1.0,extended_map,0.3,14,0.3,1.0
+0.08394,20,0.7,n/a,0.0,0.125,1.0,1,kitimat,1.0,extended_gauge,0.3,14,0.3,1.0
+0.056858,19,0.736842,n/a,0.0,0.066667,1.0,2,kitimat,0.2,map,0.263158,14,0.263158,1.0
+0.056858,19,0.736842,n/a,0.0,0.066667,1.0,2,kitimat,0.2,live_map,0.263158,14,0.263158,1.0
+0.056858,19,0.736842,n/a,0.0,0.066667,1.0,2,kitimat,0.2,live_gauge,0.263158,14,0.263158,1.0
+0.056858,19,0.736842,n/a,0.0,0.066667,1.0,2,kitimat,0.2,extended_map,0.263158,14,0.263158,1.0
+0.056858,19,0.736842,n/a,0.0,0.066667,1.0,2,kitimat,0.2,extended_gauge,0.263158,14,0.263158,1.0
+0.056858,19,0.736842,n/a,0.0,0.066667,1.0,2,kitimat,1.0,map,0.263158,14,0.263158,1.0
+0.056858,19,0.736842,n/a,0.0,0.066667,1.0,2,kitimat,1.0,live_map,0.263158,14,0.263158,1.0
+0.056858,19,0.736842,n/a,0.0,0.066667,1.0,2,kitimat,1.0,live_gauge,0.263158,14,0.263158,1.0
+0.056858,19,0.736842,n/a,0.0,0.066667,1.0,2,kitimat,1.0,extended_map,0.263158,14,0.263158,1.0
+0.056858,19,0.736842,n/a,0.0,0.066667,1.0,2,kitimat,1.0,extended_gauge,0.263158,14,0.263158,1.0
+0.081717,18,0.777778,n/a,0.0,0.125,1.0,3,kitimat,0.2,map,0.222222,14,0.222222,1.0
+0.081717,18,0.777778,n/a,0.0,0.125,1.0,3,kitimat,0.2,live_map,0.222222,14,0.222222,1.0
+0.081717,18,0.777778,n/a,0.0,0.125,1.0,3,kitimat,0.2,live_gauge,0.222222,14,0.222222,1.0
+0.081717,18,0.777778,n/a,0.0,0.125,1.0,3,kitimat,0.2,extended_map,0.222222,14,0.222222,1.0
+0.081717,18,0.777778,n/a,0.0,0.125,1.0,3,kitimat,0.2,extended_gauge,0.222222,14,0.222222,1.0
+0.081717,18,0.777778,n/a,0.0,0.125,1.0,3,kitimat,1.0,map,0.222222,14,0.222222,1.0
+0.081717,18,0.777778,n/a,0.0,0.125,1.0,3,kitimat,1.0,live_map,0.222222,14,0.222222,1.0
+0.081717,18,0.777778,n/a,0.0,0.125,1.0,3,kitimat,1.0,live_gauge,0.222222,14,0.222222,1.0
+0.081717,18,0.777778,n/a,0.0,0.125,1.0,3,kitimat,1.0,extended_map,0.222222,14,0.222222,1.0
+0.081717,18,0.777778,n/a,0.0,0.125,1.0,3,kitimat,1.0,extended_gauge,0.222222,14,0.222222,1.0
+0.125794,17,0.823529,n/a,0.0,0.176471,1.0,4,kitimat,0.2,map,0.176471,14,0.176471,1.0
+0.125794,17,0.823529,n/a,0.0,0.176471,1.0,4,kitimat,0.2,live_map,0.176471,14,0.176471,1.0
+0.125794,17,0.823529,n/a,0.0,0.176471,1.0,4,kitimat,0.2,live_gauge,0.176471,14,0.176471,1.0
+0.125794,17,0.823529,n/a,0.0,0.176471,1.0,4,kitimat,0.2,extended_map,0.176471,14,0.176471,1.0
+0.125794,17,0.823529,n/a,0.0,0.176471,1.0,4,kitimat,0.2,extended_gauge,0.176471,14,0.176471,1.0
+0.125794,17,0.823529,n/a,0.0,0.176471,1.0,4,kitimat,1.0,map,0.176471,14,0.176471,1.0
+0.125794,17,0.823529,n/a,0.0,0.176471,1.0,4,kitimat,1.0,live_map,0.176471,14,0.176471,1.0
+0.125794,17,0.823529,n/a,0.0,0.176471,1.0,4,kitimat,1.0,live_gauge,0.176471,14,0.176471,1.0
+0.125794,17,0.823529,n/a,0.0,0.176471,1.0,4,kitimat,1.0,extended_map,0.176471,14,0.176471,1.0
+0.125794,17,0.823529,n/a,0.0,0.176471,1.0,4,kitimat,1.0,extended_gauge,0.176471,14,0.176471,1.0
+0.116075,16,0.8125,n/a,0.0,0.133333,1.0,5,kitimat,0.2,map,0.1875,13,0.1875,1.0
+0.116075,16,0.8125,n/a,0.0,0.133333,1.0,5,kitimat,0.2,live_map,0.1875,13,0.1875,1.0
+0.116075,16,0.8125,n/a,0.0,0.133333,1.0,5,kitimat,0.2,live_gauge,0.1875,13,0.1875,1.0
+0.116075,16,0.8125,n/a,0.0,0.133333,1.0,5,kitimat,0.2,extended_map,0.1875,13,0.1875,1.0
+0.116075,16,0.8125,n/a,0.0,0.133333,1.0,5,kitimat,0.2,extended_gauge,0.1875,13,0.1875,1.0
+0.116075,16,0.8125,n/a,0.0,0.133333,1.0,5,kitimat,1.0,map,0.1875,13,0.1875,1.0
+0.116075,16,0.8125,n/a,0.0,0.133333,1.0,5,kitimat,1.0,live_map,0.1875,13,0.1875,1.0
+0.116075,16,0.8125,n/a,0.0,0.133333,1.0,5,kitimat,1.0,live_gauge,0.1875,13,0.1875,1.0
+0.116075,16,0.8125,n/a,0.0,0.133333,1.0,5,kitimat,1.0,extended_map,0.1875,13,0.1875,1.0
+0.116075,16,0.8125,n/a,0.0,0.133333,1.0,5,kitimat,1.0,extended_gauge,0.1875,13,0.1875,1.0
+0.1763,15,0.8,n/a,0.0,0.2,1.0,6,kitimat,0.2,map,0.2,12,0.2,1.0
+0.1763,15,0.8,n/a,0.0,0.2,1.0,6,kitimat,0.2,live_map,0.2,12,0.2,1.0
+0.1763,15,0.8,n/a,0.0,0.2,1.0,6,kitimat,0.2,live_gauge,0.2,12,0.2,1.0
+0.1763,15,0.8,n/a,0.0,0.2,1.0,6,kitimat,0.2,extended_map,0.2,12,0.2,1.0
+0.1763,15,0.8,n/a,0.0,0.2,1.0,6,kitimat,0.2,extended_gauge,0.2,12,0.2,1.0
+0.1763,15,0.8,n/a,0.0,0.2,1.0,6,kitimat,1.0,map,0.2,12,0.2,1.0
+0.1763,15,0.8,n/a,0.0,0.2,1.0,6,kitimat,1.0,live_map,0.2,12,0.2,1.0
+0.1763,15,0.8,n/a,0.0,0.2,1.0,6,kitimat,1.0,live_gauge,0.2,12,0.2,1.0
+0.1763,15,0.8,n/a,0.0,0.2,1.0,6,kitimat,1.0,extended_map,0.2,12,0.2,1.0
+0.1763,15,0.8,n/a,0.0,0.2,1.0,6,kitimat,1.0,extended_gauge,0.2,12,0.2,1.0
+0.065714,14,0.857143,n/a,0.0,0.076923,1.0,7,kitimat,0.2,map,0.142857,12,0.142857,1.0
+0.065714,14,0.857143,n/a,0.0,0.076923,1.0,7,kitimat,0.2,live_map,0.142857,12,0.142857,1.0
+0.065714,14,0.857143,n/a,0.0,0.076923,1.0,7,kitimat,0.2,live_gauge,0.142857,12,0.142857,1.0
+0.065714,14,0.857143,n/a,0.0,0.076923,1.0,7,kitimat,0.2,extended_map,0.142857,12,0.142857,1.0
+0.065714,14,0.857143,n/a,0.0,0.076923,1.0,7,kitimat,0.2,extended_gauge,0.142857,12,0.142857,1.0
+0.065714,14,0.857143,n/a,0.0,0.076923,1.0,7,kitimat,1.0,map,0.142857,12,0.142857,1.0
+0.065714,14,0.857143,n/a,0.0,0.076923,1.0,7,kitimat,1.0,live_map,0.142857,12,0.142857,1.0
+0.065714,14,0.857143,n/a,0.0,0.076923,1.0,7,kitimat,1.0,live_gauge,0.142857,12,0.142857,1.0
+0.065714,14,0.857143,n/a,0.0,0.076923,1.0,7,kitimat,1.0,extended_map,0.142857,12,0.142857,1.0
+0.065714,14,0.857143,n/a,0.0,0.076923,1.0,7,kitimat,1.0,extended_gauge,0.142857,12,0.142857,1.0
+0.013444,18,0.833333,n/a,0.0,0.0,1.0,1,terrace,0.2,map,0.166667,15,0.166667,1.0
+too few,0,too few,too few,too few,too few,too few,1,terrace,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,1,terrace,0.2,live_gauge,too few,0,too few,too few
+0.013444,18,0.833333,n/a,0.0,0.0,1.0,1,terrace,0.2,extended_map,0.166667,15,0.166667,1.0
+0.013444,18,0.833333,n/a,0.0,0.0,1.0,1,terrace,0.2,extended_gauge,0.166667,15,0.166667,1.0
+0.106778,18,0.666667,n/a,0.0,0.2,1.0,1,terrace,1.0,map,0.333333,12,0.333333,1.0
+too few,0,too few,too few,too few,too few,too few,1,terrace,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,1,terrace,1.0,live_gauge,too few,0,too few,too few
+0.106778,18,0.666667,n/a,0.0,0.2,1.0,1,terrace,1.0,extended_map,0.333333,12,0.333333,1.0
+0.075667,18,0.722222,n/a,0.0,0.133333,1.0,1,terrace,1.0,extended_gauge,0.277778,13,0.277778,1.0
+0.016371,17,0.882353,n/a,0.0,0.0,1.0,2,terrace,0.2,map,0.117647,15,0.117647,1.0
+too few,0,too few,too few,too few,too few,too few,2,terrace,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,2,terrace,0.2,live_gauge,too few,0,too few,too few
+0.016371,17,0.882353,n/a,0.0,0.0,1.0,2,terrace,0.2,extended_map,0.117647,15,0.117647,1.0
+0.016371,17,0.882353,n/a,0.0,0.0,1.0,2,terrace,0.2,extended_gauge,0.117647,15,0.117647,1.0
+0.154018,17,0.705882,n/a,0.0,0.2,1.0,2,terrace,1.0,map,0.294118,12,0.294118,1.0
+too few,0,too few,too few,too few,too few,too few,2,terrace,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,2,terrace,1.0,live_gauge,too few,0,too few,too few
+0.154018,17,0.705882,n/a,0.0,0.2,1.0,2,terrace,1.0,extended_map,0.294118,12,0.294118,1.0
+0.121076,17,0.764706,n/a,0.0,0.133333,1.0,2,terrace,1.0,extended_gauge,0.235294,13,0.235294,1.0
+0.021931,16,0.875,n/a,0.0,0.0,1.0,3,terrace,0.2,map,0.125,14,0.125,1.0
+too few,0,too few,too few,too few,too few,too few,3,terrace,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,3,terrace,0.2,live_gauge,too few,0,too few,too few
+0.021931,16,0.875,n/a,0.0,0.0,1.0,3,terrace,0.2,extended_map,0.125,14,0.125,1.0
+0.021931,16,0.875,n/a,0.0,0.0,1.0,3,terrace,0.2,extended_gauge,0.125,14,0.125,1.0
+0.154431,16,0.6875,n/a,0.0,0.214286,1.0,3,terrace,1.0,map,0.3125,11,0.3125,1.0
+too few,0,too few,too few,too few,too few,too few,3,terrace,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,3,terrace,1.0,live_gauge,too few,0,too few,too few
+0.154431,16,0.6875,n/a,0.0,0.214286,1.0,3,terrace,1.0,extended_map,0.3125,11,0.3125,1.0
+0.146931,16,0.75,n/a,0.0,0.142857,1.0,3,terrace,1.0,extended_gauge,0.25,12,0.25,1.0
+0.056173,15,0.866667,n/a,0.0,0.071429,1.0,4,terrace,0.2,map,0.133333,13,0.133333,1.0
+too few,0,too few,too few,too few,too few,too few,4,terrace,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,4,terrace,0.2,live_gauge,too few,0,too few,too few
+0.056173,15,0.866667,n/a,0.0,0.071429,1.0,4,terrace,0.2,extended_map,0.133333,13,0.133333,1.0
+0.056173,15,0.866667,n/a,0.0,0.071429,1.0,4,terrace,0.2,extended_gauge,0.133333,13,0.133333,1.0
+0.156173,15,0.733333,n/a,0.0,0.214286,1.0,4,terrace,1.0,map,0.266667,11,0.266667,1.0
+too few,0,too few,too few,too few,too few,too few,4,terrace,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,4,terrace,1.0,live_gauge,too few,0,too few,too few
+0.156173,15,0.733333,n/a,0.0,0.214286,1.0,4,terrace,1.0,extended_map,0.266667,11,0.266667,1.0
+0.12284,15,0.8,n/a,0.0,0.142857,1.0,4,terrace,1.0,extended_gauge,0.2,12,0.2,1.0
+0.033414,14,0.928571,n/a,0.0,0.071429,1.0,5,terrace,0.2,map,0.071429,13,0.071429,1.0
+too few,0,too few,too few,too few,too few,too few,5,terrace,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,terrace,0.2,live_gauge,too few,0,too few,too few
+0.033414,14,0.928571,n/a,0.0,0.071429,1.0,5,terrace,0.2,extended_map,0.071429,13,0.071429,1.0
+0.033414,14,0.928571,n/a,0.0,0.071429,1.0,5,terrace,0.2,extended_gauge,0.071429,13,0.071429,1.0
+0.136271,14,0.785714,n/a,0.0,0.214286,1.0,5,terrace,1.0,map,0.214286,11,0.214286,1.0
+too few,0,too few,too few,too few,too few,too few,5,terrace,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,terrace,1.0,live_gauge,too few,0,too few,too few
+0.136271,14,0.785714,n/a,0.0,0.214286,1.0,5,terrace,1.0,extended_map,0.214286,11,0.214286,1.0
+0.084843,14,0.857143,n/a,0.0,0.142857,1.0,5,terrace,1.0,extended_gauge,0.142857,12,0.142857,1.0
+0.068808,13,0.923077,n/a,0.0,0.076923,1.0,6,terrace,0.2,map,0.076923,12,0.076923,1.0
+too few,0,too few,too few,too few,too few,too few,6,terrace,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,terrace,0.2,live_gauge,too few,0,too few,too few
+0.068808,13,0.923077,n/a,0.0,0.076923,1.0,6,terrace,0.2,extended_map,0.076923,12,0.076923,1.0
+0.068808,13,0.923077,n/a,0.0,0.076923,1.0,6,terrace,0.2,extended_gauge,0.076923,12,0.076923,1.0
+0.145731,13,0.769231,n/a,0.0,0.230769,1.0,6,terrace,1.0,map,0.230769,10,0.230769,1.0
+too few,0,too few,too few,too few,too few,too few,6,terrace,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,terrace,1.0,live_gauge,too few,0,too few,too few
+0.145731,13,0.769231,n/a,0.0,0.230769,1.0,6,terrace,1.0,extended_map,0.230769,10,0.230769,1.0
+0.068808,13,0.846154,n/a,0.0,0.153846,1.0,6,terrace,1.0,extended_gauge,0.153846,11,0.153846,1.0
+0.043333,12,0.916667,n/a,0.0,0.083333,1.0,7,terrace,0.2,map,0.083333,11,0.083333,1.0
+too few,0,too few,too few,too few,too few,too few,7,terrace,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,terrace,0.2,live_gauge,too few,0,too few,too few
+0.043333,12,0.916667,n/a,0.0,0.083333,1.0,7,terrace,0.2,extended_map,0.083333,11,0.083333,1.0
+0.043333,12,0.916667,n/a,0.0,0.083333,1.0,7,terrace,0.2,extended_gauge,0.083333,11,0.083333,1.0
+0.176667,12,0.75,n/a,0.0,0.25,1.0,7,terrace,1.0,map,0.25,9,0.25,1.0
+too few,0,too few,too few,too few,too few,too few,7,terrace,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,terrace,1.0,live_gauge,too few,0,too few,too few
+0.176667,12,0.75,n/a,0.0,0.25,1.0,7,terrace,1.0,extended_map,0.25,9,0.25,1.0
+0.126667,12,0.833333,n/a,0.0,0.166667,1.0,7,terrace,1.0,extended_gauge,0.166667,10,0.166667,1.0
+too few,5,too few,too few,too few,too few,too few,1,victoria,0.2,map,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,1,victoria,0.2,live_map,too few,3,too few,too few
+too few,4,too few,too few,too few,too few,too few,1,victoria,0.2,live_gauge,too few,3,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,victoria,0.2,extended_map,too few,4,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,victoria,0.2,extended_gauge,too few,4,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,victoria,1.0,map,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,1,victoria,1.0,live_map,too few,3,too few,too few
+too few,4,too few,too few,too few,too few,too few,1,victoria,1.0,live_gauge,too few,3,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,victoria,1.0,extended_map,too few,4,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,victoria,1.0,extended_gauge,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,victoria,0.2,map,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,2,victoria,0.2,live_map,too few,2,too few,too few
+too few,3,too few,too few,too few,too few,too few,2,victoria,0.2,live_gauge,too few,2,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,victoria,0.2,extended_map,too few,3,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,victoria,0.2,extended_gauge,too few,3,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,victoria,1.0,map,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,2,victoria,1.0,live_map,too few,2,too few,too few
+too few,3,too few,too few,too few,too few,too few,2,victoria,1.0,live_gauge,too few,2,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,victoria,1.0,extended_map,too few,3,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,victoria,1.0,extended_gauge,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,victoria,0.2,map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,3,victoria,0.2,live_map,too few,1,too few,too few
+too few,2,too few,too few,too few,too few,too few,3,victoria,0.2,live_gauge,too few,1,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,victoria,0.2,extended_map,too few,2,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,victoria,0.2,extended_gauge,too few,2,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,victoria,1.0,map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,3,victoria,1.0,live_map,too few,1,too few,too few
+too few,2,too few,too few,too few,too few,too few,3,victoria,1.0,live_gauge,too few,1,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,victoria,1.0,extended_map,too few,2,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,victoria,1.0,extended_gauge,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,victoria,0.2,map,too few,2,too few,too few
+too few,1,too few,too few,too few,too few,too few,4,victoria,0.2,live_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,4,victoria,0.2,live_gauge,too few,1,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,victoria,0.2,extended_map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,victoria,0.2,extended_gauge,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,victoria,1.0,map,too few,2,too few,too few
+too few,1,too few,too few,too few,too few,too few,4,victoria,1.0,live_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,4,victoria,1.0,live_gauge,too few,1,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,victoria,1.0,extended_map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,victoria,1.0,extended_gauge,too few,2,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,victoria,0.2,map,too few,1,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,victoria,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,victoria,0.2,live_gauge,too few,0,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,victoria,0.2,extended_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,victoria,0.2,extended_gauge,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,victoria,1.0,map,too few,1,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,victoria,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,victoria,1.0,live_gauge,too few,0,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,victoria,1.0,extended_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,victoria,1.0,extended_gauge,too few,1,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,victoria,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,victoria,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,victoria,0.2,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,victoria,0.2,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,victoria,0.2,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,victoria,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,victoria,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,victoria,1.0,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,victoria,1.0,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,victoria,1.0,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,victoria,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,victoria,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,victoria,0.2,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,victoria,0.2,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,victoria,0.2,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,victoria,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,victoria,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,victoria,1.0,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,victoria,1.0,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,victoria,1.0,extended_gauge,too few,0,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,powell-river,0.2,map,too few,5,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,powell-river,0.2,live_map,too few,5,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,powell-river,0.2,live_gauge,too few,5,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,powell-river,0.2,extended_map,too few,5,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,powell-river,0.2,extended_gauge,too few,5,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,powell-river,1.0,map,too few,4,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,powell-river,1.0,live_map,too few,4,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,powell-river,1.0,live_gauge,too few,4,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,powell-river,1.0,extended_map,too few,4,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,powell-river,1.0,extended_gauge,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,powell-river,0.2,map,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,powell-river,0.2,live_map,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,powell-river,0.2,live_gauge,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,powell-river,0.2,extended_map,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,powell-river,0.2,extended_gauge,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,powell-river,1.0,map,too few,3,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,powell-river,1.0,live_map,too few,3,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,powell-river,1.0,live_gauge,too few,3,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,powell-river,1.0,extended_map,too few,3,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,powell-river,1.0,extended_gauge,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,powell-river,0.2,map,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,powell-river,0.2,live_map,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,powell-river,0.2,live_gauge,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,powell-river,0.2,extended_map,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,powell-river,0.2,extended_gauge,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,powell-river,1.0,map,too few,2,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,powell-river,1.0,live_map,too few,2,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,powell-river,1.0,live_gauge,too few,2,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,powell-river,1.0,extended_map,too few,2,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,powell-river,1.0,extended_gauge,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,powell-river,0.2,map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,powell-river,0.2,live_map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,powell-river,0.2,live_gauge,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,powell-river,0.2,extended_map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,powell-river,0.2,extended_gauge,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,powell-river,1.0,map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,powell-river,1.0,live_map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,powell-river,1.0,live_gauge,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,powell-river,1.0,extended_map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,powell-river,1.0,extended_gauge,too few,2,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,powell-river,0.2,map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,powell-river,0.2,live_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,powell-river,0.2,live_gauge,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,powell-river,0.2,extended_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,powell-river,0.2,extended_gauge,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,powell-river,1.0,map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,powell-river,1.0,live_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,powell-river,1.0,live_gauge,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,powell-river,1.0,extended_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,powell-river,1.0,extended_gauge,too few,1,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,powell-river,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,powell-river,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,powell-river,0.2,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,powell-river,0.2,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,powell-river,0.2,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,powell-river,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,powell-river,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,powell-river,1.0,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,powell-river,1.0,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,powell-river,1.0,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,powell-river,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,powell-river,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,powell-river,0.2,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,powell-river,0.2,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,powell-river,0.2,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,powell-river,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,powell-river,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,powell-river,1.0,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,powell-river,1.0,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,powell-river,1.0,extended_gauge,too few,0,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,squamish,0.2,map,too few,5,too few,too few
+too few,4,too few,too few,too few,too few,too few,1,squamish,0.2,live_map,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,1,squamish,0.2,live_gauge,too few,4,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,squamish,0.2,extended_map,too few,5,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,squamish,0.2,extended_gauge,too few,5,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,squamish,1.0,map,too few,5,too few,too few
+too few,4,too few,too few,too few,too few,too few,1,squamish,1.0,live_map,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,1,squamish,1.0,live_gauge,too few,4,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,squamish,1.0,extended_map,too few,5,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,squamish,1.0,extended_gauge,too few,5,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,squamish,0.2,map,too few,4,too few,too few
+too few,3,too few,too few,too few,too few,too few,2,squamish,0.2,live_map,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,2,squamish,0.2,live_gauge,too few,3,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,squamish,0.2,extended_map,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,squamish,0.2,extended_gauge,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,squamish,1.0,map,too few,4,too few,too few
+too few,3,too few,too few,too few,too few,too few,2,squamish,1.0,live_map,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,2,squamish,1.0,live_gauge,too few,3,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,squamish,1.0,extended_map,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,squamish,1.0,extended_gauge,too few,4,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,squamish,0.2,map,too few,3,too few,too few
+too few,2,too few,too few,too few,too few,too few,3,squamish,0.2,live_map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,3,squamish,0.2,live_gauge,too few,2,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,squamish,0.2,extended_map,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,squamish,0.2,extended_gauge,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,squamish,1.0,map,too few,3,too few,too few
+too few,2,too few,too few,too few,too few,too few,3,squamish,1.0,live_map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,3,squamish,1.0,live_gauge,too few,2,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,squamish,1.0,extended_map,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,squamish,1.0,extended_gauge,too few,3,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,squamish,0.2,map,too few,2,too few,too few
+too few,1,too few,too few,too few,too few,too few,4,squamish,0.2,live_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,4,squamish,0.2,live_gauge,too few,1,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,squamish,0.2,extended_map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,squamish,0.2,extended_gauge,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,squamish,1.0,map,too few,2,too few,too few
+too few,1,too few,too few,too few,too few,too few,4,squamish,1.0,live_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,4,squamish,1.0,live_gauge,too few,1,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,squamish,1.0,extended_map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,squamish,1.0,extended_gauge,too few,2,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,squamish,0.2,map,too few,1,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,squamish,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,squamish,0.2,live_gauge,too few,0,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,squamish,0.2,extended_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,squamish,0.2,extended_gauge,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,squamish,1.0,map,too few,1,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,squamish,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,squamish,1.0,live_gauge,too few,0,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,squamish,1.0,extended_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,squamish,1.0,extended_gauge,too few,1,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,squamish,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,squamish,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,squamish,0.2,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,squamish,0.2,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,squamish,0.2,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,squamish,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,squamish,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,squamish,1.0,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,squamish,1.0,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,squamish,1.0,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,squamish,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,squamish,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,squamish,0.2,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,squamish,0.2,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,squamish,0.2,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,squamish,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,squamish,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,squamish,1.0,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,squamish,1.0,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,squamish,1.0,extended_gauge,too few,0,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,burnaby,0.2,map,too few,5,too few,too few
+too few,4,too few,too few,too few,too few,too few,1,burnaby,0.2,live_map,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,1,burnaby,0.2,live_gauge,too few,4,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,burnaby,0.2,extended_map,too few,5,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,burnaby,0.2,extended_gauge,too few,5,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,burnaby,1.0,map,too few,5,too few,too few
+too few,4,too few,too few,too few,too few,too few,1,burnaby,1.0,live_map,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,1,burnaby,1.0,live_gauge,too few,4,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,burnaby,1.0,extended_map,too few,5,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,burnaby,1.0,extended_gauge,too few,5,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,burnaby,0.2,map,too few,4,too few,too few
+too few,3,too few,too few,too few,too few,too few,2,burnaby,0.2,live_map,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,2,burnaby,0.2,live_gauge,too few,3,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,burnaby,0.2,extended_map,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,burnaby,0.2,extended_gauge,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,burnaby,1.0,map,too few,4,too few,too few
+too few,3,too few,too few,too few,too few,too few,2,burnaby,1.0,live_map,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,2,burnaby,1.0,live_gauge,too few,3,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,burnaby,1.0,extended_map,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,burnaby,1.0,extended_gauge,too few,4,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,burnaby,0.2,map,too few,3,too few,too few
+too few,2,too few,too few,too few,too few,too few,3,burnaby,0.2,live_map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,3,burnaby,0.2,live_gauge,too few,2,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,burnaby,0.2,extended_map,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,burnaby,0.2,extended_gauge,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,burnaby,1.0,map,too few,3,too few,too few
+too few,2,too few,too few,too few,too few,too few,3,burnaby,1.0,live_map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,3,burnaby,1.0,live_gauge,too few,2,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,burnaby,1.0,extended_map,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,burnaby,1.0,extended_gauge,too few,3,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,burnaby,0.2,map,too few,2,too few,too few
+too few,1,too few,too few,too few,too few,too few,4,burnaby,0.2,live_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,4,burnaby,0.2,live_gauge,too few,1,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,burnaby,0.2,extended_map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,burnaby,0.2,extended_gauge,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,burnaby,1.0,map,too few,2,too few,too few
+too few,1,too few,too few,too few,too few,too few,4,burnaby,1.0,live_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,4,burnaby,1.0,live_gauge,too few,1,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,burnaby,1.0,extended_map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,burnaby,1.0,extended_gauge,too few,2,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,burnaby,0.2,map,too few,1,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,burnaby,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,burnaby,0.2,live_gauge,too few,0,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,burnaby,0.2,extended_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,burnaby,0.2,extended_gauge,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,burnaby,1.0,map,too few,1,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,burnaby,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,burnaby,1.0,live_gauge,too few,0,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,burnaby,1.0,extended_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,burnaby,1.0,extended_gauge,too few,1,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,burnaby,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,burnaby,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,burnaby,0.2,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,burnaby,0.2,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,burnaby,0.2,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,burnaby,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,burnaby,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,burnaby,1.0,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,burnaby,1.0,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,burnaby,1.0,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,burnaby,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,burnaby,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,burnaby,0.2,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,burnaby,0.2,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,burnaby,0.2,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,burnaby,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,burnaby,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,burnaby,1.0,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,burnaby,1.0,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,burnaby,1.0,extended_gauge,too few,0,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,vancouver,0.2,map,too few,5,too few,too few
+too few,4,too few,too few,too few,too few,too few,1,vancouver,0.2,live_map,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,1,vancouver,0.2,live_gauge,too few,4,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,vancouver,0.2,extended_map,too few,5,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,vancouver,0.2,extended_gauge,too few,5,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,vancouver,1.0,map,too few,5,too few,too few
+too few,4,too few,too few,too few,too few,too few,1,vancouver,1.0,live_map,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,1,vancouver,1.0,live_gauge,too few,4,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,vancouver,1.0,extended_map,too few,5,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,vancouver,1.0,extended_gauge,too few,5,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,vancouver,0.2,map,too few,4,too few,too few
+too few,3,too few,too few,too few,too few,too few,2,vancouver,0.2,live_map,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,2,vancouver,0.2,live_gauge,too few,3,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,vancouver,0.2,extended_map,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,vancouver,0.2,extended_gauge,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,vancouver,1.0,map,too few,4,too few,too few
+too few,3,too few,too few,too few,too few,too few,2,vancouver,1.0,live_map,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,2,vancouver,1.0,live_gauge,too few,3,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,vancouver,1.0,extended_map,too few,4,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,vancouver,1.0,extended_gauge,too few,4,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,vancouver,0.2,map,too few,3,too few,too few
+too few,2,too few,too few,too few,too few,too few,3,vancouver,0.2,live_map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,3,vancouver,0.2,live_gauge,too few,2,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,vancouver,0.2,extended_map,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,vancouver,0.2,extended_gauge,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,vancouver,1.0,map,too few,3,too few,too few
+too few,2,too few,too few,too few,too few,too few,3,vancouver,1.0,live_map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,3,vancouver,1.0,live_gauge,too few,2,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,vancouver,1.0,extended_map,too few,3,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,vancouver,1.0,extended_gauge,too few,3,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,vancouver,0.2,map,too few,2,too few,too few
+too few,1,too few,too few,too few,too few,too few,4,vancouver,0.2,live_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,4,vancouver,0.2,live_gauge,too few,1,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,vancouver,0.2,extended_map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,vancouver,0.2,extended_gauge,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,vancouver,1.0,map,too few,2,too few,too few
+too few,1,too few,too few,too few,too few,too few,4,vancouver,1.0,live_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,4,vancouver,1.0,live_gauge,too few,1,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,vancouver,1.0,extended_map,too few,2,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,vancouver,1.0,extended_gauge,too few,2,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,vancouver,0.2,map,too few,1,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,vancouver,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,vancouver,0.2,live_gauge,too few,0,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,vancouver,0.2,extended_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,vancouver,0.2,extended_gauge,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,vancouver,1.0,map,too few,1,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,vancouver,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,vancouver,1.0,live_gauge,too few,0,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,vancouver,1.0,extended_map,too few,1,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,vancouver,1.0,extended_gauge,too few,1,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,vancouver,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,vancouver,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,vancouver,0.2,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,vancouver,0.2,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,vancouver,0.2,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,vancouver,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,vancouver,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,vancouver,1.0,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,vancouver,1.0,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,vancouver,1.0,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,vancouver,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,vancouver,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,vancouver,0.2,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,vancouver,0.2,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,vancouver,0.2,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,vancouver,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,vancouver,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,vancouver,1.0,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,vancouver,1.0,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,vancouver,1.0,extended_gauge,too few,0,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,ottawa,0.2,map,too few,3,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,ottawa,0.2,live_map,too few,3,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,ottawa,0.2,live_gauge,too few,3,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,ottawa,0.2,extended_map,too few,3,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,ottawa,0.2,extended_gauge,too few,3,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,ottawa,1.0,map,too few,2,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,ottawa,1.0,live_map,too few,2,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,ottawa,1.0,live_gauge,too few,2,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,ottawa,1.0,extended_map,too few,2,too few,too few
+too few,5,too few,too few,too few,too few,too few,1,ottawa,1.0,extended_gauge,too few,2,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,ottawa,0.2,map,too few,2,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,ottawa,0.2,live_map,too few,2,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,ottawa,0.2,live_gauge,too few,2,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,ottawa,0.2,extended_map,too few,2,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,ottawa,0.2,extended_gauge,too few,2,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,ottawa,1.0,map,too few,2,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,ottawa,1.0,live_map,too few,2,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,ottawa,1.0,live_gauge,too few,2,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,ottawa,1.0,extended_map,too few,2,too few,too few
+too few,4,too few,too few,too few,too few,too few,2,ottawa,1.0,extended_gauge,too few,2,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,ottawa,0.2,map,too few,1,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,ottawa,0.2,live_map,too few,1,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,ottawa,0.2,live_gauge,too few,1,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,ottawa,0.2,extended_map,too few,1,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,ottawa,0.2,extended_gauge,too few,1,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,ottawa,1.0,map,too few,1,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,ottawa,1.0,live_map,too few,1,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,ottawa,1.0,live_gauge,too few,1,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,ottawa,1.0,extended_map,too few,1,too few,too few
+too few,3,too few,too few,too few,too few,too few,3,ottawa,1.0,extended_gauge,too few,1,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,ottawa,0.2,map,too few,0,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,ottawa,0.2,live_map,too few,0,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,ottawa,0.2,live_gauge,too few,0,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,ottawa,0.2,extended_map,too few,0,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,ottawa,0.2,extended_gauge,too few,0,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,ottawa,1.0,map,too few,0,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,ottawa,1.0,live_map,too few,0,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,ottawa,1.0,live_gauge,too few,0,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,ottawa,1.0,extended_map,too few,0,too few,too few
+too few,2,too few,too few,too few,too few,too few,4,ottawa,1.0,extended_gauge,too few,0,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,ottawa,0.2,map,too few,0,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,ottawa,0.2,live_map,too few,0,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,ottawa,0.2,live_gauge,too few,0,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,ottawa,0.2,extended_map,too few,0,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,ottawa,0.2,extended_gauge,too few,0,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,ottawa,1.0,map,too few,0,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,ottawa,1.0,live_map,too few,0,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,ottawa,1.0,live_gauge,too few,0,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,ottawa,1.0,extended_map,too few,0,too few,too few
+too few,1,too few,too few,too few,too few,too few,5,ottawa,1.0,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,ottawa,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,ottawa,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,ottawa,0.2,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,ottawa,0.2,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,ottawa,0.2,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,ottawa,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,ottawa,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,ottawa,1.0,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,ottawa,1.0,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,ottawa,1.0,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,ottawa,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,ottawa,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,ottawa,0.2,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,ottawa,0.2,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,ottawa,0.2,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,ottawa,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,ottawa,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,ottawa,1.0,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,ottawa,1.0,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,ottawa,1.0,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,1,yuma,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,1,yuma,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,1,yuma,0.2,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,1,yuma,0.2,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,1,yuma,0.2,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,1,yuma,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,1,yuma,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,1,yuma,1.0,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,1,yuma,1.0,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,1,yuma,1.0,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,2,yuma,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,2,yuma,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,2,yuma,0.2,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,2,yuma,0.2,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,2,yuma,0.2,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,2,yuma,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,2,yuma,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,2,yuma,1.0,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,2,yuma,1.0,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,2,yuma,1.0,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,3,yuma,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,3,yuma,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,3,yuma,0.2,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,3,yuma,0.2,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,3,yuma,0.2,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,3,yuma,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,3,yuma,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,3,yuma,1.0,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,3,yuma,1.0,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,3,yuma,1.0,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,4,yuma,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,4,yuma,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,4,yuma,0.2,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,4,yuma,0.2,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,4,yuma,0.2,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,4,yuma,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,4,yuma,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,4,yuma,1.0,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,4,yuma,1.0,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,4,yuma,1.0,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,yuma,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,yuma,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,yuma,0.2,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,yuma,0.2,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,yuma,0.2,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,yuma,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,yuma,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,yuma,1.0,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,yuma,1.0,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,5,yuma,1.0,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,yuma,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,yuma,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,yuma,0.2,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,yuma,0.2,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,yuma,0.2,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,yuma,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,yuma,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,yuma,1.0,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,yuma,1.0,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,6,yuma,1.0,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,yuma,0.2,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,yuma,0.2,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,yuma,0.2,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,yuma,0.2,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,yuma,0.2,extended_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,yuma,1.0,map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,yuma,1.0,live_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,yuma,1.0,live_gauge,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,yuma,1.0,extended_map,too few,0,too few,too few
+too few,0,too few,too few,too few,too few,too few,7,yuma,1.0,extended_gauge,too few,0,too few,too few
