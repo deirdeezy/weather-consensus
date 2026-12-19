@@ -32,3 +32,6 @@ Honest limits, stated now: the snow depth study already printed each model's pre
 Each station and lead; days of 40 mm (1.6 in) or more; the other candidates, marked not eligible; version one's T120 on the same rows; how often g is under 1 and its average; the Kitimat development rows before and after. Gauges catch too little in wind and snow: say so.
 
 A PASS still needs the owner's yes before any number in the app changes.
+
+## Clarification (18 Dec 2026, before the fresh data was opened)
+The builder paused after development: 349 of 26,355 shipped development amounts are slightly below zero, from negative hourly values in some archived source data (mostly JMA and CMA). g = 1 for any A of 0 or less, so the method never raises an amount. Both readings chose the same candidate on development. Negative shipped amounts stay in the scoring unchanged, for both methods.
