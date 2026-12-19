@@ -388,9 +388,9 @@ nonisolated enum TrackRecordText {
 
     static func habitSource(_ record: TrackRecord) -> String {
         guard let w = record.archive?.biasWindow else {
-            return String(localized: "Rain has no habit fix: amounts are weighted as they are.")
+            return String(localized: "Each model's rain amount is used as it is. Where our own totals have run high against the rain gauge, we trim ordinary rain days up to 5 days ahead.")
         }
-        return String(localized: "Averaged over the \(w.days) days \(ValueText.dayMonth(w.from)) to \(ValueText.dayMonth(w.to)), from the same archived forecasts as step 2. Rain has no habit fix: amounts are weighted as they are.",
+        return String(localized: "Averaged over the \(w.days) days \(ValueText.dayMonth(w.from)) to \(ValueText.dayMonth(w.to)), from the same archived forecasts as step 2. Each model's rain amount is used as it is. Where our own totals have run high against the rain gauge, we trim ordinary rain days up to 5 days ahead.",
                       comment: "Step 3 note. Values: window length, first and last date.")
     }
 

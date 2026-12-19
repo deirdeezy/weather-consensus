@@ -868,13 +868,13 @@
     "Average miss, day %lld rain" : {
       "comment" : "Track record chart heading; rain includes snow as water"
     },
-    "Averaged over the %lld days %@ to %@, from the same archived forecasts as step 2. Rain has no habit fix: amounts are weighted as they are." : {
+    "Averaged over the %lld days %@ to %@, from the same archived forecasts as step 2. Each model's rain amount is used as it is. Where our own totals have run high against the rain gauge, we trim ordinary rain days up to 5 days ahead." : {
       "comment" : "Step 3 note. Values: window length, first and last date.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Averaged over the %1$lld days %2$@ to %3$@, from the same archived forecasts as step 2. Rain has no habit fix: amounts are weighted as they are."
+            "value" : "Averaged over the %1$lld days %2$@ to %3$@, from the same archived forecasts as step 2. Each model's rain amount is used as it is. Where our own totals have run high against the rain gauge, we trim ordinary rain days up to 5 days ahead."
           }
         }
       }
@@ -1783,7 +1783,7 @@
     "Rain and snow amount" : {
       "comment" : "VoiceOver: the Rain option (precipitation, snow as water)"
     },
-    "Rain has no habit fix: amounts are weighted as they are." : {
+    "Each model's rain amount is used as it is. Where our own totals have run high against the rain gauge, we trim ordinary rain days up to 5 days ahead." : {
 
     },
     "Read the alert on weather.gc.ca" : {

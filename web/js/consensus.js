@@ -536,8 +536,8 @@ function renderHabitsStep(forecast, state, units) {
 
   const w = record.archive.biasWindow;
   const note = w
-    ? `Averaged over the ${w.days} days ${formatDayMonth(w.from)} to ${formatDayMonth(w.to)}, from the same archived forecasts as step 2. Rain has no habit fix: amounts are weighted as they are.`
-    : "Rain has no habit fix: amounts are weighted as they are.";
+    ? `Averaged over the ${w.days} days ${formatDayMonth(w.from)} to ${formatDayMonth(w.to)}, from the same archived forecasts as step 2. Each model's rain amount is used as it is. Where our own totals have run high against the rain gauge, we trim ordinary rain days up to 5 days ahead.`
+    : "Each model's rain amount is used as it is. Where our own totals have run high against the rain gauge, we trim ordinary rain days up to 5 days ahead.";
 
   return renderStepCard(
     3,
