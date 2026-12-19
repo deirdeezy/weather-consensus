@@ -221,6 +221,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
     used_weights = {}
     trim_enabled = cfg.get("rain_trim") and not unverified and not partial
     rain_factors = {}
+    ease_enabled = cfg.get("valley_lows") and place.get("valley_lows") and not unverified and not partial
     days = []
     for L, T in zip(ALL_LEADS, targets):
         row = {}
@@ -251,6 +252,10 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             mm, w_pcp = _precip(_with_normal(row["pcp"], N, T, "pcp", L, hz.PCP_NORMAL_FROM_LEAD),
                                 _stats(scores, L, "pcp"))
         used_weights[L] = {"tmax": w, "tmin": w_lo, "pcp": w_pcp}
+        if ease_enabled and L in cs.LOW_LEADS and not math.isnan(lo):
+            eased = cs.ease_low(float((row["tmin"].reindex(w_lo.index) * w_lo).sum()), lo)
+            used_weights[L]["low_before_easing_c"] = _r(lo, 1) if eased != lo else None
+            lo = eased
         if trim_enabled and L in cs.RAIN_LEADS:
             trim = scores.get("leads", {}).get(str(L), {}).get("pcp", {}).get("trim")
             if trim:
@@ -609,6 +614,8 @@ def ledger_line(doc: dict, used: dict, pulls: dict, now: int) -> dict:
             "days": days}
     if any("precip_before_trim_mm" in u for u in used.values()):
         line["precip_before_trim_mm"] = [used[d["day"]].get("precip_before_trim_mm") for d in doc["days"]]
+    if any("low_before_easing_c" in u for u in used.values()):
+        line["low_before_easing_c"] = [(used.get(d["day"]) or {}).get("low_before_easing_c") for d in doc["days"]]
     if any("condition" in d for d in doc["days"]):
         strip = doc.get("hourly", {})
         wind = dict(zip(strip.get("time", []), strip.get("wind_kmh", [])))

@@ -124,6 +124,19 @@ def temperature_stats(F: pd.DataFrame, obs: pd.Series, lead: int, issue) -> dict
             "consensus_days": _trailing_count(ce, lead, WEIGHT_DAYS).loc[target]}
 
 
+LOW_LEADS = range(1, 6)
+LOW_FULL_C = -5  # habit-fix cooling fades from all of it at 0 C to none here
+
+
+def ease_low(raw: float, low: float) -> float:
+    """Ease habit-fix cooling on a freezing low (docs/research/cold_lows/).
+    raw: the same weights on the uncorrected forecasts; low: the weighted low
+    after the habit fix. Warming and raw lows of 0 C or more are unchanged."""
+    if not raw > low:  # also a missing value
+        return low
+    return raw - min(1.0, max(0.0, (raw - LOW_FULL_C) / -LOW_FULL_C)) * (raw - low)
+
+
 RAIN_LEADS = range(1, 6)
 RAIN_WINDOW = 120
 RAIN_MIN_PAIRS = 20

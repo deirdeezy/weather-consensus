@@ -27,6 +27,18 @@ Multiply the current A by `1 - (1 - f) × r × c`. The rain taper r falls linear
 
 [Version two results](research/rain_amount/results_v2.md) cover 16,535 forecasts at 11 stations over two winters. Mean absolute error fell 5.111%, from 2.032 to 1.928 mm (0.080 to 0.076 in). Forecast over gauge fell from 1.3026 to 1.2221. Heavy-day error rose 1.156% and cold-day error fell 0.294%. Gauges can undercatch in wind and snow. These are winter replay results. Live targets use the latest available runs.
 
+## Cold nights in coastal mountain valleys (19 Dec 2026)
+
+With `valley_lows` on in `config/sources.json` and on the place, days 1 to 5 ease the habit fix on freezing lows. The habit fix learned on mild nights was pushing freezing nights too cold.
+
+Let R be the weighted low before the habit fix (same weights) and S the weighted low after it. When R is above S, the low becomes `R - k x (R - S)`, where k falls linearly from 1 at R = 0 °C (32 °F) to 0 at -5 °C (23 °F) and stays 0 below. Otherwise S stands. Highs, weights and Certainty are unchanged.
+
+**Which places:** BC coast side of the Coast Mountains, valley floor at 250 m (820 ft) or lower, ground 900 m (2,950 ft) or more above the station within 10 km (6 mi), and scored against one station. Of the live places: Kitimat and Squamish. Terrace fits the map but is a town average, so it is left out.
+
+**Evidence:** [four stations never scored before](research/cold_lows/results_valleys.md), two winters. Average miss on freezing nights fell 14%, from 2.50 to 2.15 °C (4.5 to 3.9 °F), and all four stations improved. Frosts called stayed at 79.9%. The same rule [failed as a rule for everywhere](research/cold_lows/results.md), so it must not be switched on elsewhere without a new test.
+
+**Rollback:** set `"valley_lows": false` in `config/sources.json`. The evening and morning ledger keeps each low before easing.
+
 ## Evidence (backtest, Kitimat Forest Ave, scored 1 Jan to 30 Oct 2026)
 Reproduce with `uv run python backend/scripts/backtest.py`. The last scored day is 30 Oct 2026: the cached forecasts end at 23:00 UTC on 31 Oct, short of the 31 Oct climate day (it runs to 06 UTC on 1 Nov, and a day needs 22 of 24 hours); Nov and Dec 2025 only warm up the rolling windows. The script also writes `data/backtest/kitimat.json` (committed), which `publish.py` puts in the place file as `backtest` for the Consensus tab's "Tested on real Kitimat weather" card. Every number there is from this script.
 

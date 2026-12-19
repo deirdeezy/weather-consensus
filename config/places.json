@@ -3,6 +3,7 @@
   "places": [
     {
       "id": "kitimat",
+      "valley_lows": true,
       "name": "Kitimat",
       "lat": 54.0536,
       "lon": -128.6336,
@@ -93,6 +94,7 @@
     },
     {
       "id": "squamish",
+      "valley_lows": true,
       "name": "Squamish",
       "lat": 49.7016,
       "lon": -123.1558,
