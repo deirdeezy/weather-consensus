@@ -23,10 +23,17 @@ fi
 start="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 summary="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 py() { uv run --no-sync python "$@"; }
+# Station reads normally take about 30 s. A slow station service must cost one
+# round of observations, never the forecast: 22 of 200 hourly jobs to 19 Dec 2026
+# hit the job limit, and all 12 checked had stopped here.
+obs() {
+  local cap=(); command -v timeout >/dev/null && cap=(timeout -k 10 "${OBS_LIMIT_S:-240}")
+  ${cap[@]+"${cap[@]}"} uv run --no-sync python -u backend/scripts/obs.py
+}
 marine=0  # 1 = marine file missing from public/: fail after saving data, so Pages is not deployed
 source backend/ci/runner_info.sh
 
-if ! py backend/scripts/obs.py; then
+if ! obs; then
   echo "::warning::No new station observation this run (see refusals below)"
 fi
 
