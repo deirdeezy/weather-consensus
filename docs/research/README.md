@@ -33,6 +33,7 @@ Studies behind the build plan. Each report leads with its answer; scripts and ta
 | `recent_accuracy/` | Our live record, last 30 days, report only: next-day lows miss most and run too cold at Kitimat; too few cold days to judge warm highs | `backend/scripts/recent_accuracy.py` |
 | `case_dec2026/` | Two Kitimat days, 12 and 16 Dec 2026, report only: snow day called right and a little low; 12 Dec numbers close, words wrong | `backend/scripts/case_dec2026.py` |
 | `snow_depth/` | Snow depth from each model's own snowfall (pre-registered 12 Dec 2026, amended to 12 stations on the 06 to 06 UTC day): FAIL, keep the shipped depth; Kitimat and precipitation misses report only | `backend/scripts/snow_depth.py` |
+| `cold_lows/` | Easing the habit fix on freezing lows (pre-registered 19 Dec 2026): FAIL on 11 unseen BC stations, miss 2.093 to 2.119 C on freezing nights and worse on truly cold nights; helped Kitimat and Squamish only on data used to pick it; nothing ships | `backend/scripts/cold_lows.py` |
 | `CHATGPT_HANDOFF.md` | ChatGPT's tracker for the six studies, kept as a record | |
 
 Run any script from the repo root with `uv run python docs/research/<folder>/<script>.py`. Downloads go to the git-ignored `data/cache/`. Airport station reports (NAV CANADA) are internal validation only: never committed.

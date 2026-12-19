@@ -1,0 +1,132 @@
+{
+  "script_sha256": "9e986dda509d90344dabdeeaecb14922636696a9f256c612c4b02d99cc2795da",
+  "registration_sha256": "b464af8c2393a4b796d2fd6a33ec51e041aca37b869e758d45f70e56f29fc4bf",
+  "verdict": "FAIL",
+  "rows": 16215,
+  "freezing_rows": 8128,
+  "marks": [
+    {
+      "number": 0,
+      "name": "Enough data",
+      "needed": "300+ freezing rows with B > 0, 40+ dates, 6+ stations",
+      "got": "4492 rows, 302 dates, 11 stations",
+      "pass": true,
+      "numbers": {
+        "rows": 4492,
+        "dates": 302,
+        "stations": 11
+      }
+    },
+    {
+      "number": 1,
+      "name": "Closer",
+      "needed": "MAE at least 2% lower on freezing rows and 95% CI below 0",
+      "got": "2.093 C (3.767 F) to 2.119 C (3.814 F) (+1.25%), 95% CI [-0.0250, 0.0744] C ([-0.0450, 0.1339] F)",
+      "pass": false,
+      "numbers": {
+        "rows": 8128,
+        "shipped_mae": 2.0926720820360556,
+        "eased_mae": 2.1189253688240064,
+        "change_pct": 1.2545341916354147,
+        "ci95_low": -0.025027353135495957,
+        "ci95_high": 0.0743875720923357
+      }
+    },
+    {
+      "number": 2,
+      "name": "Both winters",
+      "needed": "lower MAE on freezing rows in each winter",
+      "got": "2024-25: 2.065 C (3.718 F) to 2.063 C (3.714 F) (-0.10%), 2025-26: 2.125 C (3.826 F) to 2.186 C (3.934 F) (+2.84%)",
+      "pass": false,
+      "numbers": {
+        "2024-25": {
+          "rows": 4431,
+          "shipped_mae": 2.065372922391792,
+          "eased_mae": 2.0632509174319713,
+          "change_pct": -0.10274197636730431,
+          "lower": true
+        },
+        "2025-26": {
+          "rows": 3697,
+          "shipped_mae": 2.1253911992618417,
+          "eased_mae": 2.1856533899541395,
+          "change_pct": 2.8353458277811106,
+          "lower": false
+        }
+      }
+    },
+    {
+      "number": 3,
+      "name": "Less lopsided",
+      "needed": "mean signed miss nearer to 0 on rows with S <= -2.0 C (28.4 F)",
+      "got": "-0.215 C (-0.386 F) to +0.348 C (+0.626 F) (6602 rows)",
+      "pass": false,
+      "numbers": {
+        "rows": 6602,
+        "shipped_bias": -0.2146052077651475,
+        "eased_bias": 0.3476124465083632
+      }
+    },
+    {
+      "number": 4,
+      "name": "Truly cold nights",
+      "needed": "MAE no worse on station low <= -2.0 C (28.4 F)",
+      "got": "2.219 C (3.995 F) to 2.270 C (4.087 F) (6850 rows)",
+      "pass": false,
+      "numbers": {
+        "rows": 6850,
+        "shipped_mae": 2.219188597156927,
+        "eased_mae": 2.270408126928765
+      }
+    },
+    {
+      "number": 5,
+      "name": "Frost still called",
+      "needed": "share <= 0.0 C (32.0 F) falls by at most 2 points on station low <= 0.0 C",
+      "got": "87.74% to 87.74% (+0.00 points, 8890 rows)",
+      "pass": true,
+      "numbers": {
+        "rows": 8890,
+        "shipped_share": 0.8773903262092239,
+        "eased_share": 0.8773903262092239,
+        "points": 0.0
+      }
+    },
+    {
+      "number": 6,
+      "name": "No station hurt",
+      "needed": "no station with 30+ freezing rows more than 3% worse",
+      "got": "worst of 11: VANCOUVER INTL A +10.58%",
+      "pass": false,
+      "numbers": {
+        "eligible_stations": 11,
+        "worst_station": "VANCOUVER INTL A",
+        "worst_change_pct": 10.578812642228597,
+        "stations": {
+          "ABBOTSFORD A": 2.6909945450057426,
+          "COMOX A": -0.1344897979167703,
+          "CRANBROOK A": -2.816538127184276,
+          "FORT NELSON A": 9.057203017001303,
+          "FORT ST. JOHN A": -1.0755771926668767,
+          "KAMLOOPS A": -1.5650628950600876,
+          "PENTICTON A": -0.7090913731377602,
+          "PORT HARDY A": 1.7188296080459686,
+          "VANCOUVER INTL A": 10.578812642228597,
+          "VICTORIA INTL A": -6.456945214211462,
+          "WILLIAMS LAKE A": -0.16225123297629596
+        }
+      }
+    },
+    {
+      "number": 7,
+      "name": "Root mean square",
+      "needed": "RMS no worse on freezing rows",
+      "got": "2.724 C (4.903 F) to 2.773 C (4.991 F)",
+      "pass": false,
+      "numbers": {
+        "shipped_rms": 2.7239249508291277,
+        "eased_rms": 2.772574668449462
+      }
+    }
+  ]
+}
