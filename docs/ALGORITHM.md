@@ -780,6 +780,9 @@ From `backend/scripts/now_fog.py --test fogwet`, full output in `docs/research/n
 
 All four parts pass. Report only: in drizzle the base rate is already 87% (right when shown 90%), so the station adds little there; in rain it adds 29 points and in snow 17 (right when shown in snow only 37%). Only 5% of hits had visibility under 1 km (0.6 mi): ECCC's "Fog" includes thin fog. The station tag now shows in any weather, with `while_falling` set when precipitation falls.
 
+### Tightened 19 Dec 2026 (owner: the tag shows too often)
+Replayed on our saved records, the station rule D2 was met on 352 of 489 hours (72%) at Kitimat over 22 days (wind not saved, so taken as calm), and on 72% of hours from 1 Nov to 19 Dec in ECCC's hourly climate archive (wind included). Forest Ave's humidity sensor reads 99 or 100% through most wet weather, while Terrace A, where D2 was tested, never reached 99% in that time. So D2's scores at Terrace A do not carry over to Kitimat. **The station tag now also needs ECCC's public forecast to name fog or mist for the current part of the day, or a fog alert in force.** On the same 489 hours that leaves 27 (6%), on 3 days; with ECCC's own mentions, 29. This is a frequency fix: Kitimat has no visibility sensor, so no accuracy claim is made. Cost: fog that ECCC does not name gets no tag.
+
 ## "Now" says Rain, not Snow, when the liquid gauge and every wet model agree (pre-registered 14 Dec 2026, before any result)
 
 Why: on 14 Dec 2026 Kitimat rained from about 09 UTC while "now" said Snow. Forest Ave read 0.0 to 0.2 deg C (32.0 to 32.4 deg F) at 100% humidity, so the minute wet-bulb rule (51689914) called snow; a warm layer aloft melted the snow before it landed. Diagnosis: `docs/research/now_rain_phase_14dec.md`. The 12 and 14 Dec storms shaped this rule, so they are regression checks only, not evidence.

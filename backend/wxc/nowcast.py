@@ -267,9 +267,21 @@ def fog_hint(now_block: dict | None) -> dict | None:
     return hint
 
 
-def with_fog_hint(now_block: dict) -> dict:
-    """A copy of the published now block with fog_hint added when rule D2 fires."""
-    hint = fog_hint(now_block)
+def fog_named_now(fog: dict | None, now: float) -> bool:
+    """True when ECCC's public forecast names fog or mist for this moment, or a fog alert is in force.
+    fog is the published block from citypage.fog_block (ended alerts are already left out)."""
+    if not isinstance(fog, dict):
+        return False
+    stamp = lambda s: dt.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+    return bool(fog.get("alerts")) or any(
+        stamp(m["from"]) <= now < stamp(m["to"]) for m in fog.get("mentions") or [])
+
+
+def with_fog_hint(now_block: dict, fog: dict | None, now: float) -> dict:
+    """A copy of the published now block with fog_hint added when rule D2 fires AND ECCC names
+    fog for now. D2 alone fired on 72% of hours at Kitimat, where the humidity sensor sits near
+    100% in wet weather (docs/ALGORITHM.md, 19 Dec 2026)."""
+    hint = fog_hint(now_block) if fog_named_now(fog, now) else None
     out = {k: v for k, v in now_block.items() if k != "fog_hint"}
     if hint is not None:
         out["fog_hint"] = hint

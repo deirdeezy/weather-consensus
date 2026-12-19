@@ -817,13 +817,14 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
         now_block, sources, now, fixes=hr.phase_fixes(sources, scores, 1),
         station_values=(blended or {}).get("values")) if now_block else None
     now_pub = nowblend.apply(now_station, blended) if blended else now_station
+    fog = citypage.load_fog(store, place, now)
     if now_pub is not None:
-        now_pub = nowcast.with_fog_hint(now_pub)
+        now_pub = nowcast.with_fog_hint(now_pub, fog, now)
     doc = build(place, cfg, scores, pulls, load_normal(store, place), now,
                 now_pub, backtest, used_out=used,
                 hourly_inputs={"sources": sources, "hourly_scores": hscores, "store": store, "sky_habit": sky_in,
                                "wind_bias_kmh": hr.wind_bias(hourly_wind_fit, place, now)},
-                station_block=now_station, fog=citypage.load_fog(store, place, now),
+                station_block=now_station, fog=fog,
                 alerts=citypage.load_alerts(store, place, now))
     if backtest:  # written first, so the pointer never names a file that is not there yet
         path = out_dir / BACKTEST_DIR / f"{pid}.json"

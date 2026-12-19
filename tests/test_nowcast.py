@@ -435,8 +435,31 @@ def test_fog_hint_uses_station_values_not_blended_or_unmeasured():
         assert nc.fog_hint(fog_now_block(**{missing: None})) is None
 
 
-def test_publish_fog_hint_schema_with_and_without(tmp_path):
+FOG_FROM, FOG_TO = "2026-12-13T16:00:00Z", "2026-12-13T19:00:00Z"
+
+
+def at(text):
+    return dt.datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+
+
+def test_fog_hint_needs_eccc_to_name_fog_now():
+    named = {"mentions": [{"from": FOG_FROM, "to": FOG_TO}], "alerts": []}
+    block = fog_now_block()
+    assert "fog_hint" in nc.with_fog_hint(block, named, at(FOG_FROM))
+    assert "fog_hint" not in nc.with_fog_hint(block, named, at(FOG_TO))
+    assert "fog_hint" not in nc.with_fog_hint(block, named, at(FOG_FROM) - 1)
+    for quiet in (None, {"mentions": [], "alerts": []}):
+        assert "fog_hint" not in nc.with_fog_hint(block, quiet, at(FOG_FROM))
+    assert "fog_hint" in nc.with_fog_hint(block, {"mentions": [], "alerts": [{"type": "advisory"}]}, at(FOG_FROM))
+    # ECCC naming fog is not enough on its own, and an old hint never survives.
+    stale = {**fog_now_block(humidity=90), "fog_hint": {"basis": "station"}}
+    assert "fog_hint" not in nc.with_fog_hint(stale, named, at(FOG_FROM))
+
+
+def test_publish_fog_hint_schema_with_and_without(tmp_path, monkeypatch):
     import test_nowblend as tb
+
+    monkeypatch.setattr(nc, "fog_named_now", lambda fog, now: True)
 
     # With D2 met on station_values (default station_block has temp=5.2, dew=4.8, humidity=97, wind=2.0).
     store_on = tb.kitimat_store(tmp_path / "on")
