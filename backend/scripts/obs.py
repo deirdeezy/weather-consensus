@@ -19,6 +19,11 @@ approved nearby stations' rows to data/store/<place>/bc_air/ (owner decision
 refused file is logged and does not change the exit code: "now" then falls
 back to the station alone.
 
+After the city pages (also with --alerts-only), reads MSC GeoMet
+weather-alerts once for every place in shadow and appends differences to
+data/store/<place>/alerts_shadow.jsonl (backend/wxc/geomet_alerts.py). Never
+published, never changes the exit code.
+
 Also fetches Environment Canada's public city forecast for places with
 `eccc_city_forecast` (backend/wxc/citypage.py; one directory listing a run
 shared by every place, each site's file only when it changed) and saves
@@ -92,7 +97,22 @@ def main() -> int:
               f"precip {b['precip_so_far_mm']} mm ({b['so_far_hours']} h)")
     if city_pages.requests:
         print(f"ECCC city page: {city_pages.requests} requests this run (listings and files, retries not counted)")
+    alerts_shadow(places)
     return 0 if ok else 1
+
+
+def alerts_shadow(places) -> None:
+    """GeoMet weather-alerts beside the city pages (shadow only, to-do #54;
+    backend/wxc/geomet_alerts.py). Nothing here can fail the job."""
+    try:
+        from wxc import geomet_alerts
+        s = geomet_alerts.shadow_run(places, STORE)
+        if s["places"]:
+            print(f"GeoMet alerts (shadow): {'checked' if s['ok'] else 'not checked: ' + str(s['problem'])}, "
+                  f"{s['lines']} shadow line(s) for {s['places']} place(s)"
+                  + (f", failed: {'; '.join(s['failed'])}" if s["failed"] else ""))
+    except Exception as e:
+        print(f"GeoMet alerts (shadow): skipped ({e})")
 
 
 if __name__ == "__main__":

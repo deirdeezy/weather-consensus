@@ -118,6 +118,7 @@ def test_obs_alerts_only_skips_stations_and_bcair(tmp_path, monkeypatch):
     monkeypatch.setattr(obs_script, "fetch_now", lambda *a, **kw: pytest.fail("fetch_now called"))
     monkeypatch.setattr(obs_script, "archive", lambda *a, **kw: pytest.fail("archive called"))
     monkeypatch.setattr(obs_script.bcair, "fetch", lambda *a, **kw: pytest.fail("bcair called"))
+    monkeypatch.setattr(obs_script, "alerts_shadow", lambda places: None)  # no network in tests
     monkeypatch.setattr(sys, "argv", ["obs.py", "--alerts-only"])
 
     assert obs_script.main() == 0

@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from wxc import citypage  # noqa: E402
+from wxc import citypage, geomet_alerts  # noqa: E402
 from wxc.refresh import _write_json  # noqa: E402
 
 ECCC_FILES = {citypage.SAVED, citypage.CHECKED}
@@ -71,7 +71,24 @@ def sync_from_ref(store: Path, ref: str) -> int:
 
 
 def resolve_conflict(store: Path, relpath: str) -> bool:
-    """Resolve an unmerged ECCC alert file in store using stage 2 vs stage 3."""
+    """Resolve an unmerged ECCC alert file in store using stage 2 vs stage 3.
+    A GeoMet alerts shadow file (<place>/alerts_shadow.jsonl, written by
+    alerts.yml and the hourly jobs alike) keeps every line from both sides."""
+    parts = Path(relpath).parts
+    if len(parts) == 2 and parts[1] == geomet_alerts.SHADOW:
+        sides = []
+        for stage in (2, 3):
+            try:
+                sides.append(subprocess.check_output(
+                    ["git", "-C", str(store), "show", f":{stage}:{relpath}"],
+                    stderr=subprocess.DEVNULL).decode("utf-8", "replace"))
+            except Exception:
+                sides.append("")
+        merged = geomet_alerts.merge_shadow(*sides)
+        tmp = store / (relpath + ".tmp")
+        tmp.write_text(merged)
+        tmp.replace(store / relpath)
+        return True
     if not is_eccc_alert_path(relpath):
         return False
     ours = _git_show_json(store, f":2:{relpath}")
