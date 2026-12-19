@@ -1,0 +1,201 @@
+{
+  "script_sha256": "58c11c3edc8e0be78b6705c5992ae2938006c4087c193bdf698cf656cdf94d1d",
+  "registration_sha256": "eb8968ef466a3d49135a7cd21f8ede5bc25a3ca66857b32733b82d137845b8c9",
+  "verdict": "FAIL",
+  "highs_verdict": "PASS",
+  "lows_verdict": "FAIL",
+  "rows": 58366,
+  "archive": {
+    "expected_files": 819,
+    "read_files": 810,
+    "missing_files": 9,
+    "missing_by_model": {
+      "jma_seamless": 6,
+      "cma_grapes_global": 3
+    }
+  },
+  "stations": {
+    "total_stations": 92,
+    "included_stations": 87,
+    "excluded_stations": 5,
+    "excluded_list": [
+      {
+        "id": "1013998",
+        "name": "Kelp Reefs",
+        "overlap_days": 0
+      },
+      {
+        "id": "1017099",
+        "name": "Saturna Capmon",
+        "overlap_days": 54
+      },
+      {
+        "id": "1043304",
+        "name": "Grief Point",
+        "overlap_days": 0
+      },
+      {
+        "id": "1054222",
+        "name": "Kindakun Rocks (AUT)",
+        "overlap_days": 21
+      },
+      {
+        "id": "1108291",
+        "name": "Tsawwassen Ferry Auto",
+        "overlap_days": 0
+      }
+    ]
+  },
+  "highs": {
+    "verdict": "PASS",
+    "marks": [
+      {
+        "number": 1,
+        "name": "Pooled 10% lower",
+        "needed": "MAE at least 10% lower than Plain on leads 1 to 5 and 95% CI below 0",
+        "got": "1.475 C (2.655 F) to 1.311 C (2.360 F) (-11.12%), 95% CI [-0.2241, -0.1132] C ([-0.4033, -0.2038] F)",
+        "pass": true,
+        "numbers": {
+          "rows": 22091,
+          "plain_mae": 1.4749846414506231,
+          "weighted_mae": 1.3109967813149943,
+          "change_pct": -11.117936792504457,
+          "ci95_low": -0.2240605419853678,
+          "ci95_high": -0.11322473232498437
+        }
+      },
+      {
+        "number": 2,
+        "name": "Three quarters of stations",
+        "needed": "better than Plain at 75% or more of stations with 20+ scored days",
+        "got": "71/87 (81.6%)",
+        "pass": true,
+        "numbers": {
+          "better": 71,
+          "eligible": 87,
+          "share": 0.8160919540229885
+        }
+      },
+      {
+        "number": 3,
+        "name": "Few stations hurt",
+        "needed": "at most 1 in 20 (5%) stations over 10% worse than Plain",
+        "got": "2/87 (2.3%), worst +13.65%",
+        "pass": true,
+        "numbers": {
+          "worse_over_10pct": 2,
+          "eligible": 87,
+          "share": 0.022988505747126436,
+          "worst_station_id": "1026273",
+          "worst_change_pct": 13.648385588361966
+        }
+      },
+      {
+        "number": 4,
+        "name": "Leads 1, 3 and 5",
+        "needed": "better than Plain on each of leads 1, 3 and 5",
+        "got": "lead 1: 1.387 C (2.497 F) to 1.239 C (2.230 F) (-10.68%), lead 3: 1.441 C (2.593 F) to 1.295 C (2.330 F) (-10.13%), lead 5: 1.669 C (3.004 F) to 1.457 C (2.623 F) (-12.69%)",
+        "pass": true,
+        "numbers": {
+          "1": {
+            "rows": 4924,
+            "plain_mae": 1.3870915293412247,
+            "weighted_mae": 1.2389871420998024,
+            "change_pct": -10.677333406524504,
+            "better": true
+          },
+          "3": {
+            "rows": 4411,
+            "plain_mae": 1.4405730802862973,
+            "weighted_mae": 1.2946383730181545,
+            "change_pct": -10.130323082195869,
+            "better": true
+          },
+          "5": {
+            "rows": 3923,
+            "plain_mae": 1.6688266996831869,
+            "weighted_mae": 1.4570823259231418,
+            "change_pct": -12.688218243406757,
+            "better": true
+          }
+        }
+      }
+    ]
+  },
+  "lows": {
+    "verdict": "FAIL",
+    "marks": [
+      {
+        "number": 1,
+        "name": "Pooled 10% lower",
+        "needed": "MAE at least 10% lower than Plain on leads 1 to 5 and 95% CI below 0",
+        "got": "1.597 C (2.875 F) to 1.372 C (2.470 F) (-14.11%), 95% CI [-0.2919, -0.1777] C ([-0.5255, -0.3198] F)",
+        "pass": true,
+        "numbers": {
+          "rows": 22101,
+          "plain_mae": 1.5974841779765765,
+          "weighted_mae": 1.3721389236595423,
+          "change_pct": -14.106258917848159,
+          "ci95_low": -0.29193774998515654,
+          "ci95_high": -0.17765999672742427
+        }
+      },
+      {
+        "number": 2,
+        "name": "Three quarters of stations",
+        "needed": "better than Plain at 75% or more of stations with 20+ scored days",
+        "got": "65/87 (74.7%)",
+        "pass": false,
+        "numbers": {
+          "better": 65,
+          "eligible": 87,
+          "share": 0.7471264367816092
+        }
+      },
+      {
+        "number": 3,
+        "name": "Few stations hurt",
+        "needed": "at most 1 in 20 (5%) stations over 10% worse than Plain",
+        "got": "3/87 (3.4%), worst +17.76%",
+        "pass": true,
+        "numbers": {
+          "worse_over_10pct": 3,
+          "eligible": 87,
+          "share": 0.034482758620689655,
+          "worst_station_id": "1173220",
+          "worst_change_pct": 17.763133348774176
+        }
+      },
+      {
+        "number": 4,
+        "name": "Leads 1, 3 and 5",
+        "needed": "better than Plain on each of leads 1, 3 and 5",
+        "got": "lead 1: 1.529 C (2.753 F) to 1.233 C (2.220 F) (-19.36%), lead 3: 1.553 C (2.796 F) to 1.337 C (2.406 F) (-13.93%), lead 5: 1.771 C (3.187 F) to 1.578 C (2.841 F) (-10.85%)",
+        "pass": true,
+        "numbers": {
+          "1": {
+            "rows": 4926,
+            "plain_mae": 1.5292725189954177,
+            "weighted_mae": 1.233245796300198,
+            "change_pct": -19.357355802723795,
+            "better": true
+          },
+          "3": {
+            "rows": 4413,
+            "plain_mae": 1.5534003521342068,
+            "weighted_mae": 1.3369347334542487,
+            "change_pct": -13.934953624965862,
+            "better": true
+          },
+          "5": {
+            "rows": 3925,
+            "plain_mae": 1.770653321201092,
+            "weighted_mae": 1.578472828180194,
+            "change_pct": -10.85364880407733,
+            "better": true
+          }
+        }
+      }
+    ]
+  }
+}

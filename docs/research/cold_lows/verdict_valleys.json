@@ -1,0 +1,134 @@
+{
+  "script_sha256": "487b421758330c432828254634c205b2842cf6e734ae2ab996c04de7e05c7782",
+  "registration_sha256": "82d1bb8a0b6a218e7330c1adbfc9295d7901c42583ee3accabb198afa09d2ff1",
+  "base_registration_sha256": "b464af8c2393a4b796d2fd6a33ec51e041aca37b869e758d45f70e56f29fc4bf",
+  "verdict": "PASS",
+  "kept_stations": {
+    "1060844": "Bella Coola Airport",
+    "1086082": "Pemberton CS",
+    "1113543": "Hope Airport",
+    "1100119": "Agassiz RCS"
+  },
+  "dropped_stations": {},
+  "rows": 5860,
+  "freezing_rows": 1558,
+  "marks": [
+    {
+      "number": 0,
+      "name": "Enough data",
+      "needed": "300+ freezing rows with B > 0, 40+ dates, 3+ stations",
+      "got": "1335 rows, 164 dates, 4 stations",
+      "pass": true,
+      "numbers": {
+        "rows": 1335,
+        "dates": 164,
+        "stations": 4
+      }
+    },
+    {
+      "number": 1,
+      "name": "Closer",
+      "needed": "MAE at least 2% lower on freezing rows and 95% CI below 0",
+      "got": "2.501 C (4.502 F) to 2.151 C (3.871 F) (-14.01%), 95% CI [-0.5741, -0.1463] C ([-1.0334, -0.2634] F)",
+      "pass": true,
+      "numbers": {
+        "rows": 1558,
+        "shipped_mae": 2.500936589706844,
+        "eased_mae": 2.150533086893317,
+        "change_pct": -14.010891129974667,
+        "ci95_low": -0.5740968762928581,
+        "ci95_high": -0.14631337760817392
+      }
+    },
+    {
+      "number": 2,
+      "name": "Both winters",
+      "needed": "lower MAE on freezing rows in each winter",
+      "got": "2024-25: 2.615 C (4.707 F) to 2.287 C (4.116 F) (-12.55%), 2025-26: 2.360 C (4.247 F) to 1.982 C (3.567 F) (-16.02%)",
+      "pass": true,
+      "numbers": {
+        "2024-25": {
+          "rows": 862,
+          "shipped_mae": 2.615030111353407,
+          "eased_mae": 2.286883291934003,
+          "change_pct": -12.548491047759736,
+          "lower": true
+        },
+        "2025-26": {
+          "rows": 696,
+          "shipped_mae": 2.3596311074376803,
+          "eased_mae": 1.981662574328558,
+          "change_pct": -16.01811960851617,
+          "lower": true
+        }
+      }
+    },
+    {
+      "number": 3,
+      "name": "Less lopsided",
+      "needed": "mean signed miss nearer to 0 on rows with S <= -2.0 C (28.4 F)",
+      "got": "-1.887 C (-3.397 F) to -0.994 C (-1.790 F) (1307 rows)",
+      "pass": true,
+      "numbers": {
+        "rows": 1307,
+        "shipped_bias": -1.887275261823562,
+        "eased_bias": -0.9943981488354028
+      }
+    },
+    {
+      "number": 4,
+      "name": "Truly cold nights",
+      "needed": "MAE no worse on station low <= -2.0 C (28.4 F)",
+      "got": "2.535 C (4.563 F) to 2.267 C (4.080 F) (1150 rows)",
+      "pass": true,
+      "numbers": {
+        "rows": 1150,
+        "shipped_mae": 2.5348224301049624,
+        "eased_mae": 2.2667556103798012
+      }
+    },
+    {
+      "number": 5,
+      "name": "Frost still called",
+      "needed": "share <= 0.0 C (32.0 F) falls by at most 2 points on station low <= 0.0 C",
+      "got": "79.90% to 79.90% (+0.00 points, 2020 rows)",
+      "pass": true,
+      "numbers": {
+        "rows": 2020,
+        "shipped_share": 0.799009900990099,
+        "eased_share": 0.799009900990099,
+        "points": 0.0
+      }
+    },
+    {
+      "number": 6,
+      "name": "No station hurt",
+      "needed": "no fresh station more than 3% worse on freezing rows, and at least 3/4 better",
+      "got": "4 of 4 better, worst: Pemberton CS -11.26%",
+      "pass": true,
+      "numbers": {
+        "stations_scored": 4,
+        "stations_better": 4,
+        "worst_station": "Pemberton CS",
+        "worst_change_pct": -11.255988815086827,
+        "stations": {
+          "Agassiz RCS": -14.035656990004242,
+          "Bella Coola Airport": -17.21783608465184,
+          "Hope Airport": -11.480341292658835,
+          "Pemberton CS": -11.255988815086827
+        }
+      }
+    },
+    {
+      "number": 7,
+      "name": "Root mean square",
+      "needed": "RMS no worse on freezing rows",
+      "got": "3.117 C (5.611 F) to 2.673 C (4.812 F)",
+      "pass": true,
+      "numbers": {
+        "shipped_rms": 3.1174498645828552,
+        "eased_rms": 2.673341741667766
+      }
+    }
+  ]
+}
