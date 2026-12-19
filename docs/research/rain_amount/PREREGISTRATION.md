@@ -38,3 +38,7 @@ Mean absolute miss alone can reward forecasting too little rain, so marks 3, 4 a
 Leads 6 and 7; each place and lead; by month; the unchosen methods on the holdout, clearly marked as not eligible; Kitimat live 4 to 17 Dec 2026 with the chosen method if the forecasts and gauge history allow it; how many gauge days were missing. Gauges catch too little in wind and snow, so part of any "too wet" habit may be the gauge. Say so.
 
 A FAIL ships nothing. A PASS still needs the owner's yes before the app's numbers change.
+
+## Clarifications (18 Dec 2026, before any result: the builder stopped and asked, nothing had been computed)
+- Mark 1 bootstrap: fixed, non-overlapping 7-day blocks counted from 1 Oct 2025 on one calendar for all places (the last block may be short). Draw as many blocks as there are, with replacement; the statistic is the pooled mean over all rows in the drawn blocks; the 95% interval is the 2.5 and 97.5 percentiles.
+- "Pooled" in marks 1, 3, 4, 5 and 7 always means all place, lead and date rows of the main six, leads 1 to 5, each row counted once. Mark 7 covers the main six only; Ottawa and Yuma are judged by mark 6 alone.
