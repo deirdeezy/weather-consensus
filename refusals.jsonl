@@ -2687,3 +2687,4 @@
 {"time": "2026-12-20T05:14:30Z", "place": "kitimat", "source": "eccc_citypage", "kind": "network", "detail": "try 3/3: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
 {"time": "2026-12-20T05:14:30Z", "place": "kitimat", "source": "eccc_citypage", "kind": "network", "detail": "no answer after 3 tries: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
 {"time": "2026-12-20T09:12:05Z", "place": "yuma", "source": "ecmwf_ifs", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus3 (runner setup record)"}
+{"time": "2026-12-20T10:19:00Z", "place": "kitimat", "source": "eccc_swob", "kind": "network", "detail": "minute record: try 1/4: The read operation timed out", "runner": "Azure centralus (runner setup record)"}
