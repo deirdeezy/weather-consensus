@@ -2762,3 +2762,8 @@
 {"time": "2026-12-20T18:29:54Z", "place": "kitimat", "source": "eccc_swob", "kind": "network", "detail": "try 1/4: The read operation timed out", "runner": "Azure southcentralus (runner setup record)"}
 {"time": "2026-12-20T18:31:42Z", "place": "kitimat", "source": "eccc_swob_archive", "kind": "network", "detail": "try 1/4: The read operation timed out", "runner": "Azure southcentralus (runner setup record)"}
 {"time": "2026-12-20T18:56:53Z", "place": "kitimat", "source": "eccc_swob", "kind": "network", "detail": "try 1/4: The read operation timed out", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-12-20T19:10:27Z", "place": "kitimat", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure centralus (runner setup record)"}
+{"time": "2026-12-20T19:10:44Z", "place": "terrace", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure centralus (runner setup record)"}
+{"time": "2026-12-20T19:10:47Z", "place": "lakelse-lake", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure centralus (runner setup record)"}
+{"time": "2026-12-20T19:11:02Z", "place": "mk-bay-marina", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure centralus (runner setup record)"}
+{"time": "2026-12-20T19:14:42Z", "place": "kitimat", "source": "eccc_swob_archive", "kind": "network", "detail": "try 1/4: The read operation timed out", "runner": "Azure centralus (runner setup record)"}
