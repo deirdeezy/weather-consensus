@@ -116,7 +116,7 @@ struct NoStationLookTests {
 
     // MARK: The info button
 
-    /// Soft rose red with a navy "i": far from the deep red of an ECCC warning, and the "i" keeps 4.5:1.
+    /// Soft rose red with a cedar green "i": far from the deep red of an ECCC warning, and the "i" keeps 4.5:1.
     @Test func infoRedIsSoftAndNotTheWarningRed() {
         let info = Palette.noStationInfo
         let warning = AlertLevel.red.fill

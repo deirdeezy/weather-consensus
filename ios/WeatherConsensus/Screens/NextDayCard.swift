@@ -253,7 +253,7 @@ struct NextDayCard: View {
             .lineLimit(1).minimumScaleFactor(0.7)
             .padding(.horizontal, 7)
             .frame(height: DayPartLook.amountPillHeight)
-            // The temperature pill's navy, slightly see-through, so it reads on any sky or water (to-do #69).
+            // The temperature pill's cedar green, slightly see-through, so it reads on any sky or water (to-do #69).
             .background(RoundedRectangle(cornerRadius: 8).fill(DayPartLook.pill.color.opacity(DayPartLook.pillAlpha)))
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.25)))
             .frame(maxHeight: .infinity, alignment: .bottom)

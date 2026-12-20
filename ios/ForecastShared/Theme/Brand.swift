@@ -2,14 +2,14 @@ import Foundation
 import SwiftUI
 
 /// The three overlapping brand circles (yellow, coral, cyan, blended with screen),
-/// using `AppMark`'s geometry on a 1024 grid (centres 406,418 / 618,418 / 512,602, radius 196),
+/// drawn on a 1024 grid (centres 406,418 / 618,418 / 512,602, radius 196),
 /// recentred so any frame size fits cleanly without clipping.
 struct BrandCircles: View {
     nonisolated static let yellow = RGB(0xFFC531)
     nonisolated static let coral = RGB(0xFF6B6B)
     nonisolated static let cyan = RGB(0x3FC8F0)
 
-    /// Exact `AppMark` offsets from the bounding-box midpoint (512, 510) on the 1024 grid.
+    /// Circle offsets from the bounding-box midpoint (512, 510) on the 1024 grid.
     private nonisolated static let radius = 196.0
     private nonisolated static let maxOffsetX = 106.0
     private nonisolated static let circles: [(dx: Double, dy: Double, colour: RGB)] = [
@@ -18,7 +18,7 @@ struct BrandCircles: View {
         (0, 92, cyan),
     ]
 
-    /// Multiplier on each circle's distance from centre. `1.0` matches `AppMark`.
+    /// Multiplier on each circle's distance from centre. `1.0` uses the original spacing.
     var offsetScale: Double = 1.0
     /// Reference offset scale used to size the circles so their radii stay fixed while `offsetScale` changes.
     var referenceScale: Double? = nil
@@ -210,7 +210,7 @@ struct MountainGlyph: View {
     }
 }
 
-/// Small centred page sign-off: the mountain ridge mark and app name on a quiet navy pill
+/// Small centred page sign-off: the mountain ridge mark and app name on a quiet cedar green pill
 /// so it keeps contrast over every sky.
 struct BrandSignOff: View {
     var body: some View {

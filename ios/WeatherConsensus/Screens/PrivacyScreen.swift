@@ -13,7 +13,7 @@ struct PrivacyScreen: View {
             SkyNote { Text(verbatim: PrivacyText.updated) }
         }
         .navigationTitle(Text("Privacy policy"))
-        .modifier(NavyBar())
+        .modifier(SettingsBar())
     }
 
     private func sectionCard(_ section: PrivacyText.Section) -> some View {
@@ -168,7 +168,7 @@ struct AcknowledgementsScreen: View {
             }
         }
         .navigationTitle(Text("Acknowledgements"))
-        .modifier(NavyBar())
+        .modifier(SettingsBar())
     }
 }
 
@@ -223,7 +223,7 @@ struct LicenceTextScreen: View {
             EmptyView()
         }
         .navigationTitle(Text("SIL Open Font License"))
-        .modifier(NavyBar())
+        .modifier(SettingsBar())
     }
 }
 

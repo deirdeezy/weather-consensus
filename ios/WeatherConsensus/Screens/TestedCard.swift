@@ -119,7 +119,7 @@ nonisolated enum TestedText {
 }
 
 /// Canvas "Tested on a year of real Kitimat weather" card, with the file's backtest numbers and period.
-/// Navy card, two tiles (canvas rgba(9,26,54,0.5) and 0.25), one sentence and how it was tested.
+/// Cedar green card, two tiles (canvas rgba(7,32,33,0.5) and 0.25), one sentence and how it was tested.
 struct TestedCard: View {
     let backtest: Backtest
     let placeName: String

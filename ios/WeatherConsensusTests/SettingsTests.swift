@@ -487,7 +487,7 @@ struct NewScreenTests {
         for chip in ChipColours.all {
             #expect(chip.ink.contrast(with: chip.fill) >= 3, "\(chip)")
         }
-        // Units control: chosen (navy on white) and not chosen (light on inner navy).
+        // Units control: chosen (cedar green on white) and not chosen (light on inner cedar green).
         #expect(Palette.ink.contrast(with: Palette.white) >= 4.5)
         #expect(Palette.textSecondary.contrast(with: Palette.cardInner) >= 4.5)
         // Switch on (green) against the card, and the tile and note text.

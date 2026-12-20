@@ -17,7 +17,7 @@ struct MacSettings: View {
                     SettingsCards.Right(model: session.model, openConsensus: openConsensus)
                 }
                 .navigationTitle(Text("Settings"))
-                .modifier(NavyBar())
+                .modifier(SettingsBar())
                 .navigationDestination(for: SettingsPage.self) { page in
                     switch page {
                     case .credits: CreditsScreen(model: session.model)

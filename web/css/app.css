@@ -38,14 +38,14 @@
 }
 
 :root {
-  --card-navy: #18386B;
-  --card-glass-rgb: 18, 48, 94;
+  --card-solid: #13403F;
+  --card-glass-rgb: 6, 56, 60;
   --panel-opacity: 0.76;
   --card-opacity: 0.76;
-  --card-inner: #10294F;
-  --row-open: #1E4378;
-  --detail-bg: #22497F;
-  --ink: #0F2A52;
+  --card-inner: #0C2C2D;
+  --row-open: #184B4A;
+  --detail-bg: #1C5250;
+  --ink: #0A2A2B;
   --text-primary: #FFFFFF;
   --text-secondary: #EEF2F8;
   --text-body: #F2F6FB;
@@ -58,12 +58,12 @@
   --tier-high: #3DD68C;
   --tier-medium: #FFC531;
   --tier-low: #FF8A5B;
-  --tile-bg: rgba(9, 26, 54, 0.5);
+  --tile-bg: rgba(7, 32, 33, 0.5);
   --border-glass: rgba(255, 255, 255, 0.12);
-  --shadow-panel: 0 8px 12px rgba(15, 42, 82, 0.22);
-  --shadow-card: 0 10px 12px rgba(15, 42, 82, 0.22);
-  --modal-bg: #18386B;
-  --modal-backdrop: rgba(6, 14, 40, 0.56);
+  --shadow-panel: 0 8px 12px rgba(10, 42, 43, 0.22);
+  --shadow-card: 0 10px 12px rgba(10, 42, 43, 0.22);
+  --modal-bg: #13403F;
+  --modal-backdrop: rgba(4, 22, 23, 0.56);
   --sidebar-width: 248px;
   --frost: rgba(255, 255, 255, 0.05);
 }
@@ -232,7 +232,7 @@ a {
   background: rgba(255, 255, 255, 0.06);
 }
 
-.brand-circles { flex-shrink: 0; }
+.header-mark, .brand-circles { flex-shrink: 0; }
 .sidebar [hidden] { display: none; }
 .sidebar-group {
   display: flex;
@@ -422,7 +422,7 @@ a {
   color: white;
   font-size: 15px;
   font-weight: 750;
-  box-shadow: 0 3px 10px rgba(6, 14, 40, 0.28);
+  box-shadow: 0 3px 10px rgba(4, 22, 23, 0.28);
 }
 
 /* Hover only where a pointer can hover: on phones a tap leaves :hover stuck, which
@@ -473,7 +473,7 @@ a {
   font: inherit;
   font-weight: 400;
   color: white;
-  background: rgba(6, 14, 40, 0.35);
+  background: rgba(4, 22, 23, 0.35);
   border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: 12px;
   padding: 10px;
@@ -1096,7 +1096,7 @@ a {
   height: 9px;
   border-radius: 50%;
   background: var(--text-primary);
-  box-shadow: 0 0 0 1.5px var(--card-navy);
+  box-shadow: 0 0 0 1.5px var(--card-solid);
 }
 
 .tile-head {
@@ -1332,7 +1332,7 @@ a {
   left: 50%;
   transform: translateX(-50%);
   z-index: 3;
-  background: #13264A;
+  background: #0E3132;
   border: 1px solid rgba(255, 255, 255, 0.55);
   border-radius: 999px;
   padding: 2px 8px;
@@ -1350,7 +1350,7 @@ a {
   height: 30px;
   padding: 0 7px;
   border-radius: 8px;
-  background: rgba(19, 38, 74, 0.85);
+  background: rgba(14, 49, 50, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.25);
   display: flex;
   flex-direction: column;
@@ -1420,7 +1420,7 @@ a {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: #13264A;
+  background: #0E3132;
   border: 1px solid rgba(255, 255, 255, 0.22);
 }
 
@@ -1537,7 +1537,7 @@ a {
   transform: translateX(-50%);
   padding: 2px 7px;
   border-radius: 999px;
-  background: var(--card-navy);
+  background: var(--card-solid);
   color: var(--text-secondary);
   font-size: 10.5px;
   font-weight: 700;
@@ -1565,7 +1565,7 @@ a {
   height: 9px;
   border-radius: 50%;
   background: var(--now-marker);
-  border: 1.5px solid var(--card-navy);
+  border: 1.5px solid var(--card-solid);
   margin-top: -4px;
 }
 
@@ -1836,7 +1836,7 @@ a {
 }
 
 .fact-tile {
-  background: rgba(15, 42, 82, 0.35);
+  background: rgba(10, 42, 43, 0.35);
   border-radius: 12px;
   padding: 8px 10px;
 }
@@ -1880,7 +1880,7 @@ a {
 }
 
 .panel-fog-box {
-  background: rgba(15, 42, 82, 0.35);
+  background: rgba(10, 42, 43, 0.35);
   border-radius: 14px;
   padding: 12px;
   display: flex;
@@ -1903,7 +1903,7 @@ a {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px;
-  background: rgba(15, 42, 82, 0.35);
+  background: rgba(10, 42, 43, 0.35);
   border-radius: 14px;
   padding: 12px;
 }
@@ -1955,7 +1955,7 @@ a {
   justify-content: center;
   padding: 0 14px;
   border-radius: 18px;
-  background: rgba(24, 56, 107, 0.92);
+  background: rgba(19, 64, 63, 0.92);
   font-size: 12px;
   font-weight: 600;
   color: var(--text-body);
@@ -2324,7 +2324,7 @@ a {
 }
 
 .cert-box {
-  background: rgba(15, 42, 82, 0.35);
+  background: rgba(10, 42, 43, 0.35);
   border-radius: 16px;
   padding: 12px;
   display: flex;
@@ -2409,7 +2409,7 @@ a {
   max-width: 440px;
   padding: 16px;
   border-radius: 16px;
-  background: #18386B;
+  background: #13403F;
   color: #FFFFFF;
   text-align: center;
 }
@@ -2511,7 +2511,7 @@ a {
 
   .main-pane { flex: 1; }
 
-  .sidebar { background: var(--card-navy); overflow-y: auto; }
+  .sidebar { background: var(--card-solid); overflow-y: auto; }
   .mobile-topbar-actions { min-width: 0; }
   .mobile-place-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mobile-place-picker { min-width: 0; }
@@ -2563,7 +2563,7 @@ a {
 }
 
 .switcher-menu-btn:hover {
-  background: rgba(18, 48, 94, 0.92);
+  background: rgba(6, 56, 60, 0.92);
 }
 
 .mobile-topbar-actions {
@@ -2593,7 +2593,7 @@ a {
   padding: 8px 14px;
   margin: 0 auto;
   border-radius: 18px;
-  background: rgba(24, 56, 107, 0.92);
+  background: rgba(19, 64, 63, 0.92);
   font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
@@ -3126,7 +3126,7 @@ a {
 }
 
 .tested-tile.is-baseline {
-  background: #132E59;
+  background: #103738;
 }
 
 .tested-tile-label,
@@ -3314,7 +3314,7 @@ a {
   gap: 4px;
   padding: 4px 9px;
   border-radius: 999px;
-  color: #10213F;
+  color: #0C2A2B;
   font-size: 12.5px;
   font-weight: 800;
   white-space: nowrap;
@@ -3640,7 +3640,7 @@ a {
 }
 
 .marine-dt-input {
-  background: rgba(16, 41, 79, 0.85);
+  background: rgba(12, 44, 45, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 5px;
   padding: 2px 4px;
@@ -3809,7 +3809,7 @@ a {
 .marine-grid-tile {
   padding: 10px;
   border-radius: 12px;
-  background: rgba(16, 41, 79, 0.72);
+  background: rgba(12, 44, 45, 0.72);
   font-size: 13px;
   color: var(--text-body);
 }
@@ -3847,7 +3847,7 @@ a {
 .settings-sheet .modal-head {
   padding: 0 10px 0 16px;
   min-height: 32px;
-  background: rgba(15,42,82,0.48);
+  background: rgba(10,42,43,0.48);
   backdrop-filter: blur(18px);
 }
 
@@ -3956,7 +3956,7 @@ a {
   width: 100%;
   padding: 14px 16px;
   border-radius: 28px;
-  background: var(--card-navy);
+  background: var(--card-solid);
   text-align: left;
   box-shadow: inset 0 0 0 1px var(--border-glass), var(--shadow-card);
   min-height: 72px;
@@ -3980,7 +3980,7 @@ a {
 .set-section-card {
   padding: 14px 14px 6px;
   border-radius: 28px;
-  background: var(--card-navy);
+  background: var(--card-solid);
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -4148,7 +4148,7 @@ a {
   margin: 0 auto;
   padding: 8px 14px;
   border-radius: 18px;
-  background: rgba(24,56,107,0.92);
+  background: rgba(19,64,63,0.92);
   font-size: 13.5px;
   font-weight: 600;
   color: var(--text-body);
@@ -4164,7 +4164,7 @@ a {
   gap: 6px;
   padding: 22px 20px 24px;
   border-radius: 28px;
-  background: radial-gradient(circle at center 104px, rgba(168,204,255,.38) 20px, transparent 86px), radial-gradient(circle at center 34%, rgba(168,204,255,.35), transparent 65%), linear-gradient(#3D7FE8, #12306B);
+  background: radial-gradient(circle at center 104px, rgba(168,204,255,.38) 20px, transparent 86px), radial-gradient(circle at center 34%, rgba(168,204,255,.35), transparent 65%), linear-gradient(#2F8AAB, #0D3942);
   border: 1px solid rgba(255, 255, 255, 0.16);
   text-align: center;
   position: relative;
@@ -4174,7 +4174,7 @@ a {
 
 .about-app-mark {
   border-radius: 24px;
-  box-shadow: 0 10px 18px rgba(15, 42, 82, 0.35);
+  box-shadow: 0 10px 18px rgba(10, 42, 43, 0.35);
   margin: 22px;
 }
 
@@ -4195,7 +4195,7 @@ a {
   margin-top: 4px;
   padding: 5px 12px;
   border-radius: 999px;
-  background: rgba(16, 41, 79, 0.75);
+  background: rgba(12, 44, 45, 0.75);
   border: 1px solid rgba(255, 255, 255, 0.18);
   font-size: 13px;
   font-weight: 600;
@@ -4209,7 +4209,7 @@ a {
   width: 100%;
   padding: 16px;
   border-radius: 28px;
-  background: var(--card-navy);
+  background: var(--card-solid);
   border: 1px solid rgba(255, 255, 255, 0.12);
   text-align: left;
 }
@@ -4267,7 +4267,7 @@ a {
   padding: 10px 12px;
   min-height: 60px;
   border-radius: 18px;
-  background: var(--card-navy);
+  background: var(--card-solid);
   border: 1px solid rgba(255, 255, 255, 0.12);
   font-size: 15px;
   font-weight: 700;

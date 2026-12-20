@@ -68,7 +68,7 @@ struct TownBlendInfoGlyph: View {
     }
 }
 
-/// The filled "i" in the soft no-station red, navy dot and stem.
+/// The filled "i" in the soft no-station red, cedar green dot and stem.
 struct NoStationInfoGlyph: View {
     var size: CGFloat = 20
     var monochrome = false
@@ -289,7 +289,7 @@ nonisolated enum DaySummary {
 /// Colours of the Next 24 hours windows (to-do #69, owner 3 Dec 2026). The water must stand apart from any sky:
 /// on light skies (morning, afternoon, evening) it is a deep, saturated blue; on the dark night sky it keeps the light
 /// water. A thin bright line (the meniscus) marks the water level on every window, and the amount pill uses the
-/// temperature pill's navy. Colours are fixed per part of the day, the same in light and dark mode.
+/// temperature pill's cedar green. Colours are fixed per part of the day, the same in light and dark mode.
 /// Targets (tested in NextDayLookTests): the edge, the better of the line or the water against the sky right above
 /// it, at least 3:1 for every part and amount; pill text at least 4.5:1 on any background.
 nonisolated enum DayPartLook {
@@ -314,7 +314,7 @@ nonisolated enum DayPartLook {
             return Palette.textBody.contrast(with: back)
         }.min() ?? 1
     }
-    static let pill = RGB(0x13264A)
+    static let pill = RGB(0x0E3132)
     static let pillAlpha = 0.85
     static let chanceAlpha = 0.85
     /// The surface line: thin and soft (owner, 3 Dec 2026); Increase Contrast keeps it 1.5 pt and solid.
@@ -395,7 +395,7 @@ nonisolated enum DayPartLook {
             }
         }
     }
-    /// Temperature pill border, by part of the day: brighter where the navy fill alone does not stand apart from the
+    /// Temperature pill border, by part of the day: brighter where the cedar green fill alone does not stand apart from the
     /// sky (night, evening; morning for margin), so every pill reads as a pill, not an outline (tested 3:1).
     /// Evening is brighter still (0.8): with a fog band the line sits lower, on the lighter part of its sky (to-do #82).
     static func tempBorderAlpha(_ slot: Int) -> Double { slot == 2 ? 0.25 : slot == 3 ? 0.8 : 0.7 }
@@ -433,7 +433,7 @@ nonisolated enum DayPartLook {
         }
     }
 
-    /// The meniscus line: white, except navy on snow under a light sky (white on white would vanish).
+    /// The meniscus line: white, except cedar green on snow under a light sky (white on white would vanish).
     static func meniscus(_ slot: Int, snow: Bool) -> (color: RGB, alpha: Double) {
         snow && slot != 0 ? (Palette.ink, 0.9) : (Palette.white, meniscusAlpha)
     }
@@ -653,7 +653,7 @@ struct PrecipMarks: View {
                                          surface: surface, fog: fog, top: topInset.map(Double.init),
                                          sizeScale: markScale)
             let alpha = PrecipLook.opacity(step, strong: strong)
-            // A faint navy halo keeps white marks readable on the light day skies; barely visible on dark ones.
+            // A faint cedar green halo keeps white marks readable on the light day skies; barely visible on dark ones.
             if !monochrome {
                 ctx.addFilter(.shadow(color: Color(DayPartLook.pill).opacity(strong ? 0.6 : 0.35), radius: 0.8))
             }

@@ -3,8 +3,8 @@
   "short_name": "Consensus",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#12305E",
-  "theme_color": "#12305E",
+  "background_color": "#06383C",
+  "theme_color": "#06383C",
   "icons": [
     {
       "src": "./brand/app-icon.svg",

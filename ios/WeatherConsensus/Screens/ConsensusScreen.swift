@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The Consensus tab ("How it works"), from the design canvas artboard `HowItWorks.dc.html` (v8):
 /// a hero card, then the five steps (gather, check, fix habits, weight, say how sure), then the data credits.
-/// Drawn on the living sky with navy cards, like the Weather tab. Every number comes from the published
+/// Drawn on the living sky with cedar green cards, like the Weather tab. Every number comes from the published
 /// file (schema v1); what the canvas shows that the file does not have is left out (docs/BUILD_PLAN.md).
 struct ConsensusScreen: View {
     let model: ForecastScreenModel
@@ -325,7 +325,7 @@ struct CapsHead: View {
     }
 }
 
-/// Body copy on a navy card.
+/// Body copy on a cedar green card.
 private struct BodyText: View {
     let text: String
     var size: CGFloat = 14
@@ -340,7 +340,7 @@ private struct BodyText: View {
 }
 
 /// A numbered step card (canvas: number in a 30 pt circle, 18 pt title, then text and content).
-/// The canvas draws white cards with navy numbers; here the card is navy, so the circle is white.
+/// A white circle sets the step number apart from the cedar green card.
 private struct StepCard<Content: View>: View {
     let number: Int
     let title: String

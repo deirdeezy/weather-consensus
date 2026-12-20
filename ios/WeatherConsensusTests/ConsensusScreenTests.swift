@@ -222,10 +222,10 @@ struct ConsensusScreenTests {
         for tier in [Palette.tierHigh, Palette.tierMedium, Palette.tierLow] {
             #expect(tier.contrast(with: Palette.heroPanel) >= 3, "\(tier) on hero panel")
         }
-        // Step numbers: navy on a white circle. Chips: white on the inner navy.
+        // Step numbers: cedar green on a white circle. Chips: white on the inner cedar green.
         #expect(Palette.ink.contrast(with: Palette.white) >= 4.5)
         #expect(Palette.white.contrast(with: Palette.cardInner) >= 4.5)
-        // Fact tiles: navy ink at 35% over the card.
+        // Fact tiles: cedar green ink at 35% over the card.
         let tile = Palette.ink.over(Palette.card, alpha: 0.35)
         for text in [Palette.white, Palette.textSecondary] {
             #expect(text.contrast(with: tile) >= 4.5, "\(text) on fact tile")

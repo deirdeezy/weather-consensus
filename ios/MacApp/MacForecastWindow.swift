@@ -51,7 +51,7 @@ struct MacForecastWindow: View {
 }
 
 /// The window (Mac redesign, owner, 4 Dec 2026): one living sky runs behind everything, title bar included, with
-/// the places list and the page switcher as translucent navy panels in the cards' own language. No grey sidebar or
+/// the places list and the page switcher as translucent cedar green panels in the cards' own language. No grey sidebar or
 /// bar. The sky is the selected place's, as on the phone; the pages draw none of their own here (`drawsScreenSky`).
 struct MacWindowContent: View {
     @Bindable var session: MacForecastSession
@@ -177,7 +177,7 @@ struct MacWindowContent: View {
             openSettings()
         } label: {
             HStack(spacing: 10) {
-                BrandCircles().frame(width: 38, height: 38)
+                AppMark().frame(width: 38, height: 38)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: "Weather Consensus")
                         .font(.inter(16, .extraBold, relativeTo: .headline))
@@ -292,7 +292,7 @@ struct MacWindowContent: View {
     }
 }
 
-/// A translucent navy panel over the sky: the cards' navy, letting a little of the sky's colour through.
+/// A translucent cedar green panel over the sky: the cards' cedar green, letting a little of the sky's colour through.
 struct MacPanelBackground: View {
     var cornerRadius: CGFloat = 24
 
@@ -304,7 +304,7 @@ struct MacPanelBackground: View {
     }
 }
 
-/// One place in the panel: the selected one on the open-row navy, others light up under the pointer.
+/// One place in the panel: the selected one on the open-row cedar green, others light up under the pointer.
 struct MacPlaceRow: View {
     let name: String
     let selected: Bool
@@ -341,7 +341,7 @@ struct MacPlaceRow: View {
     }
 }
 
-/// Weather, Consensus and Marine as one navy capsule at the top of the window; the open page on white.
+/// Weather, Consensus and Marine as one cedar green capsule at the top of the window; the open page on white.
 /// Command-1, 2 and 3 switch pages.
 struct MacPageSwitcher: View {
     @Binding var page: MacForecastPage

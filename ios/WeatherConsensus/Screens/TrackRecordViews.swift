@@ -1,9 +1,9 @@
 import SwiftUI
 
 // Consensus tab steps 2 and 3 from `track_record` (canvas `HowItWorks.dc.html`: "Average miss on
-// tomorrow's high" and the habit rows), on the established navy cards. Numbers only from the file.
+// tomorrow's high" and the habit rows), on the established cedar green cards. Numbers only from the file.
 
-/// A small segmented control on a navy card (the Settings units control, made to fit a card):
+/// A small segmented control on a cedar green card (the Settings units control, made to fit a card):
 /// each option at least 44 pt high; at accessibility text sizes the options stack full width.
 struct ChoiceSegments<Value: Hashable>: View {
     let title: String
@@ -42,7 +42,7 @@ struct ChoiceSegments<Value: Hashable>: View {
     }
 }
 
-/// Small print on a navy card.
+/// Small print on a cedar green card.
 private struct NoteText: View {
     let text: String
 

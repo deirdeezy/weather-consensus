@@ -3,8 +3,8 @@
     {
       "value": {
         "linear-gradient": [
-          "extended-srgb:0.23922,0.49804,0.90980,1.00000",
-          "extended-srgb:0.07059,0.18824,0.41961,1.00000"
+          "extended-srgb:0.09020,0.37647,0.41569,1.00000",
+          "extended-srgb:0.02353,0.09804,0.12157,1.00000"
         ],
         "orientation": {
           "start": {
@@ -22,8 +22,8 @@
       "appearance": "dark",
       "value": {
         "linear-gradient": [
-          "extended-srgb:0.10980,0.14510,0.25098,1.00000",
-          "extended-srgb:0.02745,0.03922,0.07059,1.00000"
+          "extended-srgb:0.08627,0.15686,0.17255,1.00000",
+          "extended-srgb:0.01961,0.03529,0.04314,1.00000"
         ],
         "orientation": {
           "start": {
@@ -59,11 +59,11 @@
   ],
   "groups": [
     {
-      "name": "Forecasts",
+      "name": "Cedars",
       "layers": [
         {
-          "name": "6-circle-cyan",
-          "image-name": "6-circle-cyan.svg",
+          "name": "3-cedar-middle",
+          "image-name": "3-cedar-middle.svg",
           "glass": true,
           "position": {
             "scale": 1,
@@ -80,14 +80,14 @@
             {
               "appearance": "tinted",
               "value": {
-                "solid": "extended-srgb:0.50196,0.50196,0.50196,1.00000"
+                "solid": "extended-srgb:0.40000,0.40000,0.40000,1.00000"
               }
             }
           ]
         },
         {
-          "name": "5-circle-coral",
-          "image-name": "5-circle-coral.svg",
+          "name": "2-cedar-right",
+          "image-name": "2-cedar-right.svg",
           "glass": true,
           "position": {
             "scale": 1,
@@ -104,14 +104,14 @@
             {
               "appearance": "tinted",
               "value": {
-                "solid": "extended-srgb:0.69020,0.69020,0.69020,1.00000"
+                "solid": "extended-srgb:0.46000,0.46000,0.46000,1.00000"
               }
             }
           ]
         },
         {
-          "name": "4-circle-yellow",
-          "image-name": "4-circle-yellow.svg",
+          "name": "1-cedar-left",
+          "image-name": "1-cedar-left.svg",
           "glass": true,
           "position": {
             "scale": 1,
@@ -128,7 +128,7 @@
             {
               "appearance": "tinted",
               "value": {
-                "solid": "extended-srgb:0.90980,0.90980,0.90980,1.00000"
+                "solid": "extended-srgb:0.46000,0.46000,0.46000,1.00000"
               }
             }
           ]
@@ -138,121 +138,6 @@
       "specular": true,
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.5
-      },
-      "translucency": {
-        "enabled": false,
-        "value": 0.5
-      }
-    },
-    {
-      "name": "Ridges",
-      "layers": [
-        {
-          "name": "3-ridge-front",
-          "image-name": "3-ridge-front.svg",
-          "glass": false,
-          "position": {
-            "scale": 1,
-            "translation-in-points": [
-              0,
-              0
-            ]
-          },
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "extended-srgb:0.08627,0.21961,0.45098,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "extended-srgb:0.06275,0.09412,0.16863,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "extended-srgb:0.07059,0.07059,0.07059,1.00000"
-              }
-            }
-          ]
-        },
-        {
-          "name": "2-ridge-back",
-          "image-name": "2-ridge-back.svg",
-          "glass": false,
-          "position": {
-            "scale": 1,
-            "translation-in-points": [
-              0,
-              0
-            ]
-          },
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "extended-srgb:0.11373,0.27059,0.53333,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "extended-srgb:0.08627,0.12157,0.21176,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "extended-srgb:0.10196,0.10196,0.10196,1.00000"
-              }
-            }
-          ]
-        }
-      ],
-      "specular": false,
-      "shadow": {
-        "kind": "none",
-        "opacity": 0.5
-      },
-      "translucency": {
-        "enabled": false,
-        "value": 0.5
-      }
-    },
-    {
-      "name": "Glow",
-      "layers": [
-        {
-          "name": "1-glow",
-          "image-name": "1-glow.svg",
-          "glass": false,
-          "position": {
-            "scale": 1,
-            "translation-in-points": [
-              0,
-              0
-            ]
-          },
-          "image-name-specializations": [
-            {
-              "value": "1-glow.svg"
-            },
-            {
-              "appearance": "dark",
-              "value": "1-glow-dark.svg"
-            },
-            {
-              "appearance": "tinted",
-              "value": "1-glow-tinted.svg"
-            }
-          ]
-        }
-      ],
-      "specular": false,
-      "shadow": {
-        "kind": "none",
         "opacity": 0.5
       },
       "translucency": {

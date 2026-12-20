@@ -2,7 +2,7 @@ import SwiftUI
 
 // `CertaintyRing` lives in `ForecastShared/Screens/DayParts.swift` so both the app and widgets share it.
 
-/// Canvas day-row badge: 52 x 40 pt capsule, fill #10294F, 1 pt border white 16%, 18 pt ring with a 3 pt
+/// Canvas day-row badge: 52 x 40 pt capsule, fill #0C2C2D, 1 pt border white 16%, 18 pt ring with a 3 pt
 /// stroke in the tier colour, then "NN%". It grows only if larger text needs the room.
 /// Part of the row button, so VoiceOver reads it in the row's label.
 /// The % inside the ring, one uniform circle per day (owner, 28 Nov 2026; was a small ring beside the %

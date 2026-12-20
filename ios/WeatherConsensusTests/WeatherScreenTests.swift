@@ -169,7 +169,7 @@ struct WeatherValueTests {
                 #expect(tier.contrast(with: background) >= 4.5, "\(tier) on \(background)")
             }
         }
-        // Ring and dot colours are graphics: 3:1 on every navy.
+        // Ring and dot colours are graphics: 3:1 on every cedar green surface.
         for background in [Palette.card, Palette.cardInner, Palette.rowOpen, Palette.detail] {
             for tier in [Palette.tierHigh, Palette.tierMedium, Palette.tierLow] {
                 #expect(tier.contrast(with: background) >= 3, "\(tier) on \(background)")

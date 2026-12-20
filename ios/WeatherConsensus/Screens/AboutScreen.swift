@@ -58,7 +58,7 @@ struct AboutScreen: View {
             .accessibilityElement(children: .combine)
         }
         .navigationTitle(Text("About"))
-        .modifier(NavyBar())
+        .modifier(SettingsBar())
     }
 
     private func capsHead(_ text: String) -> some View {
@@ -70,7 +70,7 @@ struct AboutScreen: View {
     }
 }
 
-/// Brand hero panel: the AppMark dusk sky gradient (0x3D7FE8 to 0x12306B) with its 0xA8CCFF glow,
+/// Brand hero panel: the cedar sky gradient (0x2F8AAB to 0x0D3942) with its 0xA8CCFF glow,
 /// the two mountain ridges along the bottom edge, 120 pt AppMark with a soft glow, app name (only ™ on the page),
 /// tagline, and version capsule pill. Static (no motion).
 private struct AboutBrandHero: View {
@@ -121,13 +121,13 @@ private struct AboutBrandHero: View {
     }
 }
 
-/// The dusk sky gradient, soft glow and two mountain ridges behind the brand hero, using `AppMark`'s exact colours.
+/// The sky, soft glow and two mountain ridges behind the brand hero.
 private struct AboutHeroBackdrop: View {
     var body: some View {
         Canvas { context, size in
             let full = CGRect(origin: .zero, size: size)
             context.fill(Path(full), with: .linearGradient(
-                Gradient(colors: [Color(RGB(0x3D7FE8)), Color(RGB(0x12306B))]),
+                Gradient(colors: [Color(RGB(0x2F8AAB)), Color(RGB(0x0D3942))]),
                 startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
             context.fill(Path(full), with: .radialGradient(
                 Gradient(colors: [Color(RGB(0xA8CCFF)).opacity(0.35), Color(RGB(0xA8CCFF)).opacity(0)]),
@@ -137,11 +137,11 @@ private struct AboutHeroBackdrop: View {
             context.fill(Self.ridge(
                 [(0, 862), (150, 752), (262, 820), (420, 694), (560, 802), (690, 718), (820, 810), (1024, 704)],
                 size: size, scale: ridgeScale
-            ), with: .color(Color(RGB(0x1D4588))))
+            ), with: .color(Color(RGB(0x1A5755))))
             context.fill(Self.ridge(
                 [(0, 936), (180, 842), (330, 904), (500, 818), (660, 908), (820, 846), (1024, 926)],
                 size: size, scale: ridgeScale
-            ), with: .color(Color(RGB(0x163873))))
+            ), with: .color(Color(RGB(0x0F4240))))
         }
         .accessibilityHidden(true)
     }
@@ -290,7 +290,7 @@ struct CreditsScreen: View {
             }
         }
         .navigationTitle(Text("Data and credits"))
-        .modifier(NavyBar())
+        .modifier(SettingsBar())
     }
 }
 
@@ -411,47 +411,71 @@ private struct PromiseTiles: View {
     }
 }
 
-/// The app's three-circle mark from the canvas `AppIcon` (light variant, as on the Icon artboard), drawn in
-/// SwiftUI on its 1024 x 1024 grid: sky gradient and glow, two mountain ridges, three circles blended with
-/// "screen" among themselves, corner radius 229. Step 6 adds the real app icon (Icon Composer).
+/// The three Icon Composer paths on their original 1024 grid. The right cedar repeats the left 280 units over.
 struct AppMark: View {
     var body: some View {
         Canvas { context, size in
-            let s = min(size.width, size.height) / 1024
-            let full = CGRect(x: 0, y: 0, width: 1024 * s, height: 1024 * s)
-            context.clip(to: Path(roundedRect: full, cornerRadius: 229 * s, style: .continuous))
+            let scale = min(size.width, size.height) / 1024
+            context.scaleBy(x: scale, y: scale)
+            let full = CGRect(x: 0, y: 0, width: 1024, height: 1024)
+            context.clip(to: Path(roundedRect: full, cornerRadius: 224))
             context.fill(Path(full), with: .linearGradient(
-                Gradient(colors: [Color(RGB(0x3D7FE8)), Color(RGB(0x12306B))]),
-                startPoint: .zero, endPoint: CGPoint(x: 0, y: full.height)))
-            context.fill(Path(full), with: .radialGradient(
-                Gradient(colors: [Color(RGB(0xA8CCFF)).opacity(0.35), Color(RGB(0xA8CCFF)).opacity(0)]),
-                center: CGPoint(x: 512 * s, y: 471 * s), startRadius: 0, endRadius: 512 * s))
-            context.fill(Self.ridge([(0, 862), (150, 752), (262, 820), (420, 694), (560, 802), (690, 718), (820, 810), (1024, 704)], s),
-                         with: .color(Color(RGB(0x1D4588))))
-            context.fill(Self.ridge([(0, 936), (180, 842), (330, 904), (500, 818), (660, 908), (820, 846), (1024, 926)], s),
-                         with: .color(Color(RGB(0x163873))))
-            // The canvas isolates the circles, so they blend with each other, not with the sky.
+                Gradient(colors: [Color(RGB(0x17606A)), Color(RGB(0x06191F))]),
+                startPoint: .zero, endPoint: CGPoint(x: 0, y: 1024)))
             context.drawLayer { layer in
                 layer.blendMode = .screen
-                for (x, y, hex) in [(406.0, 418.0, UInt32(0xFFC531)), (618, 418, 0xFF6B6B), (512, 602, 0x3FC8F0)] {
-                    let r = 196.0
-                    layer.fill(Path(ellipseIn: CGRect(x: (x - r) * s, y: (y - r) * s, width: 2 * r * s, height: 2 * r * s)),
-                               with: .color(Color(RGB(hex))))
-                }
+                let side = Self.sideCedar
+                layer.fill(side, with: .color(Color(RGB(0xE89A34))))
+                layer.fill(side.offsetBy(dx: 280, dy: 0), with: .color(Color(RGB(0x2F9FD0))))
+                layer.fill(Self.middleCedar, with: .color(Color(RGB(0x2E8F63))))
             }
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityHidden(true)
     }
 
-    private static func ridge(_ points: [(Double, Double)], _ s: Double) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: points[0].0 * s, y: points[0].1 * s))
-            for point in points.dropFirst() { path.addLine(to: CGPoint(x: point.0 * s, y: point.1 * s)) }
-            path.addLine(to: CGPoint(x: 1024 * s, y: 1024 * s))
-            path.addLine(to: CGPoint(x: 0, y: 1024 * s))
-            path.closeSubpath()
-        }
+    private static let sideCedar = Path { path in
+        path.move(to: CGPoint(x: 372, y: 232))
+        path.addCurve(to: CGPoint(x: 502, y: 535), control1: CGPoint(x: 385, y: 412), control2: CGPoint(x: 452, y: 555))
+        path.addCurve(to: CGPoint(x: 424, y: 555), control1: CGPoint(x: 476, y: 637), control2: CGPoint(x: 443, y: 613))
+        path.addCurve(to: CGPoint(x: 606, y: 817), control1: CGPoint(x: 447, y: 735), control2: CGPoint(x: 517, y: 838))
+        path.addCurve(to: CGPoint(x: 466, y: 838), control1: CGPoint(x: 559, y: 920), control2: CGPoint(x: 501, y: 896))
+        path.addCurve(to: CGPoint(x: 702, y: 1089), control1: CGPoint(x: 499, y: 1018), control2: CGPoint(x: 577, y: 1109))
+        path.addCurve(to: CGPoint(x: 504, y: 1109), control1: CGPoint(x: 636, y: 1191), control2: CGPoint(x: 554, y: 1167))
+        path.addLine(to: CGPoint(x: 412, y: 1103))
+        path.addLine(to: CGPoint(x: 423, y: 1200))
+        path.addLine(to: CGPoint(x: 321, y: 1200))
+        path.addLine(to: CGPoint(x: 332, y: 1103))
+        path.addLine(to: CGPoint(x: 240, y: 1109))
+        path.addCurve(to: CGPoint(x: 42, y: 1089), control1: CGPoint(x: 190, y: 1167), control2: CGPoint(x: 108, y: 1191))
+        path.addCurve(to: CGPoint(x: 278, y: 838), control1: CGPoint(x: 167, y: 1109), control2: CGPoint(x: 245, y: 1018))
+        path.addCurve(to: CGPoint(x: 138, y: 817), control1: CGPoint(x: 243, y: 896), control2: CGPoint(x: 185, y: 920))
+        path.addCurve(to: CGPoint(x: 320, y: 555), control1: CGPoint(x: 227, y: 838), control2: CGPoint(x: 297, y: 735))
+        path.addCurve(to: CGPoint(x: 242, y: 535), control1: CGPoint(x: 301, y: 613), control2: CGPoint(x: 268, y: 637))
+        path.addCurve(to: CGPoint(x: 372, y: 232), control1: CGPoint(x: 292, y: 555), control2: CGPoint(x: 359, y: 412))
+        path.closeSubpath()
+    }
+
+    private static let middleCedar = Path { path in
+        path.move(to: CGPoint(x: 512, y: 112))
+        path.addCurve(to: CGPoint(x: 642, y: 452), control1: CGPoint(x: 525, y: 314), control2: CGPoint(x: 592, y: 475))
+        path.addCurve(to: CGPoint(x: 564, y: 475), control1: CGPoint(x: 616, y: 567), control2: CGPoint(x: 583, y: 540))
+        path.addCurve(to: CGPoint(x: 746, y: 770), control1: CGPoint(x: 587, y: 677), control2: CGPoint(x: 657, y: 793))
+        path.addCurve(to: CGPoint(x: 606, y: 793), control1: CGPoint(x: 699, y: 885), control2: CGPoint(x: 641, y: 858))
+        path.addCurve(to: CGPoint(x: 842, y: 1075), control1: CGPoint(x: 639, y: 995), control2: CGPoint(x: 717, y: 1098))
+        path.addCurve(to: CGPoint(x: 644, y: 1098), control1: CGPoint(x: 776, y: 1190), control2: CGPoint(x: 694, y: 1163))
+        path.addLine(to: CGPoint(x: 552, y: 1091))
+        path.addLine(to: CGPoint(x: 563, y: 1200))
+        path.addLine(to: CGPoint(x: 461, y: 1200))
+        path.addLine(to: CGPoint(x: 472, y: 1091))
+        path.addLine(to: CGPoint(x: 380, y: 1098))
+        path.addCurve(to: CGPoint(x: 182, y: 1075), control1: CGPoint(x: 330, y: 1163), control2: CGPoint(x: 248, y: 1190))
+        path.addCurve(to: CGPoint(x: 418, y: 793), control1: CGPoint(x: 307, y: 1098), control2: CGPoint(x: 385, y: 995))
+        path.addCurve(to: CGPoint(x: 278, y: 770), control1: CGPoint(x: 383, y: 858), control2: CGPoint(x: 325, y: 885))
+        path.addCurve(to: CGPoint(x: 460, y: 475), control1: CGPoint(x: 367, y: 793), control2: CGPoint(x: 437, y: 677))
+        path.addCurve(to: CGPoint(x: 382, y: 452), control1: CGPoint(x: 441, y: 540), control2: CGPoint(x: 408, y: 567))
+        path.addCurve(to: CGPoint(x: 512, y: 112), control1: CGPoint(x: 432, y: 475), control2: CGPoint(x: 499, y: 314))
+        path.closeSubpath()
     }
 }
 

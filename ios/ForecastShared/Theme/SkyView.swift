@@ -311,7 +311,7 @@ struct TileGlass: ShapeStyle {
     }
 }
 
-/// A card's navy, glass on a living sky (`cardFill` from the environment).
+/// A card's cedar green, glass on a living sky (`cardFill` from the environment).
 struct CardFillShape: View {
     var cornerRadius: CGFloat
     @Environment(\.cardFill) private var fill
@@ -319,7 +319,7 @@ struct CardFillShape: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         // Clear glass (to-do #87, owner: "I want to see the sky and falling rain etc behind all the tiles"): no
-        // blur, so clouds, rain and snow stay sharp under the navy tint, which alone sets the contrast (the tests
+        // blur, so clouds, rain and snow stay sharp under the cedar green tint, which alone sets the contrast (the tests
         // never counted the blur).
         shape.fill(fill.color)
     }

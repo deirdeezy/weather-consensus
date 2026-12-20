@@ -6,7 +6,7 @@ import SwiftUI
 // stay out of it.
 
 /// The badge itself (owner's pick, 10 Dec 2026, option 1 "big ring"): a 30 pt ring in the tier colour (green,
-/// amber, red) that runs round as far as the %, with the number inside, on the same navy as the Next 24 hours pills.
+/// amber, red) that runs round as far as the %, with the number inside, on the same cedar green as the Next 24 hours pills.
 /// Replaces the tiny logo circles (too small to read) and the logo-colour ring (the tier colour reads faster).
 struct AgreementBadge: View {
     let percent: Int

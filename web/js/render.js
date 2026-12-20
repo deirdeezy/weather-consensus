@@ -199,7 +199,7 @@ export function renderSidebar(state) {
 
   return `<aside class="sidebar glass-panel" aria-label="Places">
     <button type="button" class="brand-header" data-action="open-about" title="About Weather Consensus">
-      ${brandCirclesSvg(38)}
+      <img src="./brand/app-icon.svg" width="38" height="38" alt="" class="header-mark">
       <div class="brand-copy">
         <div class="brand-name">Weather Consensus</div>
         <div class="brand-tagline">The forecast that keeps score.</div>
@@ -247,7 +247,7 @@ export function renderMobileTopBar(state) {
   const name = current?.name || state.forecast?.place?.name || "Places";
   return `<div class="mobile-topbar glass-panel">
     <button type="button" class="mobile-brand-btn" data-action="open-about" title="About Weather Consensus">
-      ${brandCirclesSvg(28)}
+      <img src="./brand/app-icon.svg" width="28" height="28" alt="" class="header-mark">
       <span class="mobile-brand-name">Weather Consensus</span>
     </button>
     <div class="mobile-topbar-actions">
@@ -491,8 +491,8 @@ function renderSummaryTile(forecast, now, units) {
 
 // NowCard.Ridges scales horizontally only, on a canvas extending 16 px past either edge.
 const ridges = `<svg class="now-ridges" viewBox="0 0 390 90" preserveAspectRatio="none" aria-hidden="true">
-  <path fill="#1F4479" d="M0 90V52L38 26 68 44 114 6 154 36 180 22 232 56 266 34 314 64 350 44 390 70V90Z"/>
-  <path fill="#244D86" d="M0 90V70L52 48 88 62 146 32 190 58 230 46 280 68 326 50 390 72V90Z"/>
+  <path fill="#1A4F4E" d="M0 90V52L38 26 68 44 114 6 154 36 180 22 232 56 266 34 314 64 350 44 390 70V90Z"/>
+  <path fill="#1E5654" d="M0 90V70L52 48 88 62 146 32 190 58 230 46 280 68 326 50 390 72V90Z"/>
 </svg>`;
 
 function renderNowCard(forecast, now, state, units) {
@@ -818,7 +818,7 @@ function renderNextDayCard(forecast, now, agreementStore, units) {
     .map((p, idx) => {
       const [skyTop, skyBot] = PART_SKY_GRADIENTS[p.slot] ?? PART_SKY_GRADIENTS[2];
       const wet = p.waterHeight > 0;
-      const snowEdge = p.slot !== 0 ? "rgba(15,42,82,0.9)" : "rgba(255,255,255,0.7)";
+      const snowEdge = p.slot !== 0 ? "rgba(10,42,43,0.9)" : "rgba(255,255,255,0.7)";
       const pillBottom =
         wet && p.waterHeight + 0.75 < 39 ? p.waterHeight + 4.75 : 5;
       const fogList = partFogs[idx];
@@ -967,8 +967,8 @@ function renderRainRibbonSvg(entries, now, tileW, gap, height, gradId) {
     wetSvg = `<defs>
       <linearGradient id="${gradId}" x1="0" y1="0" x2="1" y2="0">${stops}</linearGradient>
       <linearGradient id="${gradId}-fade" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#18386B" stop-opacity="0"/>
-        <stop offset="100%" stop-color="#18386B" stop-opacity="0.72"/>
+        <stop offset="0%" stop-color="#13403F" stop-opacity="0"/>
+        <stop offset="100%" stop-color="#13403F" stop-opacity="0.72"/>
       </linearGradient>
     </defs>
     <path d="${areaD}" fill="url(#${gradId})"/>

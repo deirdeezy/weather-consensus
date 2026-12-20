@@ -4,11 +4,11 @@
 import { solarTimes } from "./astronomy.js";
 
 export const PALETTE = {
-  card: "#18386B",
-  cardInner: "#10294F",
-  rowOpen: "#1E4378",
-  detail: "#22497F",
-  ink: "#0F2A52",
+  card: "#13403F",
+  cardInner: "#0C2C2D",
+  rowOpen: "#184B4A",
+  detail: "#1C5250",
+  ink: "#0A2A2B",
   white: "#FFFFFF",
   textSecondary: "#EEF2F8",
   textBody: "#F2F6FB",
@@ -23,8 +23,8 @@ export const PALETTE = {
   tierMedium: "#FFC531",
   tierLow: "#FF8A5B",
   tierLowText: "#FFA07A",
-  heroPanel: "#0F264A",
-  testedBaseline: "#132E59",
+  heroPanel: "#0D3030",
+  testedBaseline: "#103738",
 };
 
 export const SOURCE_COLORS = {
@@ -173,7 +173,7 @@ export function buildSkyStyle(time, weather) {
   const whiteRgb = [255, 255, 255];
   const inkRgb = hexToRgb(PALETTE.ink);
   let minWhite = 21;
-  let minNavy = 21;
+  let minInk = 21;
   for (let i = 0; i <= 10; i++) {
     const f = i / 10;
     const sample = [
@@ -182,16 +182,16 @@ export function buildSkyStyle(time, weather) {
       topRgb[2] + (midRgb[2] - topRgb[2]) * f,
     ];
     minWhite = Math.min(minWhite, contrastRatio(whiteRgb, sample));
-    minNavy = Math.min(minNavy, contrastRatio(inkRgb, sample));
+    minInk = Math.min(minInk, contrastRatio(inkRgb, sample));
   }
-  const whiteInk = minWhite >= minNavy;
+  const whiteInk = minWhite >= minInk;
 
   return {
     time,
     weather,
     ...row,
     headerInk: whiteInk ? "#FFFFFF" : PALETTE.ink,
-    headerBackdrop: whiteInk ? "rgba(15, 42, 82, 0.50)" : "rgba(255, 255, 255, 0.62)",
+    headerBackdrop: whiteInk ? "rgba(10, 42, 43, 0.50)" : "rgba(255, 255, 255, 0.62)",
     cardOpacity: time === "night" ? 0.5 : 0.76,
     // Matches SkyView.swift: top at 0, middle at 170 pt, base at 640 pt, plus radial glow.
     backgroundCss: `radial-gradient(210px 210px at ${row.gx} ${row.gy}, ${row.glow} 0%, transparent 100%), linear-gradient(180deg, ${row.top} 0px, ${row.middle} 170px, ${row.base} 640px)`,

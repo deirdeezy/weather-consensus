@@ -39,7 +39,7 @@ struct SettingsScreen: View {
                 SettingsCards.Right(model: model, openConsensus: { openTab(.consensus) })
             }
             .navigationTitle(Text("Settings"))
-            .modifier(NavyBar())
+            .modifier(SettingsBar())
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }

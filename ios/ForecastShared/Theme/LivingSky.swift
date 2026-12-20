@@ -86,16 +86,16 @@ nonisolated struct SkyStyle: Equatable, Sendable {
 
     // MARK: Header ink (place name and gear sit on the sky)
 
-    /// Header ink: white or navy, whichever keeps the most contrast across the whole top band
+    /// Header ink: white or cedar green, whichever keeps the most contrast across the whole top band
     /// (top to middle stop), where the header can sit in portrait or landscape.
     var headerInk: RGB {
         let band = topBand
         let white = band.map { Palette.white.contrast(with: $0) }.min()!
-        let navy = band.map { Palette.ink.contrast(with: $0) }.min()!
-        return white >= navy ? Palette.white : Palette.ink
+        let darkInk = band.map { Palette.ink.contrast(with: $0) }.min()!
+        return white >= darkInk ? Palette.white : Palette.ink
     }
 
-    /// Backdrop under the header ink: navy at 50% under white ink, white at 60% under navy ink.
+    /// Backdrop under the header ink: cedar green at 50% under white ink, white at 60% under cedar green ink.
     /// With it, every sky keeps at least 6:1 (checked in `LivingSkyTests`).
     var headerBackdrop: (color: RGB, opacity: Double) {
         headerInk == Palette.white ? (Palette.ink, 0.5) : (Palette.white, 0.6)

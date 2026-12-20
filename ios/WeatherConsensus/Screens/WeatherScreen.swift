@@ -5,7 +5,7 @@ extension EnvironmentValues {
     @Entry var nowOverride: Date? = nil
 }
 
-/// The Weather tab, built from the design canvas (v8): living sky, navy cards, Inter, and the 14 days as
+/// The Weather tab, built from the design canvas (v8): living sky, cedar green cards, Inter, and the 14 days as
 /// canvas compact rows that open into a Certainty breakdown (`DayRows.swift`). Only values the published file has are shown.
 /// At the top, Environment Canada's alerts (`AlertViews.swift`), then the Now card (`NowCard.swift`) when the file has
 /// a station observation. The hourly strip
@@ -178,7 +178,7 @@ struct WeatherScreen: View {
 
 // MARK: - Cards
 
-/// Navy card from the canvas.
+/// Cedar green card from the canvas.
 struct Card<Content: View>: View {
     var padding = EdgeInsets(top: 16, leading: 14, bottom: 14, trailing: 14)
     /// Fills the height it is offered, so two cards side by side share one height (to-do #92).
@@ -489,7 +489,7 @@ struct SourceLine: View {
 
     var body: some View {
         let count = FooterText.modelCount(forecast)
-        // SkyNote's navy pill, one 44 pt row tall (both links keep a 44 pt tap height); two rows only when
+        // SkyNote's cedar green pill, one 44 pt row tall (both links keep a 44 pt tap height); two rows only when
         // the line does not fit (large text sizes).
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 0) { parts(count) }.fixedSize()

@@ -152,7 +152,7 @@ struct MarineWindChart: View {
                 return (mx, box, resolved, marker.colour)
             }
 
-            // ECCC's levels that the scale reaches: a light band above each line and its name on a navy chip. The
+            // ECCC's levels that the scale reaches: a light band above each line and its name on a cedar green chip. The
             // name goes at the right if it can, else the first spot right to left that keeps clear of the marker
             // labels and lines (and, if possible, of the data points). Chips are drawn over the data lines below.
             var chips: [(CGRect, GraphicsContext.ResolvedText)] = []

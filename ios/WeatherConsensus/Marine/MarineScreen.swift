@@ -8,7 +8,7 @@ import SwiftUI
 /// Times are the area's local time. Never says "safe" or "go".
 struct MarineScreen: View {
     let store: MarineStore
-    /// The forecast the other tabs draw their sky from, so the sky and the header pill (white on navy or navy on
+    /// The forecast the other tabs draw their sky from, so the sky and the header pill (white on cedar green or cedar green on
     /// white, by the sky's contrast) match theirs. Without one, the sky follows the area's daylight and model rain.
     var skyForecast: PlaceForecast? = nil
     @SceneStorage("marineArea") private var areaID = CoastalArea.douglasChannel.rawValue
@@ -220,7 +220,7 @@ extension View {
     }
 }
 
-/// A navy card with an icon, a title, an optional Beta pill, an optional info button and something on the right.
+/// A cedar green card with an icon, a title, an optional Beta pill, an optional info button and something on the right.
 struct MarineCard<Content: View>: View {
     let title: LocalizedStringKey
     let icon: String

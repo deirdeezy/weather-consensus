@@ -123,7 +123,7 @@ nonisolated enum MarineStrength: Int, CaseIterable, Comparable, Sendable {
     }
 
     /// Text on the pill.
-    static let ink = RGB(0x10213F)
+    static let ink = RGB(0x0C2A2B)
 
     /// The first knot value of the level, for chart reference lines.
     var lowerKnots: Int {

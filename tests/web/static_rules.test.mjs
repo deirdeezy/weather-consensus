@@ -1,4 +1,5 @@
 import test from "node:test";
+import { renderSettingsSheet } from "../../web/js/settings-views.js";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -180,8 +181,8 @@ test("web/index.html contains brand header text, favicon, apple-touch-icon, mani
   );
   assert.match(
     html,
-    /<meta\s+name="theme-color"\s+content="#12305E"\s*\/?>/i,
-    "missing navy theme-color meta in index.html"
+    /<meta\s+name="theme-color"\s+content="#06383C"\s*\/?>/i,
+    "missing cedar theme-color meta in index.html"
   );
 });
 
@@ -209,16 +210,30 @@ test("web/brand/circles.svg has the three screen-blended circles with exact Bran
 
 test("web/brand/app-icon.svg and web/manifest.webmanifest are valid", () => {
   const iconSvg = fs.readFileSync(path.join(WEB_DIR, "brand", "app-icon.svg"), "utf8");
-  assert.ok(iconSvg.includes("#3D7FE8") && iconSvg.includes("#12306B"), "app-icon.svg missing background gradient");
-  assert.ok(iconSvg.includes("#1D4588") && iconSvg.includes("#163873"), "app-icon.svg missing mountain ridges");
-  assert.ok(iconSvg.includes("#FFC531") && iconSvg.includes("#FF6B6B") && iconSvg.includes("#3FC8F0"), "app-icon.svg missing brand circles");
+  const assets = path.join(ROOT, "ios/WeatherConsensus/AppIcon.icon/Assets");
+  const trees = ["1-cedar-left", "2-cedar-right", "3-cedar-middle"].map(name =>
+    fs.readFileSync(path.join(assets, name + ".svg"), "utf8").match(/<path d="[^"]+" fill="#\w+"/)[0]
+  );
+  const renderMark = () => renderSettingsSheet({ settingsStack: ["about"] })
+    .match(/<svg [^>]*class="about-app-mark"[\s\S]*?<\/svg>/)[0];
+  const gradientId = svg => svg.match(/<linearGradient id="([^"]+)"/)[1];
+  const mark = renderMark();
+  assert.notEqual(gradientId(mark), gradientId(renderMark()));
+  for (const svg of [iconSvg, mark]) {
+    assert.match(svg, /#17606A[\s\S]*#06191F/);
+    assert.ok(svg.includes(`fill="url(#${gradientId(svg)})"`));
+    assert.deepEqual(svg.match(/<path d="[^"]+" fill="#\w+"/g), trees);
+    assert.match(svg, /isolation:\s*isolate/);
+    assert.equal(svg.match(/mix-blend-mode:\s*screen/g)?.length, 3);
+  }
+  assert.match(fs.readFileSync(path.join(WEB_DIR, "index.html"), "utf8"), /<img [^>]*src="\.\/brand\/app-icon\.svg"/);
 
   const manifest = JSON.parse(fs.readFileSync(path.join(WEB_DIR, "manifest.webmanifest"), "utf8"));
   assert.equal(manifest.name, "Weather Consensus");
   assert.equal(manifest.short_name, "Consensus");
   assert.equal(manifest.display, "standalone");
-  assert.equal(manifest.background_color, "#12305E");
-  assert.equal(manifest.theme_color, "#12305E");
+  assert.equal(manifest.background_color, "#06383C");
+  assert.equal(manifest.theme_color, "#06383C");
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.some((i) => i.src === "./brand/app-icon.svg"));
 });
 
@@ -243,4 +258,29 @@ test("the page footer is the source pill only, with no licence lines or sign-off
   }
   assert.match(render, /class="source-provider"/);
   assert.match(fs.readFileSync(path.join(WEB_DIR, "css", "app.css"), "utf8"), /\.source-provider\b/);
+});
+
+test("web surfaces use cedar and match the shared Swift palette", () => {
+  const old = /18386B|10294F|1E4378|22497F|0F2A52|091A36|12305E|13264A|10213F|132E59|18345E|1F4479|244D86/i;
+  for (const file of WEB_FILES.filter(f => /\.(css|m?js|html|webmanifest)$/i.test(f))) {
+    assert.doesNotMatch(fs.readFileSync(file, "utf8"), old, path.relative(ROOT, file));
+  }
+  const css = fs.readFileSync(path.join(WEB_DIR, "css/app.css"), "utf8");
+  const swift = fs.readFileSync(path.join(ROOT, "ios/ForecastShared/Theme/Palette.swift"), "utf8");
+  const tokens = { card: "card-solid", cardInner: "card-inner", rowOpen: "row-open", detail: "detail-bg", ink: "ink" };
+  for (const [name, token] of Object.entries(tokens)) {
+    const hex = swift.match(new RegExp(`static let ${name} = RGB\\(0x([0-9A-F]{6})\\)`))?.[1];
+    assert.ok(hex, name);
+    assert.match(css, new RegExp(`--${token}:\\s*#${hex};`, "i"));
+  }
+});
+
+test("both website headers show the app icon, not the three circles", () => {
+  const render = fs.readFileSync(path.join(WEB_DIR, "js", "render.js"), "utf8");
+  const headers = render.split('data-action="open-about"').slice(1).map((part) => part.slice(0, 200));
+  assert.equal(headers.length, 2);
+  for (const header of headers) {
+    assert.ok(header.includes('src="./brand/app-icon.svg"'), "header is missing the app icon");
+    assert.ok(!header.includes("brandCirclesSvg"), "header still draws the three circles");
+  }
 });

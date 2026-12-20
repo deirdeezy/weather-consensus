@@ -68,7 +68,7 @@ nonisolated enum ForecastShareText {
     }
 }
 
-/// Fixed-width 390 pt share card for the next 7 days: navy card on the app's sky gradient, Inter.
+/// Fixed-width 390 pt share card for the next 7 days: cedar green card on the app's sky gradient, Inter.
 /// Contains no personal data, coordinates or device details.
 struct ForecastShareCard: View {
     static let width: CGFloat = 390

@@ -283,7 +283,7 @@ struct MarineTests {
         #expect(MarineStrength.gale.range == String(localized: "34 to 47\u{00A0}kt"))
     }
 
-    /// Pill text 4.5:1 on its colour; each colour 3:1 on the navy card (a graphic); light to moderate is not green.
+    /// Pill text 4.5:1 on its colour; each colour 3:1 on the cedar green card (a graphic); light to moderate is not green.
     @Test func strengthColoursAreReadable() {
         for level in MarineStrength.allCases {
             #expect(MarineStrength.ink.contrast(with: level.fill) >= 4.5, "\(level.name)")

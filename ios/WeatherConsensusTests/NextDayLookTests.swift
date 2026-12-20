@@ -150,9 +150,9 @@ struct NextDayLookTests {
         #expect(DayPartLook.wordContrast(slot) >= 4.5, "slot \(slot): \(DayPartLook.wordContrast(slot))")
     }
 
-    /// The pill shares the temperature pill's navy.
-    @Test func pillIsTheTemperaturePillNavy() {
-        #expect(DayPartLook.pill == RGB(0x13264A))
+    /// The pill shares the temperature pill's cedar green.
+    @Test func pillIsTheTemperaturePillCedar() {
+        #expect(DayPartLook.pill == RGB(0x0E3132))
         #expect(DayPartLook.pillAlpha >= 0.8 && DayPartLook.pillAlpha < 1)
     }
 

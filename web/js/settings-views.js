@@ -267,10 +267,10 @@ const CHIP_COLORS = {
   orange: { fill: "#FFE8DC", ink: "#B04A12" },
   violet: { fill: "#ECE8FB", ink: "#5B3FC4" },
   sky: { fill: "#E0F1FF", ink: "#1F6FC0" },
-  grey: { fill: "#EEF3FA", ink: "#0F2A52" },
-  brandYellow: { fill: "#FFC531", ink: "#0F2A52" },
-  brandCoral: { fill: "#FF6B6B", ink: "#0F2A52" },
-  brandCyan: { fill: "#3FC8F0", ink: "#0F2A52" },
+  grey: { fill: "#EEF3FA", ink: "#0A2A2B" },
+  brandYellow: { fill: "#FFC531", ink: "#0A2A2B" },
+  brandCoral: { fill: "#FF6B6B", ink: "#0A2A2B" },
+  brandCyan: { fill: "#3FC8F0", ink: "#0A2A2B" },
 };
 
 function renderChip(iconName, colorKey, customSvg = null) {
@@ -298,22 +298,21 @@ function renderUnitSegments(title, settingKey, options, selected) {
   </div>`;
 }
 
+let appMarkSequence = 0;
+
 function renderAppMarkSvg(size) {
+  const id = `about-mark-${++appMarkSequence}`;
   return `<svg width="${size}" height="${size}" viewBox="0 0 1024 1024" aria-hidden="true" class="about-app-mark">
     <defs>
-      <clipPath id="about-mark-clip"><rect x="0" y="0" width="1024" height="1024" rx="229" ry="229"/></clipPath>
-      <linearGradient id="about-mark-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3D7FE8"/><stop offset="100%" stop-color="#12306B"/></linearGradient>
-      <radialGradient id="about-mark-glow" cx="50%" cy="46%" r="50%"><stop offset="0%" stop-color="#A8CCFF" stop-opacity="0.35"/><stop offset="100%" stop-color="#A8CCFF" stop-opacity="0"/></radialGradient>
+      <clipPath id="${id}-clip"><rect width="1024" height="1024" rx="224"/></clipPath>
+      <linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#17606A"/><stop offset="100%" stop-color="#06191F"/></linearGradient>
     </defs>
-    <g clip-path="url(#about-mark-clip)">
-      <rect width="1024" height="1024" fill="url(#about-mark-sky)"/>
-      <rect width="1024" height="1024" fill="url(#about-mark-glow)"/>
-      <polygon points="0,862 150,752 262,820 420,694 560,802 690,718 820,810 1024,704 1024,1024 0,1024" fill="#1D4588"/>
-      <polygon points="0,936 180,842 330,904 500,818 660,908 820,846 1024,926 1024,1024 0,1024" fill="#163873"/>
+    <g clip-path="url(#${id}-clip)">
+      <rect width="1024" height="1024" fill="url(#${id}-sky)"/>
       <g style="isolation: isolate">
-        <circle cx="406" cy="418" r="196" fill="#FFC531" style="mix-blend-mode: screen"/>
-        <circle cx="618" cy="418" r="196" fill="#FF6B6B" style="mix-blend-mode: screen"/>
-        <circle cx="512" cy="602" r="196" fill="#3FC8F0" style="mix-blend-mode: screen"/>
+        <path d="M372 232C385 412 452 555 502 535C476 637 443 613 424 555C447 735 517 838 606 817C559 920 501 896 466 838C499 1018 577 1109 702 1089C636 1191 554 1167 504 1109L412 1103L423 1200L321 1200L332 1103L240 1109C190 1167 108 1191 42 1089C167 1109 245 1018 278 838C243 896 185 920 138 817C227 838 297 735 320 555C301 613 268 637 242 535C292 555 359 412 372 232Z" fill="#E89A34" style="mix-blend-mode: screen"/>
+        <path d="M652 232C665 412 732 555 782 535C756 637 723 613 704 555C727 735 797 838 886 817C839 920 781 896 746 838C779 1018 857 1109 982 1089C916 1191 834 1167 784 1109L692 1103L703 1200L601 1200L612 1103L520 1109C470 1167 388 1191 322 1089C447 1109 525 1018 558 838C523 896 465 920 418 817C507 838 577 735 600 555C581 613 548 637 522 535C572 555 639 412 652 232Z" fill="#2F9FD0" style="mix-blend-mode: screen"/>
+        <path d="M512 112C525 314 592 475 642 452C616 567 583 540 564 475C587 677 657 793 746 770C699 885 641 858 606 793C639 995 717 1098 842 1075C776 1190 694 1163 644 1098L552 1091L563 1200L461 1200L472 1091L380 1098C330 1163 248 1190 182 1075C307 1098 385 995 418 793C383 858 325 885 278 770C367 793 437 677 460 475C441 540 408 567 382 452C432 475 499 314 512 112Z" fill="#2E8F63" style="mix-blend-mode: screen"/>
       </g>
     </g>
   </svg>`;
@@ -473,8 +472,8 @@ function renderAboutScreen(state) {
     <div class="set-col">
       <div class="about-hero">
         <svg class="about-ridges" viewBox="0 694 1024 330" preserveAspectRatio="none" aria-hidden="true">
-          <path fill="#1D4588" d="M0 862L150 752 262 820 420 694 560 802 690 718 820 810 1024 704V1024H0Z"/>
-          <path fill="#163873" d="M0 936L180 842 330 904 500 818 660 908 820 846 1024 926V1024H0Z"/>
+          <path fill="#1A5755" d="M0 862L150 752 262 820 420 694 560 802 690 718 820 810 1024 704V1024H0Z"/>
+          <path fill="#0F4240" d="M0 936L180 842 330 904 500 818 660 908 820 846 1024 926V1024H0Z"/>
         </svg>
         ${renderAppMarkSvg(120)}
         <h4 class="about-hero-name">Weather Consensus™</h4>
@@ -489,17 +488,17 @@ function renderAboutScreen(state) {
         </div>
         <div class="about-how-steps">
           <div class="about-how-step">
-            <span class="about-step-circle" style="background:#FFC531;color:#0F2A52">${uiIcon("stack", 18)}</span>
+            <span class="about-step-circle" style="background:#FFC531;color:#0A2A2B">${uiIcon("stack", 18)}</span>
             <div class="about-step-title">Gather</div>
             <div class="about-step-sub">${esc(gatherSub)}</div>
           </div>
           <div class="about-how-step">
-            <span class="about-step-circle" style="background:#FF6B6B;color:#0F2A52">${uiIcon("check", 18)}</span>
+            <span class="about-step-circle" style="background:#FF6B6B;color:#0A2A2B">${uiIcon("check", 18)}</span>
             <div class="about-step-title">Check</div>
             <div class="about-step-sub">Against local stations</div>
           </div>
           <div class="about-how-step">
-            <span class="about-step-circle" style="background:#3FC8F0;color:#0F2A52">${uiIcon("percent", 18)}</span>
+            <span class="about-step-circle" style="background:#3FC8F0;color:#0A2A2B">${uiIcon("percent", 18)}</span>
             <div class="about-step-title">Answer</div>
             <div class="about-step-sub">With Certainty</div>
           </div>

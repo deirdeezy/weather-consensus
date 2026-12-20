@@ -308,7 +308,7 @@ struct MarineOfficialCard: View {
                 ForEach(Array(bulletin.products.enumerated()), id: \.offset) { _, p in
                     let fresh = p.issued.isRecent(at: now, hours: p.kind == "extendedForecast" ? 36 : 12)
                     if p.kind == "extendedForecast" {
-                        // A plain button with our own chevron: the system disclosure chevron drew black on navy.
+                        // A plain button with our own chevron: the system disclosure chevron drew black on cedar green.
                         Button {
                             withAnimation(.snappy) { showsExtended.toggle() }
                         } label: {

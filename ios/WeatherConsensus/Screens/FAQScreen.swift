@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 /// Questions and answers, pushed from Settings or About.
-/// Grouped navy cards on the living sky, one expandable row open at a time, searchable across questions and answers.
+/// Grouped cedar green cards on the living sky, one expandable row open at a time, searchable across questions and answers.
 struct FAQScreen: View {
     let model: ForecastScreenModel
     var openConsensus: () -> Void = {}
@@ -35,7 +35,7 @@ struct FAQScreen: View {
             }
         }
         .navigationTitle(Text("Questions and answers"))
-        .modifier(NavyBar())
+        .modifier(SettingsBar())
         .searchable(text: $query, prompt: Text("Search questions and answers"))
     }
 

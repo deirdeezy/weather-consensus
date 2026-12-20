@@ -48,15 +48,15 @@ nonisolated struct RGB: Hashable, Sendable {
 /// Colours from the design canvas (v8).
 nonisolated enum Palette {
     // Cards
-    static let card = RGB(0x18386B)          // navy card
-    static let cardInner = RGB(0x10294F)     // inset panels, ring badge
-    static let rowOpen = RGB(0x1E4378)       // expanded day row
-    static let detail = RGB(0x22497F)        // detail panel inside an open row
-    static let ink = RGB(0x0F2A52)           // navy text on light skies
+    static let card = RGB(0x13403F)          // cedar green card
+    static let cardInner = RGB(0x0C2C2D)     // inset panels, ring badge
+    static let rowOpen = RGB(0x184B4A)       // expanded day row
+    static let detail = RGB(0x1C5250)        // detail panel inside an open row
+    static let ink = RGB(0x0A2A2B)           // cedar green text on light skies
     static let white = RGB(0xFFFFFF)
     // White text on glass (owner, option 1, 5 Dec 2026): near-white so cards can let more sky through.
-    static let textSecondary = RGB(0xEEF2F8) // labels on navy (was 0xC3D3EA)
-    static let textBody = RGB(0xF2F6FB)      // body copy on navy (was 0xDCE7F6)
+    static let textSecondary = RGB(0xEEF2F8) // labels on cedar green (was 0xC3D3EA)
+    static let textBody = RGB(0xF2F6FB)      // body copy on cedar green (was 0xDCE7F6)
     static let link = RGB(0xFFFFFF)          // links (underlined or with an icon), chance of precipitation (was 0x8CC8FF)
     static let rain = RGB(0x8CC8FF)
     /// Hour by hour: the stem that marks now (owner, 29 Nov 2026). Its own yellow, apart from the Certainty tiers.
@@ -66,12 +66,12 @@ nonisolated enum Palette {
     static let windTint = RGB(0xBFE3FF)
     /// Pressure tile: the arrow for a rising or falling tendency (owner, 5 Dec 2026).
     static let pressureArrow = RGB(0xFF5C5C)
-    /// Consensus tab hero panel: canvas rgba(9,26,54,0.5) over the navy card.
-    static let heroPanel = RGB(0x091A36).over(card, alpha: 0.5)
-    /// Tested card, the one-model tile (canvas rgba(9,26,54,0.25) over the card).
-    static let testedBaseline = RGB(0x091A36).over(card, alpha: 0.25)
+    /// Consensus tab hero panel: canvas rgba(7,32,33,0.5) over the cedar green card.
+    static let heroPanel = RGB(0x072021).over(card, alpha: 0.5)
+    /// Tested card, the one-model tile (canvas rgba(7,32,33,0.25) over the card).
+    static let testedBaseline = RGB(0x072021).over(card, alpha: 0.25)
 
-    /// The no-station info button (to-do #70, owner, 3 Dec 2026): a soft rose red with a navy "i", so it never reads
+    /// The no-station info button (to-do #70, owner, 3 Dec 2026): a soft rose red with a cedar green "i", so it never reads
     /// as an Environment Canada warning (those are a deep red, #B3261E, with white text).
     static let noStationInfo = RGB(0xF2737B)
 
@@ -81,7 +81,7 @@ nonisolated enum Palette {
     static let tierLow = RGB(0xFF8A5B)
 
     /// Tier names written in the tier colour. Low uses a lighter orange so the word keeps 4.5:1
-    /// on an open (lighter navy) row; the canvas orange stays for the ring and dots (graphics need 3:1).
+    /// on an open (lighter cedar green) row; the canvas orange stays for the ring and dots (graphics need 3:1).
     static let tierLowText = RGB(0xFFA07A)
 
     static func tierText(_ tier: CertaintyTier?) -> RGB {
@@ -139,23 +139,22 @@ extension Color {
     init(_ rgb: RGB) { self = rgb.color }
 }
 
-/// How the navy cards sit on the living sky (to-do #85, owner: "a bit more transparency with the tiles so I can see
-/// the live sky more"). Solid navy where no sky is behind a card; glass where one is: a slightly deeper navy than the
-/// card, at an opacity set by how bright that sky can get under a card, so every text colour on a card keeps 4.5:1
-/// and the Certainty colours 3:1 (`CardFillTests`). Inner tiles are the canvas shade over the card, so they stay
-/// darker than their card and read as separate.
+/// How the cedar green cards sit on the living sky (to-do #85, owner: "a bit more transparency with the tiles so I can see
+/// the live sky more"). Cards are solid cedar green away from the sky. Over the sky, a deeper glass tint uses the brightest
+/// possible background to set opacity. Text keeps 4.5:1 contrast and graphics keep 3:1 (`CardFillTests`).
+/// Inner tiles use a dark shade on solid cards and a light frost on glass.
 nonisolated enum CardFill: Equatable, Sendable {
     case solid
     case glass(Double)
 
-    /// The glass tint: deeper than `Palette.card`, so over a mid-blue sky the card still reads as the canvas navy.
-    static let tint = RGB(0x12305E)
+    /// The glass tint: deeper than `Palette.card`, so over a mid-blue sky the card still reads as the canvas cedar green.
+    static let tint = RGB(0x06383C)
     /// Day, dawn and dusk skies end near white (base 0xEAF3FC to 0xFFF3EA, white clouds): checked over white.
     static let brightSkyOpacity = 0.76
     /// Night skies: checked over the brightest night mix (glow and two cloud layers on the fog sky's middle).
     static let nightSkyOpacity = 0.5
-    /// Inner tiles: the canvas shade (rgba(9,26,54,0.5)) over whatever card they sit on.
-    static let tileShade = RGB(0x091A36)
+    /// Inner tiles: the canvas shade (rgba(7,32,33,0.5)) over whatever card they sit on.
+    static let tileShade = RGB(0x072021)
     static let tileOpacity = 0.5
     /// Inner tiles on glass: a light frost instead of a darker fill (to-do #86).
     static let glassTileWhite = 0.05
@@ -173,7 +172,7 @@ nonisolated enum CardFill: Equatable, Sendable {
     }
 }
 
-/// The widgets' glass (to-do #85, owner: "Same for the widgets"). A navy scrim over the widget's sky, set by how
+/// The widgets' glass (to-do #85, owner: "Same for the widgets"). A cedar green scrim over the widget's sky, set by how
 /// bright that sky can get (not by light or dark mode), and lighter panels on it, so more sky shows while body text
 /// keeps 4.5:1 over the brightest day, dawn and dusk sky (`CardFillTests`).
 nonisolated enum WidgetGlass {

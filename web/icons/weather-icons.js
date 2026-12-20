@@ -42,7 +42,7 @@ export function uiIcon(name, size = 16, className = "") {
     case "pin-circle":
       return `<svg ${common}><circle cx="12" cy="12" r="9"/><polygon points="10.5 13.5 9 18 17 7 6 12 10.5 13.5" fill="currentColor" stroke="none"/></svg>`;
     case "pin-circle-filled":
-      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"${cls}><circle cx="12" cy="12" r="10"/><polygon points="10.8 13.2 9.4 17.2 16.5 7.5 6.8 11.8 10.8 13.2" fill="#0F2A52"/></svg>`;
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"${cls}><circle cx="12" cy="12" r="10"/><polygon points="10.8 13.2 9.4 17.2 16.5 7.5 6.8 11.8 10.8 13.2" fill="#0A2A2B"/></svg>`;
     case "search":
       return `<svg ${common}><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>`;
     case "x-circle":
@@ -52,7 +52,7 @@ export function uiIcon(name, size = 16, className = "") {
     case "info-bold":
       return `<svg ${common}><circle cx="12" cy="2.6" r="2.3" fill="currentColor" stroke="none"/><path d="M7.5 10h5v12M7 22h10" stroke-width="3"/></svg>`;
     case "info-filled":
-      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"${cls}><circle cx="12" cy="12" r="10" fill="currentColor"/><rect x="11" y="10.5" width="2" height="6.2" rx="1" fill="#0F2A52"/><circle cx="12" cy="7.4" r="1.2" fill="#0F2A52"/></svg>`;
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"${cls}><circle cx="12" cy="12" r="10" fill="currentColor"/><rect x="11" y="10.5" width="2" height="6.2" rx="1" fill="#0A2A2B"/><circle cx="12" cy="7.4" r="1.2" fill="#0A2A2B"/></svg>`;
     case "clock":
       return `<svg ${common}><circle cx="12" cy="12" r="9.5"/><polyline points="12 7 12 12 15.5 14"/></svg>`;
     case "chevron-down":
@@ -88,7 +88,7 @@ export function uiIcon(name, size = 16, className = "") {
     case "alert-circle":
       return `<svg ${common}><circle cx="12" cy="12" r="9.5"/><line x1="12" y1="8" x2="12" y2="13"/><circle cx="12" cy="16.5" r="0.9" fill="currentColor" stroke="none"/></svg>`;
     case "summary":
-      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"${cls}><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9a2.5 2.5 0 0 1-2.5 2.5H9l-4.5 3.5V17A2.5 2.5 0 0 1 4 14.5v-9z"/><rect x="7.5" y="7.5" width="9" height="1.8" rx="0.9" fill="#0F2A52"/><rect x="7.5" y="11" width="6.5" height="1.8" rx="0.9" fill="#0F2A52"/></svg>`;
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"${cls}><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9a2.5 2.5 0 0 1-2.5 2.5H9l-4.5 3.5V17A2.5 2.5 0 0 1 4 14.5v-9z"/><rect x="7.5" y="7.5" width="9" height="1.8" rx="0.9" fill="#0A2A2B"/><rect x="7.5" y="11" width="6.5" height="1.8" rx="0.9" fill="#0A2A2B"/></svg>`;
     case "check":
       return `<svg ${common}><polyline points="5 12.5 10 17.5 19 7"/></svg>`;
     case "waves":
@@ -234,7 +234,7 @@ export function conditionIconSvg(condition, { night = false, size = 30, cloudPct
       break;
     case "overcast":
       inner = `<path d="${CLOUD_PATH}" fill="${grey}" transform="translate(-1 -1) scale(0.78)"/>
-               <path d="${CLOUD_PATH}" fill="${grey}" transform="translate(4 4) scale(0.83)" stroke="#18345E" stroke-width="1.4"/>`;
+               <path d="${CLOUD_PATH}" fill="${grey}" transform="translate(4 4) scale(0.83)" stroke="#12403F" stroke-width="1.4"/>`;
       break;
     case "lightRain":
       inner = `<path d="${CLOUD_PATH}" fill="${cloud}" transform="translate(0 -2.5) scale(0.92)"/>
@@ -329,7 +329,7 @@ export function pressureDialSvg(kPa, tendency) {
     <path d="M30 30l${22 * Math.cos(angle)} ${-22 * Math.sin(angle)}" stroke="white" stroke-width="2"/>
     <circle cx="30" cy="30" r="3" fill="white"/>
     ${arrow ? `<g transform="${tendency === "falling" ? "translate(60 0) scale(-1 1)" : ""}">
-      <path d="${trendPath}" stroke="#0F2A52" stroke-width="4.5"/>
+      <path d="${trendPath}" stroke="#0A2A2B" stroke-width="4.5"/>
       <path d="${trendPath}" stroke="#FF5C5C" stroke-width="2.5"/>
     </g>` : ""}
   </svg>`;

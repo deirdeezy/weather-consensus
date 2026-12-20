@@ -2,7 +2,7 @@ import SwiftUI
 
 // Shared pieces for the Places tab, the Settings sheet, About and its pages (design canvas artboards
 // Places, Settings and About). The canvas draws these on a light gradient with white cards; here they sit
-// on the living sky with navy cards, like the Weather and Consensus tabs.
+// on the living sky with cedar green cards, like the Weather and Consensus tabs.
 
 /// Canvas icon chip colours (34 pt rounded squares): light fill, dark ink. Graphics, so 3:1 or more (tested).
 nonisolated enum ChipColours {
@@ -12,7 +12,7 @@ nonisolated enum ChipColours {
     static let violet = (fill: RGB(0xECE8FB), ink: RGB(0x5B3FC4))
     static let sky = (fill: RGB(0xE0F1FF), ink: RGB(0x1F6FC0))
     static let grey = (fill: RGB(0xEEF3FA), ink: Palette.ink)
-    /// Brand colour family from the three-circle AppMark (yellow, coral, cyan), paired with navy ink (>= 5:1 contrast).
+    /// BrandCircles colours paired with cedar green ink for at least 5:1 contrast.
     static let brandYellow = (fill: RGB(0xFFC531), ink: Palette.ink)
     static let brandCoral = (fill: RGB(0xFF6B6B), ink: Palette.ink)
     static let brandCyan = (fill: RGB(0x3FC8F0), ink: Palette.ink)
@@ -55,7 +55,7 @@ nonisolated struct CardInfo: Equatable, Sendable {
     let lines: [String]
 }
 
-/// Small `i` button beside a card title or heading, opening a short navy popover.
+/// Small `i` button beside a card title or heading, opening a short cedar green popover.
 /// Matches the app's existing `info.circle` style (`NowCard`, `ForecastCard`) with a 44 pt tap area.
 struct CardInfoButton: View {
     let info: CardInfo
@@ -99,7 +99,7 @@ struct CardInfoButton: View {
     }
 }
 
-/// A navy card with a caps heading inside it, then rows split by hairlines. The canvas puts the heading on
+/// A cedar green card with a caps heading inside it, then rows split by hairlines. The canvas puts the heading on
 /// the page background; here it sits inside the card so it keeps its contrast on every sky.
 struct SectionCard<Content: View>: View {
     let title: String
@@ -128,7 +128,7 @@ struct SectionCard<Content: View>: View {
     }
 }
 
-/// Hairline between rows (canvas #EEF2F8 on white; white at 10% on navy, 40% with Increase Contrast).
+/// Hairline between rows (canvas #EEF2F8 on white; white at 10% on cedar green, 40% with Increase Contrast).
 struct RowDivider: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -184,7 +184,7 @@ struct SettingsRowLabel<Chip: View>: View {
     }
 }
 
-/// Canvas units control: a rounded track with one button per unit; the chosen one is white with navy ink.
+/// Canvas units control: a rounded track with one button per unit; the chosen one is white with cedar green ink.
 /// Each button is at least 52 x 44 pt. VoiceOver reads each option's full name and marks the chosen one.
 struct UnitSegments<Value: Hashable>: View {
     let title: String
@@ -229,7 +229,7 @@ struct UnitSegments<Value: Hashable>: View {
     }
 }
 
-/// A short line on the sky (footers, "More places are coming."). Drawn on a navy capsule so it keeps
+/// A short line on the sky (footers, "More places are coming."). Drawn on a cedar green capsule so it keeps
 /// its contrast on every sky, top or bottom of the screen.
 struct SkyNote<Content: View>: View {
     @ViewBuilder let content: Content
@@ -282,8 +282,8 @@ struct SkyPage<Left: View, Right: View>: View {
     }
 }
 
-/// Navy navigation bar for pages pushed in the Settings sheet, so the title keeps its contrast on any sky.
-struct NavyBar: ViewModifier {
+/// Cedar green navigation bar for pages pushed in the Settings sheet, so the title keeps its contrast on any sky.
+struct SettingsBar: ViewModifier {
     func body(content: Content) -> some View {
         content
             #if os(iOS)
@@ -295,7 +295,7 @@ struct NavyBar: ViewModifier {
     }
 }
 
-/// A plain-language paragraph on a navy card.
+/// A plain-language paragraph on a cedar green card.
 struct Paragraph: View {
     let text: String
     var size: CGFloat = 15
@@ -310,7 +310,7 @@ struct Paragraph: View {
     }
 }
 
-/// A link on a navy card: at least 44 pt tall, opens in the browser.
+/// A link on a cedar green card: at least 44 pt tall, opens in the browser.
 struct CardLink: View {
     let title: String
     let url: URL

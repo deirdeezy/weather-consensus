@@ -554,7 +554,7 @@ export function renderMarineWindChartSvg(hours, timeZone, markers = [], width = 
     const topY = yOf(nextKt);
     svgParts.push(`<rect x="${gutter}" y="${topY.toFixed(1)}" width="${W - gutter}" height="${Math.max(0, ly - topY).toFixed(1)}" fill="${level.fill}" opacity="0.10"/>`);
     svgParts.push(`<line x1="${gutter}" y1="${ly.toFixed(1)}" x2="${W}" y2="${ly.toFixed(1)}" stroke="${level.fill}" stroke-opacity="0.9" stroke-width="1.2" stroke-dasharray="4 3"/>`);
-    svgParts.push(`<rect x="${W - 76}" y="${(ly + 2).toFixed(1)}" width="74" height="14" rx="4" fill="#18386B" opacity="0.9"/>`);
+    svgParts.push(`<rect x="${W - 76}" y="${(ly + 2).toFixed(1)}" width="74" height="14" rx="4" fill="#13403F" opacity="0.9"/>`);
     svgParts.push(`<text x="${W - 39}" y="${(ly + 12).toFixed(1)}" text-anchor="middle" fill="${level.fill}" font-size="10" font-weight="700">${esc(level.name)}</text>`);
   }
 
@@ -605,7 +605,7 @@ export function renderMarineWindChartSvg(hours, timeZone, markers = [], width = 
     const by = yOf(scaleTop) + 2;
     svgParts.push(`<line x1="${mx.toFixed(1)}" y1="${yOf(scaleTop).toFixed(1)}" x2="${mx.toFixed(1)}" y2="${yOf(0).toFixed(1)}" stroke="${color}" stroke-width="1.5"/>`);
     svgParts.push(`<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="15" rx="7.5" fill="${color}"/>`);
-    svgParts.push(`<text x="${(bx + bw / 2).toFixed(1)}" y="${(by + 11).toFixed(1)}" text-anchor="middle" fill="#10294F" font-size="10" font-weight="800">${esc(m.label)}</text>`);
+    svgParts.push(`<text x="${(bx + bw / 2).toFixed(1)}" y="${(by + 11).toFixed(1)}" text-anchor="middle" fill="#0C2C2D" font-size="10" font-weight="800">${esc(m.label)}</text>`);
   });
 
   // Rain bars
