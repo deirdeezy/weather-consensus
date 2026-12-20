@@ -25,7 +25,7 @@ struct PublishedPlaces: EntityQuery {
 
 struct ForecastIntent: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Weather Forecast"
-    static let description = IntentDescription("Choose a saved place or follow the place selected in Weather Consensus.")
+    static let description = IntentDescription("Choose a saved place or follow the place selected in Cedar Sky.")
     @Parameter(title: "Place", description: "Leave empty to follow the app.") var place: PublishedPlace?
 }
 
@@ -78,7 +78,7 @@ struct WeatherWidget: Widget {
                 .containerBackground(for: .widget) { WidgetSky(entry: entry) }
                 .widgetURL(entry.route?.url)
         }
-        .configurationDisplayName("Weather Consensus")
+        .configurationDisplayName("Cedar Sky")
         .description("Weather, forecast age and active Environment Canada alerts for a saved place.")
         .supportedFamilies(ForecastLayout.allCases.map(\.family))
         .contentMarginsDisabled()

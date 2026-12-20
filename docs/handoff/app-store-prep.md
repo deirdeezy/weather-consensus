@@ -1,4 +1,4 @@
-# Weather Consensus | App Store readiness
+# Cedar Sky | App Store readiness
 
 **Hold submission.** The branch closes the missing manifest and Release resource issues. The current binary still exposes an unfinished Radar tab, features marked Beta and the pre-#38 forecasts. The build plan makes no-station tuning a prerequisite for #45. Use this packet to prepare the record, then reconcile the answers, copy and screenshots with the actual release candidate. No listing, policy site, support channel or build was submitted to Apple.
 
@@ -76,7 +76,7 @@ Use a static support page with a monitored **project role contact** as the prima
 
 ### Privacy policy page copy | unpublished
 
-**Weather Consensus Privacy Policy**
+**Cedar Sky Privacy Policy**
 
 Last updated 30 November 2026.
 
@@ -124,9 +124,9 @@ For privacy questions or a deletion request, use [OWNER: PRIVATE PROJECT CONTACT
 
 ### Support page copy | unpublished
 
-**Weather Consensus support**
+**Cedar Sky support**
 
-If the forecast is old, check its update time, connect to the internet and pull down to refresh. Published places can show a saved forecast when offline. For general feedback or a privacy request, contact [OWNER: MONITORED PRIVATE PROJECT CONTACT]. For a public bug report, use [OWNER: OPTIONAL PROJECT ISSUES URL]. Say which screen you opened, what you expected, what happened and the app version shown in Settings. Please omit personal details, precise coordinates and screenshots containing them. Reports posted to Issues are public. Read the Weather Consensus privacy policy at [OWNER: LIVE POLICY URL].
+If the forecast is old, check its update time, connect to the internet and pull down to refresh. Published places can show a saved forecast when offline. For general feedback or a privacy request, contact [OWNER: MONITORED PRIVATE PROJECT CONTACT]. For a public bug report, use [OWNER: OPTIONAL PROJECT ISSUES URL]. Say which screen you opened, what you expected, what happened and the app version shown in Settings. Please omit personal details, precise coordinates and screenshots containing them. Reports posted to Issues are public. Read the Cedar Sky privacy policy at [OWNER: LIVE POLICY URL].
 
 ## #20 bundle identifier and installed settings
 
@@ -143,8 +143,8 @@ Use the same English copy for the initial Canadian and US listings if approved. 
 
 | Field | Value | Used / limit |
 | --- | --- | ---: |
-| Name | Weather Consensus | 17 / 30 characters |
-| Subtitle | Compare forecasts and models | 28 / 30 characters |
+| Name | Cedar Sky | 9 / 30 characters |
+| Subtitle | Weighted weather consensus | 26 / 30 characters |
 | Keywords | `temperature,rain,precipitation,outlook,ensemble,confidence,station,kitimat,terrace,climate,wind` | 95 / 100 bytes |
 | Primary category | Weather | Secondary category omitted |
 | Copyright | 2026 [OWNER: RIGHTS HOLDER WITH LEGAL AUTHORITY] | Owner to confirm |
@@ -153,7 +153,7 @@ Use the same English copy for the initial Canadian and US listings if approved. 
 
 **Description** (868 / 4,000 characters)
 
-See where forecast models agree and where they differ. Weather Consensus brings daily highs, lows and precipitation together in a 14-day outlook.
+See where forecast models agree and where they differ. Cedar Sky brings daily highs, lows and precipitation together in a 14-day outlook.
 
 For Kitimat, explore how each model has performed against local weather station records. Tap a day to see the sources behind its forecast. The Certainty rating estimates the chance that the day's high will land within 2 °C [3.6 °F] of the forecast. The Consensus tab shows how that estimate was tested.
 
@@ -209,6 +209,8 @@ Use Apple's current questionnaire and its definitions for the final binary, incl
 - **Regional obligations:** Confirm both countries' content rights and applicable privacy, support and language obligations. The Canadian storefront includes Quebec. Section 52.1 of Quebec's Charter addresses French availability of software and has an exception when no French version exists. The owner should assess applicability to the app, site and listing before choosing English-only copy. Apple still asks for an EU trader-status declaration even when the app is unavailable there. EU listing contact display concerns EU distribution. Canada's and the US's availability does not waive Apple's encryption questions or its legal seller display. [Quebec Charter, section 52.1](https://www.legisquebec.gouv.qc.ca/en/document/cs/C-11) · [Apple DSA declaration](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/) · [Export table](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption)
 
 ## #46 Canadian and US trademark screen
+
+This historical search covered the former app name and Adaptive Consensus. It did not cover Cedar Sky.
 
 **This is a screening search, not legal clearance.** Both proposed phrases returned zero exact-phrase matches in the queries below. The shared word CONSENSUS has active registrations for software services, and a Canadian official-mark record. Screened 30 November 2026 using both public registers. Classes 9 (downloadable software) and 42 (software services and weather forecasting) are the main overlap. National databases, class numbers and exact spelling alone do not resolve confusing similarity, distinctiveness, unregistered rights or app-name availability. Decide whether to obtain a professional clearance opinion before adopting either name. [CIPO database](https://ised-isde.canada.ca/cipo/trademark-search/srch?lang=eng) · [USPTO search](https://tmsearch.uspto.gov/) · [USPTO federal searching guidance](https://www.uspto.gov/trademarks/search/federal-trademark-searching)
 

@@ -174,7 +174,7 @@ struct SettingsCards: View {
                 .buttonStyle(.plain)
                 RowDivider()
                 NavigationLink(value: SettingsPage.about) {
-                    SettingsRowLabel(title: String(localized: "About Weather Consensus")) {
+                    SettingsRowLabel(title: String(localized: "About Cedar Sky")) {
                         ChipIcon(systemImage: "info.circle", colours: ChipColours.blue)
                     }
                 }
@@ -206,7 +206,7 @@ struct SettingsBrandHeader: View {
                     BrandCircles()
                         .frame(width: 36, height: 36)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: "Weather Consensus")
+                        Text(verbatim: "Cedar Sky")
                             .font(.inter(17, .extraBold, relativeTo: .headline))
                             .foregroundStyle(.white)
                             .fixedSize(horizontal: false, vertical: true)

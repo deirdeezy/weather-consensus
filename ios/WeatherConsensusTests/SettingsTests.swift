@@ -209,7 +209,7 @@ struct SettingsStoreTests {
         let version = info?["CFBundleShortVersionString"] as? String
         #expect(version != nil)
         #expect(AppVersion.current.hasPrefix(version ?? "missing"))
-        #expect(SettingsText.footer(version: "1.0 (1)") == "Weather Consensus 1.0 (1)")
+        #expect(SettingsText.footer(version: "1.0 (1)") == "Cedar Sky 1.0 (1)")
         #expect(AboutText.version("1.0 (1)") == "Version 1.0 (1)")
     }
 }
@@ -294,7 +294,7 @@ struct NewScreenTests {
         #expect(AboutText.changedFromOriginal == "Our forecasts are adaptively tuned and bias-corrected from the original model data.")
         #expect(AboutText.ukmoLicence.contains("CC\(nbsp)BY\u{2011}SA\(nbsp)4.0"))
         #expect(AboutText.ccBySAURL.absoluteString == "https://creativecommons.org/licenses/by-sa/4.0/")
-        #expect(AboutText.appName == "Weather Consensus™")
+        #expect(AboutText.appName == "Cedar Sky™")
     }
 
     @Test func agenciesFollowTheCanvasFromTheFile() throws {

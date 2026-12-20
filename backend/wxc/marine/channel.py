@@ -17,7 +17,7 @@ NOAA = "https://www.fisheries.noaa.gov/marine-mammal-protection/ca-or-wa-salmon-
 CREDITS = [
     ("Data Source: Environment and Climate Change Canada", ECCC, MSC),
     ("Nanakwa Shoal observations by ECCC via NOAA NDBC", "https://www.ndbc.noaa.gov/station_page.php?station=46181", MSC),
-    ("Weather data by Open-Meteo.com · ECCC models, averaged by Weather Consensus", "https://open-meteo.com/en/docs/gem-api", "https://creativecommons.org/licenses/by/4.0/"),
+    ("Weather data by Open-Meteo.com · ECCC models, averaged by Cedar Sky", "https://open-meteo.com/en/docs/gem-api", "https://creativecommons.org/licenses/by/4.0/"),
     ("Movement Ecology · Pacific salmon depth data, converted to feet", STUDY, "https://creativecommons.org/publicdomain/zero/1.0/"),
     ("NOAA Fisheries · Pacific salmon trolling", NOAA, "https://www.fisheries.noaa.gov/national/about-us/website-policies-and-disclaimers"),
     ("NOAA Fisheries · Chinook species guide", "https://www.fisheries.noaa.gov/species/chinook-salmon/science", "https://www.fisheries.noaa.gov/national/about-us/website-policies-and-disclaimers"),

@@ -17,7 +17,7 @@
         }
       }
     },
-    "If you turn on warnings, the app sends Apple your chosen places, warning colours and whether you want notices when a warning ends. Turning on Test warnings adds a Kitimat test subscription. Apple stores these subscriptions in iCloud for your account and delivers public warning headlines. Weather Consensus keeps no device tokens or subscriber list." : {
+    "If you turn on warnings, the app sends Apple your chosen places, warning colours and whether you want notices when a warning ends. Turning on Test warnings adds a Kitimat test subscription. Apple stores these subscriptions in iCloud for your account and delivers public warning headlines. Cedar Sky keeps no device tokens or subscriber list." : {
       "extractionState" : "manual",
       "comment" : "Weather warning notifications."
     },
@@ -359,7 +359,7 @@
     "Sky conditions" : {
       "comment" : "14-day card: the day rows' condition words and icons, a beta"
     },
-    "Weather Consensus saves your units, selected place, catalogue, downloaded forecasts and marine files locally. For a searched town or location forecast, only the rounded area is saved, and its forecast is held in memory. Downloaded forecast, test result and marine files are excluded from backup. Widgets read the same saved place, units, display choices and saved forecasts from the shared app group. There are no accounts, ads, analytics or tracking." : {
+    "Cedar Sky saves your units, selected place, catalogue, downloaded forecasts and marine files locally. For a searched town or location forecast, only the rounded area is saved, and its forecast is held in memory. Downloaded forecast, test result and marine files are excluded from backup. Widgets read the same saved place, units, display choices and saved forecasts from the shared app group. There are no accounts, ads, analytics or tracking." : {
       "comment" : "Mac privacy policy"
     },
     "in" : {
@@ -413,7 +413,7 @@
     "Environment Canada alerts may be in effect. Check weather.gc.ca." : {
       "comment" : "Weather tab: under 'Alerts not checked since...'; plain safety advice"
     },
-    "Shown exactly as Environment Canada sent it. Weather Consensus is an independent app, not Environment Canada." : {
+    "Shown exactly as Environment Canada sent it. Cedar Sky is an independent app, not Environment Canada." : {
       "comment" : "Alert details: the alert is repeated as sent; no official status or endorsement"
     },
     "Environment Canada's city page gives this headline. The full alert is on its page." : {
@@ -446,7 +446,7 @@
     "Alerts" : {
       "comment" : "About, Data and credits: label for Environment Canada's alerts"
     },
-    "Environment Canada's public alerts for the place, shown exactly as sent, with when we last checked them. Weather Consensus is an independent app. Data Source: Environment and Climate Change Canada." : {
+    "Environment Canada's public alerts for the place, shown exactly as sent, with when we last checked them. Cedar Sky is an independent app. Data Source: Environment and Climate Change Canada." : {
       "comment" : "About, Data and credits: the alert banners. Keep 'Data Source: Environment and Climate Change Canada' exact."
     },
     " · %lld models via " : {
@@ -815,7 +815,7 @@
         }
       }
     },
-    "About Weather Consensus" : {
+    "About Cedar Sky" : {
 
     },
     "About this observation" : {
@@ -974,10 +974,10 @@
     "Consensus only" : {
       "comment" : "A place with no station of its own"
     },
-    "Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada. Station observations (the real-time latest observation and the records we check forecasts against) and the 1991 to 2020 climate normals come from ECCC. Weather Consensus is not an official ECCC product, and ECCC does not endorse it." : {
+    "Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada. Station observations (the real-time latest observation and the records we check forecasts against) and the 1991 to 2020 climate normals come from ECCC. Cedar Sky is not an official ECCC product, and ECCC does not endorse it." : {
 
     },
-    "Contains information licensed under the Open Government Licence – British Columbia. The current temperature and humidity combine readings from the BC Ministry of Environment's air monitoring stations near the place (the Province's unverified data) with the ECCC station. Weather Consensus is not an official Government of British Columbia product, and the Province does not endorse it." : {
+    "Contains information licensed under the Open Government Licence – British Columbia. The current temperature and humidity combine readings from the BC Ministry of Environment's air monitoring stations near the place (the Province's unverified data) with the ECCC station. Cedar Sky is not an official Government of British Columbia product, and the Province does not endorse it." : {
 
     },
     "Could not load the forecast." : {
@@ -2121,10 +2121,10 @@
     "Weather" : {
 
     },
-    "Weather Consensus" : {
+    "Cedar Sky" : {
       "comment" : "Tested card tile: our blended forecast"
     },
-    "Weather Consensus %@" : {
+    "Cedar Sky %@" : {
       "comment" : "Settings footer. The value is the version and build, e.g. 1.0 (1)."
     },
     "Weather data by Open-Meteo.com" : {
@@ -2511,7 +2511,7 @@
     "Wind level: %@, %@" : {
       "comment" : "Marine tab"
     },
-    "ECCC models, averaged by Weather Consensus" : {
+    "ECCC models, averaged by Cedar Sky" : {
       "comment" : "Marine tab"
     },
     "%@ mi" : {

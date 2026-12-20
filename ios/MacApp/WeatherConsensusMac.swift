@@ -7,7 +7,7 @@ struct WeatherConsensusMac: App {
     @State private var session = MacForecastSession()
 
     var body: some Scene {
-        Window("Weather Consensus", id: "forecast") {
+        Window("Cedar Sky", id: "forecast") {
             MacForecastWindow(session: session)
                 .frame(minWidth: 760, minHeight: 510)
         }
@@ -19,8 +19,8 @@ struct WeatherConsensusMac: App {
         .windowBackgroundDragBehavior(.enabled)
         .commands {
             CommandGroup(replacing: .appInfo) {
-                Button("About Weather Consensus") {
-                    NSApp.orderFrontStandardAboutPanel(options: [.applicationName: "Weather Consensus™"])
+                Button("About Cedar Sky") {
+                    NSApp.orderFrontStandardAboutPanel(options: [.applicationName: "Cedar Sky™"])
                 }
             }
         }

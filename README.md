@@ -1,4 +1,6 @@
-# Weather Consensus
+# Cedar Sky
+
+Formerly Weather Consensus.
 
 Many forecasts. One answer.
 
@@ -16,4 +18,4 @@ Made in Kitimat, BC.
 See `docs/ALGORITHM.md` for how it works and the test results behind it.
 
 ## Copyright
-Copyright (c) 2026 the Weather Consensus project. All rights reserved. See [LICENSE](LICENSE) for the terms, including the third-party data licences and the CC BY-SA 4.0 terms for published forecasts that include UK Met Office data.
+Copyright (c) 2026 the Cedar Sky project. All rights reserved. See [LICENSE](LICENSE) for the terms, including the third-party data licences and the CC BY-SA 4.0 terms for published forecasts that include UK Met Office data.

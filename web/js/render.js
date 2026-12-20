@@ -1,4 +1,4 @@
-// Pure HTML renderers for the Weather Consensus web app.
+// Pure HTML renderers for the Cedar Sky web app.
 // Mirrors MacForecastWindow.swift, WeatherScreen.swift, NowCard.swift,
 // NextDayCard.swift, HourlyCard.swift, RainRibbon.swift, DayRows.swift,
 // AgreementViews.swift, AlertViews.swift and FogViews.swift.
@@ -198,10 +198,10 @@ export function renderSidebar(state) {
   };
 
   return `<aside class="sidebar glass-panel" aria-label="Places">
-    <button type="button" class="brand-header" data-action="open-about" title="About Weather Consensus">
+    <button type="button" class="brand-header" data-action="open-about" title="About Cedar Sky">
       <img src="./brand/app-icon.svg" width="38" height="38" alt="" class="header-mark">
       <div class="brand-copy">
-        <div class="brand-name">Weather Consensus</div>
+        <div class="brand-name">Cedar Sky</div>
         <div class="brand-tagline">The forecast that keeps score.</div>
       </div>
     </button>
@@ -246,9 +246,9 @@ export function renderMobileTopBar(state) {
   const current = state.places.find((p) => p.id === state.selectedId);
   const name = current?.name || state.forecast?.place?.name || "Places";
   return `<div class="mobile-topbar glass-panel">
-    <button type="button" class="mobile-brand-btn" data-action="open-about" title="About Weather Consensus">
+    <button type="button" class="mobile-brand-btn" data-action="open-about" title="About Cedar Sky">
       <img src="./brand/app-icon.svg" width="28" height="28" alt="" class="header-mark">
-      <span class="mobile-brand-name">Weather Consensus</span>
+      <span class="mobile-brand-name">Cedar Sky</span>
     </button>
     <div class="mobile-topbar-actions">
       <button type="button" class="mobile-place-picker" data-action="toggle-drawer" aria-expanded="${state.drawerOpen ? "true" : "false"}">
@@ -1566,7 +1566,7 @@ export function renderModal(state) {
           : ""
       }
       <hr class="modal-hr">
-      <p class="modal-muted">Shown exactly as Environment Canada sent it. Weather Consensus is an independent app, not Environment Canada.<br>${esc(forecast.alerts.credit)}</p>`;
+      <p class="modal-muted">Shown exactly as Environment Canada sent it. Cedar Sky is an independent app, not Environment Canada.<br>${esc(forecast.alerts.credit)}</p>`;
   } else if (modal.type === "day-consensus" && forecast) {
     const day = forecast.days.find((d) => d.day === modal.day);
     if (!day) return "";
@@ -1647,7 +1647,7 @@ export function renderModal(state) {
         </li>`;
       })
       .join("");
-    body = `<p>Weather Consensus weighs up to 12 weather models by their local track record.</p>
+    body = `<p>Cedar Sky weighs up to 12 weather models by their local track record.</p>
       ${items ? `<ul class="modal-credits-list">${items}</ul>` : ""}
       <hr class="modal-hr">
       <p class="modal-muted">Typography: Inter (SIL Open Font License 1.1). Icons: custom inline SVGs (MIT). No analytics, no cookies, no tracking.</p>`;

@@ -1,4 +1,4 @@
-# Weather Consensus: instructions for Codex
+# Cedar Sky: instructions for Codex
 
 Codex works on this repo as a builder. The project lead (a Claude Code session) writes each brief, reviews the branch, and merges, pushes and installs. Codex never does those last three.
 

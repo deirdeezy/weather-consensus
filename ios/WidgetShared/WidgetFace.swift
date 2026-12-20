@@ -879,14 +879,14 @@ struct WidgetFace: View {
         .accessibilityLabel(Text(verbatim: entry.dayRowSpoken(item)))
     }
 
-    // MARK: Section 6: Bottom line (Weather Consensus branding and Open-Meteo.com link)
+    // MARK: Section 6: Bottom line (Cedar Sky branding and Open-Meteo.com link)
 
     private var bottomLine: some View {
         HStack(alignment: .center, spacing: 6) {
             HStack(spacing: 4) {
                 ThreeCircles(monochrome: !fullColor)
                     .frame(width: 13, height: 10)
-                label(String(localized: "Weather Consensus", comment: "Widget footer: app name"), 10, .semibold)
+                label(String(localized: "Cedar Sky", comment: "Widget footer: app name"), 10, .semibold)
                     .foregroundStyle(primaryInk)
             }
             .accessibilityElement(children: .combine)

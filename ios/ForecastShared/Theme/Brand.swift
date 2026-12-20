@@ -217,7 +217,7 @@ struct BrandSignOff: View {
         HStack(spacing: 8) {
             MountainGlyph()
                 .frame(width: 40, height: 13)
-            Text(verbatim: "Weather Consensus")
+            Text(verbatim: "Cedar Sky")
                 .font(.inter(12, .semibold, relativeTo: .caption))
                 .foregroundStyle(Color(Palette.textSecondary))
         }

@@ -19,7 +19,7 @@ nonisolated enum TestedText {
         return text.uppercased()
     }
 
-    static let consensusName = String(localized: "Weather Consensus", comment: "Tested card tile: our blended forecast")
+    static let consensusName = String(localized: "Cedar Sky", comment: "Tested card tile: our blended forecast")
 
     /// "One model alone (ECMWF)".
     static func baselineName(_ backtest: Backtest, names: SourceNames) -> String {

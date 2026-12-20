@@ -1,4 +1,4 @@
-// Lenient decoder for published Weather Consensus JSON (schema version 1)
+// Lenient decoder for published Cedar Sky JSON (schema version 1)
 // and places.json catalogue. Mirrors ios/ForecastShared/Data/PlaceForecast.swift,
 // BetaForecast.swift, StationObservation.swift, EcccAlerts.swift and FogForecast.swift.
 

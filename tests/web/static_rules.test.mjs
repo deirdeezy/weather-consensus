@@ -162,7 +162,7 @@ test("no CSS rule in web/css/ sets a full-opacity white background except select
 
 test("web/index.html contains brand header text, favicon, apple-touch-icon, manifest and theme-color", () => {
   const html = fs.readFileSync(path.join(WEB_DIR, "index.html"), "utf8");
-  assert.ok(html.includes("Weather Consensus"), "missing brand name in index.html");
+  assert.ok(html.includes("Cedar Sky"), "missing brand name in index.html");
   assert.ok(html.includes("The forecast that keeps score."), "missing brand tagline in index.html");
   assert.match(
     html,
@@ -229,8 +229,8 @@ test("web/brand/app-icon.svg and web/manifest.webmanifest are valid", () => {
   assert.match(fs.readFileSync(path.join(WEB_DIR, "index.html"), "utf8"), /<img [^>]*src="\.\/brand\/app-icon\.svg"/);
 
   const manifest = JSON.parse(fs.readFileSync(path.join(WEB_DIR, "manifest.webmanifest"), "utf8"));
-  assert.equal(manifest.name, "Weather Consensus");
-  assert.equal(manifest.short_name, "Consensus");
+  assert.equal(manifest.name, "Cedar Sky");
+  assert.equal(manifest.short_name, "Cedar Sky");
   assert.equal(manifest.display, "standalone");
   assert.equal(manifest.background_color, "#06383C");
   assert.equal(manifest.theme_color, "#06383C");
@@ -282,5 +282,13 @@ test("both website headers show the app icon, not the three circles", () => {
   for (const header of headers) {
     assert.ok(header.includes('src="./brand/app-icon.svg"'), "header is missing the app icon");
     assert.ok(!header.includes("brandCirclesSvg"), "header still draws the three circles");
+  }
+});
+
+test("web copy uses the current app name", () => {
+  // Internal weather-consensus URLs, localStorage keys and WeatherConsensus
+  // identifiers stay. Historical JSON fixtures live outside the web bundle.
+  for (const file of TEXT_FILES) {
+    assert.ok(!/weather consensus/i.test(fs.readFileSync(file, "utf8")), path.relative(ROOT, file));
   }
 });

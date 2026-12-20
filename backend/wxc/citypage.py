@@ -98,7 +98,7 @@ SOURCE = "Environment and Climate Change Canada"
 CREDIT_TEXT = "Data Source: Environment and Climate Change Canada"
 LICENCE_URL = "https://eccc-msc.github.io/open-data/licence/readme_en/"
 NOTE = ("Repeated from Environment Canada's public forecast for the place, as issued. "
-        "Not checked by Weather Consensus; no accuracy claim.")
+        "Not checked by Cedar Sky; no accuracy claim.")
 
 
 # --- fetching ---------------------------------------------------------------
@@ -708,7 +708,7 @@ def load_fog(store: Path, place: dict, now: int) -> dict | None:
 # --- alerts (every event on the city page; owner decision 30 Nov 2026) --------
 
 ALERTS_NOTE = ("Alerts repeated from Environment Canada's public city page for the place, exactly as sent. "
-               "Weather Consensus is not Environment Canada and does not issue alerts.")
+               "Cedar Sky is not Environment Canada and does not issue alerts.")
 
 
 def _unix(stamp: str | None) -> float | None:

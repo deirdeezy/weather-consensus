@@ -91,9 +91,9 @@ nonisolated enum SettingsText {
         }
     }
 
-    /// "Weather Consensus 0.1 (1)", version and build from the app bundle.
+    /// "Cedar Sky 0.1 (1)", version and build from the app bundle.
     static func footer(version: String) -> String {
-        String(localized: "Weather Consensus \(version)", comment: "Settings footer. The value is the version and build, e.g. 1.0 (1).")
+        String(localized: "Cedar Sky \(version)", comment: "Settings footer. The value is the version and build, e.g. 1.0 (1).")
     }
 }
 

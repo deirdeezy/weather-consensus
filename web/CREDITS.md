@@ -4,7 +4,7 @@
 - **Inter** (`web/fonts/Inter-*.ttf`): Rasmus Andersson, SIL Open Font License 1.1 (`web/fonts/Inter-OFL.txt`).
 
 ## Icons
-- **Weather and UI icons** (`web/icons/weather-icons.js`): Original minimal inline SVG icons authored for Weather Consensus (MIT licence). No Apple SF Symbols are used.
+- **Weather and UI icons** (`web/icons/weather-icons.js`): Original minimal inline SVG icons authored for Cedar Sky (MIT licence). No Apple SF Symbols are used.
 
 ## Weather data
 - **Open-Meteo**: Weather data by Open-Meteo.com (https://open-meteo.com/), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Forecasts are adaptively weighted and bias-corrected from the original model data where station history supports it.

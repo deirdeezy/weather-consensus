@@ -94,7 +94,7 @@ private struct AboutBrandHero: View {
                 .tracking(-0.5)
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel(Text(verbatim: "Weather Consensus"))
+                .accessibilityLabel(Text(verbatim: "Cedar Sky"))
                 .accessibilityAddTraits(.isHeader)
             Text(verbatim: AboutText.tagline)
                 .font(.inter(17, .semibold, relativeTo: .headline))
@@ -484,7 +484,7 @@ struct AppMark: View {
 /// Every About string that is fixed or built from the file.
 nonisolated enum AboutText {
     /// The app name with the trademark sign, shown once on About (to-do #43). Never ®.
-    static let appName = "Weather Consensus™"
+    static let appName = "Cedar Sky™"
     static let tagline = String(localized: "The forecast that keeps score.", comment: "About hero tagline")
     static let howItWorksHead = String(localized: "How it works", comment: "About, How it works strip heading")
     static let gatherTitle = String(localized: "Gather", comment: "About, How it works strip, step 1 title")
@@ -512,7 +512,7 @@ nonisolated enum AboutText {
                             comment: "About, Data and credits: the fog and mist lines. Keep 'Data Source: Environment and Climate Change Canada' exact.")
     /// The alert banners repeat Environment Canada's public alerts for the place unaltered (licence: alerts are reproduced
     /// without changing content or intent; no official status or endorsement implied).
-    static let alerts = String(localized: "Environment Canada's public alerts for the place, shown exactly as sent, with when we last checked them. Weather Consensus is an independent app. Data Source: Environment and Climate Change Canada.",
+    static let alerts = String(localized: "Environment Canada's public alerts for the place, shown exactly as sent, with when we last checked them. Cedar Sky is an independent app. Data Source: Environment and Climate Change Canada.",
                                comment: "About, Data and credits: the alert banners. Keep 'Data Source: Environment and Climate Change Canada' exact.")
     static let ecccLicenceTitle = String(localized: "ECCC End-use Licence")
     static let ecccLicenceURL = URL(string: "https://eccc-msc.github.io/open-data/licence/readme_en/")!

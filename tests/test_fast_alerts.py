@@ -97,7 +97,7 @@ def test_publish_alerts_only_in_place_rewrites_only_alerts(tmp_path):
     assert len(written["alerts"]["events"]) == 1
     assert written["alerts"]["events"][0]["description"] == "YELLOW WARNING - SNOWFALL"
     assert written["alerts"]["credit"] == citypage.CREDIT_TEXT
-    assert "Weather Consensus is not Environment Canada" in written["alerts"]["note"]
+    assert "Cedar Sky is not Environment Canada" in written["alerts"]["note"]
     # No log files created
     assert not (store / "kitimat" / "now_log.jsonl").exists()
     assert not (store / "kitimat" / "consensus_log.jsonl").exists()

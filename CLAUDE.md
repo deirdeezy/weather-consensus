@@ -1,4 +1,4 @@
-# Weather Consensus
+# Cedar Sky
 
 iOS weather app (SwiftUI) that blends up to 12 forecast sources, weights each by its track record at each place, and shows a Certainty % for every day. Starting places: Kitimat, Terrace, Lakelse Lake, MK Bay Marina (BC). No ads, no tracking, no account.
 
@@ -29,7 +29,7 @@ iOS weather app (SwiftUI) that blends up to 12 forecast sources, weights each by
 - Keep the cache (`data/cache/`) out of Git. It holds pilot downloads and can be re-fetched.
 
 ## Locked decisions (do not reopen unless the owner asks)
-- Name: Weather Consensus. Feature: Consensus. Daily rating: Certainty (%). Tiers: High 75%+, Medium 50 to 74%, Low under 50%.
+- Name: Cedar Sky (owner, 19 Dec 2026; was Weather Consensus). Subtitle: Weighted weather consensus. Feature: Consensus. Daily rating: Certainty (%). Tiers: High 75%+, Medium 50 to 74%, Low under 50%.
 - Certainty = chance the day's high lands within 2 deg C of our number. Shown as a ring and 10 dots.
 - Certainty also covers the weather word (owner, 11 Dec 2026): the chance the day's sky, rain or snow call comes true, scored against satellite and radar so places with no station get it too. Exact definition and how it combines with the high: pre-register in `docs/ALGORITHM.md`, show the owner history numbers before any UI change.
 - Tabs: Weather, Radar, Consensus, Marine, Places (owner decision, 3 Dec 2026). Menu (hamburger) on Weather opens Settings, with Licences and credits below the settings (owner, 29 Nov 2026).

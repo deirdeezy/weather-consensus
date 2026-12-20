@@ -1,4 +1,4 @@
-# Weather Consensus Privacy Policy
+# Cedar Sky Privacy Policy
 
 > Draft for owner review before publishing. Statements that could not be confirmed from the app's source code are marked `(CHECK)`.
 
@@ -7,11 +7,11 @@
 
 ## In short
 
-Weather Consensus has no user accounts, no ads, no analytics, and no tracking. You can view forecasts for published places without granting location access.
+Cedar Sky has no user accounts, no ads, no analytics, and no tracking. You can view forecasts for published places without granting location access.
 
 ## What the app collects
 
-Weather Consensus does not collect personal information on a developer-run server. The app has no login, no user profile, and no third-party advertising, analytics, or crash-reporting SDK.
+Cedar Sky does not collect personal information on a developer-run server. The app has no login, no user profile, and no third-party advertising, analytics, or crash-reporting SDK.
 
 When you use optional features, the app sends limited request data directly to third-party services so those features can work:
 
@@ -24,7 +24,7 @@ When you use optional features, the app sends limited request data directly to t
 
 ## What the app stores and where
 
-All data saved by Weather Consensus stays on your device:
+All data saved by Cedar Sky stays on your device:
 
 - **Preferences (`UserDefaults`, on-device only, not synced to iCloud):**
   - Unit choices (temperature, rain, wind, and pressure) and the **Living sky** setting.
@@ -44,11 +44,11 @@ All data saved by Weather Consensus stays on your device:
 - Turn off **Follow me** in Places to stop automatic foreground location checks.
 - Select a published place to replace a saved rounded location area.
 - Revoke location permission at any time in iOS **Settings** or macOS **System Settings**.
-- Delete the app to remove all local settings and cached files stored by Weather Consensus.
+- Delete the app to remove all local settings and cached files stored by Cedar Sky.
 
 ## What the app sends
 
-All automatic network requests made by Weather Consensus use HTTPS over ephemeral `URLSession` configurations with cookies disabled. Requests to GitHub Pages also refuse all HTTP redirects.
+All automatic network requests made by Cedar Sky use HTTPS over ephemeral `URLSession` configurations with cookies disabled. Requests to GitHub Pages also refuse all HTTP redirects.
 
 The exact hosts that appear in the app's network code are:
 
@@ -72,17 +72,17 @@ If you tap a link in the app (such as an Environment and Climate Change Canada a
 - **Open-Meteo (`api.open-meteo.com`, iPhone point forecasts only):** Receives the rounded ~1 km coordinates, requested forecast parameters, and your device's IP address to return the forecast and operate its service. The in-app privacy text notes that Open-Meteo troubleshooting logs can include coordinates for up to 90 days; verify Open-Meteo's current retention terms at [Open-Meteo Terms and Privacy](https://open-meteo.com/en/terms) `(CHECK)`.
 - **Apple (MapKit, Location Services, App Store, and TestFlight):** Receives town search text when you submit an Apple Maps search, provides system Location Services when authorized, and handles optional App Store or TestFlight crash and analytics sharing under Apple's policies, including [Apple Maps Privacy](https://www.apple.com/legal/privacy/data/en/apple-maps/) `(CHECK)`.
 
-Neither Weather Consensus nor [SELLER NAME] can read or delete server logs held by GitHub, Open-Meteo, ECCC, or Apple. To inquire about their records, contact those providers directly under their privacy policies.
+Neither Cedar Sky nor [SELLER NAME] can read or delete server logs held by GitHub, Open-Meteo, ECCC, or Apple. To inquire about their records, contact those providers directly under their privacy policies.
 
 ## No ads, no tracking, no account
 
-- **No ads:** Weather Consensus displays no advertisements and includes no advertising SDKs or advertising identifiers.
+- **No ads:** Cedar Sky displays no advertisements and includes no advertising SDKs or advertising identifiers.
 - **No tracking:** The app does not track you across apps or websites and does not share data with data brokers.
-- **No account:** You do not need to create an account or sign in to use any part of Weather Consensus.
+- **No account:** You do not need to create an account or sign in to use any part of Cedar Sky.
 
 ## Children
 
-Weather Consensus is a general-audience weather app. It does not require registration and does not knowingly collect personal information from children or any other user `(CHECK)`.
+Cedar Sky is a general-audience weather app. It does not require registration and does not knowingly collect personal information from children or any other user `(CHECK)`.
 
 ## Changes to this policy
 

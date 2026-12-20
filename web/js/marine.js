@@ -283,7 +283,7 @@ function renderMarineSourceLine(title, url, note = null) {
 }
 
 function renderMarineModelCredit() {
-  return renderMarineSourceLine("Open-Meteo.com", MARINE_LINKS.openMeteo, "ECCC models, averaged by Weather Consensus");
+  return renderMarineSourceLine("Open-Meteo.com", MARINE_LINKS.openMeteo, "ECCC models, averaged by Cedar Sky");
 }
 
 function renderMarineEmpty(text) {

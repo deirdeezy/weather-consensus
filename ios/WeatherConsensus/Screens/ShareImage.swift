@@ -227,7 +227,7 @@ struct ForecastShareCard: View {
             HStack(spacing: 6) {
                 ThreeCircles()
                     .frame(width: 16, height: 13)
-                Text("Weather Consensus")
+                Text("Cedar Sky")
                     .font(.inter(12.5, .extraBold))
                     .foregroundStyle(.white)
                 Spacer(minLength: 8)

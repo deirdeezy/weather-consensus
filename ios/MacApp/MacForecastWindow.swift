@@ -179,7 +179,7 @@ struct MacWindowContent: View {
             HStack(spacing: 10) {
                 AppMark().frame(width: 38, height: 38)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: "Weather Consensus")
+                    Text(verbatim: "Cedar Sky")
                         .font(.inter(16, .extraBold, relativeTo: .headline))
                         .foregroundStyle(.white)
                         .lineLimit(1).minimumScaleFactor(0.8)
@@ -194,7 +194,7 @@ struct MacWindowContent: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(Text("About Weather Consensus", comment: "Mac sidebar brand header tooltip"))
+        .help(Text("About Cedar Sky", comment: "Mac sidebar brand header tooltip"))
         .accessibilityHint(Text("Opens About", comment: "VoiceOver hint on the Settings brand header"))
     }
 

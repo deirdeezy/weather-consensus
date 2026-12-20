@@ -1,6 +1,6 @@
-# Weather Consensus web app
+# Cedar Sky web app
 
-Plain static HTML, CSS and JavaScript ES modules mirroring the macOS Weather Consensus app, served free from GitHub Pages at `/app/` beside the published forecast JSON files.
+Plain static HTML, CSS and JavaScript ES modules mirroring the macOS Cedar Sky app, served free from GitHub Pages at `/app/` beside the published forecast JSON files.
 
 ## Privacy and search visibility
 - Every HTML page sets `<meta name="robots" content="noindex, nofollow, noarchive">`.

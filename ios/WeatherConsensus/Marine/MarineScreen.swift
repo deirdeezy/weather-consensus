@@ -363,7 +363,7 @@ struct MarineModelCredit: View {
 
     var body: some View {
         MarineSourceLine(title: Self.linkTitle, url: AboutText.openMeteoURL,
-                         note: String(localized: "ECCC models, averaged by Weather Consensus"),
+                         note: String(localized: "ECCC models, averaged by Cedar Sky"),
                          linkLabel: String(localized: "Weather data by Open-Meteo.com",
                                            comment: "Footer: VoiceOver label on the Open-Meteo link"))
     }

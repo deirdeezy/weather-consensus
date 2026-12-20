@@ -1,4 +1,4 @@
-// Inline SVG icons authored for Weather Consensus (MIT licence, see web/CREDITS.md).
+// Inline SVG icons authored for Cedar Sky (MIT licence, see web/CREDITS.md).
 // No SF Symbols are used. Weather colours follow ios/ForecastShared/Screens/ConditionViews.swift:
 // sun #FFC531, moon #FFE08A, cloud #E3ECF7, greyCloud #B9C6D8, drop #6FB8FF, flakes #FFFFFF.
 

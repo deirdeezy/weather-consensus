@@ -226,7 +226,7 @@ export const WEB_PRIVACY_SECTIONS = [
   {
     title: "In this browser",
     paragraphs: [
-      "Weather Consensus uses local storage for your settings, selected and saved places, Follow me preference, station list and cached forecasts for rounded areas. Clearing site data in your browser removes it.",
+      "Cedar Sky uses local storage for your settings, selected and saved places, Follow me preference, station list and cached forecasts for rounded areas. Clearing site data in your browser removes it.",
     ],
     links: [],
   },
@@ -330,7 +330,7 @@ function renderSettingsRoot(state) {
       <button type="button" class="set-brand-card" data-action="nav-settings" data-page="about">
         ${brandCirclesSvg(36)}
         <div class="set-brand-copy">
-          <div class="set-brand-name">Weather Consensus</div>
+          <div class="set-brand-name">Cedar Sky</div>
           <div class="set-brand-tag">The forecast that keeps score.</div>
         </div>
         <span class="set-chev">${uiIcon("chevron-right", 14)}</span>
@@ -419,7 +419,7 @@ function renderSettingsRoot(state) {
         <div class="row-divider"></div>
         <button type="button" class="set-row" data-action="nav-settings" data-page="about">
           ${renderChip("info", "blue")}
-          <div class="set-row-copy"><div class="set-row-title">About Weather Consensus</div></div>
+          <div class="set-row-copy"><div class="set-row-title">About Cedar Sky</div></div>
           <span class="set-chev">${uiIcon("chevron-right", 14)}</span>
         </button>
         <div class="row-divider"></div>
@@ -457,7 +457,7 @@ function renderSettingsRoot(state) {
       </section>
 
       ${renderFeedbackButton()}
-      <div class="set-sky-note">Weather Consensus · Web</div>
+      <div class="set-sky-note">Cedar Sky · Web</div>
     </div>
   </div>`;
 }
@@ -476,7 +476,7 @@ function renderAboutScreen(state) {
           <path fill="#0F4240" d="M0 936L180 842 330 904 500 818 660 908 820 846 1024 926V1024H0Z"/>
         </svg>
         ${renderAppMarkSvg(120)}
-        <h4 class="about-hero-name">Weather Consensus™</h4>
+        <h4 class="about-hero-name">Cedar Sky™</h4>
         <div class="about-hero-tag">The forecast that keeps score.</div>
         <div class="about-hero-ver">Web</div>
       </div>
@@ -698,13 +698,13 @@ function renderCreditsScreen(state) {
   if (forecast?.alerts) {
     rows.push(`<div class="credit-row">
       <div class="credit-row-label">Alerts</div>
-      <p class="set-para">Environment Canada's public alerts for the place, shown exactly as sent, with when we last checked them. Weather Consensus is an independent app. Data Source: Environment and Climate Change Canada.</p>
+      <p class="set-para">Environment Canada's public alerts for the place, shown exactly as sent, with when we last checked them. Cedar Sky is an independent app. Data Source: Environment and Climate Change Canada.</p>
       ${renderCardLink("ECCC End-use Licence", ABOUT_URLS.ecccLicence)}
     </div>`);
   }
   rows.push(`<div class="credit-row">
     <div class="credit-row-label">Icons (web)</div>
-    <p class="set-para">Original minimal inline SVG icons authored for Weather Consensus (MIT licence). No Apple SF Symbols are used.</p>
+    <p class="set-para">Original minimal inline SVG icons authored for Cedar Sky (MIT licence). No Apple SF Symbols are used.</p>
   </div>`);
 
   const statements = (forecast?.credits ?? [])
@@ -754,7 +754,7 @@ function renderAcknowledgementsScreen(state) {
       </section>
       <section class="set-section-card">
         <div class="set-section-head">WEATHER AND UI ICONS</div>
-        <p class="set-para">Original minimal inline SVG icons authored for Weather Consensus (MIT licence). No Apple SF Symbols are used.</p>
+        <p class="set-para">Original minimal inline SVG icons authored for Cedar Sky (MIT licence). No Apple SF Symbols are used.</p>
       </section>
     </div>
     <div class="set-col">
@@ -766,12 +766,12 @@ function renderAcknowledgementsScreen(state) {
       </section>
       <section class="set-section-card">
         <div class="set-section-head">ENVIRONMENT AND CLIMATE CHANGE CANADA</div>
-        <p class="set-para">Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada. Station observations (the real-time latest observation and the records we check forecasts against) and the 1991 to 2020 climate normals come from ECCC. Weather Consensus is not an official ECCC product, and ECCC does not endorse it.</p>
+        <p class="set-para">Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada. Station observations (the real-time latest observation and the records we check forecasts against) and the 1991 to 2020 climate normals come from ECCC. Cedar Sky is not an official ECCC product, and ECCC does not endorse it.</p>
         ${renderCardLink("ECCC Data Servers End-use Licence", ABOUT_URLS.ecccLicence)}
       </section>
       <section class="set-section-card">
         <div class="set-section-head">GOVERNMENT OF BRITISH COLUMBIA</div>
-        <p class="set-para">Contains information licensed under the Open Government Licence \u2013 British Columbia. The current temperature and humidity combine readings from the BC Ministry of Environment's air monitoring stations near the place (the Province's unverified data) with the ECCC station. Weather Consensus is not an official Government of British Columbia product, and the Province does not endorse it.</p>
+        <p class="set-para">Contains information licensed under the Open Government Licence \u2013 British Columbia. The current temperature and humidity combine readings from the BC Ministry of Environment's air monitoring stations near the place (the Province's unverified data) with the ECCC station. Cedar Sky is not an official Government of British Columbia product, and the Province does not endorse it.</p>
         ${renderCardLink("Open Government Licence \u2013 British Columbia", ABOUT_URLS.oglBC)}
       </section>
     </div>

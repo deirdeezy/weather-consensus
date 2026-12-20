@@ -49,13 +49,13 @@ nonisolated enum PrivacyText {
 
     static let updated = String(localized: "Last updated 10 December 2026 (warning notifications)")
     static let warnings = Section(title: String(localized: "Warning notifications"), paragraphs: [
-        String(localized: "If you turn on warnings, the app sends Apple your chosen places, warning colours and whether you want notices when a warning ends. Turning on Test warnings adds a Kitimat test subscription. Apple stores these subscriptions in iCloud for your account and delivers public warning headlines. Weather Consensus keeps no device tokens or subscriber list.")
+        String(localized: "If you turn on warnings, the app sends Apple your chosen places, warning colours and whether you want notices when a warning ends. Turning on Test warnings adds a Kitimat test subscription. Apple stores these subscriptions in iCloud for your account and delivers public warning headlines. Cedar Sky keeps no device tokens or subscriber list.")
     ])
 
     #if os(macOS)
     static let sections: [Section] = [
         Section(title: String(localized: "On this Mac"), paragraphs: [
-            String(localized: "Weather Consensus saves your units, selected place, catalogue, downloaded forecasts and marine files locally. For a searched town or location forecast, only the rounded area is saved, and its forecast is held in memory. Downloaded forecast, test result and marine files are excluded from backup. Widgets read the same saved place, units, display choices and saved forecasts from the shared app group. There are no accounts, ads, analytics or tracking.")
+            String(localized: "Cedar Sky saves your units, selected place, catalogue, downloaded forecasts and marine files locally. For a searched town or location forecast, only the rounded area is saved, and its forecast is held in memory. Downloaded forecast, test result and marine files are excluded from backup. Widgets read the same saved place, units, display choices and saved forecasts from the shared app group. There are no accounts, ads, analytics or tracking.")
         ]),
         Section(title: String(localized: "Search and current location"), paragraphs: [
             String(localized: "Typing filters the places list on this Mac. Pressing Return or choosing Search Apple Maps sends the entered text to Apple. The app adds no location to the search. Apple processes Maps requests under its own policy."),
@@ -196,8 +196,8 @@ nonisolated enum AcknowledgementText {
 
     static let interLicence = String(localized: "The Inter typeface is used under the SIL Open Font License, Version 1.1. The licence ships inside the app.")
     static let openMeteo = String(localized: "Weather data by Open-Meteo.com, under the Creative Commons Attribution 4.0 International licence (CC BY 4.0). Where local station records support it, each source is corrected and weighted. Other places show the average of the available forecasts.")
-    static let bcAir = String(localized: "Contains information licensed under the Open Government Licence – British Columbia. The current temperature and humidity combine readings from the BC Ministry of Environment's air monitoring stations near the place (the Province's unverified data) with the ECCC station. Weather Consensus is not an official Government of British Columbia product, and the Province does not endorse it.")
-    static let eccc = String(localized: "Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada. Station observations (the real-time latest observation and the records we check forecasts against) and the 1991 to 2020 climate normals come from ECCC. Weather Consensus is not an official ECCC product, and ECCC does not endorse it.")
+    static let bcAir = String(localized: "Contains information licensed under the Open Government Licence – British Columbia. The current temperature and humidity combine readings from the BC Ministry of Environment's air monitoring stations near the place (the Province's unverified data) with the ECCC station. Cedar Sky is not an official Government of British Columbia product, and the Province does not endorse it.")
+    static let eccc = String(localized: "Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada. Station observations (the real-time latest observation and the records we check forecasts against) and the 1991 to 2020 climate normals come from ECCC. Cedar Sky is not an official ECCC product, and ECCC does not endorse it.")
 
     /// The OFL text bundled with the font (`Fonts/Inter-OFL.txt`).
     static var licenceText: String? {

@@ -408,7 +408,7 @@ nonisolated enum AlertText {
         time(date, now: now, timeZone: timeZone)
     }
 
-    static let independence = String(localized: "Shown exactly as Environment Canada sent it. Weather Consensus is an independent app, not Environment Canada.",
+    static let independence = String(localized: "Shown exactly as Environment Canada sent it. Cedar Sky is an independent app, not Environment Canada.",
                                       comment: "Alert details: the alert is repeated as sent; no official status or endorsement")
 
     static let fullText = String(localized: "Environment Canada's city page gives this headline. The full alert is on its page.",

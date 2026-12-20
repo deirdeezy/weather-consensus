@@ -77,7 +77,7 @@ struct ShareImageTests {
         let catalog = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let keys = Set(try #require(catalog["strings"] as? [String: Any]).keys)
         for key in ["Next 7 days", "Share forecast", "%@ forecast", "Issued %@, %@",
-                    "Weather Consensus", "Weather data by Open-Meteo.com"] {
+                    "Cedar Sky", "Weather data by Open-Meteo.com"] {
             #expect(keys.contains(key), "Missing String Catalog key: \(key)")
         }
     }

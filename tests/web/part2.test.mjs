@@ -400,7 +400,7 @@ test("Settings, About, FAQ, Privacy, Credits, Acknowledgements and Inter licence
 
   // Web icon credit in Licences and credits
   const creditsHtml = renderSettingsSheet({ ...baseState, settingsStack: ["root", "credits"] });
-  assert.ok(creditsHtml.includes("Original minimal inline SVG icons authored for Weather Consensus (MIT licence)"));
+  assert.ok(creditsHtml.includes("Original minimal inline SVG icons authored for Cedar Sky (MIT licence)"));
 
   // Web Privacy honesty checks
   const privacyText = WEB_PRIVACY_SECTIONS.flatMap((s) => s.paragraphs).join(" ");

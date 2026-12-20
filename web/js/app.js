@@ -1,4 +1,4 @@
-// Weather Consensus web app entry point.
+// Cedar Sky web app entry point.
 // Fetches ../places.json, ../<place>.json, ../backtest/<place>.json and ../marine/<area>.json
 // over relative same-origin URLs. Searched places and current location (W3) are handled
 // by place-controls, which calls Open-Meteo and ECCC GeoMet. No cookies, no analytics.
@@ -184,7 +184,7 @@ function render() {
       : state.forecast?.place?.name ||
         state.places.find((p) => p.id === state.selectedId)?.name ||
         null;
-  document.title = placeName ? `${placeName} \u00b7 Weather Consensus` : "Weather Consensus";
+  document.title = placeName ? `${placeName} \u00b7 Cedar Sky` : "Cedar Sky";
 
   let mainContent = "";
   marineCharts.length = 0;

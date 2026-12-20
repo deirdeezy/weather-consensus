@@ -291,7 +291,7 @@ function renderHeroCard(forecast) {
   }
 
   return `<section class="card cons-hero-card">
-    <div class="cons-caps">WEATHER CONSENSUS</div>
+    <div class="cons-caps">CEDAR SKY</div>
     <h2 class="cons-hero-title">Many forecasts in.<br>One consensus out.</h2>
     <p class="cons-body-text">${esc(heroBody)}</p>
     ${diagramHtml}
@@ -761,7 +761,7 @@ export function renderTestedCard(backtest, placeName, sources, units) {
     <div class="cons-caps">${esc(heading)}</div>
     <div class="tested-tiles">
       <div class="tested-tile is-ours">
-        <div class="tested-tile-label">Weather Consensus</div>
+        <div class="tested-tile-label">Cedar Sky</div>
         <div class="tested-tile-val">${esc(cVal)}</div>
         <div class="tested-tile-cap">average miss, day${NBSP}1 highs</div>
       </div>
