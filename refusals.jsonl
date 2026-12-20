@@ -2717,3 +2717,4 @@
 {"time": "2026-12-20T14:14:01Z", "place": "kitimat", "source": "eccc_swob", "kind": "network", "detail": "minute record: try 1/4: The read operation timed out", "runner": "Azure southcentralus (runner setup record)"}
 {"time": "2026-12-20T14:15:45Z", "place": "kitimat", "source": "eccc_swob", "kind": "network", "detail": "minute record: try 2/4: The read operation timed out", "runner": "Azure southcentralus (runner setup record)"}
 {"time": "2026-12-20T14:16:20Z", "place": "kitimat", "source": "eccc_swob", "kind": "network", "detail": "minute record: try 3/4: <urlopen error [Errno 111] Connection refused>", "runner": "Azure southcentralus (runner setup record)"}
+{"time": "2026-12-20T14:57:22Z", "place": "victoria", "source": "eccc_swob", "kind": "network", "detail": "try 1/4: The read operation timed out", "runner": "Azure centralus (runner setup record)"}
