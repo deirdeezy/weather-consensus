@@ -2721,3 +2721,6 @@
 {"time": "2026-12-20T15:10:51Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-east-1 (runner setup record)"}
 {"time": "2026-12-20T15:12:17Z", "place": "kitimat", "source": "eccc_swob", "kind": "network", "detail": "try 1/4: The read operation timed out", "runner": "AWS us-east-1 (runner setup record)"}
 {"time": "2026-12-20T15:13:50Z", "place": "kitimat", "source": "eccc_swob", "kind": "network", "detail": "try 2/4: The read operation timed out", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-12-20T15:32:02Z", "place": "powell-river", "source": "icon_seamless", "kind": "network", "detail": "try 1/8: The read operation timed out", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-20T15:34:03Z", "place": "squamish", "source": "gem_seamless", "kind": "network", "detail": "try 1/8: The read operation timed out", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-20T15:34:28Z", "place": "squamish", "source": "icon_seamless", "kind": "network", "detail": "try 1/8: The read operation timed out", "runner": "AWS us-west-2 (runner setup record)"}
