@@ -2805,3 +2805,4 @@
 {"time": "2026-12-20T23:11:53Z", "place": "ottawa", "source": "meteofrance_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus (runner setup record)"}
 {"time": "2026-12-20T23:11:57Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure eastus (runner setup record)"}
 {"time": "2026-12-20T23:13:52Z", "place": "kitimat", "source": "eccc_swob", "kind": "network", "detail": "minute record: try 1/4: The read operation timed out", "runner": "Azure eastus (runner setup record)"}
+{"time": "2026-12-20T23:56:35Z", "place": "kitimat", "source": "eccc_swob", "kind": "network", "detail": "minute record: try 1/4: The read operation timed out", "runner": "Azure centralus (runner setup record)"}
