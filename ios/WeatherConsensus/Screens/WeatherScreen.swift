@@ -5,11 +5,7 @@ extension EnvironmentValues {
     @Entry var nowOverride: Date? = nil
 }
 
-/// The Weather tab, built from the design canvas (v8): living sky, cedar green cards, Inter, and the 14 days as
-/// canvas compact rows that open into a Certainty breakdown (`DayRows.swift`). Only values the published file has are shown.
-/// At the top, Environment Canada's alerts (`AlertViews.swift`), then the Now card (`NowCard.swift`) when the file has
-/// a station observation. The hourly strip
-/// (`HourlyCard.swift`) and the condition icons are a beta (28 Nov 2026): shown when the file has them, no accuracy claim.
+/// Weather and the station or model estimate share one local sky.
 struct WeatherScreen: View {
     let model: ForecastScreenModel
     var openSettings: () -> Void = {}
@@ -23,33 +19,27 @@ struct WeatherScreen: View {
     @ForecastColumns private var wideLayout
     @Environment(\.nowOverride) private var nowOverride
     @Environment(\.livingSky) private var livingSky
-    @Environment(\.drawsScreenSky) private var drawsScreenSky
-
-    /// Two columns when there is width to spare (iPhone Duo inner display, large phones in landscape)
-    /// or little height (any phone in landscape). Size classes only, never device or orientation.
-    /// Places with no station use the same layout (to-do #70).
-    private var twoColumns: Bool {
-        wideLayout
-    }
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         TimelineView(.everyMinute) { context in
             let now = nowOverride ?? context.date
             let style = skyStyle(now: now)
+            let theme = CedarSkyTheme(place: model.forecast?.place, now: now)
             ScrollView {
-                content(now: now, style: style)
-                    .environment(\.cardFill, .on(style))   // glass cards on the sky (to-do #85)
+                content(now: now, style: style, theme: theme)
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
                     .padding(.bottom, 24)
-                    .frame(maxWidth: twoColumns ? 1100 : 640)
+                    .frame(maxWidth: wideLayout ? 1540 : 640)
                     .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
-            .background { if drawsScreenSky { SkyView(style: style) } }
+            .scrollEdgeEffectHidden(for: .top)
             .overlay {
                 if model.forecast == nil { NoForecastView(model: model, style: style) }
             }
+            .forecastSurface(theme, sky: style)
             .refreshable { await model.load() }
         }
         // On appear, then about every 10 minutes while Weather stays on screen (to-do #56); restarts for a new place.
@@ -61,16 +51,40 @@ struct WeatherScreen: View {
     // MARK: Layout
 
     @ViewBuilder
-    private func content(now: Date, style: SkyStyle) -> some View {
-        let regular = twoColumns
-        // Wide (Mac redesign, owner, 4 Dec 2026): the place and the Now card run across the top, then the next
-        // 24 hours beside hour by hour, then the 14 days across the width in two halves, so no column runs on alone.
-        // Narrow, the order is the same as before. One layout type for both keeps each column's identity when the
-        // size class changes (iPhone Duo fold and unfold), so expanded rows and scroll position survive.
-        VStack(spacing: 14) {
-            header(style: style, now: now, large: regular)
+    private func content(now: Date, style: SkyStyle, theme: CedarSkyTheme) -> some View {
+        let regular = wideLayout && type < .xxLarge
+        #if os(macOS)
+        let desktop = regular
+        #else
+        let desktop = false
+        #endif
+        VStack(alignment: .leading, spacing: 12) {
+            ForecastMasthead(openSettings: openSettings)
             if let forecast = model.forecast {
                 let timeZone = forecast.place.timeZone
+                let tomorrow = forecast.upcomingDays(at: now).first { $0.date == .tomorrow(at: now, in: timeZone) }
+                HStack(alignment: .center, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        header(style: style, now: now)
+                        if let observation = forecast.now {
+                            NowCard(observation: observation, place: forecast.place, now: now,
+                                    today: forecast.localToday(at: now), fog: forecast.fog, summary: forecast)
+                        } else if forecast.place.consensusOnly || forecast.place.isTownBlend {
+                            ModelNowCard(forecast: forecast, now: now, summary: forecast)
+                        }
+                    }
+                    .skyTextBackdrop(theme)
+                    .frame(maxWidth: desktop ? 410 : .infinity, alignment: .leading)
+                    if desktop, let tomorrow, tomorrow.high != nil {
+                        ForecastHigh(day: tomorrow, title: String(localized: "Tomorrow"),
+                                     noStation: forecast.place.consensusOnly, large: true, besideReading: true)
+                    }
+                }
+                .padding(.vertical, 6)
+                .background {
+                    SkyView(style: style).illustration(theme, wave: false)
+                        .padding(.horizontal, -16)
+                }
                 if let alerts = forecast.alerts {
                     // Every ECCC alert, fog advisories included, so the fog card is not shown as well.
                     // A good check with nothing in effect shows nothing, not even its spacing (to-do #68).
@@ -81,61 +95,56 @@ struct WeatherScreen: View {
                     FogAlertCard(fog: fog, now: now, timeZone: timeZone)
                 }
                 if let observation = forecast.now {
-                    NowCard(observation: observation, place: forecast.place, now: now, today: forecast.localToday(at: now), fog: forecast.fog,
-                            summary: forecast)
-                } else if forecast.place.consensusOnly || forecast.place.isTownBlend {
-                    // No station reading here: the same top card from model data and astronomy (to-do #70;
-                    // a town blend's stations check the days, not the current reading, to-do #71).
-                    ModelNowCard(forecast: forecast, now: now, summary: forecast)
+                    NowCard(observation: observation, place: forecast.place, now: now, readingsOnly: true)
+                }
+                if !desktop, let tomorrow, tomorrow.high != nil {
+                    ForecastHigh(day: tomorrow, title: String(localized: "Tomorrow’s high"),
+                                 noStation: forecast.place.consensusOnly)
+                        .padding(.horizontal, -16)
                 }
                 if StatusCard.isNeeded(forecast: forecast, now: now, problemNote: model.problemNote) {
                     StatusCard(forecast: forecast, now: now, problemNote: model.problemNote)
                 }
 
-                // The same cards in the same order at every place (to-do #70). A card with nothing in the file hides
-                // itself; at a place with no station the day rows show an empty ring that says so, never a number.
                 let upcomingHourly = HourlyText.upcoming(forecast.hourlyStrip, now: now)
                 let noteSection = UnverifiedInfoText.section(
                     hasNextDay: !DayPart.split(upcomingHourly, timeZone: timeZone).isEmpty,
                     hasHourly: !upcomingHourly.isEmpty
                 )
-                CardColumns(wide: regular) {
+                let axis = desktop ? AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+                                   : AnyLayout(VStackLayout(spacing: 12))
+                axis {
                     NextDayCard(forecast: forecast, now: now)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                    if desktop { Divider() }
                     HourlyCard(forecast: forecast, now: now, showUnverifiedNote: noteSection == .hourly)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                    if desktop { Divider() }
+                    ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus,
+                                 showUnverifiedNote: noteSection == .forecast)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
-                ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus,
-                             showUnverifiedNote: noteSection == .forecast)
                 SourceLine(forecast: forecast, openCredits: openCredits)
             }
         }
     }
 
-    private func header(style: SkyStyle, now: Date, large: Bool) -> some View {
+    private func header(style: SkyStyle, now: Date) -> some View {
         HStack(spacing: 12) {
-            placeHeader(style: style, now: now, large: large)
+            placeHeader(style: style, now: now)
             if let forecast = model.forecast, forecast.place.consensusOnly {
                 NoStationInfoButton(forecast: forecast, style: style)
             } else if let forecast = model.forecast, forecast.place.isTownBlend {
                 TownBlendInfoButton(forecast: forecast, style: style)
             }
-            Spacer(minLength: 0)
-            #if os(iOS)
-            Button(action: openSettings) {
-                Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(Color(style.headerInk))
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(Color(style.headerBackdrop.color).opacity(style.headerBackdrop.opacity)))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Menu", comment: "Weather tab, top right: opens Settings, and licences and credits"))
-            #endif
         }
+        .skyLabel()
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
-    private func placeHeader(style: SkyStyle, now: Date, large: Bool) -> some View {
-        let localTime = large ? model.forecast.map { (now, $0.place.timeZone) } : nil
+    private func placeHeader(style: SkyStyle, now: Date) -> some View {
+        let localTime = model.forecast.map { (now, $0.place.timeZone) }
         if let placeMenu, let name = model.forecast?.place.name {
             Menu {
                 Section {
@@ -184,21 +193,48 @@ struct WeatherScreen: View {
 
 // MARK: - Cards
 
-/// Cedar green card from the canvas.
-struct Card<Content: View>: View {
-    var padding = EdgeInsets(top: 16, leading: 14, bottom: 14, trailing: 14)
-    /// Fills the height it is offered, so two cards side by side share one height (to-do #92).
-    var stretch = false
-    @ViewBuilder let content: Content
+struct ForecastMasthead: View {
+    var openSettings: () -> Void
 
     var body: some View {
-        content
-            .padding(padding)
-            .frame(maxWidth: .infinity, maxHeight: stretch ? .infinity : nil, alignment: .topLeading)
-            .foregroundStyle(.white)
-            .background(CardFillShape(cornerRadius: 28))
-            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
-            .shadow(color: Color(Palette.ink).opacity(0.22), radius: 12, y: 10)
+        #if os(iOS)
+        HStack(spacing: 9) {
+            AppMark().frame(width: 39, height: 39).accessibilityHidden(true)
+            Text(verbatim: "Cedar Sky").font(.inter(21, .extraBold, relativeTo: .title2))
+            Spacer(minLength: 4)
+            Button(action: openSettings) {
+                Image(systemName: "line.3.horizontal").font(.title2.bold()).frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Menu"))
+        }
+        #else
+        EmptyView()
+        #endif
+    }
+}
+
+struct Card<Content: View>: View {
+    var padding = EdgeInsets(top: 16, leading: 14, bottom: 14, trailing: 14)
+    /// Legacy card surfaces outside Weather and Consensus keep their original layout.
+    var stretch = false
+    @ViewBuilder let content: Content
+    @Environment(\.cedarTheme) private var theme
+
+    var body: some View {
+        if theme != nil {
+            content.frame(maxWidth: .infinity, alignment: .topLeading)
+                .padding(.vertical, 9)
+                .overlay(alignment: .bottom) { Divider() }
+        } else {
+            content
+                .padding(padding)
+                .frame(maxWidth: .infinity, maxHeight: stretch ? .infinity : nil, alignment: .topLeading)
+                .foregroundStyle(.white)
+                .background(CardFillShape(cornerRadius: 28))
+                .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
+                .shadow(color: Color(Palette.ink).opacity(0.22), radius: 12, y: 10)
+        }
     }
 }
 
@@ -247,9 +283,7 @@ nonisolated struct PlaceMenu: Equatable, Sendable {
     }
 }
 
-/// The place name on the sky, on a soft pill so it keeps 6:1 or more on every sky (owner approved, step 3b).
-/// Also the page title on Places (no pin). With `localTime` (the wide layout, Mac redesign 4 Dec 2026) the name is
-/// larger and the day and time at the place sit under it, in the place's own time zone.
+/// The place title includes local time where available. Places keeps its original pill.
 struct PlaceTitlePill: View {
     nonisolated static let pinIcon = "location.fill"
 
@@ -258,39 +292,29 @@ struct PlaceTitlePill: View {
                comment: "VoiceOver, Weather tab place button: opens a menu to switch places. Value: place name")
     }
 
+    @Environment(\.cedarTheme) private var theme
+    @ForecastColumns private var wide
     let name: String?
     let style: SkyStyle
     var showsPin = true
     var localTime: (Date, TimeZone)? = nil
 
     var body: some View {
-        let large = localTime != nil
-        HStack(spacing: large ? 9 : 6) {
-            if showsPin {
-                Image(systemName: Self.pinIcon)
-                    .font(.inter(large ? 24 : 17, .bold, relativeTo: .title2))
-                    .accessibilityHidden(true)
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: name ?? "")
-                    .font(.inter(large ? 34 : 24, .extraBold, relativeTo: .title))
-                    .tracking(large ? -0.5 : -0.24)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                if let (now, zone) = localTime {
-                    Text(now, format: Date.FormatStyle(timeZone: zone).weekday(.wide).hour().minute())
-                        .font(.inter(14, .semibold, relativeTo: .subheadline))
-                        .opacity(0.85)
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: name ?? "")
+                .font(.inter(theme == nil ? 24 : wide ? 54 : 39, .extraBold, relativeTo: .largeTitle))
+                .tracking(-0.8).fixedSize(horizontal: false, vertical: true)
+            if let (now, zone) = localTime {
+                Text(now, format: Date.FormatStyle(timeZone: zone).weekday(.wide).hour().minute())
+                    .font(.inter(wide ? 19 : 16, .semibold, relativeTo: .subheadline))
             }
         }
-        .foregroundStyle(Color(style.headerInk))
-        .padding(.leading, large ? 18 : 14)
-        .padding(.trailing, large ? 22 : 14)
-        .padding(.vertical, large ? 8 : 0)
+        .foregroundStyle(Color(theme?.ink ?? style.headerInk))
         .frame(minHeight: 44)
-        .background(Capsule().fill(Color(style.headerBackdrop.color).opacity(style.headerBackdrop.opacity)))
-        .contentShape(Capsule())
+        .background {
+            if theme == nil { Capsule().fill(Color(style.headerBackdrop.color).opacity(style.headerBackdrop.opacity)) }
+        }
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .opacity(name == nil ? 0 : 1)
@@ -307,7 +331,7 @@ struct NoForecastView: View {
             if model.isLoading {
                 BrandLoader(
                     caption: String(localized: "Loading forecast", comment: "Shown under BrandLoader while the first forecast loads"),
-                    captionColor: Color(style.headerInk)
+                    captionColor: Color.primary
                 )
             } else {
                 Card {
@@ -316,6 +340,7 @@ struct NoForecastView: View {
                         message: model.problemNote ?? String(localized: "Pull down to try again.")
                     )
                 }
+                .environment(\.cedarTheme, nil)
                 .frame(maxWidth: 420)
                 .padding(24)
             }
@@ -376,7 +401,7 @@ struct StatusCard: View {
 
     private func note(icon: String, tint: RGB, text: String) -> some View {
         Label {
-            Text(verbatim: text).foregroundStyle(Color(Palette.textBody))
+            Text(verbatim: text).foregroundStyle(ForecastInk())
         } icon: {
             Image(systemName: icon).foregroundStyle(Color(tint))
         }
@@ -502,10 +527,9 @@ struct SourceLine: View {
             VStack(spacing: 0) { parts(count) }
         }
         .font(.inter(12, .semibold, relativeTo: .caption))
-        .foregroundStyle(Color(Palette.textBody))
+        .foregroundStyle(ForecastInk())
         .multilineTextAlignment(.center)
         .padding(.horizontal, 14)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.card).opacity(0.92)))
         .frame(maxWidth: .infinity)
     }
 
@@ -516,8 +540,8 @@ struct SourceLine: View {
                 BrandCircles()
                     .frame(width: 16, height: 16)
                 Text(verbatim: FooterText.brand)
-                    .foregroundStyle(Color(Palette.link))
-                    .underline()   // white links read as links (to-do #86)
+                    .foregroundStyle(ForecastInk())
+                    .underline()
             }
             .frame(minHeight: 44)
             .contentShape(Rectangle())
@@ -530,8 +554,8 @@ struct SourceLine: View {
                 .accessibilityHidden(true)
             Link(destination: AboutText.openMeteoURL) {
                 Text(verbatim: "Open-Meteo.com")
-                    .foregroundStyle(Color(Palette.link))
-                    .underline()   // white links read as links (to-do #86)
+                    .foregroundStyle(ForecastInk())
+                    .underline()
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }

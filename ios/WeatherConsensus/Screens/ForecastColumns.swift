@@ -18,14 +18,14 @@ struct ForecastColumns: DynamicProperty {
     #endif
 }
 
-/// The Weather tab's lower cards as two columns (Mac redesign, owner, 4 Dec 2026): side by side when wide, one
-/// under the other when narrow, in the same order. One layout type for both, so the columns keep their identity
-/// when the size class changes (iPhone Duo fold and unfold). A column with nothing in it takes no width and no
-/// spacing. Expects exactly two subviews: the left column, then the right.
+/// Lay out the two halves of the forecast from the parent's proposal. Reading a header's
+/// measured width back into state would let a change of columns resize its own input.
 struct CardColumns: Layout {
     var wide: Bool
-    var columnSpacing: CGFloat = 16
-    var rowSpacing: CGFloat = 14
+    var accessibilitySize: Bool
+    var days: Int
+    private let columnSpacing: CGFloat = 24
+    private let rowSpacing: CGFloat = 0
 
     /// Where the two columns go, from the width and each column's height at its planned width.
     struct Plan: Equatable {
@@ -60,7 +60,9 @@ struct CardColumns: Layout {
 
     private func plan(_ proposal: ProposedViewSize, _ subviews: Subviews) -> Plan? {
         guard subviews.count == 2 else { return nil }
-        let width = proposal.width ?? 640
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 640
+        let wide = ForecastCard.showsHalves(wide: self.wide, accessibilitySize: accessibilitySize,
+                                            days: days, width: width)
         let half = Plan.columnWidth(width, wide: wide, hasLeft: true, columnSpacing: columnSpacing)
         let leftHeight = subviews[0].sizeThatFits(ProposedViewSize(width: half, height: nil)).height
         let rightWidth = Plan.columnWidth(width, wide: wide, hasLeft: leftHeight > 0.5, columnSpacing: columnSpacing)

@@ -288,7 +288,7 @@ struct LivingSkyConditionTests {
     }
 
     @Test func conditionMapsToTheSixSkies() {
-        #expect(SkyWeather.from(.clear) == .clear && SkyWeather.from(.partly) == .clear)
+        #expect(SkyWeather.from(.clear) == .clear && SkyWeather.from(.partly) == .partly)
         #expect(SkyWeather.from(.cloudy) == .cloudy && SkyWeather.from(.rain) == .rain)
         #expect(SkyWeather.from(.snow) == .snow && SkyWeather.from(.mixed) == .snow)
     }

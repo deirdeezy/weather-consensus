@@ -91,7 +91,7 @@ private struct SkyLayer: View {
     private var opacities: Opacities {
         var o = Opacities()
         switch weather {
-        case .clear:
+        case .clear, .partly:
             if night { o.moon = 1; o.stars = 1 } else { o.sun = 1; o.clouds = 0.5 }
         case .cloudy:
             o.clouds = night ? 0.22 : 0.7; o.bigClouds = night ? 0.18 : 0.6
@@ -306,7 +306,8 @@ extension CardFill {
 
 struct TileGlass: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
-        environment.cardFill == .solid ? Color(CardFill.tileShade).opacity(CardFill.tileOpacity)
+        if environment.cedarTheme != nil { return .clear }
+        return environment.cardFill == .solid ? Color(CardFill.tileShade).opacity(CardFill.tileOpacity)
             : Color.white.opacity(CardFill.glassTileWhite)
     }
 }

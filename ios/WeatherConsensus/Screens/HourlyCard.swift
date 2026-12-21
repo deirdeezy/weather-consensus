@@ -14,6 +14,7 @@ struct HourlyCard: View {
     let now: Date
     var showUnverifiedNote = false
 
+    @ForecastColumns private var wide
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.unitChoice) private var units
 
@@ -27,7 +28,7 @@ struct HourlyCard: View {
             Card(padding: EdgeInsets(top: 16, leading: 12, bottom: 14, trailing: 12), stretch: true) {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 8) {
-                        Text("Hour by hour").font(.inter(18, .extraBold, relativeTo: .headline))
+                        Text("Hour by hour").font(.inter(22, .extraBold, relativeTo: .headline))
                             .accessibilityAddTraits(.isHeader)
                         CardInfoButton(info: CardInfo(
                             title: String(localized: "Hour by hour"),
@@ -38,6 +39,27 @@ struct HourlyCard: View {
                     }
                     .padding(.horizontal, 4)
 
+                    #if os(macOS)
+                    if wide && dynamicTypeSize < .xxLarge {
+                        VStack(spacing: 0) {
+                            ForEach(entries.prefix(4)) { hour in
+                                HStack(spacing: 8) {
+                                    Text(verbatim: HourlyText.time(hour, timeZone: forecast.place.timeZone))
+                                    Spacer(minLength: 0)
+                                    ConditionIcon(condition: hour.condition, night: Daylight.isNight(hour.time, place: forecast.place),
+                                                  size: 24, cloudPct: hour.cloudPct, rate: HourlyText.rate(hour))
+                                    Text(verbatim: ValueText.shortTemperature(hour.temp, in: units.temperature))
+                                    if let detail = Agreement.detail(hour, title: HourlyText.agreementTitle(hour, timeZone: forecast.place.timeZone),
+                                                                     sources: forecast.sources) {
+                                        AgreementButton(detail: detail)
+                                    }
+                                }
+                                .font(.inter(18, .bold)).monospacedDigit().frame(minHeight: 56)
+                                Divider()
+                            }
+                        }
+                    }
+                    #endif
                     // One strip that scrolls sideways (owner, 28 Nov 2026): each day's name sits above its own
                     // hours and a thin line marks the change of day, so short days never leave empty slots.
                     ScrollView(.horizontal) {
@@ -45,7 +67,7 @@ struct HourlyCard: View {
                             let groups = HourlyText.groups(entries, place: forecast.place, now: now)
                             ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
                                 if index > 0 {
-                                    Rectangle().fill(Color.white.opacity(0.18))
+                                    Rectangle().fill(Color.primary.opacity(0.18))
                                         .frame(width: 1)
                                         .padding(.horizontal, 8)
                                         .padding(.top, 2)
@@ -54,7 +76,7 @@ struct HourlyCard: View {
                                 VStack(alignment: .leading, spacing: 6) {
                                     Text(verbatim: HourlyText.shortTitle(group, place: forecast.place, now: now))
                                         .font(.inter(12.5, .bold, relativeTo: .footnote))
-                                        .foregroundStyle(Color(Palette.textBody))
+                                        .foregroundStyle(ForecastInk())
                                         .lineLimit(1)
                                         .fixedSize()
                                         .padding(.leading, 2)
@@ -94,7 +116,7 @@ struct HourlyCard: View {
                                         .font(.inter(12, .bold, relativeTo: .caption))
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
-                                .foregroundStyle(.white)
+                                .foregroundStyle(ForecastInk())
                             }
                             if anyWet { RibbonKey() }
                         }
@@ -105,10 +127,7 @@ struct HourlyCard: View {
         }
     }
 
-    /// Wider at larger text sizes so the values never squeeze.
-    private var tileWidth: CGFloat {
-        dynamicTypeSize.isAccessibilitySize ? 100 : (dynamicTypeSize >= .xxLarge ? 66 : 56)
-    }
+    @ScaledMetric(relativeTo: .body) private var tileWidth: CGFloat = 60
 }
 
 /// One hour or one 3-hour block: time, icon, temperature, chance (every tile; muted below 30% so dry hours never
@@ -148,9 +167,8 @@ struct HourTile: View {
         VStack(spacing: 2) {
             Text(verbatim: HourlyText.time(entry, timeZone: place.timeZone))
                 .font(.inter(11.5, .semibold, relativeTo: .caption2))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(ForecastInk())
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
             ConditionIcon(condition: entry.condition, night: night,
                           cloudPct: entry.cloudPct, rate: HourlyText.rate(entry))
             Text(verbatim: ValueText.shortTemperature(entry.temp, in: units.temperature))
@@ -158,7 +176,7 @@ struct HourTile: View {
             let strong = HourlyText.chanceStands(entry)
             Text(verbatim: HourlyText.chance(entry))
                 .font(.inter(11, strong ? .bold : .semibold, relativeTo: .caption2))
-                .foregroundStyle(strong ? Color(Palette.link) : Color(Palette.textSecondary).opacity(0.55))
+                .foregroundStyle(ForecastInk()).opacity(strong ? 1 : 0.85)
                 .frame(minHeight: 14)
             HStack(spacing: 2) {
                 if let amount {
@@ -167,10 +185,9 @@ struct HourTile: View {
                     Text(verbatim: amount.text)
                         .font(.inter(10.5, .bold, relativeTo: .caption2))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
                 }
             }
-            .foregroundStyle(Color.white)
+            .foregroundStyle(ForecastInk())
             .frame(minHeight: 13)
         }
         .accessibilityElement(children: .ignore)

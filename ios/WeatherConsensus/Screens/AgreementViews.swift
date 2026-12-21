@@ -1,31 +1,18 @@
 import SwiftUI
 
-// Consensus strength on the Next 24 hours parts and the Hour by hour tiles (to-do #93, renamed 10 Dec 2026).
-// A small badge (a ring in the tier colour with the number inside) that opens a popup with the breakdown. It says
-// how closely the sources match each other, never how right they are: the word Certainty and any accuracy claim
-// stay out of it.
-
-/// The badge itself (owner's pick, 10 Dec 2026, option 1 "big ring"): a 30 pt ring in the tier colour (green,
-/// amber, red) that runs round as far as the %, with the number inside, on the same cedar green as the Next 24 hours pills.
-/// Replaces the tiny logo circles (too small to read) and the logo-colour ring (the tier colour reads faster).
+/// A neutral outline keeps model agreement separate from the daily Certainty colours.
 struct AgreementBadge: View {
     let percent: Int
 
+    @ScaledMetric(relativeTo: .caption2) private var size: CGFloat = 34
+
     var body: some View {
-        ZStack {
-            CertaintyRing(certainty: percent, tier: Agreement.tier(percent), lineWidth: 3)
-            Text(verbatim: "\(percent)")
-                .font(.inter(11, .extraBold, relativeTo: .caption2))
-                .foregroundStyle(.white)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .padding(.horizontal, 4)
-        }
-        .frame(width: 30, height: 30)
-        .padding(3)
-        .background(Circle().fill(DayPartLook.pill.color))
-        .overlay(Circle().strokeBorder(Color.white.opacity(0.22)))
+        Text(verbatim: "\(percent)")
+            .font(.inter(12, .extraBold, relativeTo: .caption2))
+            .foregroundStyle(ForecastInk())
+            .monospacedDigit()
+            .frame(width: size, height: size)
+            .overlay(Circle().strokeBorder(ForecastInk().opacity(0.28), lineWidth: 2))
     }
 }
 
@@ -81,6 +68,7 @@ struct AgreementPopup: View {
         .foregroundStyle(.white)
         .padding(16)
         .frame(idealWidth: 340, maxWidth: 380, alignment: .leading)
+        .environment(\.cedarTheme, nil)
         .presentationBackground(Color(Palette.card))
         .presentationCompactAdaptation(.popover)
     }
@@ -133,7 +121,7 @@ struct AgreementPopup: View {
     @ViewBuilder private func mark(_ model: Agreement.Model) -> some View {
         if model.within == true {
             Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
-                .foregroundStyle(Color(Palette.tierHigh))
+                .foregroundStyle(Color(Palette.textBody))
                 .frame(width: 14)
                 .accessibilityHidden(true)
         } else {

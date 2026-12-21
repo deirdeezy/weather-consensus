@@ -92,6 +92,7 @@ nonisolated enum SkyLook: Equatable, Sendable {
 }
 
 struct ConditionIcon: View {
+    @Environment(\.cedarTheme) private var theme
     let condition: WeatherCondition?
     var night = false
     var size: CGFloat = 30
@@ -123,7 +124,7 @@ struct ConditionIcon: View {
 
     private var light: some View {
         Image(systemName: night ? "moon.fill" : "sun.max.fill")
-            .foregroundStyle(Color(night ? Self.moon : Self.sun))
+            .foregroundStyle(Color(theme?.ink ?? (night ? Self.moon : Self.sun)))
     }
 
     @ViewBuilder
@@ -132,45 +133,45 @@ struct ConditionIcon: View {
         case .sunny:
             Image(systemName: night ? "moon.stars.fill" : "sun.max.fill")
                 .symbolRenderingMode(.palette)
-                .foregroundStyle(Color(night ? Self.moon : Self.sun), Color(Self.moon))
+                .foregroundStyle(Color(theme?.ink ?? (night ? Self.moon : Self.sun)), Color(theme?.ink ?? Self.moon))
         case .mostlySunny:
             // A big sun or moon with a small cloud in front.
             ZStack(alignment: .bottomTrailing) {
                 light.scaleEffect(0.92)
-                Image(systemName: "cloud.fill").foregroundStyle(Color(Self.cloud))
+                Image(systemName: "cloud.fill").foregroundStyle(Color(theme?.ink ?? Self.cloud))
                     .scaleEffect(0.5, anchor: .bottomTrailing)
             }
         case .partly:
             Image(systemName: night ? "cloud.moon.fill" : "cloud.sun.fill")
                 .symbolRenderingMode(.palette)
-                .foregroundStyle(Color(Self.cloud), Color(night ? Self.moon : Self.sun))
+                .foregroundStyle(Color(theme?.ink ?? Self.cloud), Color(theme?.ink ?? (night ? Self.moon : Self.sun)))
         case .cloudyBreaks:
             // A big cloud in front with a small sun peeking out behind its top-trailing edge.
             ZStack(alignment: .topTrailing) {
                 Image(systemName: "sun.max.fill")
-                    .foregroundStyle(Color(Self.sun))
+                    .foregroundStyle(Color(theme?.ink ?? Self.sun))
                     .scaleEffect(0.56, anchor: .topTrailing)
                 Image(systemName: "cloud.fill")
-                    .foregroundStyle(Color(Self.cloud))
+                    .foregroundStyle(Color(theme?.ink ?? Self.cloud))
                     .scaleEffect(0.92, anchor: .bottomLeading)
             }
         case .overcast:
-            Image(systemName: "smoke.fill").foregroundStyle(Color(Self.greyCloud))
+            Image(systemName: theme == nil ? "smoke.fill" : "cloud.fill").foregroundStyle(Color(theme?.ink ?? Self.greyCloud))
         case .lightRain:
             Image(systemName: "cloud.drizzle.fill").symbolRenderingMode(.palette)
-                .foregroundStyle(Color(Self.cloud), Color(Self.drop))
+                .foregroundStyle(Color(theme?.ink ?? Self.cloud), Color(theme?.ink ?? Self.drop))
         case .rain:
             Image(systemName: "cloud.rain.fill").symbolRenderingMode(.palette)
-                .foregroundStyle(Color(Self.cloud), Color(Self.drop))
+                .foregroundStyle(Color(theme?.ink ?? Self.cloud), Color(theme?.ink ?? Self.drop))
         case .heavyRain:
             Image(systemName: "cloud.heavyrain.fill").symbolRenderingMode(.palette)
-                .foregroundStyle(Color(Self.greyCloud), Color(Self.drop))
+                .foregroundStyle(Color(theme?.ink ?? Self.greyCloud), Color(theme?.ink ?? Self.drop))
         case .snow:
             Image(systemName: "cloud.snow.fill").symbolRenderingMode(.palette)
-                .foregroundStyle(Color(Self.cloud), .white)
+                .foregroundStyle(Color(theme?.ink ?? Self.cloud), theme?.ink.color ?? .white)
         case .mixed:
             Image(systemName: "cloud.sleet.fill").symbolRenderingMode(.palette)
-                .foregroundStyle(Color(Self.cloud), Color(Self.drop))
+                .foregroundStyle(Color(theme?.ink ?? Self.cloud), Color(theme?.ink ?? Self.drop))
         }
     }
 }

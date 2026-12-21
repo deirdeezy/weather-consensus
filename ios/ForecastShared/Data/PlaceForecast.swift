@@ -209,6 +209,12 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         let label: String
     }
 
+    nonisolated struct SourceHigh: Codable, Equatable, Sendable {
+        let id: String
+        let high: Double
+        let weight: Double
+    }
+
     nonisolated struct Day: Codable, Equatable, Sendable, Identifiable {
         /// Lead day, 1 to 14.
         let day: Int
@@ -237,6 +243,8 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         var scored: DayScored? = nil
         /// Each deterministic source's raw numbers for the day (10 Dec 2026). Nil in older files.
         var bySource: [SourceValues]? = nil
+        /// Display only. The raw bySource values have not had their usual error removed.
+        var highBySource: [SourceHigh]? = nil
         /// Beta (11 Dec 2026), unverified: true on a cloudy day (days 1 to 3) when enough models show a sunny spell in daylight.
         var skyBreaks: Bool? = nil
 
@@ -264,6 +272,7 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
             case snowShare = "snow_share"
             case scored
             case bySource = "by_source"
+            case highBySource = "high_by_source"
             case skyBreaks = "sky_breaks"
         }
     }
@@ -463,7 +472,7 @@ extension PlaceForecast.Day {
     nonisolated var withoutCertainty: Self {
         Self(day: day, date: date, high: high, low: low, precipMM: precipMM, precipChance: precipChance,
              certainty: nil, tier: nil, weights: weights, conditionRaw: conditionRaw, normal: normal, snowShare: snowShare,
-             scored: scored, bySource: bySource, skyBreaks: skyBreaks)
+             scored: scored, bySource: bySource, highBySource: highBySource, skyBreaks: skyBreaks)
     }
 
     /// As the synthesized decoder, plus one rule: Certainty is about the high, so a day with no high
@@ -488,6 +497,7 @@ extension PlaceForecast.Day {
                   snowShare: c.lenient(Double.self, .snowShare),
                   scored: c.lenient(PlaceForecast.DayScored.self, .scored),
                   bySource: c.lenient([PlaceForecast.SourceValues].self, .bySource),
+                  highBySource: high == nil ? nil : c.lenient([PlaceForecast.SourceHigh].self, .highBySource),
                   skyBreaks: c.lenient(Bool.self, .skyBreaks))
     }
 }

@@ -89,6 +89,14 @@
                              "weight": {"type": "number", "minimum": 0, "maximum": 1}}
             }
           },
+          "high_by_source": {
+            "type": "array",
+            "items": {
+              "type": "object", "required": ["id", "high", "weight"],
+              "properties": {"id": {"type": "string"}, "high": {"type": "number"},
+                             "weight": {"type": "number", "minimum": 0, "maximum": 1}}
+            }
+          },
           "source_counts": {
             "description": "Optional (added 27 Nov 2026). How many sources (the normal included) went into the high, the low and the precipitation amount that day; for calibrating Certainty later.",
             "type": "object", "required": ["high", "low", "precip"],
