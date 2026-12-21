@@ -41,6 +41,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from . import obs
 from . import phase as p1
 from . import swob_archive as sa
 from .retention import pull_paths, read_pull
@@ -50,6 +51,8 @@ METHOD = "median_v0"
 STRIP_HOURS = 6
 LATE_RUN_H = 24      # as publish.LATE_RUN_H
 WET_MM = 0.2         # an hour is wet at 0.2 mm or more (as the research)
+HEAVY_GAUGE_MM = 0.5 # weighing gauge alone confirms falling at or above this (10 min)
+MODEL_CHANCE_MIN = 50  # forecast hour precip chance (%) that counts as a wet model signal
 CLEAR_MAX, PARTLY_MAX = 30, 70  # cloud % class bounds
 NOW_LOG = "now_log.jsonl"
 SCORES = "now_scores.json"
@@ -298,30 +301,106 @@ def _station_phase(values):
     return phase_from_share(p1.hour_share(p1.wet_bulb(t, rh)))
 
 
+def _models_wet(fc: dict) -> bool:
+    """True when the forecast hour says wet, or carries precip chance >= 50% or amount >= 0.2 mm."""
+    chance = _finite_number(fc.get("chance"))
+    precip = _finite_number(fc.get("precip_mm"))
+    return (
+        fc.get("wet") is True
+        or (chance is not None and chance >= MODEL_CHANCE_MIN)
+        or (precip is not None and precip >= WET_MM)
+    )
+
+
+def _resolve_phase(pn: dict, fc: dict, station_values, falling_basis: str | None) -> tuple[str | None, str | None]:
+    if (station_values is not None and pn.get("wet_bulb") is not None
+            and pn.get("wet_bulb_from") == "minute"):
+        # The gauge station's own wet-bulb this minute (12 Dec 2026: the blend of
+        # nearby stations ran 0.8 deg C warmer than Forest Ave in heavy snow).
+        return phase_from_share(p1.hour_share(pn["wet_bulb"])), "measured"
+    if station_values is not None and (phase := _station_phase(station_values)):
+        return phase, "measured"
+    if fc.get("p1") is not None:
+        return phase_from_share(fc["p1"]), "forecast"
+    if falling_basis == "measured" and pn.get("phase"):
+        return pn["phase"], "measured"
+    if fc.get("phase"):
+        return fc["phase"], "forecast"
+    return None, None
+
+
 def condition(now_block: dict, fc: dict | None, *, station_values=None) -> tuple[dict, dict]:
     """(condition, basis) for the now block. fc is forecast_hour() for the
-    current hour, or None. Pass final station values only for P1 places."""
+    current hour, or None. Pass final station values only for P1 places.
+
+    Precipitation falling now needs at least two independent signals to agree
+    among: (1) weighing gauge >= FALLING_GAUGE_MM in 10 min, (2) tipping bucket
+    tipped (after obs.py's cold rule), and (3) forecast models wet (fc["wet"],
+    chance >= 50%, or precip_mm >= 0.2 mm; all model fields count as one signal).
+    Exception: weighing gauge >= 0.5 mm in 10 min confirms alone. Without a
+    station precipitation reading (no precip_now or neither gauge readable),
+    the models decide as before."""
     pn = now_block.get("precip_now") or {}
     fc = fc or {}
-    if pn.get("falling") is not None:
-        falling, falling_basis = pn["falling"], "measured"
+    gauge = _finite_number(pn.get("gauge_10min_mm"))
+    bucket = _finite_number(pn.get("rain_gauge_10min_mm"))
+    station_has_obs = gauge is not None or bucket is not None or pn.get("falling") is not None
+
+    override = None
+    if not station_has_obs:
+        if fc.get("wet") is not None:
+            falling = fc.get("wet")
+        elif _finite_number(fc.get("chance")) is not None or _finite_number(fc.get("precip_mm")) is not None:
+            falling = _models_wet(fc)
+        else:
+            falling = None
+        falling_basis = "forecast" if falling is not None else None
     else:
-        falling, falling_basis = fc.get("wet"), ("forecast" if fc.get("wet") is not None else None)
+        gauge_wet = gauge is not None and gauge >= obs.FALLING_GAUGE_MM
+        gauge_heavy = gauge is not None and gauge >= HEAVY_GAUGE_MM
+        # obs.py's falling flag already applied the cold lone-tip rule.
+        bucket_wet = (
+            bucket is not None
+            and bucket >= obs.FALLING_TIP_MM
+            and pn.get("falling") is not False
+        )
+        models_wet = _models_wet(fc)
+
+        signals: list[str] = []
+        if gauge_wet:
+            signals.append("gauge")
+        if bucket_wet:
+            signals.append("bucket")
+        if gauge is None and bucket is None and pn.get("falling") is True:
+            signals.append("station")
+        if models_wet:
+            signals.append("models")
+
+        if len(signals) >= 2 or gauge_heavy:
+            falling, falling_basis = True, "measured"
+        elif len(signals) == 1:
+            falling, falling_basis = False, "unconfirmed"
+            lone = signals[0]
+            missing = ["models"] if lone == "station" else [s for s in ("gauge", "bucket", "models") if s != lone]
+            said_basis = "forecast" if lone == "models" else "measured"
+            said, _ = _resolve_phase(pn, fc, station_values, said_basis)
+            if said is None and lone != "models":
+                said = obs.phase_of(
+                    _finite_number(pn.get("wet_bulb")),
+                    _finite_number(pn.get("air_temp")),
+                    bucket_wet,
+                )
+            override = {
+                "said": said,
+                "by": lone,
+                "missing": ", ".join(missing),
+            }
+        else:
+            falling, falling_basis = False, "measured"
+
     phase = phase_basis = None
     if falling:
-        if (station_values is not None and pn.get("wet_bulb") is not None
-                and pn.get("wet_bulb_from") == "minute"):
-            # The gauge station's own wet-bulb this minute (12 Dec 2026: the blend of
-            # nearby stations ran 0.8 deg C warmer than Forest Ave in heavy snow).
-            phase, phase_basis = phase_from_share(p1.hour_share(pn["wet_bulb"])), "measured"
-        elif station_values is not None and (phase := _station_phase(station_values)):
-            phase_basis = "measured"
-        elif fc.get("p1") is not None:
-            phase, phase_basis = phase_from_share(fc["p1"]), "forecast"
-        elif falling_basis == "measured" and pn.get("phase"):
-            phase, phase_basis = pn["phase"], "measured"
-        elif fc.get("phase"):
-            phase, phase_basis = fc["phase"], "forecast"
+        phase, phase_basis = _resolve_phase(pn, fc, station_values, falling_basis)
     cloud = fc.get("cloud")
     if falling:
         cls = phase  # None if the phase is unknown
@@ -337,6 +416,8 @@ def condition(now_block: dict, fc: dict | None, *, station_values=None) -> tuple
         "forecast_hour": fc.get("hour"),
         "method": METHOD,
     }
+    if override is not None:
+        cond["override"] = override
     basis = {k: "measured" for k in STATION_VALUES if now_block.get(k) is not None}
     basis.update({"condition": cls_basis, "falling": falling_basis, "phase": phase_basis,
                   "cloud_pct": "forecast" if cloud is not None else None})
