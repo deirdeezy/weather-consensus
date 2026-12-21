@@ -54,6 +54,29 @@ def test_one_bucket_tip_in_the_last_10_minutes_means_falling():
     assert p["falling"] is True and p["rain_gauge_10min_mm"] == 0.2
 
 
+def test_lone_bucket_tip_in_the_cold_with_a_dry_weighing_gauge_is_not_falling():
+    # Live Kitimat 21 Dec 2026 22:11 UTC: 0.2 mm tip, weighing gauge 0.0, wet bulb -3.7, clear sky.
+    recs = minutes(wb=-3.7, air=-3.0)
+    recs[4]["rnfl_amt_pst1mt"] = 0.2
+    p = obs.precip_now(recs, None, NOW)
+    assert p["falling"] is False and p["phase"] is None and p["rain_gauge_10min_mm"] == 0.2
+
+
+def test_cold_tip_still_counts_when_the_weighing_gauge_is_unreadable():
+    recs = minutes(wb=-3.7, air=-3.0)
+    for r in recs:
+        r["pcpn_amt_pst10mts-data_flag-value"] = 4
+    recs[4]["rnfl_amt_pst1mt"] = 0.2
+    assert obs.precip_now(recs, None, NOW)["falling"] is True
+
+
+def test_cold_weighing_gauge_still_means_snow():
+    recs = minutes(wb=-3.7, air=-3.0)
+    recs[0]["pcpn_amt_pst10mts"] = 0.1
+    p = obs.precip_now(recs, None, NOW)
+    assert p["falling"] is True and p["phase"] == "snow"
+
+
 def test_a_tip_older_than_10_minutes_does_not_count():
     recs = minutes()
     recs[12]["rnfl_amt_pst1mt"] = 0.2

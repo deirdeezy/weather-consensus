@@ -110,6 +110,7 @@ MINUTES = 15            # minute records asked for (the newest sets the current 
 MINUTE_FRESH_MIN = 20   # precip_now only from a minute record this recent
 FALLING_GAUGE_MM = 0.1  # weighing gauge, 10 minutes
 FALLING_TIP_MM = 0.2    # tipping bucket, one tip, 10 minutes
+BUCKET_COLD_C = 0.0     # at or below this wet bulb (else air), a lone tip needs the weighing gauge
 DERIVED = 1             # SWOB data flag "value has been reformulated or mathematically derived"
 
 
@@ -262,10 +263,6 @@ def precip_now(minutes: list[dict], hourly: dict | None, now: int) -> dict | Non
     tips = [x for x in tips if x is not None]
     bucket = round(sum(tips), 1) if len(tips) >= 8 else None  # 8 of the 10 minutes
     tipped = bucket is not None and bucket >= FALLING_TIP_MM
-    if gauge is None and bucket is None:
-        falling = None  # neither gauge readable: unknown, not dry
-    else:
-        falling = (gauge is not None and gauge >= FALLING_GAUGE_MM) or tipped
     wb, wb_from = _flagged(m, "wetblb_temp"), "minute"
     if wb is None:  # the gauge station's own newest air and humidity, not an hour-old record
         ta, rh = _num_flagged(m, "air_temp"), _num_flagged(m, "rel_hum")
@@ -279,6 +276,18 @@ def precip_now(minutes: list[dict], hourly: dict | None, now: int) -> dict | Non
     air = _num_flagged(m, "air_temp")
     if air is None and hourly:
         air = _num(hourly, "air_temp")
+    # A tipping bucket cannot catch snow and false-tips in the cold (frost, melt, a
+    # settling bucket). Below freezing, a lone tip with the weighing gauge readable
+    # and dry is not precipitation: the weighing gauge catches snow and freezing rain.
+    # (Owner report, 21 Dec 2026: "snow" shown under a clear sky at -3 C.)
+    cold = (wb if wb is not None else air)
+    if tipped and gauge is not None and gauge < FALLING_GAUGE_MM \
+            and cold is not None and cold <= BUCKET_COLD_C:
+        tipped = False
+    if gauge is None and bucket is None:
+        falling = None  # neither gauge readable: unknown, not dry
+    else:
+        falling = (gauge is not None and gauge >= FALLING_GAUGE_MM) or tipped
     return {
         "observed_at": iso(int(t.timestamp())),
         "falling": falling,
