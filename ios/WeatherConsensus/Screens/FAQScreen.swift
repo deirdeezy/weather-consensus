@@ -48,7 +48,7 @@ struct FAQScreen: View {
                         Text(verbatim: item.answer)
                             .font(.inter(15, .regular, relativeTo: .body))
                             .lineSpacing(15 * 0.3)
-                            .foregroundStyle(Color(Palette.textSecondary))
+                            .foregroundStyle(CedarSkyTheme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if let action = item.action {
@@ -119,7 +119,7 @@ private struct FAQDisclosureStyle: DisclosureGroupStyle {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.right")
                         .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(Color(Palette.textSecondary))
+                        .foregroundStyle(CedarSkyTheme.secondary)
                         .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
                         .accessibilityHidden(true)
                 }
@@ -151,7 +151,7 @@ private struct FAQLinkLabel: View {
                 .font(.system(size: 12, weight: .bold))
                 .accessibilityHidden(true)
         }
-        .foregroundStyle(Color(Palette.link))
+        .foregroundStyle(CedarSkyTheme.blue.color)
         .frame(minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
     }

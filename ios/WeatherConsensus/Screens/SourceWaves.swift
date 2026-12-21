@@ -3,7 +3,6 @@ import SwiftUI
 /// The chart has its own bounds, separate from the current reading, even at large type.
 private struct SourceWaves: View {
     let layout: WaveLayout
-    let low: Bool
     let drawn: Bool
 
     var body: some View {
@@ -11,13 +10,6 @@ private struct SourceWaves: View {
             let w = max(0, proxy.size.width - 22)
             let h = proxy.size.height
             let end = CGPoint(x: w + 8, y: h * layout.meeting)
-            if low {
-                Capsule()
-                    .fill(.white.opacity(0.24))
-                    .overlay(Capsule().strokeBorder(.white.opacity(0.36)))
-                    .frame(width: 16, height: h * layout.bandHeight)
-                    .position(end)
-            }
             ForEach(Array(layout.sources.enumerated()), id: \.offset) { i, row in
                 let color = Palette.source(row.id).color
                 let curve = layout.curve(row)
@@ -29,13 +21,16 @@ private struct SourceWaves: View {
                                   control2: CGPoint(x: 8 + w * 0.53, y: end.y - lift))
                 }
                 .trim(from: 0, to: drawn ? 1 : 0)
-                .stroke(color, style: StrokeStyle(lineWidth: WaveLayout.width(row.weight), lineCap: .round))
+                .stroke(LinearGradient(colors: [color, color.opacity(0.9), .white],
+                                       startPoint: .leading, endPoint: .trailing),
+                        style: StrokeStyle(lineWidth: WaveLayout.width(row.weight) * 0.72, lineCap: .round))
                 .shadow(color: color, radius: 4)
                 Circle().fill(.white).overlay(Circle().stroke(color, lineWidth: 1.5))
                     .frame(width: 5, height: 5).shadow(color: color, radius: 4).position(x: 8, y: y)
             }
             Circle().fill(.white).frame(width: 8, height: 8)
-                .shadow(color: .white, radius: 5).shadow(color: .white, radius: 10)
+                .shadow(color: .white, radius: 3).shadow(color: .white, radius: 6)
+                .shadow(color: Color(RGB(0xFFE197)), radius: 9)
                 .position(end).opacity(drawn ? 1 : 0)
         }
         .accessibilityHidden(true)
@@ -47,12 +42,9 @@ struct ForecastHigh: View {
     let title: String
     let noStation: Bool
     var large = false
-    var besideReading = false
-    /// False on the Weather page, where one painting sits behind the whole top of the page (owner, 20 Dec 2026).
-    var ownSky = true
+    var strip = false
+    @State private var showsDetails = false
     @Environment(\.unitChoice) private var units
-    @Environment(\.forecastSky) private var sky
-    @Environment(\.cedarTheme) private var theme
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drawnDay: LocalDate?
@@ -79,11 +71,11 @@ struct ForecastHigh: View {
             Text(verbatim: title).font(.inter(large ? 23 : 20, .extraBold, relativeTo: .title2))
                 .accessibilityHidden(true)
             CardInfoButton(info: explanation)
-        }.skyLabel()
+        }
     }
 
     private var result: some View {
-        let stacked = type >= .xxLarge || (large && !besideReading)
+        let stacked = type >= .xxLarge || large
         let axis = stacked ? AnyLayout(VStackLayout(spacing: 5)) : AnyLayout(HStackLayout(spacing: 10))
         return axis {
             Text(verbatim: ValueText.shortTemperature(day.high, in: units.temperature))
@@ -95,69 +87,91 @@ struct ForecastHigh: View {
                 Text("Certainty").font(.inter(13, .bold, relativeTo: .caption))
             }
         }
-        .skyLabel()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: WaveText.spoken(besideReading ? String(localized: "Tomorrow’s high") : title, day: day, unit: units.temperature, noStation: noStation)))
+        .accessibilityLabel(Text(verbatim: WaveText.spoken(title, day: day, unit: units.temperature, noStation: noStation)))
     }
 
     @ViewBuilder private func plot(_ chart: WaveLayout) -> some View {
         Color.clear
             .frame(minWidth: 80, maxWidth: .infinity)
-            .frame(height: large ? 166 : 106)
+            .frame(height: large ? 166 : strip ? 70 : 106)
             .overlay {
-                SourceWaves(layout: chart, low: (day.certainty ?? 100) < 50,
+                SourceWaves(layout: chart,
                             drawn: reduceMotion || drawnDay == day.date)
             }
     }
 
     var body: some View {
-        let palette = theme ?? CedarSkyTheme(night: sky.time == .night)
-        // On the Weather page phone layout the page painting has faded out behind this section.
-        let painted = sky.painting != nil && (ownSky || besideReading)
         let chart = WaveLayout(day)
-        VStack(alignment: .leading, spacing: 6) {
-            if !besideReading { heading }
-            ViewThatFits(in: .horizontal) {
-                if type < .xxLarge {
-                    HStack(spacing: 6) {
-                        if let chart { plot(chart) }
-                        VStack(spacing: 5) {
-                            if besideReading { heading }
+        Group {
+            if strip {
+                weatherStrip(chart)
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    heading
+                    ViewThatFits(in: .horizontal) {
+                        if type < .xxLarge {
+                            HStack(spacing: 6) {
+                                if let chart { plot(chart) }
+                                result
+                            }
+                        }
+                        VStack(spacing: 6) {
+                            if let chart { plot(chart) }
                             result
                         }
                     }
-                }
-                VStack(spacing: 6) {
-                    if besideReading { heading }
-                    if let chart { plot(chart) }
-                    result
-                }
-            }
-            .frame(maxWidth: .infinity)
-            // Both fit candidates share one animation. Measuring or replacing a
-            // candidate cannot restart the draw or write state during layout.
-            .task(id: chart == nil ? nil : day.date) {
-                guard chart != nil, drawnDay != day.date else { return }
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.72)) { drawnDay = day.date }
-            }
-            if let range = WaveText.range(day, unit: units.temperature) {
-                Text(verbatim: range).font(.inter(15, .semibold, relativeTo: .subheadline))
-                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                    .skyLabel()
                     .frame(maxWidth: .infinity)
-                    .accessibilityHidden(true)
+                    range
+                }
+                .padding(.horizontal, 14).padding(.vertical, 13)
             }
         }
-        .skyTextBackdrop(palette, wave: true, enabled: painted)
-        .padding(.horizontal, 14).padding(.vertical, 13)
-        .foregroundStyle(palette.text(painted).color)
-        .environment(\.cedarTheme, painted ? CedarSkyTheme(night: true) : palette)
-        .background {
-            if ownSky {
-                SkyView(style: sky).illustration(palette, wave: true)
-                    .padding(.leading, besideReading ? -16 : 0)
-                    .padding(.trailing, besideReading ? -16 : 0)
+        .task(id: chart == nil ? nil : day.date) {
+            guard chart != nil, drawnDay != day.date else { return }
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.72)) { drawnDay = day.date }
+        }
+    }
+
+    private func weatherStrip(_ chart: WaveLayout?) -> some View {
+        let layout = type >= .xxLarge ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 6))
+        return layout {
+            if let chart { plot(chart) }
+            Button { showsDetails = true } label: {
+                HStack(spacing: 6) {
+                    Text("Weighted consensus")
+                        .font(.inter(large ? 17 : 14, .medium, relativeTo: .subheadline))
+                        .frame(maxWidth: type >= .xxLarge ? nil : large ? 104 : 86, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Image(systemName: "info.circle").font(large ? .title2 : .body)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(verbatim: WaveText.spoken(title, day: day, unit: units.temperature, noStation: noStation)))
+            .accessibilityHint(Text("Shows tomorrow’s high and how the sources contribute."))
+            .sheet(isPresented: $showsDetails) {
+                InfoSheet {
+                    Text(verbatim: title).font(.inter(22, .bold, relativeTo: .title2))
+                        .accessibilityAddTraits(.isHeader)
+                    result.frame(maxWidth: .infinity)
+                    range
+                    ForEach(explanation.lines, id: \.self) { line in
+                        Text(verbatim: line).font(.inter(16, .regular))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private var range: some View {
+        if let range = WaveText.range(day, unit: units.temperature) {
+            Text(verbatim: range).font(.inter(15, .semibold, relativeTo: .subheadline))
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
         }
     }
 }

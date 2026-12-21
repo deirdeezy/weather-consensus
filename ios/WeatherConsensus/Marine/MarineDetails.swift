@@ -6,6 +6,7 @@ struct MarineDetailsSheet: View {
     let area: CoastalArea
     let doc: MarineForecast?
     let now: Date
+    @Environment(\.forecastSky) private var sky
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -17,14 +18,15 @@ struct MarineDetailsSheet: View {
                     sources
                     Text("Trip planning only. Not for navigation: use official charts, forecasts and warnings.")
                         .font(.inter(13, .semibold, relativeTo: .footnote))
-                        .foregroundStyle(Color(Palette.textBody))
+                        .foregroundStyle(Color.white)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(16)
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity)
             }
-            .background(Color(Palette.ink))
+            .background { PageSky(style: sky) }
+            .forecastSurface(sky.theme, sky: sky)
             .navigationTitle(Text("Marine details"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -53,7 +55,7 @@ struct MarineDetailsSheet: View {
             }
             Text("ECCC sets these levels by the mean wind, not gusts. It sets no knot boundary between light and moderate winds, so everything under 20 kt is one band here. When gusts reach 20 kt or more and a higher level than the wind, a gust pill such as Gale-force gusts appears beside the wind level. A level is a word for the wind, not advice to go out.")
                 .font(.inter(13, .regular, relativeTo: .footnote))
-                .foregroundStyle(Color(Palette.textBody))
+                .foregroundStyle(Color.white)
                 .fixedSize(horizontal: false, vertical: true)
             MarineSourceLine(title: "ECCC · Guide to marine weather forecasts", url: MarineStrength.guide,
                              note: String(localized: "Marine Alerting Program"))
@@ -72,11 +74,11 @@ struct MarineDetailsSheet: View {
         MarineCard(title: "Model details", icon: "cpu") {
             Text("Next hours, Next days and the trip planner average two ECCC models, served by Open-Meteo, hour by hour at the grid point nearest the \(area.buoyName) buoy. Shore terrain can change the real wind.")
                 .font(.inter(13.5, .regular, relativeTo: .subheadline))
-                .foregroundStyle(Color(Palette.textBody))
+                .foregroundStyle(Color.white)
                 .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: windFixNote)
                 .font(.inter(13.5, .regular, relativeTo: .subheadline))
-                .foregroundStyle(Color(Palette.textBody))
+                .foregroundStyle(Color.white)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(doc?.model.grids ?? [], id: \.id) { g in
                 VStack(alignment: .leading, spacing: 2) {
@@ -85,7 +87,7 @@ struct MarineDetailsSheet: View {
                     Text("Model run \(MarineFormat.time(g.run, area.zone))")
                 }
                 .font(.inter(13, .medium, relativeTo: .footnote))
-                .foregroundStyle(Color(Palette.textBody))
+                .foregroundStyle(Color.white)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10)
                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CardFill.tileColor))
@@ -99,10 +101,10 @@ struct MarineDetailsSheet: View {
                     Text("Model hours are hidden when the file is over 6 hours old or a model run is over 18 hours old. Buoy values are hidden after 3 hours.")
                 }
                 .font(.inter(12.5, .regular, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("No marine file yet.").foregroundStyle(Color(Palette.textSecondary))
+                Text("No marine file yet.").foregroundStyle(CedarSkyTheme.secondary)
             }
             MarineModelCredit()
         }

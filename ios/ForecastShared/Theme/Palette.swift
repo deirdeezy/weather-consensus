@@ -48,11 +48,12 @@ nonisolated struct RGB: Hashable, Sendable {
 /// Colours from the design canvas (v8).
 nonisolated enum Palette {
     // Cards
-    static let card = RGB(0x13403F)          // cedar green card
-    static let cardInner = RGB(0x0C2C2D)     // inset panels, ring badge
-    static let rowOpen = RGB(0x184B4A)       // expanded day row
-    static let detail = RGB(0x1C5250)        // detail panel inside an open row
-    static let ink = RGB(0x0A2A2B)           // cedar green text on light skies
+    // Look H navy (owner, 20 Dec 2026), the same values as the website's --card-solid etc.
+    static let card = RGB(0x0D244C)          // navy card
+    static let cardInner = RGB(0x081A3A)     // inset panels, ring badge
+    static let rowOpen = RGB(0x16335F)       // expanded day row
+    static let detail = RGB(0x0B2147)        // detail panel inside an open row
+    static let ink = RGB(0x081A3A)           // navy text on light skies
     static let white = RGB(0xFFFFFF)
     // White text on glass (owner, option 1, 5 Dec 2026): near-white so cards can let more sky through.
     static let textSecondary = RGB(0xEEF2F8) // labels on cedar green (was 0xC3D3EA)

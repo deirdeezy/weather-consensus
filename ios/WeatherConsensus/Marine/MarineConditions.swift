@@ -126,7 +126,7 @@ struct MarineNowCard: View {
                     Text("\(area.buoyName) buoy").font(.inter(14, .bold, relativeTo: .subheadline))
                     Text("Measured \(MarineFormat.clock(o.observed, now: now, area.zone)) · \(MarineFormat.age(o.observed, at: now))")
                         .font(.inter(13, .semibold, relativeTo: .footnote))
-                        .foregroundStyle(Color(Palette.textBody))
+                        .foregroundStyle(Color.white)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 if o.observed.isRecent(at: now, hours: Self.freshHours) { tiles(o) } else { stale(o) }
@@ -221,7 +221,7 @@ struct MarineTile: View {
                         .background(Circle().fill(Color(Palette.windTint).opacity(0.18)))
                     Text(verbatim: title)
                         .font(.inter(12.5, .bold, relativeTo: .caption))
-                        .foregroundStyle(Color(Palette.textSecondary))
+                        .foregroundStyle(CedarSkyTheme.secondary)
                         .lineLimit(large ? 2 : 1)
                 }
                 // The wide wind tile keeps its pill beside the value; narrow tiles and large text put it underneath.
@@ -243,7 +243,7 @@ struct MarineTile: View {
                 ForEach(notes.filter { !$0.isEmpty }, id: \.self) { note in
                     Text(verbatim: note)
                         .font(.inter(12.5, .regular, relativeTo: .caption))
-                        .foregroundStyle(Color(Palette.textSecondary))
+                        .foregroundStyle(CedarSkyTheme.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -281,7 +281,7 @@ struct MarineCompass: View {
                 Text(verbatim: "W").offset(x: -size / 2 + 8)
             }
             .font(.system(size: 9, weight: .bold))
-            .foregroundStyle(Color(Palette.textSecondary))
+            .foregroundStyle(CedarSkyTheme.secondary)
             if let degrees {
                 Image(systemName: "arrow.up").font(.system(size: 22, weight: .bold))
                     .foregroundStyle(Color(Palette.windTint))
@@ -317,7 +317,7 @@ struct MarineOfficialCard: View {
                                 Spacer(minLength: 0)
                                 Image(systemName: "chevron.down")
                                     .font(.system(size: 15, weight: .bold))
-                                    .foregroundStyle(Color(Palette.link))
+                                    .foregroundStyle(CedarSkyTheme.blue.color)
                                     .rotationEffect(.degrees(showsExtended ? 180 : 0))
                                     .frame(width: 44, height: 44)
                             }
@@ -354,7 +354,7 @@ struct MarineOfficialCard: View {
             }
             Text("\(p.location) · issued \(MarineFormat.clock(p.issued, now: now, area.zone))")
                 .font(.inter(12.5, .semibold, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -370,13 +370,13 @@ struct MarineOfficialCard: View {
                             .font(.inter(14.5, .regular, relativeTo: .body))
                     } else if i == 0 && !extended && line.count < 40 {
                         Text(verbatim: line).font(.inter(13, .bold, relativeTo: .footnote))
-                            .foregroundStyle(Color(Palette.textSecondary))
+                            .foregroundStyle(CedarSkyTheme.secondary)
                     } else {
                         Text(verbatim: line).font(.inter(15, .regular, relativeTo: .body))
                     }
                 }
             }
-            .foregroundStyle(Color(Palette.textBody))
+            .foregroundStyle(Color.white)
             .fixedSize(horizontal: false, vertical: true)
         } else {
             MarineEmpty(icon: "clock.badge.exclamationmark",
@@ -414,16 +414,16 @@ struct MarineHoursCard: View {
                 MarineChartKey()
                 Text(verbatim: MarineRangeSummary.rainLine(shown, unit: units.rain))
                     .font(.inter(13, .medium, relativeTo: .footnote))
-                    .foregroundStyle(Color(Palette.textBody))
+                    .foregroundStyle(Color.white)
                 Text("Model wind at the \(area.buoyName) grid point. Shore terrain can change it.")
                     .font(.inter(12.5, .regular, relativeTo: .caption))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(CedarSkyTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let doc {
                 Text("Model file updated \(MarineFormat.clock(doc.published, now: now, area.zone))")
                     .font(.inter(12.5, .regular, relativeTo: .caption))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(CedarSkyTheme.secondary)
             }
             MarineModelCredit()
         }
@@ -446,7 +446,7 @@ struct MarineRangeSummary: View {
             Text(verbatim: [gust.map { String(localized: "Gusts to \(MarineWind.knotsText($0))") },
                             Self.appRange(winds.min(), winds.max(), units.wind)].compactMap { $0 }.joined(separator: " · "))
                 .font(.inter(13.5, .semibold, relativeTo: .subheadline))
-                .foregroundStyle(Color(Palette.textBody))
+                .foregroundStyle(Color.white)
         }
         .accessibilityElement(children: .combine)
     }
@@ -540,7 +540,7 @@ struct MarineDayRow: View {
                     .font(.inter(15, .extraBold, relativeTo: .body))
                 if let part = Self.partial(day, zone: zone) {
                     Text(verbatim: part).font(.inter(11.5, .medium, relativeTo: .caption))
-                        .foregroundStyle(Color(Palette.textSecondary))
+                        .foregroundStyle(CedarSkyTheme.secondary)
                 }
             }
             .frame(minWidth: typeSize.isAccessibilitySize ? nil : 78, alignment: .leading)

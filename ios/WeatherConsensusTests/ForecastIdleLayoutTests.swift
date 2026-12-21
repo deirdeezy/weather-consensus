@@ -46,11 +46,11 @@ final class ForecastIdleLayoutTests: XCTestCase {
                 selectPlace: { _ in }, useCurrentLocation: {}, managePlaces: {}
             )
             TabView {
-                Tab("Weather", systemImage: "cloud.sun") { WeatherScreen(model: model, placeMenu: menu) }
-                Tab("Consensus", systemImage: "chart.line.uptrend.xyaxis") { ConsensusScreen(model: model) }
+                Tab("Weather", systemImage: "cloud") { WeatherScreen(model: model, placeMenu: menu) }
+                Tab("Consensus", systemImage: "point.3.connected.trianglepath.dotted") { ConsensusScreen(model: model) }
             }
             .tabViewStyle(.sidebarAdaptable)
-            .modifier(ForecastTabAppearance(place: model.forecast?.place))
+            .modifier(ForecastTabAppearance())
         }
     }
     #endif

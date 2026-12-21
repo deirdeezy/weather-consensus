@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Environment Canada's alerts at the top of the Weather tab, above the Now card (owner decision, 30 Nov 2026).
-/// - Each event in effect: a banner in the warning colour with ECCC's description exactly
+/// Environment Canada alerts between the hero and readings.
+/// - Each event in effect: a banner with ECCC's description exactly
 ///   as sent. Tap opens the details: the description, type, issue and expiry times, ECCC's link and the credit.
 /// - The last check is old or missing: a plain warning that alerts were not checked since then, with ECCC's page, so
 ///   the screen never implies "no alerts" (safety rule).
@@ -77,7 +77,7 @@ struct AlertBanner: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            Image(systemName: "exclamationmark.triangle.fill")
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
                 .font(.system(size: 20, weight: .semibold))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
@@ -103,7 +103,7 @@ struct AlertBanner: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 13)
         .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(CedarSkyTheme.warning.color))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(CedarSkyTheme.glass))
 
         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
@@ -146,7 +146,7 @@ struct NotCheckedBanner: View {
         .padding(.top, 13)
         .padding(.bottom, EcccLink.page(alerts.pageURL) == nil ? 13 : 2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(CedarSkyTheme.warning.color))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(CedarSkyTheme.glass))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.35)))
         .accessibilityElement(children: .contain)
     }
@@ -154,6 +154,7 @@ struct NotCheckedBanner: View {
 
 /// The details: everything ECCC's city page gives for the alert, as sent, and its link.
 struct AlertDetailSheet: View {
+    @Environment(\.forecastSky) private var sky
     let event: EcccAlerts.Event
     let alerts: EcccAlerts
     let now: Date
@@ -215,6 +216,7 @@ struct AlertDetailSheet: View {
                 }
                 .padding(20)
             }
+            .background { PageSky(style: sky) }
             .navigationTitle(Text("Alert", comment: "Alert details: sheet title"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

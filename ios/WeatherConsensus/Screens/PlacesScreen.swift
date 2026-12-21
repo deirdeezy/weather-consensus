@@ -53,7 +53,7 @@ private struct OpenMeteoCredit: View {
         if credits.contains(where: { $0.url.contains("open-meteo.com") }) {
             Link(destination: AboutText.openMeteoURL) {
                 Text(verbatim: PlacesText.openMeteoLinkTitle).font(.inter(12.5, .bold, relativeTo: .caption))
-                    .foregroundStyle(Color(Palette.link))
+                    .foregroundStyle(CedarSkyTheme.blue.color)
                     .frame(minHeight: 44)
             }
             .accessibilityLabel(Text("Weather data by Open-Meteo.com", comment: "Footer: VoiceOver label on the Open-Meteo link"))
@@ -80,11 +80,11 @@ struct PlaceCard: View {
                             Text(verbatim: forecast.place.name).font(.inter(19, .extraBold, relativeTo: .title3))
                             Spacer(minLength: 8)
                             Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(Color(Palette.textSecondary))
+                                .foregroundStyle(CedarSkyTheme.secondary)
                         }
                         Text(verbatim: PlacesText.checkLine(forecast.place))
                             .font(.inter(13, .regular, relativeTo: .footnote))
-                            .foregroundStyle(Color(Palette.textSecondary))
+                            .foregroundStyle(CedarSkyTheme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if let day = forecast.days.first {
@@ -113,14 +113,14 @@ struct PlaceCard: View {
     private func tile(_ label: String, _ value: String, colour: RGB) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(verbatim: label).font(.inter(11.5, .regular, relativeTo: .caption2))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
             Text(verbatim: value).font(.inter(14, .bold, relativeTo: .subheadline))
                 .foregroundStyle(Color(colour))
                 .monospacedDigit()
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(Palette.detail)))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(CedarSkyTheme.glass))
     }
 
     private func footer(_ day: PlaceForecast.Day) -> some View {
@@ -133,15 +133,15 @@ struct PlaceCard: View {
                     .frame(width: 16, height: 16)
                 Text(verbatim: forecast.place.consensusOnly ? CertaintyText.noStationHead : PlacesText.certaintyLine(day))
                     .font(.inter(12.5, .medium, relativeTo: .caption))
-                    .foregroundStyle(Color(Palette.textBody))
+                    .foregroundStyle(Color.white)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !big { Spacer(minLength: 0) }
             Text(verbatim: PlacesText.checkPill(forecast.place))
                 .font(.inter(12.5, .semibold, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textBody))
+                .foregroundStyle(Color.white)
                 .padding(.horizontal, 9).padding(.vertical, 4)
-                .background(RoundedRectangle(cornerRadius: 10).fill(Color(Palette.cardInner)))
+                .background(RoundedRectangle(cornerRadius: 10).fill(CedarSkyTheme.navyDeep.color))
         }
     }
 }

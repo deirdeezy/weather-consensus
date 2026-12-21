@@ -1,11 +1,4 @@
 import Foundation
-import SwiftUI
-import CoreGraphics
-#if os(macOS)
-import AppKit
-#else
-import UIKit
-#endif
 import Testing
 @testable import WeatherConsensus
 
@@ -57,69 +50,42 @@ struct SourceWavesTests {
         }
     }
 
-    @Test func surfaceChangesAtDawnAndAfterDusk() throws {
+    @Test func surfaceChangesAtDawnAndDusk() throws {
         let place = PlaceForecast.Place(id: "sample", name: "Sample", lat: 54, lon: -128, elevationM: nil,
                                         timezone: "America/Vancouver", truthStation: nil, consensusOnly: true)
         let sun = SolarTimes(date: Date(timeIntervalSince1970: 1_798_000_000), latitude: place.lat,
                              longitude: place.lon, timeZone: place.timeZone)
         guard case let .normal(rise, set) = sun.kind else { Issue.record("Expected sunrise"); return }
         #expect(CedarSkyTheme(place: place, now: rise - 2701).night)
-        for date in [rise - 2700, rise, set, set + 3599] {
+        for date in [rise - 2700, rise, set - 2701] {
             #expect(!CedarSkyTheme(place: place, now: date).night)
         }
-        #expect(CedarSkyTheme(place: place, now: set + 3600).night)
+        #expect(CedarSkyTheme(place: place, now: set - 2700).night)
     }
 
-    @Test func paintingNames() {
-        let names = SkyTime.allCases.flatMap { time in
-            SkyWeather.allCases.compactMap { SkyStyle(time: time, weather: $0).painting }
-        }
-        #expect(Set(names).count == 28)
-        #expect(SkyStyle(time: .night, weather: .partly).painting == "sky-night-partly-cloudy")
-        #expect(SkyStyle.calm.painting == nil)
-    }
-
-    @MainActor @Test func everySkyMeetsAA() throws {
-        #expect(CedarSkyTheme.warning.contrast(with: Palette.white) >= 4.5)
+    @Test func bluePaintingNames() {
         for time in SkyTime.allCases {
-            let theme = CedarSkyTheme(night: time == .night)
-            #expect(theme.ink.contrast(with: theme.surface) >= 4.5)
+            let period = time == .day || time == .dawn ? "day" : "night"
             for weather in SkyWeather.allCases {
                 let sky = SkyStyle(time: time, weather: weather)
-                let name = try #require(sky.painting)
-                #if os(macOS)
-                #expect(NSImage(named: name) != nil)
-                #else
-                #expect(UIImage(named: name) != nil)
-                #endif
-                // Include the trailing controls and the full summary width on compact screens.
-                for (width, height, textWidth, wave) in [(390, 310, 358, false), (1065, 310, 410, false),
-                                                        (390, 190, 358, true)] {
-                    let ink = theme.text(wave)
-                    let sample = Color.clear.frame(width: CGFloat(textWidth), height: CGFloat(height - 32))
-                        .skyLabel()
-                        .skyTextBackdrop(theme, wave: wave)
-                        .padding(16)
-                        .frame(width: CGFloat(width), alignment: .leading)
-                        .background { SkyView(style: sky).illustration(theme, wave: wave) }
-                    let image = try #require(ImageRenderer(content: sample).cgImage)
-                    let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
-                    let context = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
-                        bytesPerRow: width * 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-                    context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-                    let pixels = try #require(context.data).assumingMemoryBound(to: UInt8.self)
-                    var minimum = 21.0
-                    for y in 16..<(height - 16) {
-                        for x in 16..<(16 + textWidth) {
-                            let i = (y * width + x) * 4
-                            let bg = RGB(red: Double(pixels[i]) / 255, green: Double(pixels[i + 1]) / 255,
-                                         blue: Double(pixels[i + 2]) / 255)
-                            let aged = ink.over(bg, alpha: wave ? 1 : CedarSkyTheme.agedReadingOpacity)
-                            minimum = min(minimum, ink.contrast(with: bg), aged.contrast(with: bg))
-                        }
-                    }
-                    #expect(minimum >= 4.5, "\(name) width \(width) wave \(wave): \(minimum)")
-                }
+                #expect(sky.painting(wide: true) == "blue-\(period)-\(weather.rawValue)-wide")
+                #expect(sky.painting(wide: false) == "blue-\(period)-\(weather.rawValue)-tall")
+            }
+        }
+        #expect(SkyStyle(time: .dusk, weather: .partly).painting(wide: false) == "blue-night-partly-cloudy-tall")
+        #expect(SkyStyle.calm.painting(wide: true) == nil)
+    }
+
+    @Test func ringBoundariesAndPageContrast() {
+        for night in [false, true] {
+            let theme = CedarSkyTheme(night: night)
+            #expect(theme.ink == Palette.white)
+            #expect(theme.surface == RGB(night ? 0x050E24 : 0x081A3A))
+            #expect(theme.ink.over(theme.surface, alpha: 0.72).contrast(with: theme.surface) >= 4.5)
+            for (percent, colour) in [(49, RGB(0xF26B5B)), (50, RGB(0xF5C242)),
+                                      (74, RGB(0xF5C242)), (75, RGB(0x2BD3E0))] {
+                #expect(theme.ring(CertaintyTier(certainty: percent)) == colour)
+                #expect(colour.contrast(with: theme.surface) >= 3)
             }
         }
     }

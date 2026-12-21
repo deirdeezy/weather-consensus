@@ -1,6 +1,15 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Shows tomorrow’s high and how the sources contribute." : {
+      "comment" : "VoiceOver hint for the wave information sheet."
+    },
+    "Weighted consensus" : {
+      "comment" : "Button beside tomorrow’s forecast waves."
+    },
+    "Search" : {
+      "comment" : "Mac sidebar place search prompt."
+    },
     "Tomorrow’s high" : {
       "comment" : "Heading for the forecast high on the next local calendar day."
     },
@@ -40,7 +49,7 @@
     "About the next 24 hours" : {
       "comment" : "VoiceOver label for the local timeline information button."
     },
-    "The next four parts of the day use local time. Tap a number beside a temperature to see how closely the models agree." : {
+    "The next four parts of the day use local time." : {
       "comment" : "Information about the next day timeline and source agreement."
     },
     "Sunset" : {
@@ -162,7 +171,7 @@
       "comment" : "Consensus strength popup footnote: not an accuracy, not Certainty"
     },
     "Source" : {
-      "comment" : "Consensus strength popup: column heading"
+      "comment" : "Source name column heading for consensus strength and day consensus."
     },
     "Temp" : {
       "comment" : "Consensus strength popup: temperature column heading"
@@ -1458,7 +1467,7 @@
     "New moon" : {
 
     },
-    "Each hour is tuned from the same forecast models as the days, with no habit fix and no Certainty." : {
+    "The hourly rings show how closely the forecast models agree. Each hour uses the same models as the days, with no habit fix or daily Certainty." : {
       "comment" : "Hour by hour info popup: a beta, no accuracy claim"
     },
     "Newer: %@, %lld h ago" : {
@@ -2957,9 +2966,6 @@
     },
     "Models give air temperature at about 5 ft. On clear, calm nights the ground can be 3.6 to 5.4 °F colder, so 35.6 °F in the air can mean frost on the ground." : {
       "comment" : "Day consensus sheet: explains why an air temperature near 35.6°F can still bring ground frost"
-    },
-    "Source" : {
-      "comment" : "Day consensus sheet: source name column heading"
     },
     "%@: high %@, low %@, precipitation %@" : {
       "comment" : "VoiceOver, day consensus sheet: one source's raw high, low and precipitation (rain plus melted snow)"

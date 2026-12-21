@@ -74,7 +74,7 @@ nonisolated struct SkyTiling: Equatable {
 }
 
 /// Weather shapes for one moment. `phase` is seconds; rain, snow, clouds and fog drift with it.
-private struct SkyLayer: View {
+struct SkyLayer: View {
     let time: SkyTime
     let weather: SkyWeather
     let phase: Double
@@ -312,16 +312,14 @@ struct TileGlass: ShapeStyle {
     }
 }
 
-/// A card's cedar green, glass on a living sky (`cardFill` from the environment).
+/// App cards use translucent navy. Other consumers keep the original fill.
 struct CardFillShape: View {
     var cornerRadius: CGFloat
     @Environment(\.cardFill) private var fill
+    @Environment(\.cedarTheme) private var theme
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        // Clear glass (to-do #87, owner: "I want to see the sky and falling rain etc behind all the tiles"): no
-        // blur, so clouds, rain and snow stay sharp under the cedar green tint, which alone sets the contrast (the tests
-        // never counted the blur).
-        shape.fill(fill.color)
+        shape.fill(theme == nil ? fill.color : CedarSkyTheme.glass)
     }
 }

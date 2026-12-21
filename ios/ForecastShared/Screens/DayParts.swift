@@ -3,7 +3,7 @@ import SwiftUI
 
 // Shared views and day-part models used by both the app screens and the iOS/Mac widgets.
 
-/// The Certainty ring: track plus an arc for Certainty %, in the tier colour (canvas: track white at 18%).
+/// The Certainty ring: track plus an arc for Certainty %, in the tier colour (canvas: app track white at 15%).
 struct CertaintyRing: View {
     @Environment(\.cedarTheme) private var theme
     let certainty: Int?
@@ -14,7 +14,7 @@ struct CertaintyRing: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(monochrome ? Color.primary.opacity(0.24) : (theme?.ink.color ?? .white).opacity(0.18), lineWidth: lineWidth)
+                .stroke(monochrome ? Color.primary.opacity(0.24) : (theme == nil ? Color.white.opacity(0.18) : CedarSkyTheme.hairline), lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: Double(certainty ?? 0) / 100)
                 .stroke(monochrome ? Color.primary : Color(theme?.ring(tier) ?? Palette.tier(tier)),

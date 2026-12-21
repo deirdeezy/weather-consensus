@@ -34,7 +34,7 @@ struct MarineFishingCard: View {
         MarineCard(title: "Fishing", icon: "fish") {
             Text("For \(MarineFormat.dayName(day, now: now, area.zone)), the launch day")
                 .font(.inter(12.5, .semibold, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
             tiles
             species
             VStack(spacing: 8) {
@@ -43,7 +43,7 @@ struct MarineFishingCard: View {
             }
             Text("Check the rules for each spot and any in-season notice before you fish.")
                 .font(.inter(12.5, .regular, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -94,7 +94,7 @@ struct MarineFishingCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: chinook ? "142 ft" : "31 ft").font(.inter(24, .extraBold, relativeTo: .title2))
                     Text(verbatim: chinook ? "43.4 m" : "9.4 m").font(.inter(12.5, .semibold, relativeTo: .caption))
-                        .foregroundStyle(Color(Palette.textSecondary))
+                        .foregroundStyle(CedarSkyTheme.secondary)
                 }
                 .frame(minWidth: 74, alignment: .leading)
                 VStack(alignment: .leading, spacing: 4) {
@@ -104,7 +104,7 @@ struct MarineFishingCard: View {
                     Text(chinook ? "Look for bait schools in deeper open water. Vary the depth as you troll."
                                  : "Look for bait schools in the upper water column. Try trolling a lure through feeding fish.")
                         .font(.inter(13.5, .regular, relativeTo: .subheadline))
-                        .foregroundStyle(Color(Palette.textBody))
+                        .foregroundStyle(Color.white)
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
@@ -113,7 +113,7 @@ struct MarineFishingCard: View {
             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(CardFill.tileColor))
             Text("Adult fish in summer and autumn research across Pacific waters. Local depth and timing vary.")
                 .font(.inter(12.5, .regular, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             MarineSourceLine(title: "Movement Ecology", url: MarineLinks.study, note: String(localized: "Pacific salmon depth study"))
             MarineSourceLine(title: "NOAA Fisheries", url: MarineLinks.troll, note: String(localized: "Pacific salmon trolling"))
@@ -128,7 +128,7 @@ struct MarineFishingCard: View {
                 Spacer(minLength: 0)
                 Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .bold))
             }
-            .foregroundStyle(Color(Palette.link))
+            .foregroundStyle(CedarSkyTheme.blue.color)
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CardFill.tileColor))

@@ -165,7 +165,7 @@ struct AcknowledgementsScreen: View {
                             Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
                                 .accessibilityHidden(true)
                         }
-                        .foregroundStyle(Color(Palette.link))
+                        .foregroundStyle(CedarSkyTheme.blue.color)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
@@ -249,7 +249,7 @@ struct LicenceTextScreen: View {
             Card {
                 Text(verbatim: AcknowledgementText.licenceText ?? ValueText.missing)
                     .font(.inter(13, .regular, relativeTo: .footnote))
-                    .foregroundStyle(Color(Palette.textBody))
+                    .foregroundStyle(Color.white)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }

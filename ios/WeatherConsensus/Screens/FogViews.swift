@@ -60,7 +60,7 @@ struct FogAlertCard: View {
         case "yellow": Color(RGB(0xF5C542))
         case "orange": Color(RGB(0xF08A3C))
         case "red": Color(RGB(0xE5484D))
-        default: Color(Palette.textSecondary)
+        default: CedarSkyTheme.secondary
         }
     }
 }
@@ -82,14 +82,14 @@ struct FogNowPopover: View {
             if let fogHint {
                 Text(verbatim: FogText.stationReadingHeading)
                     .font(.inter(13, .bold, relativeTo: .caption))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(CedarSkyTheme.secondary)
                     .accessibilityAddTraits(.isHeader)
                 Text(verbatim: FogText.stationReading(fogHint, units: units))
                     .font(.inter(15, .semibold, relativeTo: .body))
                     .fixedSize(horizontal: false, vertical: true)
                 Text(verbatim: FogText.stationHintExplainer)
                     .font(.inter(12.5, .regular, relativeTo: .caption))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(CedarSkyTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !mentions.isEmpty, let fog {
@@ -106,14 +106,14 @@ struct FogNowPopover: View {
                     Text(verbatim: fog.credit)
                 }
                 .font(.inter(12.5, .regular, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
         .foregroundStyle(.white)
         .padding(16)
         .frame(idealWidth: 300, maxWidth: 340, alignment: .leading)
-        .presentationBackground(Color(Palette.card))
+        .skyPresentation()
         .presentationCompactAdaptation(.popover)
     }
 }

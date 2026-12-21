@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A neutral outline keeps model agreement separate from the daily Certainty colours.
+/// Hourly model agreement. The popup and VoiceOver describe what the number measures.
 struct AgreementBadge: View {
     let percent: Int
 
@@ -12,7 +12,9 @@ struct AgreementBadge: View {
             .foregroundStyle(ForecastInk())
             .monospacedDigit()
             .frame(width: size, height: size)
-            .overlay(Circle().strokeBorder(ForecastInk().opacity(0.28), lineWidth: 2))
+            .overlay {
+                CertaintyRing(certainty: percent, tier: CertaintyTier(certainty: percent), lineWidth: 3)
+            }
     }
 }
 
@@ -25,9 +27,8 @@ struct AgreementButton: View {
     var body: some View {
         Button { shows = true } label: {
             AgreementBadge(percent: detail.percent)
-                .padding(.vertical, 9)
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
-                .padding(.vertical, -9)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: Agreement.spoken(detail.percent)))
@@ -49,27 +50,26 @@ struct AgreementPopup: View {
                     .accessibilityAddTraits(.isHeader)
                 Text(verbatim: detail.title)
                     .font(.inter(13, .semibold, relativeTo: .subheadline))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(CedarSkyTheme.secondary)
             }
             HStack(alignment: .top, spacing: 10) {
                 AgreementBadge(percent: detail.percent).accessibilityHidden(true)
                 Text(verbatim: Agreement.line(detail, unit: units.temperature))
                     .font(.inter(15, .regular, relativeTo: .body))
-                    .foregroundStyle(Color(Palette.textBody))
+                    .foregroundStyle(Color.white)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !detail.models.isEmpty { list }
             Text("Consensus strength shows how closely the forecast sources match each other. It is not a measure of accuracy.",
                  comment: "Consensus strength popup footnote: not an accuracy, not Certainty")
                 .font(.inter(12, .regular, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(.white)
         .padding(16)
         .frame(idealWidth: 340, maxWidth: 380, alignment: .leading)
-        .environment(\.cedarTheme, nil)
-        .presentationBackground(Color(Palette.card))
+        .skyPresentation()
         .presentationCompactAdaptation(.popover)
     }
 
@@ -86,7 +86,7 @@ struct AgreementPopup: View {
                 Color.clear.frame(width: 14, height: 1)
             }
             .font(.inter(11, .semibold, relativeTo: .caption2))
-            .foregroundStyle(Color(Palette.textSecondary))
+            .foregroundStyle(CedarSkyTheme.secondary)
             GridRow {
                 Circle().strokeBorder(Color.white, lineWidth: 1.5).frame(width: 10, height: 10)
                 Text("Our number", comment: "Consensus strength popup: our forecast value the sources are compared with")
@@ -114,14 +114,14 @@ struct AgreementPopup: View {
         }
         .monospacedDigit()
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(Palette.cardInner)))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(CedarSkyTheme.navyDeep.color))
     }
 
     /// A check for a source within 2 degrees of our number; nothing for the others (the count above says the rest).
     @ViewBuilder private func mark(_ model: Agreement.Model) -> some View {
         if model.within == true {
             Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
-                .foregroundStyle(Color(Palette.textBody))
+                .foregroundStyle(Color.white)
                 .frame(width: 14)
                 .accessibilityHidden(true)
         } else {
@@ -148,7 +148,7 @@ struct AgreementPopup: View {
         AgreementBadge(percent: 40)
     }
     .padding(16)
-    .background(Color(Palette.card))
+    .background(CedarSkyTheme.navy.color)
 }
 
 #Preview("Consensus strength popup, SAMPLE values") {
@@ -159,6 +159,6 @@ struct AgreementPopup: View {
     ]
     AgreementPopup(detail: Agreement.Detail(title: "SAMPLE · Afternoon", percent: 67, published: 5.3, publishedPrecipMM: 0.5, models: models),
                    units: .metric)
-        .background(Color(Palette.card))
+        .background(CedarSkyTheme.navy.color)
 }
 #endif

@@ -74,7 +74,7 @@ struct SettingsCards: View {
                 RowDivider()
                 Text(verbatim: SettingsText.certaintyNote(settings.temperatureUnit))
                     .font(.inter(13, .regular, relativeTo: .footnote))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(CedarSkyTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 10)
             }
@@ -207,13 +207,13 @@ struct SettingsBrandHeader: View {
                             .fixedSize(horizontal: false, vertical: true)
                         Text(verbatim: AboutText.tagline)
                             .font(.inter(13, .regular, relativeTo: .footnote))
-                            .foregroundStyle(Color(Palette.textSecondary))
+                            .foregroundStyle(CedarSkyTheme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.right")
                         .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(Color(Palette.textSecondary))
+                        .foregroundStyle(CedarSkyTheme.secondary)
                         .accessibilityHidden(true)
                 }
                 .frame(minHeight: 44)

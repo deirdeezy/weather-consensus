@@ -35,7 +35,7 @@ struct WarningSettingsCard: View {
         SectionCard(title: String(localized: "Notifications")) {
             Text("Warnings come through iCloud and reach your iCloud devices.")
                 .font(.inter(13, .regular, relativeTo: .footnote))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 2)
@@ -43,7 +43,7 @@ struct WarningSettingsCard: View {
             // Owner, 10 Dec 2026: say plainly that push is best effort (Apple and iCloud delivery can be late or lost).
             Text("Notifications can arrive late or not at all. No notification does not mean no warning. ECCC is the official source.")
                 .font(.inter(13, .regular, relativeTo: .footnote))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, 10)
@@ -233,11 +233,11 @@ struct WarningSettingsCard: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: systemImage)
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
                 .accessibilityHidden(true)
             Text(verbatim: text)
                 .font(.inter(13, .regular, relativeTo: .footnote))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -257,7 +257,7 @@ struct WarningSettingsCard: View {
                         .accessibilityHidden(true)
                 }
             }
-            .foregroundStyle(Color(Palette.link))
+            .foregroundStyle(CedarSkyTheme.blue.color)
             .frame(minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }

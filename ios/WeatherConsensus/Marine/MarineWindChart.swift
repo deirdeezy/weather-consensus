@@ -83,7 +83,7 @@ struct MarineWindChart: View {
         HStack(spacing: 0) {
             Text(verbatim: label ?? "")
                 .font(.inter(10, .semibold, relativeTo: .caption2))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .frame(width: gutter, alignment: .leading)
             ForEach(Array(hours.enumerated()), id: \.element.id) { i, h in
@@ -104,7 +104,7 @@ struct MarineWindChart: View {
                     let x = min(max(gutter + column * (CGFloat(i) + 0.5), gutter + labelWidth / 2), width - labelWidth / 2)
                     Text(verbatim: MarineFormat.hour(h.time, zone))
                         .font(.inter(11, .semibold, relativeTo: .caption2))
-                        .foregroundStyle(Color(Palette.textBody))
+                        .foregroundStyle(Color.white)
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .frame(width: labelWidth)
                         .position(x: x, y: textRow / 2)
@@ -135,7 +135,7 @@ struct MarineWindChart: View {
                 line.addLine(to: CGPoint(x: right, y: y(Double(k))))
                 ctx.stroke(line, with: .color(.white.opacity(k == 0 ? 0.35 : 0.12)), lineWidth: 1)
                 ctx.draw(Text(verbatim: "\(k)").font(.inter(10, .semibold, relativeTo: .caption2))
-                            .foregroundColor(Color(Palette.textSecondary)),
+                            .foregroundColor(CedarSkyTheme.secondary),
                          at: CGPoint(x: gutter - 6, y: y(Double(k))), anchor: .trailing)
             }
 
@@ -144,7 +144,7 @@ struct MarineWindChart: View {
                 let mx = Self.markerX(marker.date, start: start, column: column, gutter: gutter, right: right)
                 let toLeft = markers.count > 1 && m == markers.count - 1
                 let resolved = ctx.resolve(Text(verbatim: marker.label).font(.inter(10.5, .extraBold, relativeTo: .caption2))
-                    .foregroundColor(Color(Palette.cardInner)))
+                    .foregroundColor(CedarSkyTheme.navyDeep.color))
                 let textSize = resolved.measure(in: CGSize(width: 200, height: 60))
                 let w = textSize.width + 10
                 let boxX = toLeft ? mx - w - 2 : mx + 2
@@ -220,7 +220,7 @@ struct MarineWindChart: View {
 
             // Level names, over the data lines.
             for (chip, name) in chips {
-                ctx.fill(Path(roundedRect: chip, cornerRadius: 4), with: .color(Color(Palette.card).opacity(0.9)))
+                ctx.fill(Path(roundedRect: chip, cornerRadius: 4), with: .color(CedarSkyTheme.navy.color.opacity(0.9)))
                 ctx.draw(name, at: CGPoint(x: chip.midX, y: chip.midY))
             }
 
@@ -305,7 +305,7 @@ struct MarineChartKey: View {
             VStack(alignment: .leading, spacing: 6) { items }
         }
         .font(.inter(11.5, .semibold, relativeTo: .caption))
-        .foregroundStyle(Color(Palette.textBody))
+        .foregroundStyle(Color.white)
         .accessibilityElement(children: .combine)
     }
 

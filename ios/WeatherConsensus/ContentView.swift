@@ -2,29 +2,18 @@ import SwiftUI
 import UIKit
 
 struct ForecastTabAppearance: ViewModifier {
-    let place: PlaceForecast.Place?
-    @Environment(\.nowOverride) private var nowOverride
-    @State private var theme: CedarSkyTheme
-
-    init(place: PlaceForecast.Place?) {
-        self.place = place
-        _theme = State(initialValue: CedarSkyTheme(place: place, now: .now))
-    }
-
     func body(content: Content) -> some View {
-        // The window reads this preference while laying out its tabs. Keep both
-        // outside the timeline so a layout pass cannot recreate its own preference.
         content
-            .tint(theme.accent.color)
-            .preferredColorScheme(theme.night ? .dark : .light)
-            .background {
-                TimelineView(.everyMinute) { context in
-                    let local = CedarSkyTheme(place: place, now: nowOverride ?? context.date)
-                    Color.clear.task(id: local.night) {
-                        if theme != local { theme = local }
-                    }
-                }
-            }
+            .tint(CedarSkyTheme.blue.color)
+            .preferredColorScheme(.dark)
+    }
+}
+
+private extension View {
+    func forecastTabBar() -> some View {
+        toolbarBackground(CedarSkyTheme.navy.color.opacity(0.9), for: .tabBar)
+            .toolbarBackgroundVisibility(.visible, for: .tabBar)
+            .toolbarColorScheme(.dark, for: .tabBar)
     }
 }
 
@@ -53,7 +42,7 @@ struct ContentView: View {
     }
 
     var body: some View {
-        tabs.modifier(ForecastTabAppearance(place: model.forecast?.place))
+        tabs.modifier(ForecastTabAppearance())
     }
 
     private var tabs: some View {
@@ -77,38 +66,44 @@ struct ContentView: View {
                                   useCurrentLocation: useCurrentLocation,
                                   managePlaces: { selection = .places }
                               ))
+                .forecastTabBar()
             } label: {
-                Label("Weather", systemImage: "cloud.sun")
+                Label("Weather", systemImage: "cloud")
             }
             Tab(value: TabID.radar) {
                 if selection == .radar && scenePhase == .active {
                     RadarScreen(place: radarPlace, timeZone: model.forecast?.place.timeZone ?? .current,
                                 skyForecast: model.forecast)
+                    .forecastTabBar()
                 }
             } label: {
-                Label("Radar", systemImage: "map")
+                Label("Radar", systemImage: "scope")
             }
             Tab(value: TabID.consensus) {
                 ConsensusScreen(model: model, openCredits: openCredits, openSettings: {
                     settingsPath = []
                     showSettings = true
                 })
+                .forecastTabBar()
             } label: {
-                Label { Text("Consensus") } icon: { Image(uiImage: ConsensusGlyph.image) }
+                Label("Consensus", systemImage: "point.3.connected.trianglepath.dotted")
             }
             Tab(value: TabID.marine) {
                 MarineScreen(store: ContentView.marineStore, skyForecast: model.forecast)
+                .forecastTabBar()
             } label: {
                 Label("Marine", systemImage: "water.waves")
             }
             Tab(value: TabID.places) {
                 if expandedPlaces {
                     PlaceBrowser(model: model, places: places, openWeather: openSelectedPlace)
+                    .forecastTabBar()
                 } else {
                     PlacesScreen(model: model, openWeather: { selection = .weather })
+                    .forecastTabBar()
                 }
             } label: {
-                Label("Places", systemImage: "location.circle")
+                Label("Places", systemImage: PlaceTitlePill.pinIcon)
             }
         }
         .tabViewStyle(.sidebarAdaptable)
@@ -240,22 +235,6 @@ struct ContentView: View {
         model.showSavedCopy()
         return model
     }
-}
-
-/// The Consensus tab icon from the canvas: three overlapping circles, drawn once as a template image.
-enum ConsensusGlyph {
-    static let image: UIImage = {
-        let size = CGSize(width: 28, height: 24)
-        let image = UIGraphicsImageRenderer(size: size).image { context in
-            let cg = context.cgContext
-            cg.setLineWidth(1.9)
-            cg.setStrokeColor(UIColor.black.cgColor)
-            for (x, y) in [(9.0, 9.0), (19.0, 9.0), (14.0, 16.0)] {
-                cg.strokeEllipse(in: CGRect(x: x - 6.2, y: y - 6.2, width: 12.4, height: 12.4))
-            }
-        }
-        return image.withRenderingMode(.alwaysTemplate)
-    }()
 }
 
 #if DEBUG

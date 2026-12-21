@@ -60,23 +60,28 @@ struct MacWindowContent: View {
     private var places: PlaceSelection { session.places }
 
     static let titleBarInset: CGFloat = 46
-    static let sidebarWidth: CGFloat = 248
+    static let sidebarWidth: CGFloat = 216
 
     var body: some View {
         TimelineView(.everyMinute) { clock in
             let now = nowOverride ?? clock.date
-            let theme = CedarSkyTheme(place: session.model.forecast?.place, now: now)
             let sky = SkyStyle.current(for: session.model.forecast, now: now, living: session.settings.livingSky)
-            window.forecastSurface(theme, sky: sky)
+            window.forecastSurface(sky.theme, sky: sky)
         }
     }
 
     private var window: some View {
         HStack(spacing: 0) {
-            ScrollView { sidebar }
-                .frame(width: Self.sidebarWidth)
-                .padding(.top, Self.titleBarInset)
-            Divider()
+            VStack(spacing: 0) {
+                ScrollView { sidebar }
+                Text(verbatim: AboutText.tagline)
+                    .font(.inter(13, .regular, relativeTo: .footnote)).italic()
+                    .foregroundStyle(CedarSkyTheme.secondary)
+                    .padding(.vertical, 16)
+            }
+            .frame(width: Self.sidebarWidth)
+            .padding(.top, Self.titleBarInset)
+            .background(CedarSkyTheme.navy.color.opacity(0.94))
             GeometryReader { area in
                 Group {
                     switch page {
@@ -87,11 +92,10 @@ struct MacWindowContent: View {
                         ConsensusScreen(model: session.model, openCredits: credits, openSettings: { openSettings() })
                     case .marine:
                         MarineScreen(store: session.marineStore, skyForecast: session.model.forecast)
-                            .environment(\.cedarTheme, nil)
                     }
                 }
                 .id(ObjectIdentifier(session.model))
-                .environment(\.wideForecastDetail, area.size.width >= 820)
+                .environment(\.wideForecastDetail, area.size.width >= 808)
             }
         }
         .ignoresSafeArea(.container, edges: .top)
@@ -107,13 +111,13 @@ struct MacWindowContent: View {
     @ViewBuilder
     private func placeRows(_ title: LocalizedStringKey, _ items: [ForecastChoice], clearQueryOnSelect: Bool = false) -> some View {
         if !items.isEmpty {
-            Text(title)
-                .font(.inter(11.5, .extraBold, relativeTo: .caption))
-                .tracking(0.9)
-                .textCase(.uppercase)
-                .foregroundStyle(ForecastInk())
-                .padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 2)
-                .accessibilityAddTraits(.isHeader)
+            if !query.isEmpty {
+                Text(title)
+                    .font(.inter(13, .medium, relativeTo: .caption))
+                    .foregroundStyle(CedarSkyTheme.secondary)
+                    .padding(.horizontal, 10).padding(.top, 10)
+                    .accessibilityAddTraits(.isHeader)
+            }
             ForEach(items, id: \.listID) { item in
                 let id = item.placeID
                 MacPlaceRow(name: item.name, selected: session.model.matches(item)) {
@@ -138,7 +142,7 @@ struct MacWindowContent: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(ForecastInk())
                 .accessibilityHidden(true)
-            TextField(text: $query, prompt: Text("Search for a town or city").foregroundStyle(ForecastInk())) {
+            TextField(text: $query, prompt: Text("Search").foregroundStyle(CedarSkyTheme.secondary)) {
                 Text("Search for a town or city")
             }
             .textFieldStyle(.plain)
@@ -148,7 +152,7 @@ struct MacWindowContent: View {
             .onChange(of: query) { places.clearSearch() }
             if !query.isEmpty {
                 Button { query = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
+                    Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(ForecastInk())
                 }
@@ -157,31 +161,22 @@ struct MacWindowContent: View {
             }
         }
         .padding(.horizontal, 10)
-        .frame(minHeight: 34)
+        .frame(minHeight: 44)
         .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.primary.opacity(0.04)))
         .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.primary.opacity(0.1)))
     }
 
-    /// The logo, app name and tagline at the top of the sidebar (owner, 10 Dec 2026: the Mac main screen showed
-    /// no branding). Clicking it opens About in Settings.
+    /// Clicking the brand opens About in Settings.
     private var brandHeader: some View {
         Button {
             session.settingsPath = [.about]
             openSettings()
         } label: {
             HStack(spacing: 10) {
-                AppMark().frame(width: 38, height: 38)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: "Cedar Sky")
-                        .font(.inter(21, .extraBold, relativeTo: .headline))
-                        .foregroundStyle(ForecastInk())
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(verbatim: AboutText.tagline)
-                        .font(.inter(11.5, .regular, relativeTo: .caption))
-                        .foregroundStyle(ForecastInk())
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                AppMark().frame(width: 50, height: 50)
+                Text("Cedar Sky")
+                    .font(.inter(20, .bold, relativeTo: .headline))
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 4).padding(.bottom, 4)
             .contentShape(Rectangle())
@@ -194,11 +189,11 @@ struct MacWindowContent: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 12) {
             brandHeader
-            searchField
             MacPageSwitcher(page: $page)
-            Divider()
+            ForecastRule()
+            searchField
             Text("Places")
-                .font(.inter(24, .extraBold, relativeTo: .title))
+                .font(.inter(16, .medium, relativeTo: .headline))
                 .tracking(-0.24)
                 .padding(.horizontal, 4)
                 .accessibilityAddTraits(.isHeader)
@@ -230,7 +225,7 @@ struct MacWindowContent: View {
                             Spacer(minLength: 0)
                         }
                         .padding(.horizontal, 10)
-                        .frame(minHeight: 36)
+                        .frame(minHeight: 44)
                         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(CardFill.tileColor))
                         .contentShape(Rectangle())
                     }
@@ -256,7 +251,7 @@ struct MacWindowContent: View {
                     .font(.inter(14, .bold, relativeTo: .body))
                     .foregroundStyle(ForecastInk())
                     .padding(.horizontal, 12)
-                    .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .background(Capsule().fill(CardFill.tileColor))
                     .contentShape(Capsule())
             }
@@ -266,13 +261,15 @@ struct MacWindowContent: View {
             }
             .toggleStyle(.switch)
             .controlSize(.small)
-            .tint(Color.primary)
+            .frame(minHeight: 44)
+            .tint(CedarSkyTheme.blue.color)
             .padding(.horizontal, 4)
-            Text(places.locationNote ?? String(localized: "Get the forecast for where you are."))
-                .font(.inter(12, .medium, relativeTo: .caption))
-                .foregroundStyle(ForecastInk())
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 4)
+            if let note = places.locationNote {
+                Text(verbatim: note)
+                    .font(.inter(12, .medium, relativeTo: .caption))
+                    .foregroundStyle(CedarSkyTheme.secondary)
+                    .padding(.horizontal, 4)
+            }
         }
         .padding(.horizontal, 10)
         .padding(.top, 14)
@@ -291,21 +288,21 @@ struct MacPlaceRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 9) {
-                Image(systemName: selected ? "location.circle.fill" : "location.circle")
+                Image(systemName: PlaceTitlePill.pinIcon)
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(selected ? (theme?.accent.color ?? .primary) : (theme?.ink.color ?? .primary))
+                    .foregroundStyle(.white)
                     .accessibilityHidden(true)
                 Text(verbatim: name)
-                    .font(.inter(15, selected ? .bold : .semibold, relativeTo: .body))
+                    .font(.inter(15, selected ? .semibold : .regular, relativeTo: .body))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 10)
-            .frame(minHeight: 36)
+            .frame(minHeight: 44)
             .background {
                 let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
                 if selected {
-                    shape.fill((theme?.accent.color ?? .primary).opacity(0.16))
+                    shape.fill(theme?.accent.color ?? .primary)
                 } else if hovering {
                     shape.fill(Color.primary.opacity(0.07))
                 }
@@ -329,13 +326,13 @@ struct MacPageSwitcher: View {
                 let selected = page == item
                 Button { page = item } label: {
                     HStack(spacing: 12) {
-                        icon(item).frame(width: 22, height: 18).accessibilityHidden(true)
-                        Text(LocalizedStringKey(item.rawValue)).font(.inter(17, .bold))
+                        icon(item).font(.system(size: 18)).frame(width: 22, height: 18).accessibilityHidden(true)
+                        Text(LocalizedStringKey(item.rawValue)).font(.inter(16, selected ? .semibold : .regular))
                         Spacer()
                     }
-                    .foregroundStyle(selected ? (theme?.surface.color ?? .white) : (theme?.ink.color ?? .primary))
+                    .foregroundStyle(.white)
                     .padding(.horizontal, 14)
-                    .frame(minHeight: 38)
+                    .frame(minHeight: 44)
                     .background {
                         if selected { RoundedRectangle(cornerRadius: 9).fill(theme?.accent.color ?? .primary) }
                     }
@@ -353,22 +350,9 @@ struct MacPageSwitcher: View {
     @ViewBuilder
     private func icon(_ item: MacForecastPage) -> some View {
         switch item {
-        case .weather: Image(systemName: "cloud.sun.fill").font(.system(size: 13, weight: .semibold))
-        case .consensus: ConsensusRings()
-        case .marine: Image(systemName: "water.waves").font(.system(size: 13, weight: .bold))
-        }
-    }
-}
-
-/// The Consensus tab's glyph from the phone (`ConsensusGlyph`): three overlapping rings.
-private struct ConsensusRings: View {
-    var body: some View {
-        Canvas { context, size in
-            let s = min(size.width / 28, size.height / 24)
-            for (x, y) in [(9.0, 9.0), (19.0, 9.0), (14.0, 16.0)] {
-                let rect = CGRect(x: (x - 6.2) * s, y: (y - 6.2) * s, width: 12.4 * s, height: 12.4 * s)
-                context.stroke(Path(ellipseIn: rect), with: .foreground, lineWidth: 1.9 * s)
-            }
+        case .weather: Image(systemName: "cloud")
+        case .consensus: Image(systemName: "point.3.connected.trianglepath.dotted")
+        case .marine: Image(systemName: "water.waves")
         }
     }
 }

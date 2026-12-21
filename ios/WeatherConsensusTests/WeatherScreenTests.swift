@@ -355,8 +355,8 @@ struct PlaceMenuTests {
         ForecastChoice(name: "MK Bay Marina", placeID: "mk-bay-marina", latitude: 53.9806, longitude: -128.652),
     ]
 
-    @Test func placePillUsesLocationArrowAndVoiceOverLabel() {
-        #expect(PlaceTitlePill.pinIcon == "location.fill")
+    @Test func placesUsePinAndMenuKeepsVoiceOverLabel() {
+        #expect(PlaceTitlePill.pinIcon == "mappin")
         #expect(PlaceTitlePill.menuAccessibilityLabel("Kitimat") == "Kitimat, change place")
         #expect(PlaceTitlePill.menuAccessibilityLabel("MK Bay Marina") == "MK Bay Marina, change place")
     }

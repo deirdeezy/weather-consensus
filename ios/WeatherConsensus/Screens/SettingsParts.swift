@@ -1,8 +1,6 @@
 import SwiftUI
 
-// Shared pieces for the Places tab, the Settings sheet, About and its pages (design canvas artboards
-// Places, Settings and About). The canvas draws these on a light gradient with white cards; here they sit
-// on the living sky with cedar green cards, like the Weather and Consensus tabs.
+// Shared pieces for Places, Settings and About.
 
 /// Canvas icon chip colours (34 pt rounded squares): light fill, dark ink. Graphics, so 3:1 or more (tested).
 nonisolated enum ChipColours {
@@ -55,7 +53,7 @@ nonisolated struct CardInfo: Equatable, Sendable {
     let lines: [String]
 }
 
-/// Small `i` button beside a card title or heading, opening a short cedar green popover.
+/// Small `i` button beside a card title or heading, opening a short information popover.
 /// Matches the app's existing `info.circle` style (`NowCard`, `ForecastCard`) with a 44 pt tap area.
 struct CardInfoButton: View {
     let info: CardInfo
@@ -84,14 +82,14 @@ struct CardInfoButton: View {
                 ForEach(info.lines, id: \.self) { line in
                     Text(verbatim: line)
                         .font(.inter(15, .regular, relativeTo: .body))
-                        .foregroundStyle(Color(Palette.textBody))
+                        .foregroundStyle(Color.white)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .foregroundStyle(.white)
             .padding(16)
             .frame(idealWidth: 300, maxWidth: 340, alignment: .leading)
-            .presentationBackground(Color(Palette.card))
+            .skyPresentation()
             .presentationCompactAdaptation(.popover)
         }
         .padding(.horizontal, compact ? -12 : 0)
@@ -99,7 +97,7 @@ struct CardInfoButton: View {
     }
 }
 
-/// A cedar green card with a caps heading inside it, then rows split by hairlines. The canvas puts the heading on
+/// A navy card with a caps heading inside it, then rows split by hairlines. The canvas puts the heading on
 /// the page background; here it sits inside the card so it keeps its contrast on every sky.
 struct SectionCard<Content: View>: View {
     let title: String
@@ -113,7 +111,7 @@ struct SectionCard<Content: View>: View {
                     Text(verbatim: title.uppercased())
                         .font(.inter(12.5, .extraBold, relativeTo: .caption))
                         .tracking(0.9)
-                        .foregroundStyle(Color(Palette.textSecondary))
+                        .foregroundStyle(CedarSkyTheme.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     if let info {
@@ -156,25 +154,25 @@ struct SettingsRowLabel<Chip: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let subtitle {
                     Text(verbatim: subtitle).font(.inter(13, .regular, relativeTo: .footnote))
-                        .foregroundStyle(Color(Palette.textSecondary))
+                        .foregroundStyle(CedarSkyTheme.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if big, let value {
                     Text(verbatim: value).font(.inter(15, .regular, relativeTo: .subheadline))
-                        .foregroundStyle(Color(Palette.textSecondary))
+                        .foregroundStyle(CedarSkyTheme.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if !big, let value {
                 Text(verbatim: value).font(.inter(15, .regular, relativeTo: .subheadline))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(CedarSkyTheme.secondary)
                     .multilineTextAlignment(.trailing)
             }
             if showsChevron {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(CedarSkyTheme.secondary)
                     .accessibilityHidden(true)
             }
         }
@@ -221,7 +219,7 @@ struct UnitSegments<Value: Hashable>: View {
                 }
             }
             .padding(3)
-            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color(Palette.cardInner)))
+            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(CedarSkyTheme.navyDeep.color))
             .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.white.opacity(0.16)))
         }
         .padding(.vertical, 8)
@@ -229,7 +227,7 @@ struct UnitSegments<Value: Hashable>: View {
     }
 }
 
-/// A short line on the sky (footers, "More places are coming."). Drawn on a cedar green capsule so it keeps
+/// A short line on the sky (footers, "More places are coming."). Drawn on a navy capsule so it keeps
 /// its contrast on every sky, top or bottom of the screen.
 struct SkyNote<Content: View>: View {
     @ViewBuilder let content: Content
@@ -237,11 +235,11 @@ struct SkyNote<Content: View>: View {
     var body: some View {
         content
             .font(.inter(13.5, .semibold, relativeTo: .footnote))
-            .foregroundStyle(Color(Palette.textBody))
+            .foregroundStyle(Color.white)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 14).padding(.vertical, 8)
             .frame(minHeight: 36)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.card).opacity(0.92)))
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(CedarSkyTheme.navy.color.opacity(0.92)))
     }
 }
 
@@ -255,6 +253,7 @@ struct SkyPage<Left: View, Right: View>: View {
     @ForecastColumns private var wideLayout
     @Environment(\.nowOverride) private var nowOverride
     @Environment(\.livingSky) private var livingSky
+    @State private var topInset: CGFloat = 0
 
     var body: some View {
         // A page with nothing in the right column stays one column.
@@ -275,19 +274,23 @@ struct SkyPage<Left: View, Right: View>: View {
                 .padding(.bottom, 24)
                 .frame(maxWidth: twoColumns ? 1000 : 600)
                 .frame(maxWidth: .infinity)
+                .background(alignment: .top) {
+                    BlueSky(style: style).frame(height: 500).padding(.top, -topInset)
+                }
             }
+            .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { topInset = $0 }
             .scrollIndicators(.hidden)
-            .background { SkyView(style: style) }
+            .forecastSurface(style.theme, sky: style)
         }
     }
 }
 
-/// Cedar green navigation bar for pages pushed in the Settings sheet, so the title keeps its contrast on any sky.
+/// Navy navigation bar for pages pushed in the Settings sheet, so the title keeps its contrast on any sky.
 struct SettingsBar: ViewModifier {
     func body(content: Content) -> some View {
         content
             #if os(iOS)
-            .toolbarBackground(Color(Palette.card), for: .navigationBar)
+            .toolbarBackground(CedarSkyTheme.navy.color, for: .navigationBar)
             .toolbarBackgroundVisibility(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .navigationBarTitleDisplayMode(.inline)
@@ -304,7 +307,7 @@ struct Paragraph: View {
         Text(verbatim: text)
             .font(.inter(size, .regular, relativeTo: .body))
             .lineSpacing(size * 0.3)
-            .foregroundStyle(Color(Palette.textBody))
+            .foregroundStyle(Color.white)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -324,7 +327,7 @@ struct CardLink: View {
                 Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .bold))
                     .accessibilityHidden(true)
             }
-            .foregroundStyle(Color(Palette.link))
+            .foregroundStyle(CedarSkyTheme.blue.color)
             .frame(minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }

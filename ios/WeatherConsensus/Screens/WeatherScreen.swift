@@ -26,18 +26,16 @@ struct WeatherScreen: View {
         TimelineView(.everyMinute) { context in
             let now = nowOverride ?? context.date
             let style = skyStyle(now: now)
-            let theme = CedarSkyTheme(place: model.forecast?.place, now: now)
+            let theme = style.theme
             ScrollView {
-                content(now: now, style: style, theme: theme)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
+                content(now: now, style: style)
                     .padding(.bottom, 24)
-                    .frame(maxWidth: wideLayout ? 1540 : 640)
                     .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
             .scrollEdgeEffectHidden(for: .top)
             .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { topInset = $0 }
+            .background { if model.forecast == nil { PageSky(style: style) } }
             .overlay {
                 if model.forecast == nil { NoForecastView(model: model, style: style) }
             }
@@ -52,112 +50,38 @@ struct WeatherScreen: View {
 
     // MARK: Layout
 
-    @ViewBuilder
-    private func content(now: Date, style: SkyStyle, theme: CedarSkyTheme) -> some View {
-        let regular = wideLayout && type < .xxLarge
+    private func content(now: Date, style: SkyStyle) -> some View {
         #if os(macOS)
-        let desktop = regular
+        let desktop = wideLayout && type < .xxLarge
         #else
         let desktop = false
         #endif
-        VStack(alignment: .leading, spacing: 12) {
-            // One painting behind the whole top of the page: it scrolls with the page and fades into
-            // the page colour, with no separate band behind Tomorrow's high (owner, 20 Dec 2026).
-            VStack(alignment: .leading, spacing: 12) {
+        let margin: CGFloat = desktop ? 26 : 16
+        return VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: desktop ? 16 : 6) {
                 ForecastMasthead(openSettings: openSettings)
                 if let forecast = model.forecast {
-                    upperSection(forecast, now: now, style: style, theme: theme, desktop: desktop)
+                    header(style: style, now: now)
+                    WeatherHero(forecast: forecast, now: now, desktop: desktop)
+                    WeatherReadings(forecast: forecast, now: now)
                 }
             }
-            .background(alignment: .top) {
-                if desktop {
-                    SkyView(style: style).illustration(theme, wave: false, fadeFrom: 0.72)
-                        .padding(.horizontal, -16)
-                        .padding(.bottom, -56)
-                        .padding(.top, -(topInset + 8))
-                } else {
-                    // Whole painting, a little enlarged, from under the status bar.
-                    SkyView(style: style).illustration(theme, wave: false, fadeFrom: 0.55, alignment: .top)
-                        .aspectRatio(1.5 / 1.35, contentMode: .fit)
-                        .padding(.horizontal, -16)
-                        .padding(.top, -(topInset + 8))
-                }
+            .frame(maxWidth: wideLayout ? 1540 : 640, alignment: .leading)
+            .padding(.horizontal, margin)
+            .padding(.top, desktop ? 30 : 6)
+            .padding(.bottom, desktop ? 16 : 6)
+            .frame(maxWidth: .infinity)
+            .background {
+                if model.forecast != nil { BlueSky(style: style).padding(.top, -topInset) }
             }
             if let forecast = model.forecast {
-                lowerSection(forecast, now: now, desktop: desktop)
+                WeatherOutlook(forecast: forecast, now: now, desktop: desktop, problemNote: model.problemNote,
+                               expandedDay: $expandedDay, openConsensus: openConsensus, openCredits: openCredits)
+                    .frame(maxWidth: wideLayout ? 1540 : 640)
+                    .padding(.horizontal, margin)
+                    .frame(maxWidth: .infinity)
             }
         }
-    }
-
-    @ViewBuilder
-    private func upperSection(_ forecast: PlaceForecast, now: Date, style: SkyStyle, theme: CedarSkyTheme,
-                              desktop: Bool) -> some View {
-        let timeZone = forecast.place.timeZone
-        let tomorrow = forecast.upcomingDays(at: now).first { $0.date == .tomorrow(at: now, in: timeZone) }
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 3) {
-                header(style: style, now: now)
-                if let observation = forecast.now {
-                    NowCard(observation: observation, place: forecast.place, now: now,
-                            today: forecast.localToday(at: now), fog: forecast.fog, summary: forecast)
-                } else if forecast.place.consensusOnly || forecast.place.isTownBlend {
-                    ModelNowCard(forecast: forecast, now: now, summary: forecast)
-                }
-            }
-            .skyTextBackdrop(theme)
-            .frame(maxWidth: desktop ? 410 : .infinity, alignment: .leading)
-            if desktop, let tomorrow, tomorrow.high != nil {
-                ForecastHigh(day: tomorrow, title: String(localized: "Tomorrow"),
-                             noStation: forecast.place.consensusOnly, large: true, besideReading: true,
-                             ownSky: false)
-            }
-        }
-        .padding(.vertical, 6)
-        if let alerts = forecast.alerts {
-            // Every ECCC alert, fog advisories included, so the fog card is not shown as well.
-            // A good check with nothing in effect shows nothing, not even its spacing (to-do #68).
-            if AlertsSection.isShown(alerts, now: now) {
-                AlertsSection(alerts: alerts, now: now, timeZone: timeZone)
-            }
-        } else if let fog = forecast.fog {
-            FogAlertCard(fog: fog, now: now, timeZone: timeZone)
-        }
-        if let observation = forecast.now {
-            NowCard(observation: observation, place: forecast.place, now: now, readingsOnly: true)
-        }
-        if !desktop, let tomorrow, tomorrow.high != nil {
-            ForecastHigh(day: tomorrow, title: String(localized: "Tomorrow’s high"),
-                         noStation: forecast.place.consensusOnly, ownSky: false)
-                .padding(.horizontal, -16)
-        }
-    }
-
-    @ViewBuilder
-    private func lowerSection(_ forecast: PlaceForecast, now: Date, desktop: Bool) -> some View {
-        let timeZone = forecast.place.timeZone
-        if StatusCard.isNeeded(forecast: forecast, now: now, problemNote: model.problemNote) {
-            StatusCard(forecast: forecast, now: now, problemNote: model.problemNote)
-        }
-
-        let upcomingHourly = HourlyText.upcoming(forecast.hourlyStrip, now: now)
-        let noteSection = UnverifiedInfoText.section(
-            hasNextDay: !DayPart.split(upcomingHourly, timeZone: timeZone).isEmpty,
-            hasHourly: !upcomingHourly.isEmpty
-        )
-        let axis = desktop ? AnyLayout(HStackLayout(alignment: .top, spacing: 16))
-                           : AnyLayout(VStackLayout(spacing: 12))
-        axis {
-            NextDayCard(forecast: forecast, now: now)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-            if desktop { Divider() }
-            HourlyCard(forecast: forecast, now: now, showUnverifiedNote: noteSection == .hourly)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-            if desktop { Divider() }
-            ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus,
-                         showUnverifiedNote: noteSection == .forecast)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-        }
-        SourceLine(forecast: forecast, openCredits: openCredits)
     }
 
     private func header(style: SkyStyle, now: Date) -> some View {
@@ -169,7 +93,6 @@ struct WeatherScreen: View {
                 TownBlendInfoButton(forecast: forecast, style: style)
             }
         }
-        .skyLabel()
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -222,6 +145,114 @@ struct WeatherScreen: View {
     }
 }
 
+private struct WeatherHero: View {
+    let forecast: PlaceForecast
+    let now: Date
+    let desktop: Bool
+
+    var body: some View {
+        let layout = desktop ? AnyLayout(HStackLayout(alignment: .center, spacing: 16))
+                             : AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+        layout {
+            if let observation = forecast.now {
+                NowCard(observation: observation, place: forecast.place, now: now,
+                        today: forecast.localToday(at: now), fog: forecast.fog, summary: desktop ? nil : forecast)
+                    .frame(maxWidth: desktop ? 282 : .infinity, alignment: .leading)
+            } else if forecast.place.consensusOnly || forecast.place.isTownBlend {
+                ModelNowCard(forecast: forecast, now: now, summary: desktop ? nil : forecast)
+                    .frame(maxWidth: desktop ? 282 : .infinity, alignment: .leading)
+            }
+            if let tomorrow = forecast.upcomingDays(at: now).first(where: {
+                $0.date == .tomorrow(at: now, in: forecast.place.timeZone)
+            }), tomorrow.high != nil {
+                ForecastHigh(day: tomorrow, title: String(localized: "Tomorrow’s high"),
+                             noStation: forecast.place.consensusOnly, large: desktop, strip: true)
+            }
+        }
+        if desktop, let observation = forecast.now, ObservationAge(observedAt: observation.cardAsOf, now: now).state != .hidden {
+            DaySummaryLine(forecast: forecast, now: now)
+        } else if desktop, forecast.now == nil, ModelNowText.current(forecast.hourlyStrip, now: now) != nil,
+                  forecast.place.consensusOnly || forecast.place.isTownBlend {
+            DaySummaryLine(forecast: forecast, now: now)
+        }
+    }
+}
+
+private struct WeatherReadings: View {
+    let forecast: PlaceForecast
+    let now: Date
+
+    var body: some View {
+        if let alerts = forecast.alerts {
+            if AlertsSection.isShown(alerts, now: now) {
+                AlertsSection(alerts: alerts, now: now, timeZone: forecast.place.timeZone)
+            }
+        } else if let fog = forecast.fog {
+            FogAlertCard(fog: fog, now: now, timeZone: forecast.place.timeZone)
+        }
+        if let observation = forecast.now {
+            NowCard(observation: observation, place: forecast.place, now: now, readingsOnly: true)
+        }
+    }
+}
+
+private struct WeatherOutlook: View {
+    let forecast: PlaceForecast
+    let now: Date
+    let desktop: Bool
+    let problemNote: String?
+    @Binding var expandedDay: Int?
+    let openConsensus: () -> Void
+    let openCredits: () -> Void
+
+    var body: some View {
+        let hours = HourlyText.nextTwelve(forecast.hourlyStrip, now: now)
+        let upcoming = HourlyText.upcoming(forecast.hourlyStrip, now: now)
+        let parts = !DayPart.split(upcoming, timeZone: forecast.place.timeZone).isEmpty
+        let note = UnverifiedInfoText.section(hasNextDay: parts, hasHourly: !hours.isEmpty)
+        let layout = desktop ? AnyLayout(CardColumns(parts: parts, hours: !hours.isEmpty))
+                             : AnyLayout(VStackLayout(spacing: 0))
+        VStack(alignment: .leading, spacing: 0) {
+            if StatusCard.isNeeded(forecast: forecast, now: now, problemNote: problemNote) {
+                StatusCard(forecast: forecast, now: now, problemNote: problemNote)
+            }
+            let freshness = Freshness(forecast: forecast, now: now)
+            if freshness.isStale {
+                Label { Text(verbatim: freshness.headerText) } icon: { Image(systemName: "clock") }
+                    .font(.inter(13, .medium, relativeTo: .footnote))
+                    .foregroundStyle(CedarSkyTheme.secondary)
+                    .padding(.vertical, 8)
+            }
+            ForecastRule()
+            layout {
+                if parts {
+                    NextDayCard(forecast: forecast, now: now, desktop: desktop)
+                        .outlookColumn(desktop)
+                }
+                if !hours.isEmpty {
+                    HourlyCard(forecast: forecast, now: now, showUnverifiedNote: note == .hourly, desktop: desktop)
+                        .padding(.leading, desktop && parts ? 12 : 0)
+                        .outlookColumn(desktop)
+                }
+                ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus,
+                             showUnverifiedNote: note == .forecast)
+                    .padding(.leading, desktop && (parts || !hours.isEmpty) ? 14 : 0)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+            .padding(.top, desktop ? 12 : 0)
+            SourceLine(forecast: forecast, openCredits: openCredits)
+        }
+    }
+}
+
+private extension View {
+    func outlookColumn(_ desktop: Bool) -> some View {
+        padding(.trailing, desktop ? 12 : 0)
+            .frame(maxWidth: .infinity, maxHeight: desktop ? .infinity : nil, alignment: .topLeading)
+            .overlay(alignment: desktop ? .trailing : .bottom) { ForecastRule(vertical: desktop) }
+    }
+}
+
 // MARK: - Cards
 
 struct ForecastMasthead: View {
@@ -231,7 +262,7 @@ struct ForecastMasthead: View {
         #if os(iOS)
         HStack(spacing: 9) {
             AppMark().frame(width: 39, height: 39).accessibilityHidden(true)
-            Text(verbatim: "Cedar Sky").font(.inter(21, .extraBold, relativeTo: .title2))
+            Text("Cedar Sky").font(.inter(21, .bold, relativeTo: .title2))
             Spacer(minLength: 4)
             Button(action: openSettings) {
                 Image(systemName: "line.3.horizontal").font(.title2.bold()).frame(width: 44, height: 44)
@@ -247,25 +278,16 @@ struct ForecastMasthead: View {
 
 struct Card<Content: View>: View {
     var padding = EdgeInsets(top: 16, leading: 14, bottom: 14, trailing: 14)
-    /// Legacy card surfaces outside Weather and Consensus keep their original layout.
     var stretch = false
     @ViewBuilder let content: Content
-    @Environment(\.cedarTheme) private var theme
 
     var body: some View {
-        if theme != nil {
-            content.frame(maxWidth: .infinity, alignment: .topLeading)
-                .padding(.vertical, 9)
-                .overlay(alignment: .bottom) { Divider() }
-        } else {
-            content
-                .padding(padding)
-                .frame(maxWidth: .infinity, maxHeight: stretch ? .infinity : nil, alignment: .topLeading)
-                .foregroundStyle(.white)
-                .background(CardFillShape(cornerRadius: 28))
-                .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
-                .shadow(color: Color(Palette.ink).opacity(0.22), radius: 12, y: 10)
-        }
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, maxHeight: stretch ? .infinity : nil, alignment: .topLeading)
+            .foregroundStyle(.white)
+            .background(CardFillShape(cornerRadius: 28))
+            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(CedarSkyTheme.hairline))
     }
 }
 
@@ -316,7 +338,7 @@ nonisolated struct PlaceMenu: Equatable, Sendable {
 
 /// The place title includes local time where available. Places keeps its original pill.
 struct PlaceTitlePill: View {
-    nonisolated static let pinIcon = "location.fill"
+    nonisolated static let pinIcon = "mappin"
 
     nonisolated static func menuAccessibilityLabel(_ name: String) -> String {
         String(localized: "\(name), change place",
@@ -333,11 +355,11 @@ struct PlaceTitlePill: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(verbatim: name ?? "")
-                .font(.inter(theme == nil ? 24 : wide ? 54 : 39, .extraBold, relativeTo: .largeTitle))
+                .font(.inter(localTime == nil ? 24 : wide ? 50 : 35, .extraBold, relativeTo: .largeTitle))
                 .tracking(-0.8).fixedSize(horizontal: false, vertical: true)
             if let (now, zone) = localTime {
                 Text(now, format: Date.FormatStyle(timeZone: zone).weekday(.wide).hour().minute())
-                    .font(.inter(wide ? 19 : 16, .semibold, relativeTo: .subheadline))
+                    .font(.inter(wide ? 23 : 17, .medium, relativeTo: .subheadline))
             }
         }
         .foregroundStyle(Color(theme?.ink ?? style.headerInk))
@@ -371,7 +393,6 @@ struct NoForecastView: View {
                         message: model.problemNote ?? String(localized: "Pull down to try again.")
                     )
                 }
-                .environment(\.cedarTheme, nil)
                 .frame(maxWidth: 420)
                 .padding(24)
             }
@@ -415,18 +436,15 @@ struct StatusCard: View {
 
     /// Shown only when there is something to warn about. "Updated X ago" lives in the 14-day header
     /// (owner, 28 Nov 2026), at every place since to-do #70.
-    /// Stale data is no longer a warning card: the 14-day header says it calmly (owner, 28 Nov 2026).
+    /// Stale data has its own line above the outlook.
     static func isNeeded(forecast: PlaceForecast, now: Date, problemNote: String?) -> Bool {
         problemNote != nil
     }
 
     var body: some View {
-        Card(padding: EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14)) {
-            VStack(alignment: .leading, spacing: 8) {
-                if let problemNote {
-                    note(icon: "wifi.slash", tint: Palette.textSecondary, text: problemNote)
-                }
-            }
+        if let problemNote {
+            note(icon: "wifi.slash", tint: Palette.textSecondary, text: problemNote)
+                .padding(.vertical, 8)
         }
     }
 
@@ -474,7 +492,7 @@ struct CertaintyExplainer: View {
                     if !big { Spacer(minLength: 8) }
                     Button(action: openConsensus) {
                         Text("How it works ›").font(.inter(13, .bold, relativeTo: .footnote))
-                            .foregroundStyle(Color(Palette.link))
+                            .foregroundStyle(CedarSkyTheme.blue.color)
                             .frame(minHeight: 44)
                     }
                     .buttonStyle(.plain)
@@ -482,7 +500,7 @@ struct CertaintyExplainer: View {
                 }
                 Text(verbatim: CertaintyText.explainer(units.temperature))
                     .font(.inter(13, .regular, relativeTo: .footnote))
-                    .foregroundStyle(Color(Palette.textBody))
+                    .foregroundStyle(Color.white)
                     .fixedSize(horizontal: false, vertical: true)
 
                 if let firstDay = forecast.days.first(where: { $0.certainty != nil }) {
@@ -506,13 +524,13 @@ struct CertaintyExplainer: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: ValueText.percent(day.certainty)).font(.inter(22, .extraBold, relativeTo: .title2))
                 Text(verbatim: ValueText.weekday(day.date)).font(.inter(12, .medium, relativeTo: .caption))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(CedarSkyTheme.secondary)
             }
             VStack(alignment: .leading, spacing: 6) {
                 CertaintyDots(day: day)
                 Text("means about \(filled) of every 10 days like this land within \(CertaintyText.band(units.temperature))")
                     .font(.inter(12, .regular, relativeTo: .caption))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(CedarSkyTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -531,7 +549,7 @@ struct CertaintyExplainer: View {
                 Text(verbatim: ValueText.tier(tier)).font(.inter(12, .extraBold, relativeTo: .caption))
             }
             Text(verbatim: range).font(.inter(12, .regular, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
         }
         .padding(.horizontal, 8).padding(.vertical, 7)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -551,8 +569,6 @@ struct SourceLine: View {
 
     var body: some View {
         let count = FooterText.modelCount(forecast)
-        // SkyNote's cedar green pill, one 44 pt row tall (both links keep a 44 pt tap height); two rows only when
-        // the line does not fit (large text sizes).
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 0) { parts(count) }.fixedSize()
             VStack(spacing: 0) { parts(count) }
@@ -580,19 +596,15 @@ struct SourceLine: View {
         .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: FooterText.creditsLabel(count)))
         .accessibilityHint(Text("Opens Data and credits", comment: "Footer: VoiceOver hint on Adaptive Consensus"))
-        HStack(spacing: 0) {
-            Text(verbatim: FooterText.middle(count))
-                .accessibilityHidden(true)
-            Link(destination: AboutText.openMeteoURL) {
-                Text(verbatim: "Open-Meteo.com")
-                    .foregroundStyle(ForecastInk())
-                    .underline()
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel(Text("Weather data by Open-Meteo.com", comment: "Footer: VoiceOver label on the Open-Meteo link"))
-            .accessibilityHint(Text("Opens open-meteo.com", comment: "Footer: VoiceOver hint on the Open-Meteo link"))
+        Link(destination: AboutText.openMeteoURL) {
+            Text("Weather data by Open-Meteo.com")
+                .foregroundStyle(CedarSkyTheme.blue.color)
+                .underline()
+                .padding(.horizontal, 8)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
+        .accessibilityHint(Text("Opens open-meteo.com"))
     }
 }
 
@@ -684,7 +696,7 @@ struct NoStationInfo: View {
             }
             Text(verbatim: NoStationText.body(FooterText.modelCount(forecast)))
                 .font(.inter(14, .regular, relativeTo: .subheadline))
-                .foregroundStyle(Color(Palette.textBody))
+                .foregroundStyle(Color.white)
                 .fixedSize(horizontal: false, vertical: true)
             if let nearest = forecast.place.nearestStationPlace() {
                 Text(verbatim: NoStationText.nearest(nearest.name))
@@ -729,7 +741,7 @@ struct TownBlendInfo: View {
                 Text(verbatim: TownBlendText.body(place: forecast.place.name, station: station.name, town: town.name,
                                                   lastDay: DayRowText.lastScoredDay(forecast) ?? 7))
                     .font(.inter(14, .regular, relativeTo: .subheadline))
-                    .foregroundStyle(Color(Palette.textBody))
+                    .foregroundStyle(Color.white)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -748,7 +760,6 @@ struct TownBlendInfoButton: View {
         Button { showing = true } label: {
             TownBlendInfoGlyph(size: 22)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color(style.headerBackdrop.color).opacity(style.headerBackdrop.opacity)))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -771,7 +782,6 @@ struct NoStationInfoButton: View {
         Button { showing = true } label: {
             NoStationInfoGlyph(size: 22)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color(style.headerBackdrop.color).opacity(style.headerBackdrop.opacity)))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -784,7 +794,7 @@ struct NoStationInfoButton: View {
 }
 
 /// The short info sheet behind the button beside the place name, with Done.
-private struct InfoSheet<Content: View>: View {
+struct InfoSheet<Content: View>: View {
     @ViewBuilder let content: Content
     @Environment(\.dismiss) private var dismiss
 
@@ -795,9 +805,9 @@ private struct InfoSheet<Content: View>: View {
                 Button { dismiss() } label: {
                     Text("Done", comment: "Closes the no-station info")
                         .font(.inter(15, .bold, relativeTo: .body))
-                        .foregroundStyle(Color(Palette.link))
+                        .foregroundStyle(CedarSkyTheme.blue.color)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .overlay(Capsule().strokeBorder(Color(Palette.link).opacity(0.5)))
+                        .overlay(Capsule().strokeBorder(CedarSkyTheme.blue.color.opacity(0.5)))
                 }
                 .buttonStyle(.plain)
             }
@@ -809,7 +819,7 @@ private struct InfoSheet<Content: View>: View {
         #if os(iOS)
         .presentationDragIndicator(.visible)
         #endif
-        .presentationBackground(Color(Palette.card))
+        .skyPresentation()
         #if os(macOS)
         .frame(minWidth: 380, idealWidth: 420, minHeight: 260)
         #endif
@@ -943,7 +953,7 @@ enum PreviewClock {
     ScrollView {
         ForecastCard(forecast: model.forecast!, expandedDay: $expanded, now: PreviewClock.fresh).padding(16)
     }
-    .background(Color(Palette.cardInner))
+    .background(CedarSkyTheme.navyDeep.color)
     .dynamicTypeSize(.accessibility3)
 }
 
@@ -953,7 +963,7 @@ enum PreviewClock {
     ScrollView {
         ForecastCard(forecast: model.forecast!, expandedDay: $expanded, now: PreviewClock.fresh).padding(16)
     }
-    .background(SkyView(style: SkyStyle(time: .day, weather: nil)))
+    .forecastSurface(SkyStyle.calm.theme, sky: .calm)
     // Render with the canvas Contrast variant set to Increased Contrast.
 }
 #endif

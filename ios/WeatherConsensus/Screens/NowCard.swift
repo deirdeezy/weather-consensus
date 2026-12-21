@@ -42,20 +42,20 @@ struct NowCard: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 5) {
-                if age.state != .fresh { staleLabel(age: age).skyLabel() }
+                if age.state != .fresh { staleLabel(age: age) }
                 let axis = dynamicTypeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading))
                     : AnyLayout(HStackLayout(alignment: .top))
                 axis {
                     if age.state != .hidden {
-                        bigTemperature.skyLabel()
+                        bigTemperature.padding(.bottom, dynamicTypeSize >= .xxLarge ? 0 : -12)
                         Spacer(minLength: 0)
                     }
-                    topControls(age: age).skyLabel().padding(.top, 8)
+                    topControls(age: age).padding(.top, 8)
                 }
                 if age.state != .hidden {
                     if let condition = observation.condition?.condition {
                         Text(verbatim: ConditionText.now(condition, night: Daylight.isNight(now, place: place)))
-                            .font(.inter(hero ? 48 : 34, .extraBold, relativeTo: .largeTitle)).skyLabel()
+                            .font(.inter(hero ? 46 : 36, .bold, relativeTo: .largeTitle))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     let feels = FeelsLike.from(temp: observation.temp, windKMH: observation.windKMH, dewPoint: observation.dewPoint)
@@ -69,12 +69,12 @@ struct NowCard: View {
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(Text(verbatim: values.spoken))
                         }
-                    }.font(.inter(hero ? 17 : 14, .semibold, relativeTo: .subheadline)).skyLabel()
+                    }.font(.inter(hero ? 18 : 15, .medium, relativeTo: .subheadline))
                     if Self.showsFogChip(observation: observation, mentions: fogNow) {
-                        fogChip(fogHint: observation.fogHint, mentions: fogNow, fog: fog).skyLabel()
+                        fogChip(fogHint: observation.fogHint, mentions: fogNow, fog: fog)
                     }
-                    pointStationNote.skyLabel()
-                    if let summary { DaySummaryLine(forecast: summary, now: now).skyLabel() }
+                    pointStationNote
+                    if let summary { DaySummaryLine(forecast: summary, now: now) }
                 }
             }.opacity(dim ? CedarSkyTheme.agedReadingOpacity : 1)
         }
@@ -177,19 +177,24 @@ struct NowCard: View {
         .foregroundStyle(.white)
         .padding(16)
         .frame(idealWidth: 300, maxWidth: 340, alignment: .leading)
-        .environment(\.cedarTheme, nil)
-        .presentationBackground(Color(Palette.card))
+        .skyPresentation()
         .presentationCompactAdaptation(.popover)
     }
 
     private var betaMarks: NowText.BetaMarks { NowText.betaMarks(observation, today: today) }
 
-    private var hero: Bool { wide && dynamicTypeSize < .xxLarge }
+    private var hero: Bool {
+        #if os(macOS)
+        wide && dynamicTypeSize < .xxLarge
+        #else
+        false
+        #endif
+    }
 
     private var bigTemperature: some View {
         HStack(alignment: .top, spacing: 2) {
             Text(verbatim: NowText.bigTemperature(observation.temp, unit: units.temperature))
-                .font(.inter(hero ? NowHero.bigSize : 72, .extraBold, relativeTo: .largeTitle))
+                .font(.inter(hero ? NowHero.bigSize : 66, .extraBold, relativeTo: .largeTitle))
                 .tracking(hero ? -4.4 : -3.4)
             Text(verbatim: units.temperature == .celsius ? "°C" : "°F")
                 .font(.inter(hero ? 48 : 32, .extraBold, relativeTo: .title))
@@ -203,44 +208,46 @@ struct NowCard: View {
         let axis = dynamicTypeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                                               : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
         return VStack(alignment: .leading, spacing: 8) {
-            Divider()
             Button { tilesState.toggle() } label: {
                 HStack {
                     axis {
                         reading(String(localized: "Last hour"), ValueText.precipitation(observation.precip1hMM, in: units.rain))
-                        Divider()
+                        ForecastRule(vertical: dynamicTypeSize < .xxLarge)
                         reading(String(localized: "Wind"), NowText.windValue(observation, unit: units.wind))
-                        Divider()
+                        ForecastRule(vertical: dynamicTypeSize < .xxLarge)
                         reading(String(localized: "Humidity"), ValueText.percent(observation.humidity.map { Int($0.rounded()) }))
                         if hero {
-                            Divider()
+                            ForecastRule(vertical: dynamicTypeSize < .xxLarge)
                             reading(String(localized: "Pressure"), ValueText.pressure(observation.pressureKPA, in: units.pressure))
                             let sun = SolarTimes(date: now, latitude: place.lat, longitude: place.lon, timeZone: placeTimeZone)
                             ForEach(NowText.sun(sun, timeZone: placeTimeZone), id: \.spoken) { line in
-                                Divider()
+                                ForecastRule(vertical: dynamicTypeSize < .xxLarge)
                                 let title = line.symbol == nil ? String(localized: "Sun")
                                     : line.symbol == "sunrise.fill" ? String(localized: "Sunrise") : String(localized: "Sunset")
                                 reading(title, line.text)
                             }
-                            Divider()
+                            ForecastRule(vertical: dynamicTypeSize < .xxLarge)
                             reading(String(localized: "Moon"), MoonPhase(date: now).name)
+                                .frame(minWidth: 130)
                         }
                     }
-                    Image(systemName: tilesState.expanded ? "chevron.up" : "chevron.right").accessibilityHidden(true)
-                }.frame(minHeight: 44).contentShape(Rectangle())
+                    if !hero {
+                        Image(systemName: tilesState.expanded ? "chevron.up" : "chevron.right").accessibilityHidden(true)
+                    }
+                }.fixedSize(horizontal: false, vertical: true).frame(minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityValue(tilesState.expanded ? Text("Expanded") : Text("Collapsed"))
             .accessibilityHint(Text("Shows precipitation, wind, sun, humidity, pressure and the moon"))
             if tilesState.expanded { details }
-            Divider()
         }
     }
 
     private func reading(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: title).font(.inter(13, .medium, relativeTo: .caption))
-            Text(verbatim: value).font(.inter(16, .extraBold))
+            Text(verbatim: title).font(.inter(13, .regular, relativeTo: .caption))
+                .foregroundStyle(CedarSkyTheme.secondary)
+            Text(verbatim: value).font(.inter(hero ? 15 : 16, .semibold))
         }.fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
@@ -275,15 +282,15 @@ struct NowCard: View {
         let moonTile = MoonTile(moon: MoonPhase(date: now))
         VStack(spacing: 0) {
             pressure
-            Divider()
+            ForecastRule()
             sunTile
-            Divider()
+            ForecastRule()
             moonTile
-            Divider()
+            ForecastRule()
             rain
-            Divider()
+            ForecastRule()
             wind
-            Divider()
+            ForecastRule()
             humidity
         }
     }
@@ -330,7 +337,7 @@ nonisolated struct NowTilesState: Equatable, Sendable {
 
 /// Sizes of the wide layout's top card (Mac redesign, 4 Dec 2026), shared by the Now card and the model card.
 enum NowHero {
-    static let bigSize: CGFloat = 108
+    static let bigSize: CGFloat = 92
 }
 
 struct ModelNowCard: View {
@@ -348,7 +355,13 @@ struct ModelNowCard: View {
     @State private var showsInfo = false
 
     private var place: PlaceForecast.Place { forecast.place }
-    private var hero: Bool { wide && dynamicTypeSize < .xxLarge }
+    private var hero: Bool {
+        #if os(macOS)
+        wide && dynamicTypeSize < .xxLarge
+        #else
+        false
+        #endif
+    }
 
     var body: some View {
         let current = ModelNowText.current(forecast.hourlyStrip, now: now)
@@ -358,11 +371,11 @@ struct ModelNowCard: View {
             if let current {
                 estimate(current)
                 modelSummary
-                collapsible { tiles(current: current) }.skyLabel()
+                collapsible { tiles(current: current) }
             } else if let day {
-                header(estimate: false, day: day).skyLabel()
-                outlook(day).skyLabel()
-                collapsible { tiles(day: day) }.skyLabel()
+                header(estimate: false, day: day)
+                outlook(day)
+                collapsible { tiles(day: day) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -396,7 +409,7 @@ struct ModelNowCard: View {
     }
 
     @ViewBuilder private var modelSummary: some View {
-        if let summary { DaySummaryLine(forecast: summary, now: now).skyLabel() }
+        if let summary { DaySummaryLine(forecast: summary, now: now) }
     }
 
     private func header(estimate: Bool, day: PlaceForecast.Day?) -> some View {
@@ -416,7 +429,7 @@ struct ModelNowCard: View {
     private func bigNumber(_ celsius: Double?, spoken: String) -> some View {
         HStack(alignment: .top, spacing: 2) {
             Text(verbatim: NowText.bigTemperature(celsius, unit: units.temperature))
-                .font(.inter(hero ? NowHero.bigSize : 72, .extraBold, relativeTo: .largeTitle))
+                .font(.inter(hero ? NowHero.bigSize : 66, .extraBold, relativeTo: .largeTitle))
                 .tracking(hero ? -4.4 : -3.4)
             Text(verbatim: units.temperature == .celsius ? "°C" : "°F")
                 .font(.inter(hero ? 48 : 32, .extraBold, relativeTo: .title))
@@ -459,13 +472,14 @@ struct ModelNowCard: View {
             let axis = dynamicTypeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading))
                 : AnyLayout(HStackLayout(alignment: .top))
             axis {
-                bigNumber(hour.temp, spoken: ModelNowText.spokenEstimate(hour.temp, unit: units.temperature)).skyLabel()
+                bigNumber(hour.temp, spoken: ModelNowText.spokenEstimate(hour.temp, unit: units.temperature))
+                    .padding(.bottom, dynamicTypeSize >= .xxLarge ? 0 : -12)
                 Spacer(minLength: 0)
-                estimateControls.skyLabel()
+                estimateControls
             }
             if let condition = hour.condition {
                 Text(verbatim: ConditionText.now(condition, night: Daylight.isNight(now, place: place)))
-                    .font(.inter(hero ? 48 : 34, .extraBold, relativeTo: .largeTitle)).skyLabel()
+                    .font(.inter(hero ? 46 : 36, .bold, relativeTo: .largeTitle))
             }
             axis {
                 if let feels = hour.feelsLike {
@@ -475,7 +489,7 @@ struct ModelNowCard: View {
                     line(values.high)
                     line(values.low)
                 }
-            }.skyLabel()
+            }
         }
     }
 
@@ -506,8 +520,7 @@ struct ModelNowCard: View {
                 .foregroundStyle(.white)
                 .padding(16)
                 .frame(idealWidth: 300, maxWidth: 340, alignment: .leading)
-                .environment(\.cedarTheme, nil)
-                .presentationBackground(Color(Palette.card))
+                .skyPresentation()
                 .presentationCompactAdaptation(.popover)
             }
             .padding(.horizontal, dynamicTypeSize.isAccessibilitySize ? 0 : -12)
@@ -1363,7 +1376,7 @@ private struct HumidityBar: View {
                 Capsule().fill(LinearGradient(colors: [Color(Palette.rain).opacity(0.5), Color(Palette.rain)], startPoint: .leading, endPoint: .trailing))
                     .frame(width: max(g.size.width * f, 6))
                 Circle().fill(.white).frame(width: 9, height: 9)
-                    .overlay(Circle().stroke(Color(Palette.card), lineWidth: 1.5))
+                    .overlay(Circle().stroke(CedarSkyTheme.navy.color, lineWidth: 1.5))
                     .offset(x: max(min(g.size.width * f - 4.5, g.size.width - 9), 0))
             }
         }

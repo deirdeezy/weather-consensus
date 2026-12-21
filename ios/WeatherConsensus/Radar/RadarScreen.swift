@@ -65,11 +65,12 @@ struct RadarScreen: View {
                 .frame(maxWidth: wide ? 1100 : 640)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
-            .background { if drawsScreenSky { SkyView(style: style) } }
+            .background { if drawsScreenSky { PageSky(style: style) } }
+            .forecastSurface(style.theme, sky: style)
         }
         .foregroundStyle(.white)
         .font(.inter(16))
-        .tint(Palette.link.color)
+        .tint(CedarSkyTheme.blue.color)
         .task {
             let monitor = NWPathMonitor()
             defer { monitor.cancel() }
@@ -123,12 +124,12 @@ struct RadarScreen: View {
                 status
                     .padding(16)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color(Palette.card).opacity(0.94))
+                    .background(CedarSkyTheme.navy.color.opacity(0.94))
             } else if mapState == .loading {
                 BrandLoader(caption: String(localized: "Loading radar…"), size: 18, captionColor: .white, axis: .horizontal)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
-                    .background(Capsule().fill(Color(Palette.card).opacity(0.92)))
+                    .background(Capsule().fill(CedarSkyTheme.navy.color.opacity(0.92)))
                     .allowsHitTesting(false)
             }
         }
@@ -154,7 +155,7 @@ struct RadarScreen: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Newest scan \(minutes) min ago")
                             .font(.inter(12.5, .semibold, relativeTo: .caption))
-                            .foregroundStyle(Color(Palette.textSecondary))
+                            .foregroundStyle(CedarSkyTheme.secondary)
                         if RadarWMS.stale(newest, now: clock.date) {
                             Label {
                                 Text("Radar is stale. The newest scan is over 30 minutes old.")
@@ -201,7 +202,7 @@ struct RadarScreen: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Rain rate (\(RadarLegend.unit(units.rain)))")
                     .font(.inter(12.5, .extraBold, relativeTo: .caption))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(CedarSkyTheme.secondary)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), alignment: .leading)], alignment: .leading, spacing: 6) {
                     ForEach(labels.indices, id: \.self) { i in
                         HStack(spacing: 5) {
@@ -223,16 +224,16 @@ struct RadarScreen: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: AcknowledgementText.radar)
                 .font(.inter(12.5, .bold, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textBody))
+                .foregroundStyle(Color.white)
                 .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: AcknowledgementText.radarUS)
                 .font(.inter(12, .regular, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Link(destination: AcknowledgementText.ecccLicenceURL) {
                 Text(verbatim: AcknowledgementText.radarLicence)
                     .font(.inter(12, .semibold, relativeTo: .caption))
-                    .foregroundStyle(Color(Palette.link))
+                    .foregroundStyle(CedarSkyTheme.blue.color)
                     .underline()
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -243,7 +244,7 @@ struct RadarScreen: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.card).opacity(0.92)))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(CedarSkyTheme.navy.color.opacity(0.92)))
     }
 
     private func select(_ next: Int) {
@@ -270,7 +271,7 @@ struct RadarScreen: View {
                 }
             )
         } else {
-            BrandLoader(caption: String(localized: "Loading radar…"), captionColor: Color(Palette.textBody))
+            BrandLoader(caption: String(localized: "Loading radar…"), captionColor: Color.white)
         }
     }
 }

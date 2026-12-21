@@ -35,7 +35,7 @@ struct MarineTripCard: View {
                 if let peak {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Strongest model wind").font(.inter(12.5, .bold, relativeTo: .caption))
-                            .foregroundStyle(Color(Palette.textSecondary))
+                            .foregroundStyle(CedarSkyTheme.secondary)
                         let value = Text(verbatim: MarineFormat.wind(peak.wind, direction: peak.direction))
                             .font(.inter(22, .extraBold, relativeTo: .title3))
                         ViewThatFits(in: .horizontal) {
@@ -50,7 +50,7 @@ struct MarineTripCard: View {
                         }
                         Text("\(MarineFormat.clock(peak.time, now: now, area.zone))\(gustText(hours))")
                             .font(.inter(13.5, .semibold, relativeTo: .subheadline))
-                            .foregroundStyle(Color(Palette.textBody))
+                            .foregroundStyle(Color.white)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 }
@@ -94,7 +94,7 @@ struct MarineTripCard: View {
                 .labelsHidden()
                 .datePickerStyle(.compact)
                 .environment(\.colorScheme, .dark)
-                .tint(Color(Palette.link))
+                .tint(CedarSkyTheme.blue.color)
         }
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -135,7 +135,7 @@ struct MarineTripCard: View {
         } else {
             Text("Recheck ECCC's forecast and warnings before each leg.")
                 .font(.inter(12.5, .regular, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -155,7 +155,7 @@ struct MarineTideCard: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(area.tideStationName) · CHS station \(area.station)").font(.inter(16, .extraBold, relativeTo: .headline))
                 Text("Heights above Chart Datum").font(.inter(12.5, .semibold, relativeTo: .caption))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(CedarSkyTheme.secondary)
             }
             Link(destination: area.tideURL) {
                 HStack(spacing: 10) {
@@ -169,24 +169,24 @@ struct MarineTideCard: View {
                     Spacer(minLength: 0)
                     Image(systemName: "arrow.up.right").font(.system(size: 13, weight: .bold))
                 }
-                .foregroundStyle(Color(Palette.cardInner))
+                .foregroundStyle(CedarSkyTheme.navyDeep.color)
                 .padding(.horizontal, 14).padding(.vertical, 11)
                 .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(Palette.link)))
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(CedarSkyTheme.blue.color))
             }
             .accessibilityHint(Text("Opens in your browser"))
             Text("Tide times and heights come from the Canadian Hydrographic Service. This app links to them and does not copy them.")
                 .font(.inter(12.5, .regular, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: area.tideNote)
                 .font(.inter(12.5, .regular, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             #if DEBUG
             Toggle("Show SAMPLE tide timeline (Debug only)", isOn: $showExample)
                 .font(.inter(13, .semibold, relativeTo: .footnote))
-                .tint(Color(Palette.link))
+                .tint(CedarSkyTheme.blue.color)
             let trip = TripWindow(launch: launch, back: back)
             if showExample && trip.valid { SampleTideChart(trip: trip, zone: area.zone) }
             #endif

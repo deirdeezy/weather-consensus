@@ -77,7 +77,7 @@ struct EmptyRing: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        Circle().stroke(ForecastInk().opacity(contrast == .increased ? 0.55 : 0.28), lineWidth: lineWidth)
+        Circle().stroke(ForecastInk().opacity(contrast == .increased ? 0.55 : 0.15), lineWidth: lineWidth)
             .padding(lineWidth / 2)
     }
 }

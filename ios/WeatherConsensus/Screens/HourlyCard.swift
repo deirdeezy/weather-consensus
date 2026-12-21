@@ -1,133 +1,87 @@
 import SwiftUI
 
-/// The hourly strip (beta, 28 Nov 2026), from the design canvas's "Hourly" card (`Main.dc.html`; titled "Hour by
-/// hour" here, since the app never promises an update frequency and "hourly" reads like one): tiles of
-/// time, condition icon, temperature and chance of precipitation, in one strip that scrolls sideways, each
-/// day's name above its hours (owner, 28 Nov 2026). 48 hours from the current hour, then the 3-hour blocks to 96 h.
-/// Under each day's hours, the rain ribbon (`RainRibbon.swift`); under the strip, a one-line summary of the next
-/// 12 hours and the ribbon's colour key (owner, 28 Nov 2026).
-/// Left out on purpose: the canvas's coloured confidence dot under each hour and its explanation (there is no
-/// hourly Certainty, and the app makes no accuracy claim for the beta). Times on the place's clock (`timezone` in the
-/// file), never the phone's (to-do #58).
+/// Match the ring design while preserving the hourly feed's model agreement and its explanation.
 struct HourlyCard: View {
     let forecast: PlaceForecast
     let now: Date
     var showUnverifiedNote = false
-
-    @ForecastColumns private var wide
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.unitChoice) private var units
+    var desktop = false
 
     var body: some View {
-        let entries = HourlyText.upcoming(forecast.hourlyStrip, now: now)
-        // Nothing falling anywhere in the strip: a short lane with its "Dry" marks, and no colour key.
-        let anyWet = entries.contains { ![.none, .unknown].contains(RibbonText.band($0)) }
-        // Model agreement (to-do #93): a badge on a tile when the file has one; every tile keeps the row so heights match.
-        let showsAgreement = entries.contains { $0.agreement != nil }
+        let entries = HourlyText.nextTwelve(forecast.hourlyStrip, now: now)
         if !entries.isEmpty {
-            Card(padding: EdgeInsets(top: 16, leading: 12, bottom: 14, trailing: 12), stretch: true) {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 8) {
-                        Text("Hour by hour").font(.inter(22, .extraBold, relativeTo: .headline))
-                            .accessibilityAddTraits(.isHeader)
-                        CardInfoButton(info: CardInfo(
-                            title: String(localized: "Hour by hour"),
-                            accessibilityLabel: String(localized: "About Hour by hour", comment: "VoiceOver label for the info button beside Hour by hour"),
-                            lines: showUnverifiedNote ? [HourlyText.infoBody, UnverifiedInfoText.note] : [HourlyText.infoBody]
-                        ))
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 4)
-
-                    #if os(macOS)
-                    if wide && dynamicTypeSize < .xxLarge {
-                        VStack(spacing: 0) {
-                            ForEach(entries.prefix(4)) { hour in
-                                HStack(spacing: 8) {
-                                    Text(verbatim: HourlyText.time(hour, timeZone: forecast.place.timeZone))
-                                    Spacer(minLength: 0)
-                                    ConditionIcon(condition: hour.condition, night: Daylight.isNight(hour.time, place: forecast.place),
-                                                  size: 24, cloudPct: hour.cloudPct, rate: HourlyText.rate(hour))
-                                    Text(verbatim: ValueText.shortTemperature(hour.temp, in: units.temperature))
-                                    if let detail = Agreement.detail(hour, title: HourlyText.agreementTitle(hour, timeZone: forecast.place.timeZone),
-                                                                     sources: forecast.sources) {
-                                        AgreementButton(detail: detail)
-                                    }
-                                }
-                                .font(.inter(18, .bold)).monospacedDigit().frame(minHeight: 56)
-                                Divider()
-                            }
-                        }
-                    }
-                    #endif
-                    // One strip that scrolls sideways (owner, 28 Nov 2026): each day's name sits above its own
-                    // hours and a thin line marks the change of day, so short days never leave empty slots.
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 8) {
+                    Text("Hour by hour").font(.inter(desktop ? 19 : 17, .bold, relativeTo: .headline))
+                        .accessibilityAddTraits(.isHeader)
+                    CardInfoButton(info: CardInfo(
+                        title: String(localized: "Hour by hour"),
+                        accessibilityLabel: String(localized: "About Hour by hour"),
+                        lines: showUnverifiedNote ? [HourlyText.infoBody, UnverifiedInfoText.note] : [HourlyText.infoBody]
+                    ))
+                }.frame(minHeight: 44)
+                if desktop {
+                    VStack(spacing: 0) { items(entries) }
+                } else {
                     ScrollView(.horizontal) {
-                        LazyHStack(alignment: .top, spacing: 0) {
-                            let groups = HourlyText.groups(entries, place: forecast.place, now: now)
-                            ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
-                                if index > 0 {
-                                    Rectangle().fill(Color.primary.opacity(0.18))
-                                        .frame(width: 1)
-                                        .padding(.horizontal, 8)
-                                        .padding(.top, 2)
-                                        .accessibilityHidden(true)
-                                }
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(verbatim: HourlyText.shortTitle(group, place: forecast.place, now: now))
-                                        .font(.inter(12.5, .bold, relativeTo: .footnote))
-                                        .foregroundStyle(ForecastInk())
-                                        .lineLimit(1)
-                                        .fixedSize()
-                                        .padding(.leading, 2)
-                                        .accessibilityAddTraits(.isHeader)
-                                        .accessibilityLabel(Text(verbatim: group.title))
-                                    HStack(spacing: 6) {
-                                        ForEach(group.entries) { entry in
-                                            HourTile(entry: entry, place: forecast.place, sources: forecast.sources,
-                                                     reservesAgreement: showsAgreement)
-                                                .frame(width: tileWidth)
-                                        }
-                                    }
-                                    // The rain ribbon under this day's hours (dry days get a quiet "Dry").
-                                    HourRibbon(entries: group.entries, tile: tileWidth, step: tileWidth + 6,
-                                               height: anyWet ? HourRibbon.height : HourRibbon.dryHeight,
-                                               now: HourlyText.nowSpot(group.entries, now: now,
-                                                                       tile: tileWidth, step: tileWidth + 6))
-                                }
-                            }
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 2)
+                        HStack(spacing: 0) { items(entries) }
                     }
                     .scrollIndicators(.hidden)
-
-                    // The next 12 hours in one line, only when something falls in them (owner, 29 Nov 2026): a
-                    // "Dry" here sat beside a rain drop, read as part of the key, and could sit under rain shown
-                    // later in the strip. The ribbon's own "Dry" marks cover dry hours.
-                    let next12 = Array(entries.prefix(12))
-                    let wetSoon = next12.contains { ($0.precipMM ?? 0) >= 0.05 }
-                    if wetSoon || anyWet {
-                        VStack(alignment: .leading, spacing: 6) {
-                            if wetSoon {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "drop.fill").font(.system(size: 10)).accessibilityHidden(true)
-                                    Text(verbatim: RibbonText.spell(next12, unit: units.rain, timeZone: forecast.place.timeZone))
-                                        .font(.inter(12, .bold, relativeTo: .caption))
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                                .foregroundStyle(ForecastInk())
-                            }
-                            if anyWet { RibbonKey() }
-                        }
-                        .padding(.horizontal, 4)
-                    }
+                    .padding(.bottom, 8)
                 }
             }
         }
     }
 
-    @ScaledMetric(relativeTo: .body) private var tileWidth: CGFloat = 60
+    private func items(_ entries: [ForecastHour]) -> some View {
+        ForEach(entries) { entry in
+            HourReading(entry: entry, place: forecast.place, sources: forecast.sources, desktop: desktop)
+                .overlay(alignment: desktop ? .bottom : .trailing) {
+                    if entry.id != entries.last?.id { ForecastRule(vertical: !desktop) }
+                }
+        }
+    }
+}
+
+private struct HourReading: View {
+    let entry: ForecastHour
+    let place: PlaceForecast.Place
+    let sources: [PlaceForecast.Source]
+    let desktop: Bool
+    @Environment(\.unitChoice) private var units
+
+    var body: some View {
+        let layout = desktop ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(spacing: 2))
+        HStack(spacing: 4) {
+            layout {
+                Text(verbatim: HourlyText.time(entry, timeZone: place.timeZone))
+                    .font(.inter(desktop ? 15 : 14, .medium, relativeTo: .subheadline))
+                if desktop { Spacer(minLength: 0) }
+                Text(verbatim: ValueText.shortTemperature(entry.temp, in: units.temperature))
+                    .font(.inter(16, .semibold))
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: spoken))
+            if !place.consensusOnly, let detail = Agreement.detail(entry,
+                title: HourlyText.agreementTitle(entry, timeZone: place.timeZone), sources: sources) {
+                AgreementButton(detail: detail)
+            } else {
+                EmptyRing(lineWidth: 3).frame(width: 34, height: 34)
+                    .overlay { NoStationDash(fontSize: 13) }
+                    .frame(width: 44, height: 44)
+                    .accessibilityLabel(Text("Certainty not available"))
+            }
+        }
+        .monospacedDigit()
+        .padding(.horizontal, desktop ? 0 : 10)
+        .frame(minWidth: desktop ? nil : 110, minHeight: desktop ? 56 : 44)
+    }
+
+    private var spoken: String {
+        let night = Daylight.isNight(entry.time, place: place)
+        return [HourlyText.spoken(entry, night: night, unit: units.temperature, timeZone: place.timeZone),
+                HourlyText.amount(entry, unit: units.rain)?.spoken].compactMap { $0 }.joined(separator: " ")
+    }
 }
 
 /// One hour or one 3-hour block: time, icon, temperature, chance (every tile; muted below 30% so dry hours never
@@ -200,9 +154,16 @@ struct HourTile: View {
 nonisolated enum HourlyText {
     static let chanceShownFrom = 30
     static let infoBody = String(
-        localized: "Each hour is tuned from the same forecast models as the days, with no habit fix and no Certainty.",
+        localized: "The hourly rings show how closely the forecast models agree. Each hour uses the same models as the days, with no habit fix or daily Certainty.",
         comment: "Hour by hour info popup: a beta, no accuracy claim"
     )
+
+    static func nextTwelve(_ entries: [ForecastHour], now: Date) -> [ForecastHour] {
+        let upcoming = upcoming(entries, now: now)
+        guard let first = upcoming.first else { return [] }
+        let end = min(now, first.time).addingTimeInterval(12 * 3600)
+        return Array(upcoming.prefix { $0.time < end }.prefix(12))
+    }
 
     /// Entries from the current hour on (an hour or block that has fully passed is dropped).
     static func upcoming(_ entries: [ForecastHour], now: Date) -> [ForecastHour] {

@@ -8,8 +8,7 @@ import SwiftUI
 /// Times are the area's local time. Never says "safe" or "go".
 struct MarineScreen: View {
     let store: MarineStore
-    /// The forecast the other tabs draw their sky from, so the sky and the header pill (white on cedar green or cedar green on
-    /// white, by the sky's contrast) match theirs. Without one, the sky follows the area's daylight and model rain.
+    /// Share the other tabs' sky, falling back to the area's daylight and model rain.
     var skyForecast: PlaceForecast? = nil
     @SceneStorage("marineArea") private var areaID = CoastalArea.douglasChannel.rawValue
     @State private var doc: MarineForecast?
@@ -21,6 +20,7 @@ struct MarineScreen: View {
     @ForecastColumns private var wide
     @Environment(\.nowOverride) private var fixedNow
     @Environment(\.livingSky) private var livingSky
+    @State private var topInset: CGFloat = 0
     @Environment(\.drawsScreenSky) private var drawsScreenSky
 
     init(store: MarineStore = .shared, skyForecast: PlaceForecast? = nil, launch: Date? = nil) {
@@ -47,7 +47,11 @@ struct MarineScreen: View {
                         .padding(.bottom, 24)
                         .frame(maxWidth: wide ? 1100 : 640)
                         .frame(maxWidth: .infinity)
+                        .background(alignment: .top) {
+                            if drawsScreenSky { BlueSky(style: style).frame(height: 500).padding(.top, -topInset) }
+                        }
                 }
+                .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { topInset = $0 }
                 .scrollIndicators(.hidden)
                 #if DEBUG && os(iOS)
                 .task(id: doc?.published) {
@@ -59,12 +63,13 @@ struct MarineScreen: View {
                 }
                 #endif
             }
-            .background { if drawsScreenSky { SkyView(style: style) } }
+            .forecastSurface(style.theme, sky: style)
             .refreshable { await refresh() }
         }
         .environment(\.timeZone, area.zone)
         .sheet(isPresented: $showDetails) {
             MarineDetailsSheet(area: area, doc: doc, now: fixedNow ?? .now)
+                .environment(\.forecastSky, sky(now: fixedNow ?? .now))
         }
         // Loads on appear and for a new area, then rechecks every 10 minutes while the tab is on screen.
         .task(id: area) {
@@ -124,7 +129,7 @@ struct MarineScreen: View {
                     HStack(spacing: 6) {
                         PlaceTitlePill(name: area.name, style: style, showsPin: false)
                         Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(Color(style.headerInk))
+                            .foregroundStyle(.white)
                     }
                 }
                 .accessibilityLabel(Text("Marine area: \(area.name)"))
@@ -137,9 +142,9 @@ struct MarineScreen: View {
                 // Same size, weight and backdrop as the Weather tab's menu button.
                 Image(systemName: "info")
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(Color(style.headerInk))
+                    .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(Color(style.headerBackdrop.color).opacity(style.headerBackdrop.opacity)))
+                    .background(Circle().fill(CedarSkyTheme.glass))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Marine sources and details"))
@@ -153,7 +158,7 @@ struct MarineScreen: View {
             BrandLoader(
                 caption: String(localized: "Loading marine data"),
                 size: 28,
-                captionColor: Color(Palette.textBody),
+                captionColor: Color.white,
                 axis: .horizontal
             )
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -176,7 +181,7 @@ struct MarineScreen: View {
                 Text("Trip planning only. Not for navigation: use official charts, forecasts and warnings.")
             } icon: { Image(systemName: "exclamationmark.circle") }
             Text("Times are \(area.tideStationName) local time (\(area.zone.abbreviation(for: now) ?? area.zone.identifier)).")
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -340,7 +345,7 @@ struct MarineSourceLine: View {
                     .multilineTextAlignment(.leading)
                 Image(systemName: "arrow.up.right").font(.system(size: 9, weight: .bold)).accessibilityHidden(true)
             }
-            .foregroundStyle(Color(Palette.link))
+            .foregroundStyle(CedarSkyTheme.blue.color)
         }
         .accessibilityLabel(Text(verbatim: linkLabel ?? title))
         .accessibilityHint(Text("Opens in your browser"))
@@ -348,7 +353,7 @@ struct MarineSourceLine: View {
 
     @ViewBuilder private var noteText: some View {
         if let note {
-            Text(verbatim: note).foregroundStyle(Color(Palette.textSecondary))
+            Text(verbatim: note).foregroundStyle(CedarSkyTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

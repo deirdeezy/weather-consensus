@@ -27,7 +27,7 @@ struct DaySummaryLine: View {
     var body: some View {
         if let sentence = Self.sentence(forecast, now: now, unit: units.rain) {
             Text(verbatim: sentence)
-                .font(.inter(18, .extraBold, relativeTo: .headline))
+                .font(.inter(17, .medium, relativeTo: .headline))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -37,12 +37,11 @@ struct DaySummaryLine: View {
 struct NextDayCard: View {
     let forecast: PlaceForecast
     let now: Date
+    var desktop = false
+    @State private var selected: DayPart?
 
     @Environment(\.unitChoice) private var units
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.colorSchemeContrast) private var contrast
-    static func height(fog: Bool = false) -> CGFloat { CGFloat(DayPartLook.windowHeight(fog: fog)) }
-    static let gap: CGFloat = 6
 
     private var timeZone: TimeZone { forecast.place.timeZone }
 
@@ -59,45 +58,73 @@ struct NextDayCard: View {
     var body: some View {
         let parts = self.parts
         if !parts.isEmpty {
-            let anyFog = parts.contains { !fog($0).isEmpty }
-            Card(padding: EdgeInsets(top: 16, leading: 12, bottom: 14, trailing: 12), stretch: true) {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 8) {
-                        Text("Next 24 hours").font(.inter(22, .extraBold, relativeTo: .headline))
-                            .accessibilityAddTraits(.isHeader)
-                        CardInfoButton(info: CardInfo(title: String(localized: "Next 24 hours"),
-                            accessibilityLabel: String(localized: "About the next 24 hours"),
-                            lines: [String(localized: "The next four parts of the day use local time. Tap a number beside a temperature to see how closely the models agree.",
-                                           comment: "Timeline information and agreement buttons"),
-                                    UnverifiedInfoText.note]))
-                    }
-                    .padding(.horizontal, 4)
-                    VStack(spacing: 0) {
-                        ForEach(Array(parts.enumerated()), id: \.element.id) { index, part in
-                            HStack(spacing: 12) {
-                                VStack(spacing: 0) {
-                                    Rectangle().frame(width: 1).opacity(index == 0 ? 0 : 1)
-                                    Circle().strokeBorder(lineWidth: 1.5).frame(width: 10, height: 10)
-                                    Rectangle().frame(width: 1).opacity(index == parts.count - 1 ? 0 : 1)
-                                }.accessibilityHidden(true)
-                                listRow(part)
-                            }.fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    if let fog = forecast.fog, anyFog {
-                        Label {
-                            Text(verbatim: FogText.issued(fog, timeZone: timeZone) + ". " + fog.credit)
-                        } icon: {
-                            Image(systemName: "cloud.fog.fill")
-                        }
-                        .font(.inter(11.5, .regular, relativeTo: .caption2))
-                        .foregroundStyle(ForecastInk())
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 4)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 8) {
+                    Text("Next 24 hours").font(.inter(desktop ? 19 : 17, .bold, relativeTo: .headline))
+                        .accessibilityAddTraits(.isHeader)
+                    CardInfoButton(info: CardInfo(title: String(localized: "Next 24 hours"),
+                        accessibilityLabel: String(localized: "About the next 24 hours"),
+                        lines: [String(localized: "The next four parts of the day use local time."),
+                                UnverifiedInfoText.note]))
+                }.frame(minHeight: 44)
+                let stacked = desktop || dynamicTypeSize >= .xxLarge
+                let layout = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 2))
+                layout {
+                    ForEach(parts) { part in
+                        partView(part, stacked: stacked)
+                            .overlay(alignment: .bottom) {
+                                if desktop, part.id != parts.last?.id { ForecastRule().padding(.leading, 35) }
+                            }
                     }
                 }
+                if let fog = forecast.fog, parts.contains(where: { !self.fog($0).isEmpty }) {
+                    Text(verbatim: FogText.issued(fog, timeZone: timeZone) + ". " + fog.credit)
+                        .font(.inter(12, .regular, relativeTo: .caption))
+                        .foregroundStyle(CedarSkyTheme.secondary)
+                }
+            }
+            .padding(.bottom, 10)
+            .popover(item: $selected) { part in
+                if let detail = agreement(part) { AgreementPopup(detail: detail, units: units) }
             }
         }
+    }
+
+    @ViewBuilder private func partView(_ p: DayPart, stacked: Bool) -> some View {
+        let content = partLabel(p, stacked: stacked)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: spoken(p)))
+        if agreement(p) != nil {
+            Button { selected = p } label: { content }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text("Shows how closely the sources agree"))
+        } else {
+            content
+        }
+    }
+
+    private func partLabel(_ p: DayPart, stacked: Bool) -> some View {
+        let row = stacked && !dynamicTypeSize.isAccessibilitySize
+        let layout = row ? AnyLayout(HStackLayout(spacing: 7)) : AnyLayout(VStackLayout(spacing: 3))
+        return VStack(spacing: 3) {
+            layout {
+                ConditionIcon(condition: p.condition, night: p.isNight(at: forecast.place), size: 28, rate: p.peakRate)
+                Text(verbatim: p.name).font(.inter(row ? 14 : 13, .medium, relativeTo: .subheadline))
+                    .frame(maxWidth: row ? .infinity : nil, alignment: .leading)
+                Text(verbatim: ValueText.shortTemperature(p.temp, in: units.temperature))
+                    .font(.inter(16, .semibold, relativeTo: .body)).monospacedDigit()
+                if stacked, let word = p.word {
+                    Text(verbatim: word).font(.inter(13, .regular, relativeTo: .footnote))
+                        .frame(maxWidth: .infinity, alignment: row ? .leading : .center)
+                }
+            }
+            ForEach(fog(p)) { mention in
+                Text(verbatim: FogText.sentence(mention)).font(.inter(12, .regular, relativeTo: .caption))
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func agreement(_ p: DayPart) -> Agreement.Detail? {
@@ -118,31 +145,6 @@ struct NextDayCard: View {
             }
         }
         return ValueText.precipitation(total, in: units.rain)
-    }
-
-    private func listRow(_ p: DayPart) -> some View {
-        let axis = dynamicTypeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                                              : AnyLayout(HStackLayout(spacing: 8))
-        return axis {
-            axis {
-                ConditionIcon(condition: p.condition, night: p.isNight(at: forecast.place), size: 36, rate: p.peakRate)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: p.name).font(.inter(17, .extraBold))
-                    if let word = p.word { Text(verbatim: word).font(.inter(14, .medium)) }
-                    Text(verbatim: [amountText(p), ValueText.percent(p.chance)].joined(separator: " · "))
-                        .font(.inter(12, .medium, relativeTo: .caption))
-                    ForEach(fog(p)) { m in
-                        Text(verbatim: FogText.sentence(m)).font(.inter(14, .regular))
-                    }
-                }
-                Spacer(minLength: 0)
-                Text(verbatim: ValueText.shortTemperature(p.temp, in: units.temperature))
-                    .font(.inter(21, .extraBold, relativeTo: .title3))
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: spoken(p)))
-            if let detail = agreement(p) { AgreementButton(detail: detail) }
-        }.padding(.vertical, 5)
     }
 
     private func spoken(_ p: DayPart) -> String {

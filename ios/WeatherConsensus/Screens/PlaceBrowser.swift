@@ -21,13 +21,13 @@ struct PlaceBrowser: View {
                 HStack {
                     Image(systemName: "magnifyingglass")
                     TextField("Search for a town or city", text: $query,
-                              prompt: Text("Search for a town or city").foregroundStyle(Color(Palette.textSecondary)))
+                              prompt: Text("Search for a town or city").foregroundStyle(CedarSkyTheme.secondary))
                         .focused($editing).submitLabel(.search)
                         .onSubmit { Task { await places.searchTowns(query) } }
                         .onChange(of: query) { places.clearSearch() }
                 }
                 .padding(12)
-                .background(Color(Palette.detail), in: RoundedRectangle(cornerRadius: 12))
+                .background(CedarSkyTheme.glass, in: RoundedRectangle(cornerRadius: 12))
                 .foregroundStyle(.white)
                 let search = PlaceSearchState(places: places, query: query)
                 ForEach(search.matches, id: \.listID) { item in row(item) }
@@ -72,7 +72,7 @@ struct PlaceBrowser: View {
             BrandSignOff()
         }
         .task { await places.loadCatalogue() }
-        .tint(Color(Palette.link))
+        .tint(CedarSkyTheme.blue.color)
     }
 
     private func row(_ item: ForecastChoice) -> some View {
@@ -85,7 +85,7 @@ struct PlaceBrowser: View {
             HStack(spacing: 10) {
                 Image(systemName: selected ? "location.circle.fill" : "location.circle")
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(selected ? Color(Palette.nowMarker) : Color(Palette.textSecondary))
+                    .foregroundStyle(selected ? CedarSkyTheme.blue.color : CedarSkyTheme.secondary)
                     .accessibilityHidden(true)
                 Text(verbatim: item.name)
                     .font(.inter(selected ? 17 : 16, selected ? .extraBold : .semibold, relativeTo: .body))
@@ -94,7 +94,7 @@ struct PlaceBrowser: View {
                 if selected {
                     Image(systemName: "checkmark")
                         .font(.system(size: 17, weight: .heavy))
-                        .foregroundStyle(Color(Palette.nowMarker))
+                        .foregroundStyle(CedarSkyTheme.blue.color)
                         .accessibilityHidden(true)
                 } else {
                     Image(systemName: "chevron.right")
@@ -108,7 +108,7 @@ struct PlaceBrowser: View {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(Color.white.opacity(0.12))
                         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(Color(Palette.nowMarker).opacity(0.55), lineWidth: 1.5))
+                            .strokeBorder(CedarSkyTheme.blue.color.opacity(0.55), lineWidth: 1.5))
                 }
             }
             .padding(.horizontal, selected ? -10 : 0)

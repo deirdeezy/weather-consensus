@@ -65,7 +65,7 @@ struct AboutScreen: View {
         Text(verbatim: text.uppercased())
             .font(.inter(12.5, .extraBold, relativeTo: .caption))
             .tracking(0.9)
-            .foregroundStyle(Color(Palette.textSecondary))
+            .foregroundStyle(CedarSkyTheme.secondary)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -98,14 +98,14 @@ private struct AboutBrandHero: View {
                 .accessibilityAddTraits(.isHeader)
             Text(verbatim: AboutText.tagline)
                 .font(.inter(17, .semibold, relativeTo: .headline))
-                .foregroundStyle(Color(Palette.textBody))
+                .foregroundStyle(Color.white)
                 .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: AboutText.version(AppVersion.current))
                 .font(.inter(13, .semibold, relativeTo: .footnote))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 5)
-                .background(Capsule().fill(Color(Palette.cardInner).opacity(0.75)))
+                .background(Capsule().fill(CedarSkyTheme.navyDeep.color.opacity(0.75)))
                 .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
                 .padding(.top, 4)
         }
@@ -177,12 +177,12 @@ private struct HowItWorksStrip: View {
                         Text(verbatim: AboutText.howItWorksHead.uppercased())
                             .font(.inter(12.5, .extraBold, relativeTo: .caption))
                             .tracking(0.9)
-                            .foregroundStyle(Color(Palette.textSecondary))
+                            .foregroundStyle(CedarSkyTheme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right")
                             .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(Color(Palette.textSecondary))
+                            .foregroundStyle(CedarSkyTheme.secondary)
                             .accessibilityHidden(true)
                     }
 
@@ -242,7 +242,7 @@ private struct HowItWorksStrip: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Text(verbatim: subtitle)
                         .font(.inter(12, .regular, relativeTo: .caption))
-                        .foregroundStyle(Color(Palette.textSecondary))
+                        .foregroundStyle(CedarSkyTheme.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
@@ -257,7 +257,7 @@ private struct HowItWorksStrip: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Text(verbatim: subtitle)
                     .font(.inter(12, .regular, relativeTo: .caption))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(CedarSkyTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .multilineTextAlignment(.center)
@@ -372,7 +372,7 @@ private struct SourcesCard: View {
     private func creditRow<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(verbatim: label).font(.inter(13, .bold, relativeTo: .footnote))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(CedarSkyTheme.secondary)
             content()
         }
         .padding(.vertical, 10)
@@ -405,7 +405,7 @@ private struct PromiseTiles: View {
         .foregroundStyle(.white)
         .padding(.horizontal, 12).padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.card)))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(CedarSkyTheme.navy.color))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
         .accessibilityElement(children: .combine)
     }

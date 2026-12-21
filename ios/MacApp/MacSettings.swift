@@ -32,6 +32,7 @@ struct MacSettings: View {
             .toggleStyle(.switch)
             .environment(\.wideForecastDetail, area.size.width >= 680)
         }
+        .preferredColorScheme(.dark)
         .environment(\.unitChoice, settings.units)
         .environment(\.livingSky, settings.livingSky)
         .frame(minWidth: 640, idealWidth: 760, minHeight: 560, idealHeight: 680)

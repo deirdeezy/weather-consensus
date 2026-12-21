@@ -124,7 +124,7 @@ struct ConditionIcon: View {
 
     private var light: some View {
         Image(systemName: night ? "moon.fill" : "sun.max.fill")
-            .foregroundStyle(Color(theme?.ink ?? (night ? Self.moon : Self.sun)))
+            .foregroundStyle(Color(night ? (theme?.ink ?? Self.moon) : Self.sun))
     }
 
     @ViewBuilder
@@ -133,7 +133,7 @@ struct ConditionIcon: View {
         case .sunny:
             Image(systemName: night ? "moon.stars.fill" : "sun.max.fill")
                 .symbolRenderingMode(.palette)
-                .foregroundStyle(Color(theme?.ink ?? (night ? Self.moon : Self.sun)), Color(theme?.ink ?? Self.moon))
+                .foregroundStyle(Color(night ? (theme?.ink ?? Self.moon) : Self.sun), Color(theme?.ink ?? Self.moon))
         case .mostlySunny:
             // A big sun or moon with a small cloud in front.
             ZStack(alignment: .bottomTrailing) {
@@ -142,21 +142,21 @@ struct ConditionIcon: View {
                     .scaleEffect(0.5, anchor: .bottomTrailing)
             }
         case .partly:
-            Image(systemName: night ? "cloud.moon.fill" : "cloud.sun.fill")
+            Image(systemName: night ? "cloud.moon.fill" : (theme == nil ? "cloud.sun.fill" : "cloud.sun"))
                 .symbolRenderingMode(.palette)
-                .foregroundStyle(Color(theme?.ink ?? Self.cloud), Color(theme?.ink ?? (night ? Self.moon : Self.sun)))
+                .foregroundStyle(Color(theme?.ink ?? Self.cloud), Color(night ? (theme?.ink ?? Self.moon) : Self.sun))
         case .cloudyBreaks:
             // A big cloud in front with a small sun peeking out behind its top-trailing edge.
             ZStack(alignment: .topTrailing) {
                 Image(systemName: "sun.max.fill")
-                    .foregroundStyle(Color(theme?.ink ?? Self.sun))
+                    .foregroundStyle(Color(Self.sun))
                     .scaleEffect(0.56, anchor: .topTrailing)
                 Image(systemName: "cloud.fill")
                     .foregroundStyle(Color(theme?.ink ?? Self.cloud))
                     .scaleEffect(0.92, anchor: .bottomLeading)
             }
         case .overcast:
-            Image(systemName: theme == nil ? "smoke.fill" : "cloud.fill").foregroundStyle(Color(theme?.ink ?? Self.greyCloud))
+            Image(systemName: theme == nil ? "smoke.fill" : "cloud").foregroundStyle(Color(theme?.ink ?? Self.greyCloud))
         case .lightRain:
             Image(systemName: "cloud.drizzle.fill").symbolRenderingMode(.palette)
                 .foregroundStyle(Color(theme?.ink ?? Self.cloud), Color(theme?.ink ?? Self.drop))

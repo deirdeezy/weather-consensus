@@ -8,6 +8,7 @@ struct ConsensusScreen: View {
     @ForecastColumns private var wideLayout
     @Environment(\.nowOverride) private var nowOverride
     @Environment(\.livingSky) private var livingSky
+    @State private var topInset: CGFloat = 0
     var openSettings: () -> Void = {}
     @ScaledMetric(relativeTo: .body) private var dayWidth: CGFloat = 49
     @State private var selected: LocalDate?
@@ -22,7 +23,7 @@ struct ConsensusScreen: View {
         TimelineView(.everyMinute) { context in
             let style = SkyStyle.current(for: model.forecast, now: nowOverride ?? context.date, living: livingSky)
             let now = nowOverride ?? context.date
-            let theme = CedarSkyTheme(place: model.forecast?.place, now: now)
+            let theme = style.theme
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     ForecastMasthead(openSettings: openSettings)
@@ -36,7 +37,11 @@ struct ConsensusScreen: View {
                 .padding(.bottom, 24)
                 .frame(maxWidth: twoColumns ? 1100 : 640)
                 .frame(maxWidth: .infinity)
+                .background(alignment: .top) {
+                    BlueSky(style: style).frame(height: 500).padding(.top, -topInset)
+                }
             }
+            .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { topInset = $0 }
             .scrollIndicators(.hidden)
             .scrollEdgeEffectHidden(for: .top)
             .overlay {
@@ -53,7 +58,6 @@ struct ConsensusScreen: View {
 
     @ViewBuilder
     private func explorer(_ forecast: PlaceForecast, now: Date, style: SkyStyle, theme: CedarSkyTheme) -> some View {
-        let painted = style.painting != nil
         let days = forecast.upcomingDays(at: now)
         let choice = days.first { $0.date == selected } ?? days.first
         VStack(alignment: .leading, spacing: 6) {
@@ -68,15 +72,7 @@ struct ConsensusScreen: View {
             Text("Consensus").font(.inter(42, .extraBold, relativeTo: .largeTitle))
                 .accessibilityAddTraits(.isHeader)
         }
-        .skyLabel()
-        .foregroundStyle(theme.text(painted).color)
-        .environment(\.cedarTheme, painted ? CedarSkyTheme(night: true) : theme)
-        .skyTextBackdrop(theme, wave: true, enabled: painted)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            SkyView(style: style).illustration(theme, wave: true)
-                .padding(.horizontal, -16)
-        }
         if let day = choice {
             let title = day.date == LocalDate.tomorrow(at: now, in: forecast.place.timeZone)
                 ? String(localized: "Tomorrow’s high") : String(localized: "Day \(day.day) high")
