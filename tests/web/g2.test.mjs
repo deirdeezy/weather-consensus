@@ -11,6 +11,7 @@ import {
   SKY_WEATHERS,
   CALM_SKY,
   skyTimeAt,
+  skyBlueTime,
   cedarSkyTheme,
   mapConditionToSky,
   skyPaintingName,
@@ -22,6 +23,7 @@ import {
   waveLayout,
   waveWidth,
   waveRangeText,
+  renderPageSky,
   renderSourceWavesSvg,
   renderForecastHigh,
 } from "../../web/js/waves.js";
@@ -181,7 +183,7 @@ function makeRawForecast({ withHourly = true, withNow = true, condition = "rain"
   };
 }
 
-test("SkyTime day and night boundaries match CedarSkyTheme", () => {
+test("SkyTime day and night boundaries match Look H theme tokens", () => {
   const place = {
     id: "sample",
     name: "Sample",
@@ -195,71 +197,68 @@ test("SkyTime day and night boundaries match CedarSkyTheme", () => {
   const rise = sun.sunrise.getTime();
   const set = sun.sunset.getTime();
 
-  // 45 min + 1 s before sunrise -> night (plum)
+  // 45 min + 1 s before sunrise -> night (navyDeep)
   assert.equal(skyTimeAt(new Date(rise - 2701_000), place), "night");
   const beforeDawn = cedarSkyTheme(place, new Date(rise - 2701_000));
   assert.equal(beforeDawn.night, true);
   assert.equal(beforeDawn.themeClass, "theme-night");
-  assert.equal(beforeDawn.surface, CEDAR_THEME.plum);
-  assert.equal(beforeDawn.ink, CEDAR_THEME.paper);
-  assert.equal(beforeDawn.accent, CEDAR_THEME.nightAccent);
-  assert.equal(beforeDawn.waveOpacity, 0.35);
-  assert.equal(beforeDawn.ring("High"), "#47E596");
-  assert.equal(beforeDawn.ring("Medium"), "#FFC44A");
-  assert.equal(beforeDawn.ring("Low"), "#FF646E");
+  assert.equal(beforeDawn.surface, CEDAR_THEME.navyDeep);
+  assert.equal(beforeDawn.ink, "#FFFFFF");
+  assert.equal(beforeDawn.accent, "#3D8BFF");
+  assert.equal(beforeDawn.ring("High"), "#2BD3E0");
+  assert.equal(beforeDawn.ring("Medium"), "#F5C242");
+  assert.equal(beforeDawn.ring("Low"), "#F26B5B");
 
-  // Exact dawn start, sunrise, sunset, and 1 s before dusk end -> day surface (parchment)
-  for (const [ts, expectedSky] of [
-    [rise - 2700_000, "dawn"],
-    [rise, "dawn"],
-    [rise + 3600_000, "day"],
-    [set - 2700_000, "dusk"],
-    [set, "dusk"],
-    [set + 3599_000, "dusk"],
+  // Dawn and day -> day (navy); dusk and night -> night (navyDeep)
+  for (const [ts, expectedSky, expectedNight] of [
+    [rise - 2700_000, "dawn", false],
+    [rise, "dawn", false],
+    [rise + 3600_000, "day", false],
+    [set - 2700_000, "dusk", true],
+    [set, "dusk", true],
+    [set + 3599_000, "dusk", true],
+    [set + 3600_000, "night", true],
   ]) {
     const d = new Date(ts);
     assert.equal(skyTimeAt(d, place), expectedSky);
+    assert.equal(skyBlueTime(expectedSky), expectedNight ? "night" : "day");
     const t = cedarSkyTheme(place, d);
-    assert.equal(t.night, false);
-    assert.equal(t.themeClass, "theme-day");
-    assert.equal(t.surface, CEDAR_THEME.paper);
-    assert.equal(t.ink, CEDAR_THEME.cedar);
-    assert.equal(t.accent, CEDAR_THEME.cedar);
-    assert.equal(t.waveTint, "#12343B");
-    assert.equal(t.waveOpacity, 0.30);
-    assert.equal(t.ring("High"), "#008555");
-    assert.equal(t.ring("Medium"), "#B46500");
-    assert.equal(t.ring("Low"), "#CC313F");
+    assert.equal(t.night, expectedNight);
+    assert.equal(t.themeClass, expectedNight ? "theme-night" : "theme-day");
+    assert.equal(t.surface, expectedNight ? CEDAR_THEME.navyDeep : CEDAR_THEME.navy);
+    assert.equal(t.ink, "#FFFFFF");
+    assert.equal(t.accent, "#3D8BFF");
+    assert.equal(t.ring("High"), "#2BD3E0");
+    assert.equal(t.ring("Medium"), "#F5C242");
+    assert.equal(t.ring("Low"), "#F26B5B");
   }
 
-  // Exact 1 hour after sunset -> night (plum)
-  assert.equal(skyTimeAt(new Date(set + 3600_000), place), "night");
-  assert.equal(cedarSkyTheme(place, new Date(set + 3600_000)).night, true);
-
-  // Missing place defaults to day parchment
+  // Missing place defaults to day navy
   assert.equal(cedarSkyTheme(null, refDate).night, false);
+  assert.equal(cedarSkyTheme(null, refDate).surface, CEDAR_THEME.navy);
 });
 
-test("painting name rule covers all 28 time x condition WebP assets and handles nil", () => {
+test("painting name rule maps to blue-<time>-<weather>-<shape> and leaves legacy sky-* files untouched", () => {
   const names = [];
   for (const time of SKY_TIMES) {
     for (const weather of SKY_WEATHERS) {
-      const name = skyPaintingName(time, weather);
-      assert.equal(name, `sky-${time}-${weather}`);
+      const expectedTime = time === "dawn" || time === "day" ? "day" : "night";
+      const name = skyPaintingName(time, weather, "wide");
+      assert.equal(name, `blue-${expectedTime}-${weather}-wide`);
       names.push(name);
-      const assetPath = path.join(ROOT, "web", "img", "sky", `${name}.webp`);
-      assert.ok(fs.existsSync(assetPath), `Missing sky painting asset: ${assetPath}`);
+      const legacyPath = path.join(ROOT, "web", "img", "sky", `sky-${time}-${weather}.webp`);
+      assert.ok(fs.existsSync(legacyPath), `Legacy sky painting asset should remain in place: ${legacyPath}`);
     }
   }
-  assert.equal(new Set(names).size, 28);
+  assert.equal(new Set(names).size, 14);
 
-  // Condition mapping specifics (matching LivingSky.swift and SourceWavesTests.swift)
-  assert.equal(skyPaintingName("night", "partly"), "sky-night-partly-cloudy");
-  assert.equal(buildSkyStyle("night", "partly").painting, "sky-night-partly-cloudy");
+  // Condition mapping specifics
+  assert.equal(skyPaintingName("night", "partly", "tall"), "blue-night-partly-cloudy-tall");
+  assert.equal(buildSkyStyle("night", "partly", "tall").painting, "blue-night-partly-cloudy-tall");
   assert.equal(mapConditionToSky("mixed"), "snow");
-  assert.equal(skyPaintingName("day", "mixed"), "sky-day-snow");
-  assert.equal(skyPaintingName("dusk", "storm"), "sky-dusk-storm");
-  assert.equal(skyPaintingName("dawn", "fog"), "sky-dawn-fog");
+  assert.equal(skyPaintingName("day", "mixed", "wide"), "blue-day-snow-wide");
+  assert.equal(skyPaintingName("dusk", "storm", "wide"), "blue-night-storm-wide");
+  assert.equal(skyPaintingName("dawn", "fog", "tall"), "blue-day-fog-tall");
 
   // No condition or living sky off -> no painting
   assert.equal(CALM_SKY.painting, null);
@@ -318,7 +317,7 @@ test("wave geometry matches every case in SourceWavesTests.swift", () => {
   assert.equal(decodedNullHigh.days[0].highBySource, null);
 });
 
-test("SourceWaves SVG is accessible with role=img, source highs and weights, and wave painting", () => {
+test("SourceWaves SVG is accessible with role=img, source highs and weights, and Look H page sky", () => {
   const forecast = decodeForecast(makeRawForecast());
   const day = forecast.days[0];
   const sky = buildSkyStyle("day", "rain");
@@ -331,28 +330,21 @@ test("SourceWaves SVG is accessible with role=img, source highs and weights, and
   assert.match(svg, /role="img"/);
   assert.match(svg, /aria-label="[^"]*ECMWF 4°, 45%[^"]*Env\. Canada 3°, 35%[^"]*UK Met Office 3°, 20%/);
 
+  const pageSkyHtml = renderPageSky(sky, 1280);
+  assert.match(pageSkyHtml, /blue-day-rain-wide\.webp/);
+  assert.match(pageSkyHtml, /blue-day-rain-tall\.webp/);
+  assert.match(pageSkyHtml, /page-sky-fade/);
+  assert.doesNotMatch(pageSkyHtml, /sky-day-rain\.webp/);
+
   const band = renderForecastHigh(day, {
     title: "Tomorrow’s high",
     noStation: false,
     large: true,
-    sky,
     forecast,
     units: unitsFromSettings(DEFAULT_SETTINGS),
   });
-  assert.match(band, /has-wave-painting/);
-  assert.match(band, /sky-painting-layer is-wave/);
-  assert.match(band, /sky-day-rain\.webp/);
-  assert.match(band, /sky-wave-tint/);
-
-  const noPaintingBand = renderForecastHigh(day, {
-    title: "Tomorrow’s high",
-    noStation: false,
-    large: true,
-    sky: CALM_SKY,
-    forecast,
-    units: unitsFromSettings(DEFAULT_SETTINGS),
-  });
-  assert.doesNotMatch(noPaintingBand, /sky-painting-layer/);
+  assert.doesNotMatch(band, /sky-painting-layer/);
+  assert.match(band, /cert-ring-high/);
 });
 
 test("unchecked-forecast note appears at most once per Weather page (behind an i) and never on Consensus or Marine", () => {
@@ -368,7 +360,7 @@ test("unchecked-forecast note appears at most once per Weather page (behind an i
     "source-weights-info",
   ];
 
-  // Variant 1: full forecast with hourly + day parts -> note only in next-day-info
+  // Variant 1: full forecast with hourly -> note only in next-day-info (behind Next 24 hours i), as on iPhone
   const full = decodeForecast(makeRawForecast({ withHourly: true }));
   assert.equal(unverifiedNoteModalType(full, now, units), "next-day-info");
   const state = {

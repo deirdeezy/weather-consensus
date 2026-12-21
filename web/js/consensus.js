@@ -1,4 +1,4 @@
-// Pure renderers and helpers for the Consensus page (G2 look).
+// Pure renderers and helpers for the Consensus page (Look H).
 // Mirrors ios/WeatherConsensus/Screens/ConsensusScreen.swift, SourceWaves.swift,
 // ConsensusParts.swift, TrackRecordViews.swift, TrackRecordText.swift and TestedCard.swift.
 
@@ -7,7 +7,6 @@ import { sourceColor, fixPillColors } from "./sky.js";
 import { unitsFromSettings } from "./settings.js";
 import { localDateOf, localDateAddDays, upcomingDaysFor } from "./decode.js";
 import {
-  renderSkyIllustration,
   renderForecastHigh,
   renderSourceWeights,
 } from "./waves.js";
@@ -53,10 +52,10 @@ const CONSENSUS_BAR_GRADIENT =
   "linear-gradient(90deg, #FF5A5F, #4C8DFF, #3DD68C, #FFC531, #9B7BFF, #2EC4B6)";
 
 function tierVarCss(tier) {
-  if (tier === "High") return "var(--g2-ring-high)";
-  if (tier === "Medium") return "var(--g2-ring-medium)";
-  if (tier === "Low") return "var(--g2-ring-low)";
-  return "var(--g2-ink)";
+  if (tier === "High") return "var(--h-ring-high)";
+  if (tier === "Medium") return "var(--h-ring-medium)";
+  if (tier === "Low") return "var(--h-ring-low)";
+  return "var(--h-text-secondary)";
 }
 
 export function orderedModels(forecast) {
@@ -820,7 +819,6 @@ export function renderTestedCard(backtest, placeName, sources, units) {
 function renderConsensusExplorer(forecast, state, sky, units) {
   const now = state.now || new Date();
   const place = forecast.place;
-  const painted = Boolean(sky?.paintingUrl);
   const localTime = formatPlaceDateTime(now, place.timeZone);
   const days = upcomingDaysFor(forecast, now);
   const choice = days.find((d) => d.date.raw === state.consensusSelectedDate) ?? days[0] ?? null;
@@ -876,9 +874,8 @@ function renderConsensusExplorer(forecast, state, sky, units) {
   }
 
   return `<div class="consensus-explorer">
-    <div class="consensus-header-band${painted ? " has-wave-painting" : ""}">
-      ${renderSkyIllustration(sky, { wave: true })}
-      <div class="consensus-header-copy sky-scrim-label">
+    <div class="consensus-header-band">
+      <div class="consensus-header-copy">
         <header class="place-header">
           <div class="place-title-block">
             <h1>${esc(place.name)}</h1>

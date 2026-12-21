@@ -93,6 +93,16 @@ export function uiIcon(name, size = 16, className = "") {
       return `<svg ${common}><polyline points="5 12.5 10 17.5 19 7"/></svg>`;
     case "waves":
       return `<svg ${common}><path d="M2 8c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M2 14c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M2 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/></svg>`;
+    case "nav-weather":
+      return `<svg ${common}><path d="M17.5 18H7a4.5 4.5 0 0 1-.4-8.98A5.5 5.5 0 0 1 17.2 7.8a3.8 3.8 0 0 1 .3 10.2z"/></svg>`;
+    case "nav-radar":
+      return `<svg ${common}><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/><line x1="12" y1="2" x2="12" y2="5.5"/><line x1="12" y1="18.5" x2="12" y2="22"/><line x1="2" y1="12" x2="5.5" y2="12"/><line x1="18.5" y1="12" x2="22" y2="12"/></svg>`;
+    case "nav-consensus":
+      return `<svg ${common}><circle cx="12" cy="5.5" r="2.2"/><circle cx="6" cy="17" r="2.2"/><circle cx="18" cy="17" r="2.2"/><line x1="10.9" y1="7.5" x2="7.1" y2="15" stroke-dasharray="1.5 2.2"/><line x1="13.1" y1="7.5" x2="16.9" y2="15" stroke-dasharray="1.5 2.2"/><line x1="8.2" y1="17" x2="15.8" y2="17" stroke-dasharray="1.5 2.2"/></svg>`;
+    case "nav-marine":
+      return `<svg ${common}><path d="M2.5 8c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M2.5 13c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M2.5 18c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/></svg>`;
+    case "nav-places":
+      return `<svg ${common}><path d="M12 21s-6.5-5.4-6.5-10.5a6.5 6.5 0 1 1 13 0C18.5 15.6 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/></svg>`;
     case "weather-tab":
       return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"${cls}><circle cx="15.5" cy="8.5" r="4" opacity="0.75"/><path d="M16.5 18.5H6.5a3.8 3.8 0 0 1-.4-7.56A5.2 5.2 0 0 1 16.2 9.5a3.4 3.4 0 0 1 .3 9z"/></svg>`;
     case "external":
@@ -234,7 +244,7 @@ export function conditionIconSvg(condition, { night = false, size = 30, cloudPct
       break;
     case "overcast":
       inner = `<path d="${CLOUD_PATH}" fill="${grey}" transform="translate(-1 -1) scale(0.78)"/>
-               <path d="${CLOUD_PATH}" fill="${grey}" transform="translate(4 4) scale(0.83)" stroke="#12403F" stroke-width="1.4"/>`;
+               <path d="${CLOUD_PATH}" fill="${grey}" transform="translate(4 4) scale(0.83)" stroke="#081A3A" stroke-width="1.4"/>`;
       break;
     case "lightRain":
       inner = `<path d="${CLOUD_PATH}" fill="${cloud}" transform="translate(0 -2.5) scale(0.92)"/>
@@ -329,7 +339,7 @@ export function pressureDialSvg(kPa, tendency) {
     <path d="M30 30l${22 * Math.cos(angle)} ${-22 * Math.sin(angle)}" stroke="white" stroke-width="2"/>
     <circle cx="30" cy="30" r="3" fill="white"/>
     ${arrow ? `<g transform="${tendency === "falling" ? "translate(60 0) scale(-1 1)" : ""}">
-      <path d="${trendPath}" stroke="#0A2A2B" stroke-width="4.5"/>
+      <path d="${trendPath}" stroke="#081A3A" stroke-width="4.5"/>
       <path d="${trendPath}" stroke="#FF5C5C" stroke-width="2.5"/>
     </g>` : ""}
   </svg>`;

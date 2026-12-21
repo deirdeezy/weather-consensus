@@ -151,7 +151,8 @@ test("no CSS rule in web/css/ sets a full-opacity white background except select
         if (fullWhiteRe.test(val)) {
           // The snow key in the rain ribbon legend is a white swatch, as in the app (G2, 20 Dec 2026).
           assert.ok(
-            [".page-tab.is-active", ".ribbon-key-snow"].includes(selector),
+            // Look H (21 Dec 2026): the Follow me switch thumb is white, as on iOS.
+            [".page-tab.is-active", ".ribbon-key-snow", ".follow-switch::after", ".now-detail-row .humidity-bar-fill::after"].includes(selector),
             `unexpected full-opacity white ${prop} (${val}) on selector "${selector}" in ${path.relative(ROOT, file)}`
           );
         }
@@ -181,8 +182,8 @@ test("web/index.html contains brand header text, favicon, apple-touch-icon, mani
   );
   assert.match(
     html,
-    /<meta\s+name="theme-color"\s+content="#F6EEDF"\s*\/?>/i,
-    "missing cedar theme-color meta in index.html"
+    /<meta\s+name="theme-color"\s+content="#081A3A"\s*\/?>/i,
+    "missing navy theme-color meta in index.html"
   );
 });
 
@@ -232,18 +233,18 @@ test("web/brand/app-icon.svg and web/manifest.webmanifest are valid", () => {
   assert.equal(manifest.name, "Cedar Sky");
   assert.equal(manifest.short_name, "Cedar Sky");
   assert.equal(manifest.display, "standalone");
-  assert.equal(manifest.background_color, "#06383C");
-  assert.equal(manifest.theme_color, "#06383C");
+  assert.equal(manifest.background_color, "#081A3A");
+  assert.equal(manifest.theme_color, "#081A3A");
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.some((i) => i.src === "./brand/app-icon.svg"));
 });
 
-test("the page body is the G2 surface (parchment by day, plum by night)", () => {
-  // G2 (owner, 20 Dec 2026): the sky is a painting in the masthead; the page itself is the surface colour.
+test("the page body is the Look H navy page colour", () => {
+  // Look H (owner, 20 Dec 2026): the sky sits at the top of the page and fades into navy.
   const css = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../web/css/app.css"), "utf8");
   const bodyRules = [...css.matchAll(/(^|\n)\s*body\s*\{([^}]*)\}/g)].map((m) => m[2]);
   assert.ok(bodyRules.length > 0, "a body-only rule exists");
   const last = bodyRules[bodyRules.length - 1];
-  assert.match(last, /background(-color)?:\s*var\(--g2-surface\)/);
+  assert.match(last, /background(-color)?:\s*var\(--h-page-bg\)/);
 });
 
 test("the page footer is the source pill only, with no licence lines or sign-off (matches the Mac app)", () => {
@@ -258,7 +259,7 @@ test("the page footer is the source pill only, with no licence lines or sign-off
   assert.match(fs.readFileSync(path.join(WEB_DIR, "css", "app.css"), "utf8"), /\.source-provider\b/);
 });
 
-test("web surfaces use cedar and match the shared Swift palette", () => {
+test("web surfaces use the Look H navy and match the shared Swift palette", () => {
   const old = /18386B|10294F|1E4378|22497F|0F2A52|091A36|12305E|13264A|10213F|132E59|18345E|1F4479|244D86/i;
   for (const file of WEB_FILES.filter(f => /\.(css|m?js|html|webmanifest)$/i.test(f))) {
     assert.doesNotMatch(fs.readFileSync(file, "utf8"), old, path.relative(ROOT, file));

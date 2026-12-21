@@ -474,8 +474,8 @@ function renderAboutScreen(state) {
     <div class="set-col">
       <div class="about-hero">
         <svg class="about-ridges" viewBox="0 694 1024 330" preserveAspectRatio="none" aria-hidden="true">
-          <path fill="#1A5755" d="M0 862L150 752 262 820 420 694 560 802 690 718 820 810 1024 704V1024H0Z"/>
-          <path fill="#0F4240" d="M0 936L180 842 330 904 500 818 660 908 820 846 1024 926V1024H0Z"/>
+          <path fill="#123062" d="M0 862L150 752 262 820 420 694 560 802 690 718 820 810 1024 704V1024H0Z"/>
+          <path fill="#0A1E44" d="M0 936L180 842 330 904 500 818 660 908 820 846 1024 926V1024H0Z"/>
         </svg>
         ${renderAppMarkSvg(120)}
         <h4 class="about-hero-name">Cedar Sky™</h4>

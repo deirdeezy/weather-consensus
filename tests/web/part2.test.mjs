@@ -436,21 +436,17 @@ test("living sky changes with time of day and weather, and turns calm when off",
   assert.deepEqual(offSky, CALM_SKY);
   assert.equal(renderSkyLayerSvg(offSky), "");
 
-  // Weather shapes render when weather is present
-  assert.ok(renderSkyLayerSvg({ time: "day", weather: "rain" }).includes("sky-rain-a"));
-  assert.ok(renderSkyLayerSvg({ time: "day", weather: "snow" }).includes("sky-snow-a"));
-  assert.ok(renderSkyLayerSvg({ time: "night", weather: "clear" }).includes("sky-moon-mask"));
+  // Look H: no code clouds, rain or snow shapes (paintings or the gradient do that); the night keeps its moon.
+  assert.ok(!renderSkyLayerSvg({ time: "day", weather: "rain" }).includes("sky-rain-a"));
+  assert.ok(!renderSkyLayerSvg({ time: "day", weather: "snow" }).includes("sky-snow-a"));
+  assert.ok(renderSkyLayerSvg({ time: "night", weather: "clear" }).includes("moon"));
 });
 
-test("the main sky repeats at the Mac scale cap and the Settings moon has its own mask", () => {
+test("Look H draws no code clouds at any width", () => {
   const clouds = { time: "night", weather: "cloudy" };
-  for (const [width, count] of [[390, 1], [624, 1], [625, 2], [1120, 2], [1920, 4]]) {
-    assert.equal(renderSkyLayerSvg(clouds, width).match(/sky-clouds-a/g).length, count);
+  for (const width of [390, 1120, 1920]) {
+    assert.equal(renderSkyLayerSvg(clouds, width).includes("sky-clouds-a"), false);
   }
-  assert.match(renderSkyLayerSvg(clouds, 1120), /viewBox="0 0 700 520"/);
-  const moon = renderSkyLayerSvg({ time: "night", weather: "clear" }, 390, "settings");
-  assert.match(moon, /id="settings-moon-mask"/);
-  assert.match(moon, /url\(#settings-moon-mask\)/);
 });
 
 test("fog credit under Next 24 hours only appears when fog is current", () => {
