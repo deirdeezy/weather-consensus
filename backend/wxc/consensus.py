@@ -137,6 +137,15 @@ def ease_low(raw: float, low: float) -> float:
     return raw - min(1.0, max(0.0, (raw - LOW_FULL_C) / -LOW_FULL_C)) * (raw - low)
 
 
+def half_cooling(raw: float, low: float) -> float:
+    """Keep half of the habit fix's cooling on a low (docs/research/bc_wide2/).
+    raw: the same weights on the uncorrected forecasts; low: the weighted low
+    after the habit fix. Warming and missing values are unchanged."""
+    if not raw > low:  # also a missing value
+        return low
+    return raw - (raw - low) / 2
+
+
 RAIN_LEADS = range(1, 6)
 RAIN_WINDOW = 120
 RAIN_MIN_PAIRS = 20

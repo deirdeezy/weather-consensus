@@ -210,11 +210,21 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             if newest_run is not None and newest_run - p["run_unix"] <= LATE_RUN_H * 3600}
     fresh = max((p["fetched_unix"] for p in pulls.values()), default=None)
     stale = fresh is None or now - fresh > STALE_AFTER_H * 3600
+    stale_run_h = place.get("stale_run_hours")
+    if stale_run_h is not None and (newest_run is None or now - newest_run > stale_run_h * 3600):
+        stale = True
+        if newest_run is not None and (fresh is None or newest_run < fresh):
+            fresh = newest_run
+    stale_truth_d = place.get("stale_truth_days")
+    if stale_truth_d is not None:
+        obs_through = scores.get("obs_through")
+        if not obs_through or (issue - dt.date.fromisoformat(obs_through)).days > stale_truth_d:
+            stale = True
 
     targets = [issue + dt.timedelta(days=L) for L in ALL_LEADS]
     unverified = plain(place)
     town = tb.is_town_blend(place)  # to-do #71: only some leads and variables scored
-    partial = town or (bool(place.get("light")) and not unverified)  # job 31: light places, days 1 to 7
+    partial = town or (bool(place.get("light") or place.get("scored_leads_by_var") is not None) and not unverified)
     N = hz.normal_for(normal, targets) if normal is not None and not unverified and not partial else None
     labels = cfg.get("labels", {})
     shown = set()
@@ -222,6 +232,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
     trim_enabled = cfg.get("rain_trim") and not unverified and not partial
     rain_factors = {}
     ease_enabled = cfg.get("valley_lows") and place.get("valley_lows") and not unverified and not partial
+    half_cooling_enabled = bool(place.get("half_cooling")) and not unverified and not ease_enabled
     days = []
     for L, T in zip(ALL_LEADS, targets):
         row = {}
@@ -256,6 +267,9 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             eased = cs.ease_low(float((row["tmin"].reindex(w_lo.index) * w_lo).sum()), lo)
             used_weights[L]["low_before_easing_c"] = _r(lo, 1) if eased != lo else None
             lo = eased
+        elif (half_cooling_enabled and L in cs.LOW_LEADS and not math.isnan(lo)
+              and (not partial or tb.scored(place, L, "tmin"))):
+            lo = cs.half_cooling(float((row["tmin"].reindex(w_lo.index) * w_lo).sum()), lo)
         if trim_enabled and L in cs.RAIN_LEADS:
             trim = scores.get("leads", {}).get(str(L), {}).get("pcp", {}).get("trim")
             if trim:
