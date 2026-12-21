@@ -197,9 +197,9 @@ struct RibbonDryMark: View {
     var body: some View {
         Text("Dry", comment: "Rain ribbon: a stretch of hours with no precipitation")
             .font(.inter(10.5, .bold, relativeTo: .caption2))
-            .foregroundStyle(Color(Palette.textSecondary))
+            .foregroundStyle(ForecastInk())
             .padding(.horizontal, 7).padding(.vertical, 2)
-            .background(Capsule().fill(Color(Palette.card)))
+
             .fixedSize()
     }
 }
@@ -239,7 +239,7 @@ struct RibbonKey: View {
         HStack(spacing: 4) {
             Capsule().fill(band.colour).frame(width: 14, height: 6)
             Text(verbatim: name).font(.inter(11, .semibold, relativeTo: .caption2))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(ForecastInk())
         }
     }
 }

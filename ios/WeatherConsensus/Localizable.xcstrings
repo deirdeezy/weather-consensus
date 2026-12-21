@@ -1,6 +1,57 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Tomorrow’s high" : {
+      "comment" : "Heading for the forecast high on the next local calendar day."
+    },
+    "Day %lld high" : {
+      "comment" : "Forecast high for the selected lead day. The number is the lead time."
+    },
+    "%@ chance the high is %@ to %@" : {
+      "comment" : "Chance of the high falling in the Certainty range. Values are a percentage and two temperatures."
+    },
+    "%lld sources, from %@ to %@" : {
+      "comment" : "VoiceOver count and the lowest and highest corrected source temperatures."
+    },
+    "Each line is one forecast source, placed at its high after we correct its usual error. Thicker lines carry more weight." : {
+      "comment" : "Information about placement and weight of forecast waves."
+    },
+    "Each line is one forecast source. Unscored highs use equal weights." : {
+      "comment" : "Information about forecast waves when no score is available."
+    },
+    "The ring is our track record: the chance the high lands within 2° of our number." : {
+      "comment" : "Certainty tolerance for Celsius."
+    },
+    "The ring is our track record: the chance the high lands within 3.6°F of our number." : {
+      "comment" : "Certainty tolerance converted to Fahrenheit."
+    },
+    "Source weights" : {
+      "comment" : "Daily source weight table heading."
+    },
+    "About source weights" : {
+      "comment" : "VoiceOver label for the information button beside Source weights."
+    },
+    "The bars show each source’s share of the forecast high." : {
+      "comment" : "Source weight table information."
+    },
+    "Show all %lld sources" : {
+      "comment" : "Expands the list of sources beyond the five largest shares."
+    },
+    "About the next 24 hours" : {
+      "comment" : "VoiceOver label for the local timeline information button."
+    },
+    "The next four parts of the day use local time. Tap a number beside a temperature to see how closely the models agree." : {
+      "comment" : "Information about the next day timeline and source agreement."
+    },
+    "Sunset" : {
+      "comment" : "Time the sun sets at the forecast place."
+    },
+    "Sample" : {
+      "comment" : "Marks invented values in design previews."
+    },
+    "SAMPLE • Rainfall warning" : {
+      "comment" : "Sample warning for the design preview only."
+    },
     "%1$@ %2$@ warning" : {
       "extractionState" : "manual",
       "comment" : "Weather warning notifications."

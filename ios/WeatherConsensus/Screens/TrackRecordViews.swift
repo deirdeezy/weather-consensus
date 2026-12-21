@@ -6,6 +6,7 @@ import SwiftUI
 /// A small segmented control on a cedar green card (the Settings units control, made to fit a card):
 /// each option at least 44 pt high; at accessibility text sizes the options stack full width.
 struct ChoiceSegments<Value: Hashable>: View {
+    @Environment(\.cedarTheme) private var theme
     let title: String
     let options: [(value: Value, short: String, spoken: String)]
     @Binding var selection: Value
@@ -22,13 +23,13 @@ struct ChoiceSegments<Value: Hashable>: View {
                 } label: {
                     Text(verbatim: option.short)
                         .font(.inter(13.5, .bold, relativeTo: .subheadline))
-                        .foregroundStyle(Color(chosen ? Palette.ink : Palette.textSecondary))
+                        .foregroundStyle(Color(chosen ? theme?.surface ?? Palette.ink : theme?.ink ?? Palette.textSecondary))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 8)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(chosen ? Color.white : .clear))
+                            .fill(chosen ? theme?.accent.color ?? Color.white : .clear))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -50,7 +51,7 @@ private struct NoteText: View {
         Text(verbatim: text)
             .font(.inter(12, .regular, relativeTo: .caption))
             .lineSpacing(2)
-            .foregroundStyle(Color(Palette.textSecondary))
+            .foregroundStyle(ForecastInk())
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -123,7 +124,7 @@ private struct LiveNote: View {
             CapsHead(text: TrackRecordText.liveHead)
             Text(verbatim: text)
                 .font(.inter(13, .regular, relativeTo: .footnote))
-                .foregroundStyle(Color(Palette.textBody))
+                .foregroundStyle(ForecastInk())
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
@@ -191,7 +192,7 @@ struct MissChart: View {
                 .fixedSize(horizontal: false, vertical: true)
             if let caption {
                 Text(verbatim: caption).font(.inter(11, .regular, relativeTo: .caption2))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(ForecastInk())
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -208,7 +209,7 @@ struct MissChart: View {
                     if !weight.isEmpty {
                         Text(verbatim: "\(TrackRecordText.weightHead.capitalized) \(weight)")
                             .font(.inter(12, .bold, relativeTo: .caption))
-                            .foregroundStyle(Color(Palette.textSecondary))
+                            .foregroundStyle(ForecastInk())
                     }
                 }
             } else {
@@ -221,7 +222,7 @@ struct MissChart: View {
                     if basis == .archive {
                         Text(verbatim: weight).font(.inter(13, .bold, relativeTo: .footnote))
                             .monospacedDigit()
-                            .foregroundStyle(Color(Palette.textBody))
+                            .foregroundStyle(ForecastInk())
                             .frame(width: weightWidth, alignment: .trailing)
                     }
                 }
@@ -310,7 +311,7 @@ struct HabitList: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Text(verbatim: TrackRecordText.habitSentence(habit, variable, unit: units.temperature))
                         .font(.inter(12.5, .regular, relativeTo: .caption))
-                        .foregroundStyle(Color(Palette.textSecondary))
+                        .foregroundStyle(ForecastInk())
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

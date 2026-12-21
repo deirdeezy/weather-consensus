@@ -177,6 +177,17 @@ def _temperature(F: pd.Series, st: dict):
     return cs.blend(F, hf, mse)
 
 
+def _add_source_highs(day, values, stats):
+    """Mirror the subtraction in consensus.blend, before rounding for display."""
+    if day["high"] is None:
+        return
+    day["high_by_source"] = []
+    for share in day["weights"]:
+        m = share["id"]
+        fix = stats[m]["habit_fix"] if stats is not None else 0
+        day["high_by_source"].append({**share, "high": _r(values[m] - fix, 1)})
+
+
 def _precip(F: pd.Series, st: dict):
     """Inverse-MAE weighted amount among sources present (no guardrails),
     as consensus.precip_consensus. Returns the amount and the shares used."""
@@ -228,6 +239,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         for var in ("tmax", "tmin", "pcp"):
             row[var] = pd.Series({m: p["daily"][var].get(T, np.nan) if var in p["daily"] else np.nan
                                   for m, p in used.items()}, dtype=float)
+        highs = row["tmax"]
+        high_stats = None
         if unverified:
             hi, w = _mean(row["tmax"])
             lo, w_lo = _mean(row["tmin"])
@@ -235,7 +248,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         elif partial:
             spread = float("nan")
             if tb.scored(place, L, "tmax"):
-                hi, spread, w = _temperature(row["tmax"], _stats(scores, L, "tmax"))
+                high_stats = _stats(scores, L, "tmax")
+                hi, spread, w = _temperature(highs, high_stats)
             else:
                 hi, w = _mean(row["tmax"])
             if tb.scored(place, L, "tmin"):
@@ -247,7 +261,9 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             else:
                 mm, w_pcp = _mean(row["pcp"])
         else:
-            hi, spread, w = _temperature(_with_normal(row["tmax"], N, T, "tmax", L), _stats(scores, L, "tmax"))
+            highs = _with_normal(row["tmax"], N, T, "tmax", L)
+            high_stats = _stats(scores, L, "tmax")
+            hi, spread, w = _temperature(highs, high_stats)
             lo, _, w_lo = _temperature(_with_normal(row["tmin"], N, T, "tmin", L), _stats(scores, L, "tmin"))
             mm, w_pcp = _precip(_with_normal(row["pcp"], N, T, "pcp", L, hz.PCP_NORMAL_FROM_LEAD),
                                 _stats(scores, L, "pcp"))
@@ -315,6 +331,9 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
                               "precip": int(w_pcp.notna().sum())},
             "by_source": by_source,
         })
+        # Searched points use the on-device document format, including in parity fixtures.
+        if place["id"] != "point" and not place["id"].startswith("point-"):
+            _add_source_highs(days[-1], highs, high_stats)
         if partial:  # additive (to-do #71): which of this day's values are scored
             days[-1]["scored"] = {"high": tb.scored(place, L, "tmax"), "low": tb.scored(place, L, "tmin"),
                                   "precip": tb.scored(place, L, "pcp")}

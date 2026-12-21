@@ -16,7 +16,7 @@ struct FogAlertCard: View {
                     ForEach(alerts) { alert in row(alert) }
                     Text(verbatim: fog.credit)
                         .font(.inter(11.5, .regular, relativeTo: .caption2))
-                        .foregroundStyle(Color(Palette.textSecondary))
+                        .foregroundStyle(ForecastInk())
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -38,13 +38,13 @@ struct FogAlertCard: View {
                 if let expires = alert.expiresAt {
                     Text(verbatim: FogText.until(expires, timeZone: timeZone))
                         .font(.inter(12.5, .semibold, relativeTo: .caption))
-                        .foregroundStyle(Color(Palette.textBody))
+                        .foregroundStyle(ForecastInk())
                 }
                 if let link = EcccLink.page(alert.url) {
                     Link(destination: link) {
                         Text("Read the alert on weather.gc.ca", comment: "Fog advisory: opens Environment Canada's page for the alert")
                             .font(.inter(13, .bold, relativeTo: .footnote))
-                            .foregroundStyle(Color(Palette.link))
+                            .foregroundStyle(ForecastInk())
                             .frame(minHeight: 44, alignment: .leading)
                     }
                 }

@@ -1,25 +1,6 @@
 import SwiftUI
 
-/// The Now card at the top of the Weather tab: the latest observation at the place's approved station,
-/// from the file's optional `now` block. Built from the design canvas's top card ("CURRENT CONDITIONS",
-/// `Main.dc.html`). Option b (owner decision, 28 Nov 2026): the station observation as before, plus the
-/// condition from `now.condition` (rain or snow measured by the station, the sky from the forecast) and
-/// today's high and low (`today`: the station so far and the forecast for the rest of the day). Both are a
-/// beta with no accuracy claim. No summary line.
-///
-/// - One label line, "Observed at <station>, X min ago", X counted from the oldest value shown (including blended
-///   readings). The newer-record and nearby-station lines (`NowText.newerLine`, `NowText.blendLine`) are no longer
-///   shown on the card (owner, 28 Nov 2026: less backend detail on the Weather tab). The card dims and hides by the
-///   oldest reading used.
-/// - Tiles (owner, 10 Dec 2026): on the narrow layout, all six tiles (Last hour, Wind, Sun, Humidity, Pressure and
-///   Moon) stay hidden behind "More" and reset to collapsed on a cold start and whenever the app returns from the
-///   background. On the wide layout (`hero`), all six tiles stay visible with no "More". No "LATEST OBSERVATION"
-///   heading; the Beta pill and info button sit at the top right.
-/// - Over 3 h old: values dimmed, "Last observation X h ago". Over 12 h: values hidden, label only.
-/// - Units follow Settings. Clock times use the phone's own time zone.
-/// - Feels like: wind chill from 10 °C (50 °F) down, a wider range than Environment Canada shows, or humidex
-///   (`FeelsLike`), otherwise the air temperature.
-/// - Sunrise and sunset come from `SolarTimes` (worked out on the phone, not observed).
+/// The oldest contributing observation controls dimming and hiding.
 struct NowCard: View {
     let observation: StationObservation
     let place: PlaceForecast.Place
@@ -29,6 +10,7 @@ struct NowCard: View {
     var fog: FogForecast? = nil
     /// The file, for the plain-language summary under the reading (owner, 5 Dec 2026, to-do #91).
     var summary: PlaceForecast? = nil
+    var readingsOnly = false
 
     @Environment(\.unitChoice) private var units
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -51,97 +33,50 @@ struct NowCard: View {
     }
 
     var body: some View {
-        // The card's age is its oldest value's (minute and hourly records can differ by up to an hour; a blend's
-        // readings can be older still).
         let age = ObservationAge(observedAt: observation.cardAsOf, now: now)
-        let dim = age.state == .dimmed && contrast != .increased ? NowText.dimOpacity : 1
-        VStack(alignment: .leading, spacing: hero ? 10 : 12) {
-            if age.state == .hidden {
-                staleHeader(age: age, showsControls: true)
-            } else if hero {
-                topBar(age: age)
-                // Wide (Mac redesign, 4 Dec 2026): the reading on the left, every tile beside it.
-                HStack(alignment: .top, spacing: 18) {
-                    // Left-aligned: hero at the top of the grid, summary tile at its bottom (to-do #92).
-                    VStack(alignment: .leading, spacing: 10) {
-                        temperatureBlock
-                        pointStationNote
-                        Spacer(minLength: 0)
-                        summaryLine
-                    }
-                    .frame(width: NowHero.readingWidth, alignment: .leading)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    tiles
-                }
-                .opacity(dim)
-            } else {
-                if age.state != .fresh {
-                    staleHeader(age: age, showsControls: !dynamicTypeSize.isAccessibilitySize)
-                }
-                narrowTemperatureBlock(age: age, dim: dim)
-                if dynamicTypeSize.isAccessibilitySize {
-                    topControls(age: age)
-                        .padding(.horizontal, 4)
-                }
-                Group {
-                    pointStationNote
-                    summaryLine
-                    tiles
-                }
-                .opacity(dim)
+        let dim = age.state == .dimmed && contrast != .increased
+        if readingsOnly {
+            if age.state != .hidden {
+                readings.opacity(dim ? NowText.dimOpacity : 1)
+                    .onChange(of: scenePhase) { _, phase in tilesState.handle(phase) }
             }
-        }
-        .padding(EdgeInsets(top: 16, leading: 16, bottom: hero ? 16 : 10, trailing: 16))
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .foregroundStyle(.white)
-        .background {
-            CardFillShape(cornerRadius: 28)
-                .overlay(alignment: .topLeading) {
-                    // Decoration at a fixed height (canvas), so left out when larger text moves the content.
-                    if age.state != .hidden && !dynamicTypeSize.isAccessibilitySize {
-                        Ridges().allowsHitTesting(false).accessibilityHidden(true)
-                    }
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        }
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
-        .shadow(color: Color(Palette.ink).opacity(0.22), radius: 12, y: 10)
-        .onChange(of: scenePhase) { _, phase in
-            tilesState.handle(phase)
-        }
-    }
-
-    // MARK: Parts
-
-    /// Wide layout top bar: no "LATEST OBSERVATION" heading (owner, 10 Dec 2026); the Beta pill and info button
-    /// sit at the top right, with the stale age lines on the left when over 3 h old.
-    private func topBar(age: ObservationAge) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            if age.state != .fresh {
-                staleLabel(age: age)
-            }
-            Spacer(minLength: 0)
-            topControls(age: age)
-        }
-        .padding(.horizontal, 4)
-    }
-
-    /// Over 3 h old, the age lines show on the card so old values are never passed off as fresh.
-    @ViewBuilder
-    private func staleHeader(age: ObservationAge, showsControls: Bool) -> some View {
-        if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 6) {
-                staleLabel(age: age)
-                if showsControls { topControls(age: age) }
-            }
-            .padding(.horizontal, 4)
         } else {
-            HStack(alignment: .top, spacing: 8) {
-                staleLabel(age: age)
-                Spacer(minLength: 0)
-                if showsControls { topControls(age: age) }
-            }
-            .padding(.horizontal, 4)
+            VStack(alignment: .leading, spacing: 5) {
+                if age.state != .fresh { staleLabel(age: age) }
+                let axis = dynamicTypeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading))
+                    : AnyLayout(HStackLayout(alignment: .top))
+                axis {
+                    if age.state != .hidden {
+                        bigTemperature
+                        Spacer(minLength: 0)
+                    }
+                    topControls(age: age).padding(.top, 8)
+                }
+                if age.state != .hidden {
+                    if let condition = observation.condition?.condition {
+                        Text(verbatim: ConditionText.now(condition, night: Daylight.isNight(now, place: place)))
+                            .font(.inter(hero ? 48 : 34, .extraBold, relativeTo: .largeTitle))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    let feels = FeelsLike.from(temp: observation.temp, windKMH: observation.windKMH, dewPoint: observation.dewPoint)
+                    axis {
+                        Text(verbatim: NowText.feelsLine(feels, unit: units.temperature))
+                        if let values = NowText.today(today, unit: units.temperature) {
+                            axis {
+                                Text(verbatim: values.high)
+                                Text(verbatim: values.low)
+                            }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text(verbatim: values.spoken))
+                        }
+                    }.font(.inter(hero ? 17 : 14, .semibold, relativeTo: .subheadline))
+                    if Self.showsFogChip(observation: observation, mentions: fogNow) {
+                        fogChip(fogHint: observation.fogHint, mentions: fogNow, fog: fog)
+                    }
+                    pointStationNote
+                    if let summary { DaySummaryLine(forecast: summary, now: now) }
+                }
+            }.opacity(dim ? CedarSkyTheme.agedReadingOpacity : 1)
         }
     }
 
@@ -150,7 +85,7 @@ struct NowCard: View {
             ForEach(NowText.label(observation, age: age), id: \.self) { line in
                 Text(verbatim: line)
                     .font(.inter(13.5, .semibold, relativeTo: .subheadline))
-                    .foregroundStyle(Color(Palette.textBody))
+                    .foregroundStyle(ForecastInk())
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -170,7 +105,7 @@ struct NowCard: View {
         return Button { showsInfo = true } label: {
             Image(systemName: "info.circle")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(ForecastInk())
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -194,11 +129,10 @@ struct NowCard: View {
                 Image(systemName: "cloud.fog.fill").font(.system(size: 11, weight: .bold))
                 Text(verbatim: FogText.possibleFog).font(.inter(12, .extraBold, relativeTo: .caption))
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(ForecastInk())
             .padding(.horizontal, 9).padding(.vertical, 4)
             .background(Capsule().fill(Color.white.opacity(0.18)))
-            // Red ring so the note catches the eye (owner, 13 Dec 2026).
-            .overlay(Capsule().strokeBorder(Color(red: 1, green: 0x5C / 255, blue: 0x64 / 255), lineWidth: 2))
+            .overlay(Capsule().strokeBorder(ForecastInk(), lineWidth: 1.5))
             .padding(.vertical, 8)
             .contentShape(Rectangle())
             .padding(.vertical, -8)
@@ -222,7 +156,7 @@ struct NowCard: View {
                 ForEach(lines, id: \.self) { line in
                     Text(verbatim: line)
                         .font(.inter(13, .medium, relativeTo: .footnote))
-                        .foregroundStyle(Color(Palette.textSecondary))
+                        .foregroundStyle(ForecastInk())
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -239,13 +173,14 @@ struct NowCard: View {
                                       timeZone: placeTimeZone, includeDistance: isPointPlace), id: \.self) { line in
                 Text(verbatim: line)
                     .font(.inter(15, .regular, relativeTo: .body))
-                    .foregroundStyle(Color(Palette.textBody))
+                    .foregroundStyle(ForecastInk())
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .foregroundStyle(.white)
         .padding(16)
         .frame(idealWidth: 300, maxWidth: 340, alignment: .leading)
+        .environment(\.cedarTheme, nil)
         .presentationBackground(Color(Palette.card))
         .presentationCompactAdaptation(.popover)
     }
@@ -258,217 +193,71 @@ struct NowCard: View {
         }
     }
 
-    private var summaryLine: some View { summaryLine(centered: false) }
-
-    @ViewBuilder private func summaryLine(centered: Bool) -> some View {
-        if let summary { DaySummaryLine(forecast: summary, now: now) }
-    }
-
-    @ViewBuilder private var temperatureBlock: some View {
-        if hero, let condition = observation.condition?.condition {
-            // Wide: temperature with the icon and word to its right, then one info line (to-do #92).
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .center, spacing: 14) {
-                    bigTemperature
-                    VStack(spacing: 6) {
-                        ConditionIcon(condition: condition, night: Daylight.isNight(now, place: place), size: 64,
-                                      cloudPct: observation.condition?.cloudPct, rate: observation.precip1hMM)
-                        conditionWord(condition)
-                    }
-                }
-                temperatureDetails
-            }
-            .padding(.horizontal, 4)
-        } else {
-            stackedTemperatureBlock
-        }
-    }
-
-    private func narrowTemperatureBlock(age: ObservationAge, dim: Double) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            temperatureColumn
-                .opacity(dim)
-            Spacer(minLength: 0)
-            if !dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .trailing, spacing: 6) {
-                    if age.state == .fresh {
-                        topControls(age: age)
-                    }
-                    if let condition = observation.condition?.condition {
-                        // The condition word sits under its icon (owner, 5 Dec 2026, to-do #87).
-                        VStack(spacing: 6) {
-                            ConditionIcon(condition: condition, night: Daylight.isNight(now, place: place), size: 72,
-                                          cloudPct: observation.condition?.cloudPct, rate: observation.precip1hMM)
-                            conditionWord(condition)
-                        }
-                        .padding(.top, age.state == .fresh ? 2 : 6)
-                        .opacity(dim)
-                    }
-                }
-            }
-        }
-    }
-
-    private var stackedTemperatureBlock: some View {
-        HStack(alignment: .top, spacing: 8) {
-            temperatureColumn
-            Spacer(minLength: 0)
-            if let condition = observation.condition?.condition, !dynamicTypeSize.isAccessibilitySize {
-                // The condition word sits under its icon (owner, 5 Dec 2026, to-do #87).
-                VStack(spacing: 6) {
-                    ConditionIcon(condition: condition, night: Daylight.isNight(now, place: place), size: 72,
-                                  cloudPct: observation.condition?.cloudPct, rate: observation.precip1hMM)
-                    conditionWord(condition)
-                }
-                .padding(.top, 6)
-            }
-        }
-    }
-
-    /// "Rain" and its Beta mark; the word is one VoiceOver element, the Beta button another.
-    private func conditionWord(_ condition: WeatherCondition) -> some View {
-        let word = ConditionText.now(condition, night: Daylight.isNight(now, place: place))
-        return HStack(spacing: 8) {
-            HStack(spacing: 8) {
-                if dynamicTypeSize.isAccessibilitySize {
-                    ConditionIcon(condition: condition, night: Daylight.isNight(now, place: place),
-                                  cloudPct: observation.condition?.cloudPct, rate: observation.precip1hMM)
-                }
-                Text(verbatim: word).font(.inter(19, .extraBold, relativeTo: .title3))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: String(localized: "Now: \(word)",
-                                                     comment: "VoiceOver, Now card: the current condition (the Beta button follows)")))
-        }
-    }
-
     private var betaMarks: NowText.BetaMarks { NowText.betaMarks(observation, today: today) }
 
-    /// The wide layout's card: reading and tiles side by side, all six tiles shown, no "More".
-    private var hero: Bool { wide && !dynamicTypeSize.isAccessibilitySize }
-
-    private var temperatureColumn: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            bigTemperature
-            temperatureDetails
-        }
-        .padding(.horizontal, 4)
-    }
+    private var hero: Bool { wide && dynamicTypeSize < .xxLarge }
 
     private var bigTemperature: some View {
-            HStack(alignment: .top, spacing: 8) {
-                HStack(alignment: .top, spacing: 2) {
-                    Text(verbatim: NowText.bigTemperature(observation.temp, unit: units.temperature))
-                        .font(.inter(hero ? NowHero.bigSize : 84, .bold, relativeTo: .largeTitle))
-                        .tracking(hero ? -4.4 : -3.4)
-                        .lineLimit(1)
-                        .minimumScaleFactor(hero ? 1 : 0.5)
-                        .fixedSize(horizontal: hero, vertical: false)
-                    Text(verbatim: units.temperature == .celsius ? "°C" : "°F")
-                        .font(.inter(hero ? 34 : 28, .semibold, relativeTo: .title))
-                        .padding(.top, hero ? 12 : 8)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: NowText.spokenTemperature(observation.temp, unit: units.temperature)))
-                // A blend of nearby stations is not one station's reading (to-do #58). Its own element for VoiceOver.
-            }
+        HStack(alignment: .top, spacing: 2) {
+            Text(verbatim: NowText.bigTemperature(observation.temp, unit: units.temperature))
+                .font(.inter(hero ? NowHero.bigSize : 72, .extraBold, relativeTo: .largeTitle))
+                .tracking(hero ? -4.4 : -3.4)
+            Text(verbatim: units.temperature == .celsius ? "°C" : "°F")
+                .font(.inter(hero ? 48 : 32, .extraBold, relativeTo: .title))
+                .padding(.top, hero ? 12 : 8)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: NowText.spokenTemperature(observation.temp, unit: units.temperature)))
     }
 
-    @ViewBuilder private var temperatureDetails: some View {
-        // Wide: feels like, high and low on one line with generous spacing (to-do #92); narrow keeps the rows.
-        let line = AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-        line {
-            // Feels like sits under the big number (owner, 28 Nov 2026), no longer a tile.
-            let feels = FeelsLike.from(temp: observation.temp, windKMH: observation.windKMH, dewPoint: observation.dewPoint)
-            HStack(spacing: 8) {
-                Text(verbatim: NowText.feelsLine(feels, unit: units.temperature))
-                    .font(.inter(hero ? 17 : 15, .medium, relativeTo: .subheadline))
-                    .foregroundStyle(Color(Palette.textBody))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            let fogHint = observation.fogHint
-            let fogNow = self.fogNow
-            let hasFog = Self.showsFogChip(observation: observation, mentions: fogNow)
-            if dynamicTypeSize.isAccessibilitySize {
-                // Larger text has no room on the right: the word stays here with a small icon.
-                if let condition = observation.condition?.condition {
-                    conditionWord(condition)
-                }
-                if hasFog {
-                    fogChip(fogHint: fogHint, mentions: fogNow, fog: fog)
-                }
-            } else if hasFog {
-                fogChip(fogHint: fogHint, mentions: fogNow, fog: fog)
-            }
-            if let today = NowText.today(today, unit: units.temperature) {
-                let layout = AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        layout {
-                            arrowValue("arrow.up", Palette.warm, today.high)
-                            arrowValue("arrow.down", Palette.link, today.low)
+    private var readings: some View {
+        let axis = dynamicTypeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                              : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        return VStack(alignment: .leading, spacing: 8) {
+            Divider()
+            Button { tilesState.toggle() } label: {
+                HStack {
+                    axis {
+                        reading(String(localized: "Last hour"), ValueText.precipitation(observation.precip1hMM, in: units.rain))
+                        Divider()
+                        reading(String(localized: "Wind"), NowText.windValue(observation, unit: units.wind))
+                        Divider()
+                        reading(String(localized: "Humidity"), ValueText.percent(observation.humidity.map { Int($0.rounded()) }))
+                        if hero {
+                            Divider()
+                            reading(String(localized: "Pressure"), ValueText.pressure(observation.pressureKPA, in: units.pressure))
+                            let sun = SolarTimes(date: now, latitude: place.lat, longitude: place.lon, timeZone: placeTimeZone)
+                            ForEach(NowText.sun(sun, timeZone: placeTimeZone), id: \.spoken) { line in
+                                Divider()
+                                let title = line.symbol == nil ? String(localized: "Sun")
+                                    : line.symbol == "sunrise.fill" ? String(localized: "Sunrise") : String(localized: "Sunset")
+                                reading(title, line.text)
+                            }
+                            Divider()
+                            reading(String(localized: "Moon"), MoonPhase(date: now).name)
                         }
-                        // No caption here (owner, 28 Nov 2026); the info popup explains the high and low.
                     }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(verbatim: today.spoken))
-                }
-            } else if let soFar = NowText.soFar(observation, unit: units.temperature, now: now, timeZone: placeTimeZone) {
-                let layout = AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                VStack(alignment: .leading, spacing: 2) {
-                    layout {
-                        arrowValue("arrow.up", Palette.warm, soFar.high)
-                        arrowValue("arrow.down", Palette.link, soFar.low)
-                    }
-                    // No caption here (owner, 28 Nov 2026); the info popup explains the high and low.
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: soFar.spoken))
+                    Image(systemName: tilesState.expanded ? "chevron.up" : "chevron.right").accessibilityHidden(true)
+                }.frame(minHeight: 44).contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityValue(tilesState.expanded ? Text("Expanded") : Text("Collapsed"))
+            .accessibilityHint(Text("Shows precipitation, wind, sun, humidity, pressure and the moon"))
+            if tilesState.expanded { details }
+            Divider()
         }
     }
 
-    private func arrowValue(_ symbol: String, _ tint: RGB, _ text: String) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: symbol).font(.system(size: 12, weight: .heavy)).foregroundStyle(Color(tint))
-            Text(verbatim: text)
-        }
-        .font(.inter(14, .bold, relativeTo: .subheadline))
+    private func reading(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: title).font(.inter(13, .medium, relativeTo: .caption))
+            Text(verbatim: value).font(.inter(16, .extraBold))
+        }.fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
     }
 
-    private var tiles: some View {
-        let showTiles = !tilesState.visibleTiles(wide: hero).isEmpty
-        return VStack(spacing: 8) {
-            if showTiles {
-                tileGrid
-            }
-            if !hero {
-                Button {
-                    withAnimation(.snappy) { tilesState.toggle() }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(tilesState.expanded ? "Show less" : "More")
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 12, weight: .bold))
-                            .rotationEffect(.degrees(tilesState.expanded ? 180 : 0))
-                            .accessibilityHidden(true)
-                    }
-                    .font(.inter(14, .bold, relativeTo: .subheadline))
-                    .foregroundStyle(Color(Palette.link))
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(Text(tilesState.expanded
-                                        ? "Hides precipitation, wind, sun, humidity, pressure and the moon"
-                                        : "Shows precipitation, wind, sun, humidity, pressure and the moon"))
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var tileGrid: some View {
+    @ViewBuilder private var details: some View {
         let sun = SolarTimes(date: now, latitude: place.lat, longitude: place.lon, timeZone: placeTimeZone)
         let rain = Tile(title: String(localized: "Last hour"), icon: "cloud.rain", tint: Palette.rain,
                         value: ValueText.precipitation(observation.precip1hMM, in: units.rain),
@@ -495,25 +284,18 @@ struct NowCard: View {
                             graphic: observation.pressureKPA.map { AnyView(PressureDial(kPa: $0, trend: trend).padding(.top, 10)) })
         let sunTile = SunTile(lines: NowText.sun(sun, timeZone: placeTimeZone), arc: SunArc.progress(sun, now: now))
         let moonTile = MoonTile(moon: MoonPhase(date: now))
-        // All six tiles open together behind "More" on the narrow layout (owner, 10 Dec 2026); all six stay visible
-        // on the wide layout. Grid, not LazyVGrid, so the tiles in a row share one height. One column at accessibility sizes.
-        if dynamicTypeSize.isAccessibilitySize {
-            VStack(spacing: 8) {
-                rain; wind; sunTile; humidity; pressure; moonTile
-            }
-        } else {
-            // Rows size to their content (tiles in a row share the tallest one's height), so the
-            // tiles never stretch to fill a container that offers more height.
-            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                GridRow { rain; wind; sunTile }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .environment(\.tileCompact, true)
-            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                GridRow { humidity; pressure; moonTile }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .environment(\.tileCompact, true)
+        VStack(spacing: 0) {
+            pressure
+            Divider()
+            sunTile
+            Divider()
+            moonTile
+            Divider()
+            rain
+            Divider()
+            wind
+            Divider()
+            humidity
         }
     }
 }
@@ -559,17 +341,9 @@ nonisolated struct NowTilesState: Equatable, Sendable {
 
 /// Sizes of the wide layout's top card (Mac redesign, 4 Dec 2026), shared by the Now card and the model card.
 enum NowHero {
-    static let readingWidth: CGFloat = 400
     static let bigSize: CGFloat = 108
 }
 
-/// The top card at a place with no station observation (to-do #70, lead audit): the same card, ridges and tiles as
-/// the Now card, built only from model data and astronomy, never from a station.
-/// - With the file's hour-by-hour data (a beta): "MODEL ESTIMATE", the blended models' temperature, feels like and
-///   condition for the current hour, today's high and low, then This hour, Wind and Sun tiles.
-/// - Without it (catalogue places with no station publish daily values only): "TOMORROW, MODEL AVERAGE" (or "MODEL AVERAGE" when the first upcoming date is later) with the first upcoming date's
-///   high, low, precipitation and chance, then Precipitation, Sun and Moon tiles.
-/// Sun and moon are worked out on the phone (`SolarTimes`, `MoonPhase`). Nothing here is observed.
 struct ModelNowCard: View {
     let forecast: PlaceForecast
     let now: Date
@@ -585,58 +359,24 @@ struct ModelNowCard: View {
     @State private var showsInfo = false
 
     private var place: PlaceForecast.Place { forecast.place }
-    /// The wide layout's card: the reading on the left, the tiles beside it (Mac redesign, 4 Dec 2026).
-    private var hero: Bool { wide && !dynamicTypeSize.isAccessibilitySize }
+    private var hero: Bool { wide && dynamicTypeSize < .xxLarge }
 
     var body: some View {
         let current = ModelNowText.current(forecast.hourlyStrip, now: now)
         // When tomorrow is unavailable, the model summary can still show the next dated outlook.
         let day = current == nil ? forecast.upcomingDays(at: now).first { $0.day != 0 || $0.hasDailyValues } : nil
-        VStack(alignment: .leading, spacing: 14) {
-            // Owner, 10 Dec 2026: the same top as the station card (Kitimat): no heading over the reading, the Beta
-            // pill and the i at the top right. The i says plainly that this is the models' value, not a reading.
-            if current == nil {
-                header(estimate: false, day: day)
-            } else if hero {
-                HStack { Spacer(minLength: 0); estimateControls }.padding(.horizontal, 4)
-            }
+        VStack(alignment: .leading, spacing: 6) {
             if let current {
-                if hero {
-                    HStack(alignment: .top, spacing: 18) {
-                        VStack(spacing: 14) { estimate(current); modelSummary(centered: true) }.frame(width: NowHero.readingWidth)
-                        tiles(current: current)
-                    }
-                } else {
-                    estimate(current)
-                    modelSummary
-                    collapsible { tiles(current: current) }
-                }
+                estimate(current)
+                modelSummary
+                collapsible { tiles(current: current) }
             } else if let day {
-                if hero {
-                    HStack(alignment: .top, spacing: 18) {
-                        outlook(day).frame(width: NowHero.readingWidth, alignment: .leading)
-                        tiles(day: day)
-                    }
-                } else {
-                    outlook(day)
-                    collapsible { tiles(day: day) }
-                }
+                header(estimate: false, day: day)
+                outlook(day)
+                collapsible { tiles(day: day) }
             }
         }
-        .padding(EdgeInsets(top: 18, leading: 16, bottom: 16, trailing: 16))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .foregroundStyle(.white)
-        .background {
-            CardFillShape(cornerRadius: 28)
-                .overlay(alignment: .topLeading) {
-                    if !dynamicTypeSize.isAccessibilitySize {
-                        Ridges().allowsHitTesting(false).accessibilityHidden(true)
-                    }
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        }
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
-        .shadow(color: Color(Palette.ink).opacity(0.22), radius: 12, y: 10)
         .onChange(of: scenePhase) { _, phase in
             tilesState.handle(phase)
         }
@@ -657,7 +397,7 @@ struct ModelNowCard: View {
                         .accessibilityHidden(true)
                 }
                 .font(.inter(14, .bold, relativeTo: .subheadline))
-                .foregroundStyle(Color(Palette.link))
+                .foregroundStyle(ForecastInk())
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
             }
@@ -666,9 +406,7 @@ struct ModelNowCard: View {
         }
     }
 
-    private var modelSummary: some View { modelSummary(centered: false) }
-
-    @ViewBuilder private func modelSummary(centered: Bool) -> some View {
+    @ViewBuilder private var modelSummary: some View {
         if let summary { DaySummaryLine(forecast: summary, now: now) }
     }
 
@@ -678,7 +416,7 @@ struct ModelNowCard: View {
                  : ModelNowText.outlookTitle(day, now: now, timeZone: place.timeZone))
                 .font(.inter(12.5, .extraBold, relativeTo: .caption))
                 .tracking(0.9)
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(ForecastInk())
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             // The hour-by-hour blend is a beta (28 Nov 2026); the daily model average is the forecast itself.
@@ -691,12 +429,10 @@ struct ModelNowCard: View {
     private func bigNumber(_ celsius: Double?, spoken: String) -> some View {
         HStack(alignment: .top, spacing: 2) {
             Text(verbatim: NowText.bigTemperature(celsius, unit: units.temperature))
-                .font(.inter(hero ? NowHero.bigSize : 84, .bold, relativeTo: .largeTitle))
+                .font(.inter(hero ? NowHero.bigSize : 72, .extraBold, relativeTo: .largeTitle))
                 .tracking(hero ? -4.4 : -3.4)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
             Text(verbatim: units.temperature == .celsius ? "°C" : "°F")
-                .font(.inter(hero ? 34 : 28, .semibold, relativeTo: .title))
+                .font(.inter(hero ? 48 : 32, .extraBold, relativeTo: .title))
                 .padding(.top, hero ? 12 : 8)
         }
         .accessibilityElement(children: .ignore)
@@ -706,7 +442,7 @@ struct ModelNowCard: View {
     private func line(_ text: String) -> some View {
         Text(verbatim: text)
             .font(.inter(15, .semibold, relativeTo: .subheadline))
-            .foregroundStyle(Color(Palette.textBody))
+            .foregroundStyle(ForecastInk())
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -724,52 +460,33 @@ struct ModelNowCard: View {
 
     private func arrowValue(_ symbol: String, _ tint: RGB, _ text: String) -> some View {
         HStack(spacing: 4) {
-            Image(systemName: symbol).font(.system(size: 12, weight: .heavy)).foregroundStyle(Color(tint))
+            Image(systemName: symbol).font(.system(size: 12, weight: .heavy)).foregroundStyle(ForecastInk())
             Text(verbatim: text)
         }
         .font(.inter(14, .bold, relativeTo: .subheadline))
     }
 
-    /// The current hour from the blended models.
+
     private func estimate(_ hour: ForecastHour) -> some View {
-        let night = Daylight.isNight(now, place: place)
-        return HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 6) {
-                if dynamicTypeSize.isAccessibilitySize { estimateControls }
+        VStack(alignment: .leading, spacing: 5) {
+            let axis = dynamicTypeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading))
+                : AnyLayout(HStackLayout(alignment: .top))
+            axis {
                 bigNumber(hour.temp, spoken: ModelNowText.spokenEstimate(hour.temp, unit: units.temperature))
+                Spacer(minLength: 0)
+                estimateControls
+            }
+            if let condition = hour.condition {
+                Text(verbatim: ConditionText.now(condition, night: Daylight.isNight(now, place: place)))
+                    .font(.inter(hero ? 48 : 34, .extraBold, relativeTo: .largeTitle))
+            }
+            axis {
                 if let feels = hour.feelsLike {
                     line(String(localized: "Feels like \(ValueText.shortTemperature(feels, in: units.temperature))"))
                 }
-                if let condition = hour.condition, dynamicTypeSize.isAccessibilitySize {
-                    HStack(spacing: 8) {
-                        ConditionIcon(condition: condition, night: night, cloudPct: hour.cloudPct, rate: HourlyText.rate(hour))
-                        Text(verbatim: ConditionText.now(condition, night: night))
-                            .font(.inter(19, .extraBold, relativeTo: .title3))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-                if let today = forecast.localToday(at: now), today.high != nil || today.low != nil {
-                    arrows(high: today.high, low: today.low,
-                           spoken: ModelNowText.spokenToday(high: today.high, low: today.low, unit: units.temperature))
-                }
-            }
-            .padding(.horizontal, 4)
-            Spacer(minLength: 0)
-            if !dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .trailing, spacing: 6) {
-                    if !hero { estimateControls }
-                    if let condition = hour.condition {
-                        // The condition word under its icon (owner, 5 Dec 2026, to-do #87).
-                        VStack(spacing: 6) {
-                            ConditionIcon(condition: condition, night: night, size: 72, cloudPct: hour.cloudPct, rate: HourlyText.rate(hour))
-                            Text(verbatim: ConditionText.now(condition, night: night))
-                                .font(.inter(19, .extraBold, relativeTo: .title3))
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .padding(.top, hero ? 6 : 2)
-                    }
+                if let values = NowText.today(forecast.localToday(at: now), unit: units.temperature) {
+                    line(values.high)
+                    line(values.low)
                 }
             }
         }
@@ -782,7 +499,7 @@ struct ModelNowCard: View {
             Button { showsInfo = true } label: {
                 Image(systemName: "info.circle")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(ForecastInk())
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -796,13 +513,14 @@ struct ModelNowCard: View {
                     ForEach(ModelNowText.infoLines, id: \.self) { line in
                         Text(verbatim: line)
                             .font(.inter(15, .regular, relativeTo: .body))
-                            .foregroundStyle(Color(Palette.textBody))
+                            .foregroundStyle(ForecastInk())
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .foregroundStyle(.white)
                 .padding(16)
                 .frame(idealWidth: 300, maxWidth: 340, alignment: .leading)
+                .environment(\.cedarTheme, nil)
                 .presentationBackground(Color(Palette.card))
                 .presentationCompactAdaptation(.popover)
             }
@@ -940,18 +658,16 @@ private struct Tile: View {
             Text(verbatim: value)
                 .font(.inter(compact ? 20 : 24, .extraBold, relativeTo: .title2))
                 .tracking(-0.24)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
             HStack(spacing: 4) {
                 if let arrowDegrees {
                     Image(systemName: "location.north.fill")
                         .font(.system(size: 11))
-                        .foregroundStyle(Color(Palette.windTint))
+                        .foregroundStyle(ForecastInk())
                         .rotationEffect(.degrees(arrowDegrees))
                 }
                 Text(verbatim: note ?? " ")
                     .font(.inter(compact ? 11.5 : 12.5, .regular, relativeTo: .caption))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(ForecastInk())
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -979,14 +695,12 @@ private struct TileTitle: View {
         HStack(spacing: compact ? 6 : 8) {
             Image(systemName: icon)
                 .font(.system(size: compact ? 11 : 13, weight: .semibold))
-                .foregroundStyle(Color(tint))
+                .foregroundStyle(ForecastInk())
                 .frame(width: compact ? 22 : 28, height: compact ? 22 : 28)
                 .background(Circle().fill(Color(tint).opacity(0.18)))
             Text(verbatim: title)
                 .font(.inter(compact ? 11.5 : 12.5, .bold, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .foregroundStyle(ForecastInk())
         }
     }
 }
@@ -1006,16 +720,14 @@ private struct MoonTile: View {
             HStack(spacing: 6) {
                 Image(systemName: moon.symbol)
                     .font(.system(size: compact ? 30 : 38))
-                    .foregroundStyle(Color(ConditionIcon.moon))
+                    .foregroundStyle(ForecastInk())
                 Text(verbatim: moon.name)
                     .font(.inter(compact ? 13 : 15, .extraBold, relativeTo: .subheadline))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text(verbatim: moon.litText)
                 .font(.inter(compact ? 11.5 : 12.5, .regular, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(ForecastInk())
             }
             .frame(maxWidth: .infinity)
             Spacer(minLength: 0)
@@ -1043,7 +755,7 @@ private struct SunTile: View {
             // "Sun" when three share a row; "Sunrise/Sunset" does not fit there.
             TileTitle(title: compact ? String(localized: "Sun", comment: "Now card tile title, narrow tile: sunrise and sunset")
                                      : String(localized: "Sunrise/Sunset", comment: "Now card tile title, as on the canvas"),
-                      icon: "sun.max.fill", tint: Palette.tierMedium)
+                      icon: "sun.max.fill", tint: Palette.windTint)
             Spacer(minLength: 0)
             VStack(alignment: .center, spacing: 5) {
             if let arc { SunArc(progress: arc.progress, up: arc.up).frame(height: compact ? 30 : 38).padding(.vertical, 2) }
@@ -1053,12 +765,10 @@ private struct SunTile: View {
                         Image(systemName: symbol)
                             .font(.system(size: compact ? 12 : 15))
                             .symbolRenderingMode(.multicolor)
-                            .foregroundStyle(Color(Palette.tierMedium))
+                            .foregroundStyle(ForecastInk())
                     }
                     Text(verbatim: line.text)
                         .font(.inter(compact ? 14 : 17, .extraBold, relativeTo: .headline))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
                 }
             }
             }
@@ -1071,28 +781,6 @@ private struct SunTile: View {
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(CardFill.tileColor))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: lines.map(\.spoken).joined(separator: ", ")))
-    }
-}
-
-/// The canvas's two ridges inside the top card (`Main.dc.html`: an SVG 390 x 90 at left −16, top 150).
-private struct Ridges: View {
-    var body: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width + 32
-            Canvas { context, _ in
-                let scale = width / 390
-                func path(_ points: [(Double, Double)]) -> Path {
-                    var p = Path()
-                    p.addLines(points.map { CGPoint(x: $0.0 * scale - 16, y: 150 + $0.1) })
-                    p.closeSubpath()
-                    return p
-                }
-                context.fill(path([(0, 90), (0, 52), (38, 26), (68, 44), (114, 6), (154, 36), (180, 22), (232, 56),
-                                   (266, 34), (314, 64), (350, 44), (390, 70), (390, 90)]), with: .color(Color(RGB(0x1A4F4E))))
-                context.fill(path([(0, 90), (0, 70), (52, 48), (88, 62), (146, 32), (190, 58), (230, 46), (280, 68),
-                                   (326, 50), (390, 72), (390, 90)]), with: .color(Color(RGB(0x1E5654))))
-            }
-        }
     }
 }
 
@@ -1550,15 +1238,15 @@ private struct SunArc: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            HalfArc().stroke(Color.white.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [3, 4]))
-            HalfArc(to: progress).stroke(Color(ConditionIcon.sun).opacity(up ? 0.9 : 0.25), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            HalfArc().stroke(ForecastInk().opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [3, 4]))
+            HalfArc(to: progress).stroke(Color.primary.opacity(up ? 0.9 : 0.25), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
             Rectangle().fill(Color.white.opacity(0.3)).frame(height: 1)
             GeometryReader { g in
                 let r = min(g.size.width / 2, g.size.height)
                 let a = Double.pi * (1 - progress)
-                Circle().fill(up ? Color(ConditionIcon.sun) : Color.white.opacity(0.4))
+                Circle().fill(up ? Color.primary : Color.white.opacity(0.4))
                     .frame(width: 10, height: 10)
-                    .shadow(color: Color(ConditionIcon.sun).opacity(up ? 0.8 : 0), radius: 4)
+                    .shadow(color: Color.primary.opacity(up ? 0.8 : 0), radius: 4)
                     .position(x: g.size.width / 2 + r * cos(a), y: g.size.height - r * sin(a))
             }
         }
@@ -1573,7 +1261,7 @@ private struct WindCompass: View {
 
     var body: some View {
         ZStack {
-            Circle().stroke(Color.white.opacity(0.25), lineWidth: 1.5)
+            Circle().stroke(ForecastInk().opacity(0.25), lineWidth: 1.5)
             Group {
                 Text(verbatim: "N").offset(y: -16)
                 Text(verbatim: "E").offset(x: 16)
@@ -1581,10 +1269,10 @@ private struct WindCompass: View {
                 Text(verbatim: "W").offset(x: -16)
             }
             .font(.inter(7.5, .bold, relativeTo: .caption2))
-            .foregroundStyle(Color(Palette.textSecondary))
+            .foregroundStyle(ForecastInk())
             if let degrees {
                 Image(systemName: "location.north.fill").font(.system(size: 12))
-                    .foregroundStyle(Color(Palette.windTint))
+                    .foregroundStyle(ForecastInk())
                     .rotationEffect(.degrees(degrees))
             }
         }
@@ -1650,7 +1338,7 @@ private struct PressureDial: View {
         let frac = min(max((kPa - 98) / 6, 0), 1)
         ZStack(alignment: .bottom) {
             HalfArc().stroke(Color.white.opacity(0.18), style: StrokeStyle(lineWidth: 6, lineCap: .round))
-            HalfArc(to: frac).stroke(LinearGradient(colors: [Color(Palette.link), Color(Palette.tierHigh)], startPoint: .leading, endPoint: .trailing),
+            HalfArc(to: frac).stroke(LinearGradient(colors: [Color.primary, Color.secondary], startPoint: .leading, endPoint: .trailing),
                                      style: StrokeStyle(lineWidth: 6, lineCap: .round))
             GeometryReader { g in
                 let r = min(g.size.width / 2, g.size.height) - 8
@@ -1659,7 +1347,7 @@ private struct PressureDial: View {
                     p.move(to: CGPoint(x: g.size.width / 2, y: g.size.height))
                     p.addLine(to: CGPoint(x: g.size.width / 2 + r * cos(a), y: g.size.height - r * sin(a)))
                 }
-                .stroke(.white, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .stroke(ForecastInk(), style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 Circle().fill(.white).frame(width: 6, height: 6).position(x: g.size.width / 2, y: g.size.height)
             }
             if let clockwise = trend?.clockwise {
@@ -1667,7 +1355,7 @@ private struct PressureDial: View {
                 TrendArrow(clockwise: clockwise)
                     .stroke(Color(Palette.ink), style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
                 TrendArrow(clockwise: clockwise)
-                    .stroke(Color(Palette.pressureArrow), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                    .stroke(Color.primary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
             }
         }
         .frame(width: 60, height: 30)

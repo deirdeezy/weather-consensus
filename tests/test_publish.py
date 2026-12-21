@@ -251,6 +251,7 @@ def test_a_day_with_no_high_has_no_certainty_and_no_tier():
     assert s["leads"]["3"]["tmax"]["consensus_mae"] is not None  # before the fix: Certainty from this alone
     doc = pb.build(PLACE, CFG, s, _pulls(), None, NOW)
     d3 = doc["days"][2]
+    assert "high_by_source" not in d3
     assert d3["high"] is None and d3["certainty"] is None and d3["tier"] is None
     assert d3["low"] is not None and d3["source_counts"]["high"] == 0
     validate(doc, strict(SCHEMA))
@@ -531,6 +532,14 @@ def test_day_by_source_present_for_all_place_kinds():
 
     for doc in (doc_station, doc_unverified, doc_town):
         validate(doc, strict(SCHEMA))
+        for day in doc["days"]:
+            rows = day["high_by_source"]
+            assert [{"id": r["id"], "weight": r["weight"]} for r in rows] == day["weights"]
+            mean = sum(r["high"] * r["weight"] for r in rows) / sum(r["weight"] for r in rows)
+            assert abs(mean - day["high"]) <= 0.15
+            if doc is doc_unverified or not day.get("scored", {}).get("high", True):
+                assert {r["high"] for r in rows} == {r["high"] for r in day["by_source"]}
+                assert len({r["weight"] for r in rows}) == 1
         assert doc["days"][0]["by_source"] == doc_station["days"][0]["by_source"]
 
 
@@ -552,3 +561,15 @@ def test_day_by_source_schema_rules(tmp_path):
     with pytest.raises(jsonschema.ValidationError):
         validate(bad)
 
+
+def test_corrected_highs_only_add_display_data(monkeypatch):
+    pulls = {m: {"daily": pb._daily_from_pull(pull(m)), "run_unix": RUN, "fetched_unix": NOW}
+             for m in POOL}
+    doc = pb.build(PLACE, CFG, scores(), pulls, normal_table(), NOW)
+    first = doc["days"][0]["high_by_source"]
+    assert {r["id"]: r["high"] for r in first} == {"steady": 8.5, "middle": 7.5, "short": 8.0}
+    assert any(r["id"] == "normal" and r["high"] == 3 for r in doc["days"][7]["high_by_source"])
+    for day in doc["days"]:
+        del day["high_by_source"]
+    monkeypatch.setattr(pb, "_add_source_highs", lambda *args: None)
+    assert doc == pb.build(PLACE, CFG, scores(), pulls, normal_table(), NOW)

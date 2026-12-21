@@ -135,17 +135,15 @@ struct TestedCard: View {
                 Text(verbatim: TestedText.heading(backtest, placeName: placeName))
                     .font(.inter(12.5, .extraBold, relativeTo: .caption))
                     .tracking(1)
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(ForecastInk())
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 let layout = dynamicTypeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
                 layout {
-                    tile(TestedText.consensusName, TestedText.tileValue(d1?.high?.consensus, unit: units.temperature),
-                         fill: Palette.heroPanel, strong: true)
+                    tile(TestedText.consensusName, TestedText.tileValue(d1?.high?.consensus, unit: units.temperature), strong: true)
                     tile(TestedText.baselineName(backtest, names: names),
-                         TestedText.tileValue(d1?.high?.baseline, unit: units.temperature),
-                         fill: Palette.testedBaseline, strong: false)
+                         TestedText.tileValue(d1?.high?.baseline, unit: units.temperature), strong: false)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .ignore)
@@ -160,27 +158,27 @@ struct TestedCard: View {
                 Text(verbatim: TestedText.method(backtest))
                     .font(.inter(12, .regular, relativeTo: .caption))
                     .lineSpacing(2)
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(ForecastInk())
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 
-    private func tile(_ label: String, _ value: String, fill: RGB, strong: Bool) -> some View {
+    private func tile(_ label: String, _ value: String, strong: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: label).font(.inter(12.5, .regular, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(ForecastInk())
                 .fixedSize(horizontal: false, vertical: true)
-            Text(verbatim: value).font(.inter(30, .extraBold, relativeTo: .largeTitle))
-                .foregroundStyle(strong ? Color.white : Color(Palette.textSecondary))
+            Text(verbatim: value).font(.inter(30, strong ? .extraBold : .semibold, relativeTo: .largeTitle))
+                .foregroundStyle(ForecastInk())
                 .monospacedDigit()
             Text(verbatim: TestedText.tileCaption).font(.inter(12, .regular, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(ForecastInk())
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(fill)))
+        .overlay(alignment: .bottom) { Divider() }
     }
 }
 

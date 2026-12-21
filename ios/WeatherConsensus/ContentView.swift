@@ -1,6 +1,33 @@
 import SwiftUI
 import UIKit
 
+struct ForecastTabAppearance: ViewModifier {
+    let place: PlaceForecast.Place?
+    @Environment(\.nowOverride) private var nowOverride
+    @State private var theme: CedarSkyTheme
+
+    init(place: PlaceForecast.Place?) {
+        self.place = place
+        _theme = State(initialValue: CedarSkyTheme(place: place, now: .now))
+    }
+
+    func body(content: Content) -> some View {
+        // The window reads this preference while laying out its tabs. Keep both
+        // outside the timeline so a layout pass cannot recreate its own preference.
+        content
+            .tint(theme.accent.color)
+            .preferredColorScheme(theme.night ? .dark : .light)
+            .background {
+                TimelineView(.everyMinute) { context in
+                    let local = CedarSkyTheme(place: place, now: nowOverride ?? context.date)
+                    Color.clear.task(id: local.night) {
+                        if theme != local { theme = local }
+                    }
+                }
+            }
+    }
+}
+
 /// App shell: tabs Weather, Radar, Consensus, Marine, Places (locked; Marine added by the owner, 3 Dec 2026). Weather, Consensus and Places are built;
 /// the gear on Weather opens Settings. The settings (units, living sky) flow to every screen from here.
 struct ContentView: View {
@@ -26,6 +53,10 @@ struct ContentView: View {
     }
 
     var body: some View {
+        tabs.modifier(ForecastTabAppearance(place: model.forecast?.place))
+    }
+
+    private var tabs: some View {
         TabView(selection: $selection) {
             Tab(value: TabID.weather) {
                 WeatherScreen(model: model,
@@ -58,7 +89,10 @@ struct ContentView: View {
                 Label("Radar", systemImage: "map")
             }
             Tab(value: TabID.consensus) {
-                ConsensusScreen(model: model, openCredits: openCredits)
+                ConsensusScreen(model: model, openCredits: openCredits, openSettings: {
+                    settingsPath = []
+                    showSettings = true
+                })
             } label: {
                 Label { Text("Consensus") } icon: { Image(uiImage: ConsensusGlyph.image) }
             }

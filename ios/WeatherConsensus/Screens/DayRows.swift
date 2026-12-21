@@ -16,7 +16,6 @@ struct ForecastCard: View {
     @Environment(\.livingSky) private var livingSky
     @ForecastColumns private var wide
     @State private var showsCertaintyInfo = false
-    @State private var rowsWidth: CGFloat = 0
 
     /// Wide (Mac redesign, owner, 4 Dec 2026): the days in two halves side by side under one header, first week on
     /// the left, so the card fills the width and is half as tall. Days stay in reading order down each half.
@@ -44,13 +43,13 @@ struct ForecastCard: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .center, spacing: 8) {
                         HStack(spacing: 2) {
-                            Text("14-day forecast").font(.inter(18, .extraBold, relativeTo: .headline))
+                            Text("14-day forecast").font(.inter(22, .extraBold, relativeTo: .headline))
                                 .accessibilityAddTraits(.isHeader)
                             if let openConsensus {
                                 Button { showsCertaintyInfo = true } label: {
                                     Image(systemName: "info.circle")
                                         .font(.system(size: 15, weight: .semibold))
-                                        .foregroundStyle(Color(Palette.textSecondary))
+                                        .foregroundStyle(ForecastInk())
                                         .frame(width: 40, height: 32)
                                         .contentShape(Rectangle())
                                 }
@@ -71,13 +70,14 @@ struct ForecastCard: View {
                                         if let last = DayRowText.lastScoredDay(forecast) {
                                             Text(verbatim: CertaintyText.scoredDaysLine(last: last))
                                                 .font(.inter(14, .regular, relativeTo: .subheadline))
-                                                .foregroundStyle(Color(Palette.textBody))
+                                                .foregroundStyle(ForecastInk())
                                                 .fixedSize(horizontal: false, vertical: true)
                                         }
                                     }
                                     .foregroundStyle(.white)
                                     .padding(16)
                                     .frame(idealWidth: 340, maxWidth: 360)
+                                    .environment(\.cedarTheme, nil)
                                     .presentationBackground(Color(Palette.card))
                                     .presentationCompactAdaptation(.popover)
                                 }
@@ -90,7 +90,7 @@ struct ForecastCard: View {
                             ShareLink(item: shareItem, preview: SharePreview(shareItem.previewTitle)) {
                                 Image(systemName: "square.and.arrow.up")
                                     .font(.system(size: 15, weight: .semibold))
-                                    .foregroundStyle(Color(Palette.textSecondary))
+                                    .foregroundStyle(ForecastInk())
                                     .frame(width: 44, height: 44)
                                     .contentShape(Rectangle())
                             }
@@ -106,7 +106,7 @@ struct ForecastCard: View {
                         }
                         .labelStyle(TightLabel())
                         .font(.inter(12.5, .semibold, relativeTo: .caption))
-                        .foregroundStyle(Color(Palette.textSecondary))
+                        .foregroundStyle(ForecastInk())
                         .fixedSize(horizontal: false, vertical: true)
                     }
                     // The rows' sky conditions are new and not yet scored (to-do #58), as the widgets say.
@@ -114,7 +114,7 @@ struct ForecastCard: View {
                         HStack(spacing: 8) {
                             Text("Sky conditions", comment: "14-day card: the day rows' condition words and icons, a beta")
                                 .font(.inter(12.5, .semibold, relativeTo: .caption))
-                                .foregroundStyle(Color(Palette.textSecondary))
+                                .foregroundStyle(ForecastInk())
                                 .fixedSize(horizontal: false, vertical: true)
                             BetaPill()
                         }
@@ -122,13 +122,11 @@ struct ForecastCard: View {
                 }
                 .padding(.horizontal, 4)
                 .padding(.bottom, 12)
-                // The rows' width decides whether the days fit in two halves.
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowsWidth = $0 }
 
-                if Self.showsHalves(wide: wide, accessibilitySize: stacked, days: days.count, width: rowsWidth) {
+                if days.count > 7 {
                     let halves = Self.halves(days.count)
-                    HStack(alignment: .top, spacing: 24) {
+                    CardColumns(wide: wide, accessibilitySize: stacked, days: days.count) {
                         VStack(spacing: 0) { rows(Array(days[halves.first]), clock: clock, names: names) }
                         VStack(spacing: 0) { rows(Array(days[halves.second]), clock: clock, names: names) }
                     }
@@ -220,11 +218,7 @@ struct DayRow: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .fill(isExpanded ? Color(Palette.rowOpen) : .clear))
-        .overlay(alignment: .top) {
-            Rectangle().fill(Color.white.opacity(0.1)).frame(height: 1)
-        }
+        .overlay(alignment: .top) { Divider() }
     }
 
     private var spokenLabel: String {
@@ -238,71 +232,42 @@ struct DayRow: View {
         return label
     }
 
-    @ViewBuilder
     private var closedRow: some View {
-        if dynamicTypeSize.isAccessibilitySize {
-            // Largest text: the same values, stacked so nothing truncates.
-            VStack(alignment: .leading, spacing: 6) {
+        let stack = dynamicTypeSize >= .xxLarge
+        let axis = stack ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                         : AnyLayout(HStackLayout(spacing: 8))
+        return VStack(alignment: .leading, spacing: 5) {
+            axis {
                 dateLabel
-                if let condition = day.condition {
-                    HStack(spacing: 8) { ConditionIcon(condition: condition, cloudPct: detail.cloud, rate: detail.rate, sunnyBreaks: day.hasSunnyBreaks); conditionWord(condition) }
-                } else if day.day == 0 && !day.hasDailyValues {
-                    missingCondition
+                if day.condition != nil {
+                    ConditionIcon(condition: day.condition, cloudPct: detail.cloud, rate: detail.rate,
+                                  sunnyBreaks: day.hasSunnyBreaks)
                 }
-                HStack(spacing: 10) { rowAmount; chanceOrBeta; if !fog.isEmpty { fogMark } }
-                HStack(spacing: 10) { highLow(stacked: true); if toggle != nil { chevron } }
-                CertaintyBadge(day: day, noStation: emptyRing)
+                Spacer(minLength: 0)
+                let low = ValueText.shortTemperature(day.low, in: units.temperature)
+                let high = ValueText.shortTemperature(day.high, in: units.temperature)
+                Text("\(low) to \(high)").font(.inter(17, .extraBold))
+                CertaintyBadge(day: day, noStation: emptyRing || day.certainty == nil)
+                if toggle != nil { chevron }
             }
-            .padding(.vertical, 8)
-            .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            HStack(spacing: 6) {
-                HStack(spacing: 5) {
-                    dateLabel.frame(minWidth: 44, alignment: .leading)
-                    if day.condition != nil { ConditionIcon(condition: day.condition, cloudPct: detail.cloud, rate: detail.rate, sunnyBreaks: day.hasSunnyBreaks) }
-                    // Owner, 10 Dec 2026: Fog belongs beside the condition word ("Cloudy  Fog"), not with the
-                    // rain amount. When the two do not fit on one line, Fog falls back under it with the amount.
-                    ViewThatFits(in: .horizontal) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            if let condition = day.condition {
-                                HStack(spacing: 8) {
-                                    Text(verbatim: ConditionText.day(condition, sunnyBreaks: day.hasSunnyBreaks))
-                                        .font(.inter(13, .bold, relativeTo: .footnote))
-                                        .lineLimit(1)
-                                        .fixedSize()
-                                    if !fog.isEmpty { fogMark }
-                                }
-                            } else if day.day == 0 && !day.hasDailyValues { missingCondition }
-                            rowAmount
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            if let condition = day.condition { conditionWord(condition) }
-                            else if day.day == 0 && !day.hasDailyValues { missingCondition }
-                            HStack(spacing: 8) {
-                                rowAmount
-                                if !fog.isEmpty { fogMark }
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    chanceOrBeta.frame(minWidth: 34, alignment: .leading)
-                    highLow(stacked: false).frame(minWidth: 34, alignment: .trailing)
-                    chevron.frame(width: 12).opacity(toggle == nil ? 0 : 1)
-                }
-                .padding(.vertical, 6)
-                .padding(.leading, 4)
-                CertaintyBadge(day: day, noStation: emptyRing)
-                    .padding(.trailing, 2)
+            axis {
+                if let condition = day.condition { conditionWord(condition) }
+                else if day.day == 0 && !day.hasDailyValues { missingCondition }
+                if !fog.isEmpty { fogMark }
+                Spacer(minLength: 16)
+                rowAmount
+                chanceOrBeta
             }
-            .monospacedDigit()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .monospacedDigit()
+        .padding(.vertical, 9)
     }
 
     private var missingCondition: some View {
         Text(verbatim: DayRowText.notAvailableYet)
             .font(.inter(13, .bold, relativeTo: .footnote))
-            .foregroundStyle(Color(Palette.textSecondary))
+            .foregroundStyle(ForecastInk())
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -318,7 +283,6 @@ struct DayRow: View {
     private func conditionWord(_ condition: WeatherCondition) -> some View {
         Text(verbatim: ConditionText.day(condition, sunnyBreaks: day.hasSunnyBreaks))
             .font(.inter(13, .bold, relativeTo: .footnote))
-            .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -327,7 +291,7 @@ struct DayRow: View {
             // The list keeps weekday names so the columns line up; "Today" and "Tomorrow" are spoken (heading).
             Text(verbatim: ValueText.weekday(day.date)).font(.inter(15, .bold, relativeTo: .body))
             Text(verbatim: ValueText.dayMonth(day.date)).font(.inter(12, .regular, relativeTo: .caption))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(ForecastInk())
         }
         .lineLimit(1)
         .fixedSize()
@@ -342,21 +306,20 @@ struct DayRow: View {
         let font = Font.inter(11.5, .bold, relativeTo: .caption)
         return HStack(spacing: 3) {
             if amount.kind == .rain || amount.kind == .mixed {
-                Image(systemName: "drop.fill").font(.system(size: 9)).foregroundStyle(Color(Palette.rain))
+                Image(systemName: "drop.fill").font(.system(size: 9)).foregroundStyle(ForecastInk())
             }
             if let snow = amount.snowText {
-                Text(verbatim: amount.text).font(font).foregroundStyle(.white)
-                Image(systemName: "snowflake").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                Text(verbatim: amount.text).font(font).foregroundStyle(ForecastInk())
+                Image(systemName: "snowflake").font(.system(size: 9, weight: .bold)).foregroundStyle(ForecastInk())
                     .padding(.leading, 3)
-                Text(verbatim: snow).font(font).foregroundStyle(.white)
+                Text(verbatim: snow).font(font).foregroundStyle(ForecastInk())
             } else {
                 if amount.kind == .snow || amount.kind == .mixed {
-                    Image(systemName: "snowflake").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                    Image(systemName: "snowflake").font(.system(size: 9, weight: .bold)).foregroundStyle(ForecastInk())
                 }
                 Text(verbatim: amount.text)
                     .font(font)
-                    .foregroundStyle(amount.kind == .snow ? Color.white
-                                 : amount.kind == .dry || amount.kind == .unknown ? Color(Palette.textBody) : Color(Palette.rain))
+                    .foregroundStyle(ForecastInk())
             }
         }
         .lineLimit(1)
@@ -369,7 +332,7 @@ struct DayRow: View {
             Image(systemName: "cloud.fog.fill").font(.system(size: 9, weight: .bold))
             Text(verbatim: FogText.short(fog)).font(.inter(11.5, .bold, relativeTo: .caption))
         }
-        .foregroundStyle(Color(Palette.textSecondary))
+        .foregroundStyle(ForecastInk())
         .lineLimit(1)
         .fixedSize()
         .accessibilityHidden(true) // the row's own label reads the sentences
@@ -378,32 +341,15 @@ struct DayRow: View {
     private var chance: some View {
         Text(verbatim: ValueText.percent(day.precipChance))
             .font(.inter(13, .bold, relativeTo: .footnote))
-            .foregroundStyle(Color(Palette.link))
+            .foregroundStyle(ForecastInk())
             .lineLimit(1)
             .fixedSize()
-    }
-
-    /// High over low in the same bold font and size, warm over cool, right-aligned in one column (owner,
-    /// 28 Nov 2026).
-    @ViewBuilder
-    private func highLow(stacked: Bool) -> some View {
-        let high = Text(verbatim: ValueText.shortTemperature(day.high, in: units.temperature)).foregroundStyle(.white)
-        let low = Text(verbatim: ValueText.shortTemperature(day.low, in: units.temperature)).foregroundStyle(Color(Palette.textSecondary))
-        Group {
-            if stacked {
-                HStack(alignment: .firstTextBaseline, spacing: 8) { high; low }
-            } else {
-                VStack(alignment: .trailing, spacing: 2) { high; low }.fixedSize()
-            }
-        }
-        .font(.inter(14.5, .extraBold, relativeTo: .subheadline))
-        .monospacedDigit()
     }
 
     private var chevron: some View {
         Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
             .font(.system(size: 11, weight: .bold))
-            .foregroundStyle(Color(Palette.textSecondary))
+            .foregroundStyle(ForecastInk())
     }
 }
 
@@ -523,6 +469,10 @@ struct DayPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            if day.high != nil {
+                ForecastHigh(day: day, title: String(localized: "Day \(day.day) high"), noStation: noStation)
+                SourceWeights(day: day, names: names)
+            }
             if let condition = day.condition { conditionLine(condition) }
             facts
             if let normal = day.normal { normalSection(normal) }
@@ -530,11 +480,10 @@ struct DayPanel: View {
             if !hours.isEmpty, let place { throughTheDay(place) }
             certaintyLine
         }
-        .padding(.horizontal, 12)
         .padding(.vertical, 14)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(Palette.detail)))
         .sheet(isPresented: $showsConsensus) {
             DayConsensusSheet(day: day, names: names, noStation: noStation)
+                .environment(\.cedarTheme, nil)
                 .presentationDetents([.medium, .large])
                 #if os(iOS)
                 .presentationDragIndicator(.visible)
@@ -600,7 +549,7 @@ struct DayPanel: View {
             if let normalsSource {
                 Text(verbatim: normalsSource)
                     .font(.inter(11.5, .regular, relativeTo: .caption2))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(ForecastInk())
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -612,7 +561,7 @@ struct DayPanel: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: "cloud.fog.fill").font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(ForecastInk())
                     .accessibilityHidden(true)
                 caps(String(localized: "Fog and mist", comment: "Opened day: section with Environment Canada's fog or mist forecast").uppercased())
             }
@@ -626,12 +575,11 @@ struct DayPanel: View {
                 if let fogCredit { Text(verbatim: fogCredit) }
             }
             .font(.inter(11.5, .regular, relativeTo: .caption2))
-            .foregroundStyle(Color(Palette.textSecondary))
+            .foregroundStyle(ForecastInk())
             .fixedSize(horizontal: false, vertical: true)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(Palette.ink).opacity(0.35)))
         .accessibilityElement(children: .combine)
     }
 
@@ -670,7 +618,6 @@ struct DayPanel: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(Palette.ink).opacity(0.35)))
     }
 
     private var stackedCertainty: some View {
@@ -691,7 +638,7 @@ struct DayPanel: View {
                 Text(verbatim: noStation ? CertaintyText.noStationNote
                                : emptyRing ? CertaintyText.notScoredNote : DayRowText.certaintyNote(units.temperature))
                     .font(.inter(12, .regular, relativeTo: .caption))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(ForecastInk())
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -707,7 +654,7 @@ struct DayPanel: View {
                 Text("Consensus")
             }
             .font(.inter(13.5, .bold, relativeTo: .subheadline))
-            .foregroundStyle(Color(Palette.link))
+            .foregroundStyle(ForecastInk())
             .padding(.horizontal, 12)
             .frame(minHeight: 36)
             .overlay(Capsule().strokeBorder(Color(Palette.link).opacity(0.5)))
@@ -722,7 +669,7 @@ struct DayPanel: View {
         VStack(alignment: .leading, spacing: 1) {
             // A one-word label ("Precipitation") shrinks a little rather than break mid-word at large text sizes.
             Text(verbatim: label).font(.inter(11.5, .regular, relativeTo: .caption2))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(ForecastInk())
                 .lineLimit(label.contains(" ") ? nil : 1)
                 .minimumScaleFactor(label.contains(" ") ? 1 : 0.7)
             Text(verbatim: value).font(.inter(15, .extraBold, relativeTo: .subheadline))
@@ -730,7 +677,6 @@ struct DayPanel: View {
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(Palette.ink).opacity(0.35)))
         .accessibilityElement(children: .combine)
     }
 }

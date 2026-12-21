@@ -5,6 +5,7 @@ import SwiftUI
 
 /// The Certainty ring: track plus an arc for Certainty %, in the tier colour (canvas: track white at 18%).
 struct CertaintyRing: View {
+    @Environment(\.cedarTheme) private var theme
     let certainty: Int?
     let tier: CertaintyTier?
     var lineWidth: CGFloat = 3
@@ -13,10 +14,10 @@ struct CertaintyRing: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(monochrome ? Color.primary.opacity(0.24) : Color.white.opacity(0.18), lineWidth: lineWidth)
+                .stroke(monochrome ? Color.primary.opacity(0.24) : (theme?.ink.color ?? .white).opacity(0.18), lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: Double(certainty ?? 0) / 100)
-                .stroke(monochrome ? Color.primary : Color(Palette.tier(tier)),
+                .stroke(monochrome ? Color.primary : Color(theme?.ring(tier) ?? Palette.tier(tier)),
                         style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }

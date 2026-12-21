@@ -16,7 +16,6 @@ struct CertaintyBadge: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(Color(Palette.cardInner))
             if noStation {
                 EmptyRing(lineWidth: 3.5 * size / 44).padding(1.5 * size / 44)
                 NoStationDash(fontSize: 13)
@@ -28,8 +27,7 @@ struct CertaintyBadge: View {
                     .monospacedDigit()
                     .tracking(-0.3)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .padding(.horizontal, 7 * size / 44)
+                    .padding(.horizontal, 5 * size / 44)
             }
         }
         .frame(width: size, height: size)
@@ -62,9 +60,8 @@ struct BigCertaintyRing: View {
                 Text(verbatim: ValueText.percent(day.certainty))
                     .font(.inter(fontSize, .extraBold, relativeTo: .title2))
                     .monospacedDigit()
-                    .minimumScaleFactor(0.6)
                     .lineLimit(1)
-                    .padding(10 * size / 72)
+                    .padding(8 * size / 72)
             }
         }
         .frame(width: size, height: size)
@@ -80,7 +77,7 @@ struct EmptyRing: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        Circle().stroke(Color.white.opacity(contrast == .increased ? 0.4 : 0.12), lineWidth: lineWidth)
+        Circle().stroke(ForecastInk().opacity(contrast == .increased ? 0.55 : 0.28), lineWidth: lineWidth)
             .padding(lineWidth / 2)
     }
 }
@@ -92,7 +89,7 @@ struct NoStationDash: View {
     var body: some View {
         Text(verbatim: ValueText.missing)
             .font(.inter(fontSize, .bold, relativeTo: .footnote))
-            .foregroundStyle(Color(Palette.textSecondary))
+            .foregroundStyle(ForecastInk())
             .accessibilityHidden(true)
     }
 }
@@ -128,11 +125,11 @@ struct CertaintyDots: View {
             ForEach(0..<10, id: \.self) { index in
                 Group {
                     if index < filled {
-                        Circle().fill(Color(Palette.tier(day.certaintyTier)))
+                        Circle().fill(ForecastTier(tier: day.certaintyTier))
                     } else if contrast == .increased {
                         Circle().strokeBorder(Color.white.opacity(0.7), lineWidth: 1)
                     } else {
-                        Circle().fill(Color.white.opacity(0.22))
+                        Circle().fill(ForecastInk().opacity(0.22))
                     }
                 }
                 .modifier(DotSize(fill: fill, size: dot))

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Environment Canada's alerts at the top of the Weather tab, above the Now card (owner decision, 30 Nov 2026).
-/// - Each event in effect: a banner in ECCC's own colour level (yellow, orange, red) with ECCC's description exactly
+/// - Each event in effect: a banner in the warning colour with ECCC's description exactly
 ///   as sent. Tap opens the details: the description, type, issue and expiry times, ECCC's link and the credit.
 /// - The last check is old or missing: a plain warning that alerts were not checked since then, with ECCC's page, so
 ///   the screen never implies "no alerts" (safety rule).
@@ -67,7 +67,7 @@ struct AlertsSection: View {
     }
 }
 
-/// One alert: ECCC's colour level as the fill, the description as sent, its expiry.
+/// One alert: the warning colour, the description as sent, its expiry.
 struct AlertBanner: View {
     let event: EcccAlerts.Event
     /// ECCC's reporting area ("Checked: Terrace"), nil when the file does not name it.
@@ -76,7 +76,6 @@ struct AlertBanner: View {
     let timeZone: TimeZone
 
     var body: some View {
-        let level = event.level
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 20, weight: .semibold))
@@ -99,13 +98,14 @@ struct AlertBanner: View {
                 .font(.system(size: 14, weight: .bold))
                 .accessibilityHidden(true)
         }
-        .foregroundStyle(level.text.color)
+        .foregroundStyle(.white)
+        .tint(.white)
         .padding(.horizontal, 16)
         .padding(.vertical, 13)
         .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(level.fill.color))
-        .shadow(color: Color(Palette.ink).opacity(0.22), radius: 10, y: 8)
-        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(CedarSkyTheme.warning.color))
+
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
 
@@ -116,7 +116,6 @@ struct NotCheckedBanner: View {
     let timeZone: TimeZone
 
     var body: some View {
-        let level = AlertLevel.other
         VStack(alignment: .leading, spacing: 6) {
             Label {
                 Text(verbatim: AlertText.notChecked(alerts, now: now, timeZone: timeZone))
@@ -141,13 +140,14 @@ struct NotCheckedBanner: View {
                 }
             }
         }
-        .foregroundStyle(level.text.color)
+        .foregroundStyle(.white)
+        .tint(.white)
         .padding(.horizontal, 16)
         .padding(.top, 13)
         .padding(.bottom, EcccLink.page(alerts.pageURL) == nil ? 13 : 2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(level.fill.color))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.35)))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(CedarSkyTheme.warning.color))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.35)))
         .accessibilityElement(children: .contain)
     }
 }

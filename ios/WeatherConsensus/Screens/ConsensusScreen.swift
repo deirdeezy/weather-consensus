@@ -1,9 +1,6 @@
 import SwiftUI
 
-/// The Consensus tab ("How it works"), from the design canvas artboard `HowItWorks.dc.html` (v8):
-/// a hero card, then the five steps (gather, check, fix habits, weight, say how sure), then the data credits.
-/// Drawn on the living sky with cedar green cards, like the Weather tab. Every number comes from the published
-/// file (schema v1); what the canvas shows that the file does not have is left out (docs/BUILD_PLAN.md).
+/// Daily source explorer followed by the complete method and track record.
 struct ConsensusScreen: View {
     let model: ForecastScreenModel
     var openCredits: () -> Void = {}
@@ -11,7 +8,9 @@ struct ConsensusScreen: View {
     @ForecastColumns private var wideLayout
     @Environment(\.nowOverride) private var nowOverride
     @Environment(\.livingSky) private var livingSky
-    @Environment(\.drawsScreenSky) private var drawsScreenSky
+    var openSettings: () -> Void = {}
+    @State private var selected: LocalDate?
+    @Environment(\.dynamicTypeSize) private var type
 
     /// Same rule as the Weather tab: size classes only, never device or orientation.
     private var twoColumns: Bool {
@@ -21,20 +20,27 @@ struct ConsensusScreen: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             let style = SkyStyle.current(for: model.forecast, now: nowOverride ?? context.date, living: livingSky)
+            let now = nowOverride ?? context.date
+            let theme = CedarSkyTheme(place: model.forecast?.place, now: now)
             ScrollView {
-                content(style: style)
-                    .environment(\.cardFill, .on(style))   // glass cards on the sky (to-do #85)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
-                    .padding(.bottom, 24)
-                    .frame(maxWidth: twoColumns ? 1100 : 640)
-                    .frame(maxWidth: .infinity)
+                VStack(alignment: .leading, spacing: 14) {
+                    ForecastMasthead(openSettings: openSettings)
+                    if let forecast = model.forecast {
+                        explorer(forecast, now: now, style: style, theme: theme)
+                    }
+                    content()
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
+                .frame(maxWidth: twoColumns ? 1100 : 640)
+                .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
-            .background { if drawsScreenSky { SkyView(style: style) } }
             .overlay {
                 if model.forecast == nil { NoForecastView(model: model, style: style) }
             }
+            .forecastSurface(theme, sky: style)
             .refreshable { await model.load() }
         }
         // Every tab checks on appear, so opening the app straight onto this one also gets a due file.
@@ -44,19 +50,65 @@ struct ConsensusScreen: View {
     }
 
     @ViewBuilder
-    private func content(style: SkyStyle) -> some View {
-        let layout = twoColumns
+    private func explorer(_ forecast: PlaceForecast, now: Date, style: SkyStyle, theme: CedarSkyTheme) -> some View {
+        let days = forecast.upcomingDays(at: now)
+        let choice = days.first { $0.date == selected } ?? days.first
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                PlaceTitlePill(name: forecast.place.name, style: style, localTime: (now, forecast.place.timeZone))
+                if forecast.place.consensusOnly {
+                    NoStationInfoButton(forecast: forecast, style: style)
+                } else if forecast.place.isTownBlend {
+                    TownBlendInfoButton(forecast: forecast, style: style)
+                }
+            }
+            Text("Consensus").font(.inter(42, .extraBold, relativeTo: .largeTitle))
+                .accessibilityAddTraits(.isHeader)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            SkyView(style: style).illustration(theme, wave: false)
+                .overlay(theme.surface.color.opacity(theme.opacity(false))).padding(.horizontal, -16)
+        }
+        if let day = choice {
+            let title = day.date == LocalDate.tomorrow(at: now, in: forecast.place.timeZone)
+                ? String(localized: "Tomorrow’s high") : String(localized: "Day \(day.day) high")
+            ForecastHigh(day: day, title: title, noStation: forecast.place.consensusOnly, large: true)
+                .padding(.horizontal, -16)
+            ScrollView(.horizontal) {
+                HStack(spacing: 0) {
+                    ForEach(Array(days.enumerated()), id: \.element.date) { i, item in
+                        let active = item.date == day.date
+                        Button { selected = item.date } label: {
+                            VStack(spacing: 4) {
+                                Text(verbatim: ValueText.weekday(item.date)).font(.inter(16, .bold))
+                                if i >= 7 {
+                                    Text(verbatim: ValueText.dayMonth(item.date)).font(.inter(12, .medium, relativeTo: .caption))
+                                }
+                            }
+                            .fixedSize().frame(minWidth: 46, minHeight: 48)
+                            .overlay(alignment: .bottom) {
+                                if active { Capsule().fill(theme.accent.color).frame(height: 4) }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(verbatim: ValueText.spokenDate(item.date)))
+                        .accessibilityAddTraits(active ? .isSelected : [])
+                    }
+                }
+            }.overlay(alignment: .bottom) { Divider() }
+            SourceWeights(day: day, names: SourceNames(forecast), collapsible: true).id(day.date)
+        }
+    }
+
+    @ViewBuilder
+    private func content() -> some View {
+        let layout = twoColumns && !type.isAccessibilitySize
             ? AnyLayout(HStackLayout(alignment: .top, spacing: 20))
             : AnyLayout(VStackLayout(spacing: 14))
         layout {
             VStack(spacing: 14) {
-                HStack(spacing: 12) {
-                    PlaceTitlePill(name: model.forecast?.place.name, style: style)
-                    if let forecast = model.forecast, forecast.place.consensusOnly {
-                        NoStationInfoButton(forecast: forecast, style: style)
-                    }
-                    Spacer(minLength: 0)
-                }
                 // The same five steps at every place (to-do #70). With no station, each step says what is
                 // different and shows an empty ring or no weights, never a number a station would have to back.
                 if let forecast = model.forecast {
@@ -319,28 +371,13 @@ struct CapsHead: View {
         Text(verbatim: text)
             .font(.inter(11.5, .extraBold, relativeTo: .caption2))
             .tracking(0.7)
-            .foregroundStyle(Color(Palette.textSecondary))
+            .foregroundStyle(ForecastInk())
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
 }
 
-/// Body copy on a cedar green card.
-private struct BodyText: View {
-    let text: String
-    var size: CGFloat = 14
-
-    var body: some View {
-        Text(verbatim: text)
-            .font(.inter(size, .regular, relativeTo: .subheadline))
-            .lineSpacing(size * 0.25)
-            .foregroundStyle(Color(Palette.textBody))
-            .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-/// A numbered step card (canvas: number in a 30 pt circle, 18 pt title, then text and content).
-/// A white circle sets the step number apart from the cedar green card.
+/// Each step keeps its explanation in a separate accessible information button.
 private struct StepCard<Content: View>: View {
     let number: Int
     let title: String
@@ -354,18 +391,15 @@ private struct StepCard<Content: View>: View {
                 HStack(spacing: 10) {
                     Text(verbatim: number.formatted())
                         .font(.inter(15, .extraBold, relativeTo: .headline))
-                        .foregroundStyle(Color(Palette.ink))
                         .frame(width: circle, height: circle)
-                        .background(Circle().fill(Color.white))
+                        .background(Circle().fill(ForecastInk().opacity(0.12)))
                     Text(verbatim: title)
                         .font(.inter(18, .extraBold, relativeTo: .headline))
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    CardInfoButton(info: CardInfo(title: title, accessibilityLabel: title, lines: [text]))
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: ConsensusText.stepLabel(number, title)))
-                .accessibilityAddTraits(.isHeader)
 
-                BodyText(text: text)
                 content
             }
         }
@@ -451,13 +485,12 @@ private struct FactTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(verbatim: label).font(.inter(11.5, .regular, relativeTo: .caption2))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(ForecastInk())
             Text(verbatim: value).font(.inter(14, .extraBold, relativeTo: .subheadline))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(Palette.ink).opacity(0.35)))
         .accessibilityElement(children: .combine)
     }
 }
@@ -475,15 +508,13 @@ private struct HeroCard: View {
                 Text(verbatim: ConsensusText.heroCaps)
                     .font(.inter(12.5, .extraBold, relativeTo: .caption))
                     .tracking(1)
-                    .foregroundStyle(Color(Palette.textSecondary))
-                Text(verbatim: ConsensusText.heroTitle)
-                    .font(.inter(26, .extraBold, relativeTo: .title))
-                    .tracking(-0.26)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                BodyText(text: ConsensusText.heroBody(placeName: facts.placeName,
-                                                      consensusOnly: facts.forecast.place.consensusOnly),
-                         size: 14.5)
+                    .foregroundStyle(ForecastInk())
+                HStack {
+                    Text(verbatim: ConsensusText.heroTitle)
+                        .font(.inter(26, .extraBold, relativeTo: .title)).accessibilityAddTraits(.isHeader)
+                    CardInfoButton(info: CardInfo(title: ConsensusText.heroTitle, accessibilityLabel: ConsensusText.heroTitle,
+                        lines: [ConsensusText.heroBody(placeName: facts.placeName, consensusOnly: facts.noStation)]))
+                }
                 if let day = facts.firstDay {
                     HeroDiagram(day: day, names: facts.names, noStation: facts.noStation)
                 }
@@ -515,15 +546,14 @@ private struct HeroDiagram: View {
             VStack(spacing: 6) {
                 if noStation {
                     // No weights where no station sets them: one plain grey bar.
-                    Capsule().fill(Color(Palette.textSecondary).opacity(0.55)).frame(height: SourceBar.small)
+                    Capsule().fill(ForecastInk().opacity(0.35)).frame(height: SourceBar.small)
                 } else {
                     SourceBar(weights: day.weights, names: names, thickness: SourceBar.small)
                 }
                 Text(verbatim: noStation ? ConsensusText.averageWord : ConsensusText.consensusWord)
                     .font(.inter(11.5, .bold, relativeTo: .caption2))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(ForecastInk())
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
             }
             .frame(width: big ? 200 : 96)
             arrow(down: big)
@@ -539,7 +569,7 @@ private struct HeroDiagram: View {
     private func arrow(down: Bool) -> some View {
         Image(systemName: down ? "arrow.down" : "arrow.right")
             .font(.system(size: 15, weight: .bold))
-            .foregroundStyle(Color(Palette.textSecondary))
+            .foregroundStyle(ForecastInk())
             .frame(maxWidth: down ? nil : .infinity)
     }
 }
@@ -650,7 +680,7 @@ private struct WeightStep: View {
                 Text(verbatim: ConsensusText.shiftText(facts: facts))
                     .font(.inter(13, .regular, relativeTo: .footnote))
                     .lineSpacing(3)
-                    .foregroundStyle(Color(Palette.textBody))
+                    .foregroundStyle(ForecastInk())
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -731,7 +761,7 @@ private struct SureStep: View {
                     .font(.inter(13, .extraBold, relativeTo: .footnote))
                 Text(verbatim: CertaintyText.noStationNote)
                     .font(.inter(12, .regular, relativeTo: .caption))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(ForecastInk())
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -751,7 +781,7 @@ private struct SureStep: View {
                 CertaintyDots(day: day, fill: true)
                 Text(verbatim: ConsensusText.exampleSentence(day, unit: units.temperature))
                     .font(.inter(12, .regular, relativeTo: .caption))
-                    .foregroundStyle(Color(Palette.textSecondary))
+                    .foregroundStyle(ForecastInk())
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -783,8 +813,8 @@ struct CertaintyByDayChart: View {
                             .font(.inter(12, .bold, relativeTo: .caption))
                             GeometryReader { proxy in
                                 ZStack(alignment: .leading) {
-                                    if noStation { Capsule().fill(Color.white.opacity(0.12)) }
-                                    Capsule().fill(Color(Palette.tier(day.certaintyTier)))
+                                    if noStation { Capsule().fill(ForecastInk().opacity(0.14)) }
+                                    Capsule().fill(ForecastTier(tier: day.certaintyTier))
                                         .frame(width: proxy.size.width * fraction(day))
                                 }
                             }
@@ -798,10 +828,10 @@ struct CertaintyByDayChart: View {
                         ForEach(days) { day in
                             ZStack(alignment: .bottom) {
                                 if noStation {
-                                    RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.12))
+                                    RoundedRectangle(cornerRadius: 4).fill(ForecastInk().opacity(0.14))
                                 }
                                 RoundedRectangle(cornerRadius: 4)
-                                    .fill(Color(Palette.tier(day.certaintyTier)))
+                                    .fill(ForecastTier(tier: day.certaintyTier))
                                     .frame(height: height * fraction(day))
                             }
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -812,9 +842,8 @@ struct CertaintyByDayChart: View {
                         ForEach(days) { day in
                             Text(verbatim: ValueText.narrowWeekday(day.date))
                                 .font(.inter(10.5, .bold, relativeTo: .caption2))
-                                .foregroundStyle(Color(Palette.textSecondary))
+                                .foregroundStyle(ForecastInk())
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.7)
                                 .frame(maxWidth: .infinity)
                         }
                     }

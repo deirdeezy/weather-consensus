@@ -68,7 +68,7 @@ struct CardInfoButton: View {
         Button { showing = true } label: {
             Image(systemName: "info.circle")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color(Palette.textSecondary))
+                .foregroundStyle(ForecastInk())
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }

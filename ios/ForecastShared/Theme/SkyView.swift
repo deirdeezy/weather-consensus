@@ -306,7 +306,8 @@ extension CardFill {
 
 struct TileGlass: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
-        environment.cardFill == .solid ? Color(CardFill.tileShade).opacity(CardFill.tileOpacity)
+        if environment.cedarTheme != nil { return .clear }
+        return environment.cardFill == .solid ? Color(CardFill.tileShade).opacity(CardFill.tileOpacity)
             : Color.white.opacity(CardFill.glassTileWhite)
     }
 }
