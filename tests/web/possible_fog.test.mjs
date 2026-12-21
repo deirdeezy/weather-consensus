@@ -110,14 +110,14 @@ test("now card Possible fog chip shows for hint only, ECCC only, both, and hides
     const forecast = makeForecast(c.opts);
     const sky = skyStyleFor(forecast, NOW, true);
     const html = renderWeatherPage(makeState(forecast), sky);
-    const hasChip = html.includes('class="fog-chip"');
+    const hasChip = /class="fog-chip[ "]/.test(html);
     assert.equal(hasChip, c.want, `${c.name}: expected chip=${c.want}`);
     if (c.want) {
-      assert.match(html, /class="fog-chip"[^>]*>[\s\S]*?<span>Possible fog<\/span>/, c.name);
+      assert.match(html, /class="fog-chip[^"]*"[^>]*>[\s\S]*?<span>Possible fog<\/span>/, c.name);
     }
     if (c.opts.mistOnly) {
-      // Day-part pills keep fogShortLabel ("Mist") unchanged.
-      assert.match(html, /class="part-fog-pill"[^>]*>[\s\S]*?<span>Mist<\/span>/);
+      // G2: day parts show Environment Canada's mist sentence, as the app's Next 24 hours does.
+      assert.match(html, /class="timeline-fog"[^>]*>[^<]*[Mm]ist/);
     }
   }
 });
@@ -174,7 +174,7 @@ test("Possible fog chip and popup show during rain, snow and mixed with visibili
     const forecast = makeForecast({ withHint: true, withEccc: false, whileFalling: true, conditionClass: cond });
     const sky = skyStyleFor(forecast, NOW, true);
     const html = renderWeatherPage(makeState(forecast), sky);
-    assert.match(html, /class="fog-chip"[^>]*>[\s\S]*?<span>Possible fog<\/span>/, `chip visible in ${cond}`);
+    assert.match(html, /class="fog-chip[^"]*"[^>]*>[\s\S]*?<span>Possible fog<\/span>/, `chip visible in ${cond}`);
 
     const modal = renderModal(makeState(forecast, { modal: { type: "fog-now" } }));
     assert.ok(

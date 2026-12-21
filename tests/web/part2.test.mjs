@@ -360,12 +360,12 @@ test("Data and credits preserves all four published Kitimat statements and licen
   assert.doesNotMatch(html, /\u2011/);
 });
 
-test("Weather has ridges behind the reading and ends at the pill", () => {
+test("Weather shows the big reading, no ridges (G2), and ends at the pill", () => {
   const forecast = decodeForecast(readJson("ios/WeatherConsensusTests/Fixtures/fixture-kitimat-normals-fog-2026-11-29T1616Z.json"));
   const html = renderWeatherPage({ forecast, now: new Date("2026-11-29T16:30:00Z") }, CALM_SKY);
-  assert.ok(html.includes('class="now-ridges"'));
+  assert.ok(!html.includes('class="now-ridges"'));
+  assert.ok(html.includes('class="now-big-temp'));
   assert.ok(!html.includes("brand-signoff"));
-  assert.ok(html.indexOf("humidity-bar") < html.indexOf("Dew point"));
 });
 
 // MARK: 5. Settings, About, FAQ, Privacy, Credits, Acknowledgements, Inter licence

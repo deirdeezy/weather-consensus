@@ -149,9 +149,9 @@ test("no CSS rule in web/css/ sets a full-opacity white background except select
         const val = decl.slice(colon + 1).trim();
         if (prop !== "background" && prop !== "background-color") continue;
         if (fullWhiteRe.test(val)) {
-          assert.equal(
-            selector,
-            ".page-tab.is-active",
+          // The snow key in the rain ribbon legend is a white swatch, as in the app (G2, 20 Dec 2026).
+          assert.ok(
+            [".page-tab.is-active", ".ribbon-key-snow"].includes(selector),
             `unexpected full-opacity white ${prop} (${val}) on selector "${selector}" in ${path.relative(ROOT, file)}`
           );
         }
@@ -181,7 +181,7 @@ test("web/index.html contains brand header text, favicon, apple-touch-icon, mani
   );
   assert.match(
     html,
-    /<meta\s+name="theme-color"\s+content="#06383C"\s*\/?>/i,
+    /<meta\s+name="theme-color"\s+content="#F6EEDF"\s*\/?>/i,
     "missing cedar theme-color meta in index.html"
   );
 });
@@ -237,15 +237,13 @@ test("web/brand/app-icon.svg and web/manifest.webmanifest are valid", () => {
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.some((i) => i.src === "./brand/app-icon.svg"));
 });
 
-test("the page body stays clear so the living sky behind it is visible", () => {
-  // #sky-backdrop sits at z-index -1. An opaque body background paints over it
-  // (CSS painting order), which hid the living sky on the live site (12 Dec 2026).
+test("the page body is the G2 surface (parchment by day, plum by night)", () => {
+  // G2 (owner, 20 Dec 2026): the sky is a painting in the masthead; the page itself is the surface colour.
   const css = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../web/css/app.css"), "utf8");
   const bodyRules = [...css.matchAll(/(^|\n)\s*body\s*\{([^}]*)\}/g)].map((m) => m[2]);
   assert.ok(bodyRules.length > 0, "a body-only rule exists");
   const last = bodyRules[bodyRules.length - 1];
-  assert.match(last, /background(-color)?:\s*transparent/);
-  assert.match(css, /#sky-backdrop\s*\{[^}]*z-index:\s*-1/);
+  assert.match(last, /background(-color)?:\s*var\(--g2-surface\)/);
 });
 
 test("the page footer is the source pill only, with no licence lines or sign-off (matches the Mac app)", () => {
