@@ -16,7 +16,7 @@
     "Each line is one forecast source, placed at its high after we correct its usual error. Thicker lines carry more weight." : {
       "comment" : "Information about placement and weight of forecast waves."
     },
-    "Each line is one forecast source. Unscored highs use equal weights." : {
+    "Each line is one forecast source. Until a source has a track record here, every line counts the same." : {
       "comment" : "Information about forecast waves when no score is available."
     },
     "The ring is our track record: the chance the high lands within 2° of our number." : {

@@ -59,7 +59,7 @@ struct ForecastHigh: View {
         var lines = [String]()
         if WaveLayout(day) != nil {
             lines.append(day.certainty == nil
-                ? String(localized: "Each line is one forecast source. Unscored highs use equal weights.")
+                ? String(localized: "Each line is one forecast source. Until a source has a track record here, every line counts the same.")
                 : String(localized: "Each line is one forecast source, placed at its high after we correct its usual error. Thicker lines carry more weight."))
         }
         if day.certainty != nil {
