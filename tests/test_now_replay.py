@@ -31,7 +31,9 @@ def test_hour_and_model_tie():
 def test_cold_tip_boundary():
     assert replay.rerun(0, 0.2, 0, 1)["falling"] is False
     assert replay.rerun(None, 0.2, 0, 1)["falling"] is True
-    assert replay.rerun(0, 0.2, 0.1, 1)["falling"] is True
+    # Above freezing the station counts the tip, but NOWX (21 Dec 2026) needs a second
+    # signal before "now" says falling: a lone tip with a dry weighing gauge and no models is not enough.
+    assert replay.rerun(0, 0.2, 0.1, 1)["falling"] is False
 
 
 def test_prior_vote_rejects_later_or_different_runs():
