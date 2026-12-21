@@ -16,10 +16,6 @@ Certainty is the estimated chance that the day's high temperature will land with
 
 Weather apps use different models, stations and methods. Adaptive Consensus compares several leading forecast models. Where we have local station records, it corrects and weighs each one by how it has done there. Everywhere else, every model counts the same. Some later days and rain amounts also use a plain average. Daily highs, lows, and precipitation are computed on the Environment and Climate Change Canada climate day (06:00 UTC to 06:00 UTC). Tap any day on the Weather tab or open the Consensus tab to see which models contributed and how much weight each one received.
 
-### What does Unscored mean?
-
-Parts marked Unscored have not been checked against station records yet, so we make no accuracy claim for them.
-
 <!-- Add when warning notifications ship
 ### Can I rely on warning notifications?
 

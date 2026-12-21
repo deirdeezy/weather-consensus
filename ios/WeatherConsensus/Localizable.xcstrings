@@ -143,9 +143,6 @@
     "%@, %@" : {
       "comment" : "Tomorrow row spoken heading and date"
     },
-    "Beta, not scored" : {
-      "comment" : "VoiceOver for unverified issue-date values"
-    },
     "Not available yet" : {
       "comment" : "Tomorrow row when daily forecast values are missing"
     },
@@ -355,9 +352,6 @@
     },
     "Typing filters the places list on this Mac. Pressing Return or choosing Search Apple Maps sends the entered text to Apple. The app adds no location to the search. Apple processes Maps requests under its own policy." : {
       "comment" : "Mac privacy policy"
-    },
-    "Sky conditions" : {
-      "comment" : "14-day card: the day rows' condition words and icons, a beta"
     },
     "Cedar Sky saves your units, selected place, catalogue, downloaded forecasts and marine files locally. For a searched town or location forecast, only the rounded area is saved, and its forecast is held in memory. Downloaded forecast, test result and marine files are excluded from backup. Widgets read the same saved place, units, display choices and saved forecasts from the shared app group. There are no accounts, ads, analytics or tracking." : {
       "comment" : "Mac privacy policy"
@@ -882,9 +876,6 @@
     "BC Ministry of Environment air monitoring stations, for the current temperature and humidity. Contains information licensed under the Open Government Licence – British Columbia." : {
       "comment" : "About, Data and credits: the BC air stations. The second sentence is the licence's required statement; keep its meaning exact."
     },
-    "Beta" : {
-      "comment" : "Pill on parts of the app that are new and not yet checked"
-    },
     "CC BY 4.0 licence" : {
 
     },
@@ -1073,9 +1064,6 @@
       "comment" : "Step 3 text. The value is the place name."
     },
     "Expanded" : {
-
-    },
-    "Explains what Beta means" : {
 
     },
     "Fahrenheit" : {
@@ -1347,6 +1335,9 @@
     },
     "Lows: too few days for a habit fix" : {
 
+    },
+    "Made from the forecast sources. Not yet checked against station records." : {
+      "comment" : "Info popup note for forecast values not yet checked against station records"
     },
     "Made in Kitimat, BC" : {
       "comment" : "About footer"
@@ -1994,9 +1985,6 @@
     "This forecast needs an app update." : {
 
     },
-    "This part of the app is new. Sky conditions like Cloudy and the hour by hour forecast come from the same forecast sources as the rest of the app, but we have not scored them yet, so they have no Certainty %." : {
-      "comment" : "Popup from the Beta pill"
-    },
     "GitHub does not specify a fixed retention period for these logs. The app cannot read or erase provider logs. A request can associate your internet address with a place file or forecast area. The app uses no advertising identifiers." : {
 
     },
@@ -2015,13 +2003,13 @@
     "Today, observed so far and forecast" : {
       "comment" : "Now card: today's high and low, a beta"
     },
-    "Today: high %@, low %@, observed so far and forecast. Beta." : {
-      "comment" : "VoiceOver: today's high and low, a beta",
+    "Today: high %@, low %@, observed so far and forecast." : {
+      "comment" : "VoiceOver: today's high and low",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Today: high %1$@, low %2$@, observed so far and forecast. Beta."
+            "value" : "Today: high %1$@, low %2$@, observed so far and forecast."
           }
         }
       }
@@ -2152,9 +2140,6 @@
     },
     "What %@ looks like" : {
 
-    },
-    "What Beta means" : {
-      "comment" : "Title of the popup from the Beta pill"
     },
     "What GitHub may keep" : {
 
@@ -3007,12 +2992,6 @@
     },
     "See \"Tested on real Kitimat weather\" on the Consensus tab. Every number there comes from our published test against station records, not from a guess." : {
       "comment" : "FAQ answer 6"
-    },
-    "What does Beta mean?" : {
-      "comment" : "FAQ question 7"
-    },
-    "Parts marked Beta are new and not yet scored against station records, so we make no accuracy claim for them." : {
-      "comment" : "FAQ answer 7"
     },
     "Where do warnings come from?" : {
       "comment" : "FAQ question 8"

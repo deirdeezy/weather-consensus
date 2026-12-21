@@ -68,8 +68,9 @@ test("search, select, save, reload offline, and choose a published place by loca
     assert.equal(values.has("wxc_forecast_v1_point-4900n-12300w"), false);
     assert.equal(fixCount, 0);
     const modal = nodes.get("modal-root");
-    click("open-beta");
-    assert.match(modal.innerHTML, /What Unscored means/);
+    assert.doesNotMatch(app.innerHTML, /beta-pill|\bUnscored\b|\bBeta\b/i);
+    click("open-hourly-info");
+    assert.match(modal.innerHTML, /Made from the forecast sources\. Not yet checked against station records\./);
     events.keydown({key: "Escape"});
     click("open-settings");
     const setPlaces = checked => events.change({target: {dataset: {action: "toggle-places"}, checked}});

@@ -248,13 +248,6 @@ nonisolated enum FAQText {
                                    comment: "FAQ answer 6"),
                     action: .consensus
                 ),
-                Item(
-                    id: "beta",
-                    question: String(localized: "What does Unscored mean?",
-                                     comment: "FAQ question 7"),
-                    answer: String(localized: "Parts marked Unscored have not been checked against station records yet, so we make no accuracy claim for them.",
-                                   comment: "FAQ answer 7")
-                ),
             ]
         ),
         Topic(

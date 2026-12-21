@@ -45,13 +45,8 @@ struct SettingsCards: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint(Text("Opens the Places tab"))
-                Toggle(isOn: $expandedPlaces) {
-                    HStack(spacing: 8) {
-                        Text("Place search and location")
-                        BetaPill()
-                    }
-                }
-                .frame(minHeight: 44)
+                Toggle("Place search and location", isOn: $expandedPlaces)
+                    .frame(minHeight: 44)
             }
         }
 

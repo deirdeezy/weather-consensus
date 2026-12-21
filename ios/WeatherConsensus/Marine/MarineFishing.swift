@@ -31,7 +31,7 @@ struct MarineFishingCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        MarineCard(title: "Fishing", icon: "fish", beta: true) {
+        MarineCard(title: "Fishing", icon: "fish") {
             Text("For \(MarineFormat.dayName(day, now: now, area.zone)), the launch day")
                 .font(.inter(12.5, .semibold, relativeTo: .caption))
                 .foregroundStyle(Color(Palette.textSecondary))

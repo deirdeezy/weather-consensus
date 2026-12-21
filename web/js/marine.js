@@ -20,7 +20,7 @@ import {
   localHourOf,
 } from "./format.js";
 import { localDateOf, localDateAddDays } from "./decode.js";
-import { esc, renderBetaPill } from "./render.js";
+import { esc } from "./render.js";
 
 export const KMH_PER_KNOT = 1.852;
 const MARINE_MISSING = "Unavailable";
@@ -290,12 +290,11 @@ function renderMarineEmpty(text) {
   return `<div class="marine-empty">${brandCirclesSvg(28)}<p>${esc(text)}</p></div>`;
 }
 
-function renderMarineCard(title, iconName, { beta = false, infoAction = null, infoLabel = "" } = {}, bodyHtml) {
+function renderMarineCard(title, iconName, { infoAction = null, infoLabel = "" } = {}, bodyHtml) {
   return `<section class="card marine-card">
     <div class="marine-card-head">
       <span class="marine-head-ico" aria-hidden="true">${uiIcon(iconName, 14)}</span>
       <h2>${esc(title)}</h2>
-      ${beta ? renderBetaPill() : ""}
       ${
         infoAction
           ? `<button type="button" class="info-icon-btn" data-action="${infoAction}" aria-label="${esc(infoLabel)}">${uiIcon("info", 15)}</button>`
@@ -693,7 +692,7 @@ function renderMarineHoursCard(area, doc, hours, now, units, chart) {
   return renderMarineCard(
     "Next 24 hours",
     "wind",
-    { beta: true },
+    {},
     `${inner}${updatedHtml}${renderMarineModelCredit()}`
   );
 }
@@ -800,7 +799,7 @@ function renderMarineDaysCard(area, hours, now, units) {
   return renderMarineCard(
     "Next days",
     "calendar",
-    { beta: true, infoAction: "open-marine-days-info", infoLabel: "How to read the wind bars" },
+    { infoAction: "open-marine-days-info", infoLabel: "How to read the wind bars" },
     `${inner}${renderMarineModelCredit()}`
   );
 }
@@ -891,7 +890,7 @@ function renderMarineTripCard(area, doc, now, launch, back, chart) {
   return renderMarineCard(
     "Trip planner",
     "sailboat",
-    { beta: true },
+    {},
     `${pickersHtml}${bodyHtml}${renderMarineModelCredit()}`
   );
 }
@@ -931,7 +930,7 @@ function renderMarineFishingCard(area, buoy, day, now, units, species) {
   return renderMarineCard(
     "Fishing",
     "fish",
-    { beta: true },
+    {},
     `<div class="marine-note">For ${esc(dayLabel)}, the launch day</div>
     <div class="marine-two-tiles">
       <div class="marine-tile">

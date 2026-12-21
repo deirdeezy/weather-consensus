@@ -416,7 +416,7 @@ test("Settings, About, FAQ, Privacy, Credits, Acknowledgements and Inter licence
   assert.ok(!privacyText.toLowerCase().includes("published"));
 
   // FAQ count & search
-  assert.equal(FAQ_GROUPS.flatMap((g) => g.items).length, 17);
+  assert.equal(FAQ_GROUPS.flatMap((g) => g.items).length, 16);
   assert.ok(filterFaqGroups("Certainty").length >= 1);
   assert.equal(filterFaqGroups("zzzz-no-match-zzzz").length, 0);
 });

@@ -545,10 +545,6 @@ document.addEventListener("click", (event) => {
     case "open-about":
       openSettingsAt("about");
       break;
-    case "open-beta":
-      state.modal = { type: "beta" };
-      render();
-      break;
     case "open-credits":
       openSettingsAt("credits");
       break;

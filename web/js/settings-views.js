@@ -108,12 +108,6 @@ export const FAQ_GROUPS = [
           'See "Tested on real Kitimat weather" on the Consensus tab. Every number there comes from our published test against station records, not from a guess.',
         action: "consensus",
       },
-      {
-        id: "beta",
-        question: "What does Unscored mean?",
-        answer:
-          "Parts marked Unscored have not been checked against station records yet, so we make no accuracy claim for them.",
-      },
     ],
   },
   {
@@ -355,7 +349,7 @@ function renderSettingsRoot(state) {
           <span class="set-chev">${uiIcon("chevron-right", 14)}</span>
         </button>
         <label class="set-places-toggle">
-          Place search and location <span class="beta-pill">Unscored</span>
+          Place search and location
           <input type="checkbox" class="set-switch" data-action="toggle-places" ${settings.expandedPlaces ? "checked" : ""}>
         </label>
       </section>

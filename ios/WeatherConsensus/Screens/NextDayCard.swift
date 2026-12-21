@@ -84,12 +84,9 @@ struct NextDayCard: View {
             let anyFog = parts.contains { !fog($0).isEmpty }
             Card(padding: EdgeInsets(top: 16, leading: 12, bottom: 14, trailing: 12), stretch: true) {
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 8) {
-                        Text("Next 24 hours").font(.inter(18, .extraBold, relativeTo: .headline))
-                            .accessibilityAddTraits(.isHeader)
-                        BetaPill()
-                    }
-                    .padding(.horizontal, 4)
+                    Text("Next 24 hours").font(.inter(18, .extraBold, relativeTo: .headline))
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.horizontal, 4)
                     if dynamicTypeSize.isAccessibilitySize {
                         VStack(spacing: 8) { ForEach(parts) { listRow($0) } }
                     } else {
