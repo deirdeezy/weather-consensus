@@ -217,3 +217,88 @@ def test_nearby_order_and_shared_grid():
     rows[1]["location_id"] = 0
     with pytest.raises(ValueError, match="order"):
         replay.check_order(points, rows)
+
+
+def test_workers_save_each_file_once_and_oldest_first(job):
+    import threading
+
+    lock = threading.Lock()
+    seen = []
+    active = [0]
+    peak = [0]
+    barrier = threading.Barrier(2, timeout=5)
+
+    def concurrent_fetch(url):
+        q = {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
+        with lock:
+            active[0] += 1
+            peak[0] = max(peak[0], active[0])
+            seen.append((q["run"][:10], q["models"]))
+        try:
+            if len(seen) <= 2:
+                try:
+                    barrier.wait()
+                except threading.BrokenBarrierError:
+                    pass
+            return job.fetch(url)
+        finally:
+            with lock:
+                active[0] -= 1
+
+    assert job.run("--models", MODEL, "gem_seamless", "--workers", "4", "--oldest-first",
+                   day="2026-09-18", until="2026-09-20", get=concurrent_fetch) == 0
+
+    expected = [(f"2026-09-{d}", m) for d in (18, 19, 20) for m in (MODEL, "gem_seamless")]
+    assert len(seen) == len(expected)
+    assert set(seen) == set(expected)
+    assert peak[0] >= 2
+    for day_str, model in expected:
+        target = job.out / model / f"{day_str}.json.gz"
+        assert target.is_file() and target.stat().st_size > 0
+        doc = json.loads(gzip.decompress(target.read_bytes()))
+        assert doc["run"] == f"{day_str}T00:00"
+        assert doc["model"] == model
+    # First dispatched day must be oldest (2026-09-18)
+    assert seen[0][0] == "2026-09-18"
+
+
+def test_oldest_first_flag_and_reverse(job):
+    assert job.run("--oldest-first", day="2026-09-18", until="2026-09-20") == 0
+    assert [q["run"][8:10] for q in job.calls] == ["18", "19", "20"]
+
+    job.calls.clear()
+    other = job.out.parent / "newest"
+    args = ["--out", str(other), "--stations", str(job.stations), "--places", str(job.places),
+            "--since", "2026-09-18", "--until", "2026-09-20", "--models", MODEL, "--no-oldest-first"]
+    assert replay.main(args, fetch=job.fetch) == 0
+    assert [q["run"][8:10] for q in job.calls] == ["20", "19", "18"]
+
+
+def test_workers_unavailable_thread_safe(job):
+    day = (datetime.now(timezone.utc).date() - timedelta(days=10)).isoformat()
+    until = (datetime.now(timezone.utc).date() - timedelta(days=8)).isoformat()
+
+    def expired(url):
+        raise replay.Unavailable
+
+    assert job.run("--models", MODEL, "gem_seamless", "--workers", "4",
+                   day=day, until=until, get=expired) == 0
+    ledger = json.loads((job.out / "unavailable.json").read_text())
+    assert len(ledger) == 6
+
+
+@pytest.mark.parametrize("workers", ["0", "-1", "5"])
+def test_workers_bounds(job, workers):
+    with pytest.raises(SystemExit):
+        job.run("--workers", workers)
+
+
+def test_batch_option_and_default(job):
+    assert replay.BATCH == 35
+    job.populate(25)
+    assert job.run("--batch", "10", "--dry-run") == 0
+    assert not job.calls
+    assert job.run("--batch", "10") == 0
+    assert [len(q["latitude"].split(",")) for q in job.calls] == [10, 10, 5]
+    with pytest.raises(SystemExit):
+        job.run("--batch", "0")

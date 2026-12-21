@@ -9,6 +9,7 @@ import math
 import shutil
 import sys
 import tempfile
+import threading
 import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -18,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 VARIABLES = ("temperature_2m", "precipitation", "snowfall", "cloud_cover",
              "wind_speed_10m", "weather_code")
 BATCH = 35
+MAX_WORKERS = 4
 MIN_FREE = 100_000_000_000
 
 
@@ -98,12 +100,16 @@ def check_disk(root):
         raise Stop(3, "under 100 GB free")
 
 
-def request(url, fetch, root, deadline):
+def request(url, fetch, root, deadline, stop_event=None):
     for delay in (0, 10, 60):
+        if stop_event is not None and stop_event.is_set():
+            raise Stop(0, "stopped")
         if deadline is not None and time.monotonic() + delay >= deadline:
             raise Stop(0, "time limit")
         if delay:
             time.sleep(delay)
+        if stop_event is not None and stop_event.is_set():
+            raise Stop(0, "stopped")
         check_disk(root)
         if deadline is not None and time.monotonic() >= deadline:
             raise Stop(0, "time limit")
@@ -140,13 +146,13 @@ def check_order(batch, rows):
                 raise ValueError("grid coordinates appear out of order")
 
 
-def collect(run, model, points, base, get):
+def collect(run, model, points, base, get, batch_size=BATCH):
     saved = {}
     axis = units = None
     last = 0
     missing = []
-    for offset in range(0, len(points), BATCH):
-        batch = points[offset:offset + BATCH]
+    for offset in range(0, len(points), batch_size):
+        batch = points[offset:offset + batch_size]
         query = urlencode({
             "latitude": ",".join(str(p["lat"]) for p in batch),
             "longitude": ",".join(str(p["lon"]) for p in batch),
@@ -206,13 +212,25 @@ def archive(args, today, fetch, counts):
             write_json(manifest, points)
 
     deadline = None if args.max_minutes is None else time.monotonic() + args.max_minutes * 60
+    batch_size = getattr(args, "batch", BATCH)
+    workers = getattr(args, "workers", 1)
+    oldest_first = getattr(args, "oldest_first", True)
+    if not (1 <= workers <= MAX_WORKERS):
+        raise ValueError(f"workers must be between 1 and {MAX_WORKERS}")
+    if batch_size < 1:
+        raise ValueError("batch must be at least 1")
 
-    def get(url):
-        return request(url, fetch, root, deadline)
+    days = [args.since + timedelta(days=offset) for offset in range((args.until - args.since).days + 1)]
+    if not oldest_first:
+        days.reverse()
+    models = list(dict.fromkeys(args.models)) if workers > 1 else args.models
+    schedule = [(day, model) for day in days for model in models]
 
-    for offset in range((args.until - args.since).days + 1):
-        day = args.since + timedelta(days=offset)
-        for model in args.models:
+    if args.dry_run or workers == 1:
+        def get(url):
+            return request(url, fetch, root, deadline)
+
+        for day, model in schedule:
             key = f"{model}/{day}"
             target = root / f"{key}.json.gz"
             if target.is_file() and target.stat().st_size:
@@ -223,10 +241,10 @@ def archive(args, today, fetch, counts):
                 continue
             if args.dry_run:
                 counts["pending"] += 1
-                counts["requests"] += math.ceil(len(points) / BATCH)
+                counts["requests"] += math.ceil(len(points) / batch_size)
                 continue
             try:
-                data = collect(f"{day}T00:00", model, points, args.base_url, get)
+                data = collect(f"{day}T00:00", model, points, args.base_url, get, batch_size=batch_size)
             except Unavailable:
                 unavailable.add(key)
                 write_json(ledger, sorted(unavailable))
@@ -242,6 +260,89 @@ def archive(args, today, fetch, counts):
             if key in unavailable:
                 unavailable.remove(key)
                 write_json(ledger, sorted(unavailable))
+        return
+
+    lock = threading.Lock()
+    stop_event = threading.Event()
+    stop_error: list[Stop | None] = [None]
+    fatal_error: list[BaseException | None] = [None]
+    task_iter = iter(schedule)
+
+    def get_shared(url):
+        return request(url, fetch, root, deadline, stop_event=stop_event)
+
+    def record_stop(err: Stop):
+        with lock:
+            if stop_error[0] is None or (stop_error[0].code == 0 and err.code != 0):
+                stop_error[0] = err
+            stop_event.set()
+
+    def worker():
+        while True:
+            with lock:
+                if stop_event.is_set():
+                    return
+                item = next(task_iter, None)
+                if item is None:
+                    return
+                day, model = item
+                key = f"{model}/{day}"
+                target = root / f"{key}.json.gz"
+                if target.is_file() and target.stat().st_size:
+                    counts["already"] += 1
+                    continue
+                if key in unavailable and (today - day).days > 5:
+                    counts["skipped"] += 1
+                    continue
+            try:
+                data = collect(f"{day}T00:00", model, points, args.base_url, get_shared, batch_size=batch_size)
+            except Stop as err:
+                record_stop(err)
+                return
+            except Unavailable:
+                with lock:
+                    unavailable.add(key)
+                    write_json(ledger, sorted(unavailable))
+                    counts["unavailable"] += 1
+                continue
+            except (KeyError, ValueError, TypeError, AttributeError) as err:
+                with lock:
+                    print(f"replay_archive: failed {key}: {err}", file=sys.stderr)
+                    counts["failed"] += 1
+                continue
+            except BaseException as err:
+                with lock:
+                    if fatal_error[0] is None:
+                        fatal_error[0] = err
+                    stop_event.set()
+                return
+            try:
+                check_disk(root)
+                write_json(target, data)
+                with lock:
+                    counts["saved"] += 1
+                    if key in unavailable:
+                        unavailable.remove(key)
+                        write_json(ledger, sorted(unavailable))
+            except Stop as err:
+                record_stop(err)
+                return
+            except BaseException as err:
+                with lock:
+                    if fatal_error[0] is None:
+                        fatal_error[0] = err
+                    stop_event.set()
+                return
+
+    threads = [threading.Thread(target=worker) for _ in range(min(workers, len(schedule)))]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    if fatal_error[0] is not None:
+        raise fatal_error[0]
+    if stop_error[0] is not None:
+        raise stop_error[0]
 
 
 def main(argv=None, *, fetch=http_fetch):
@@ -257,12 +358,22 @@ def main(argv=None, *, fetch=http_fetch):
     parser.add_argument("--until", type=date.fromisoformat, default=today - timedelta(days=1))
     parser.add_argument("--max-minutes", type=float)
     parser.add_argument("--models", nargs="+", choices=pool, default=pool)
+    parser.add_argument("--workers", type=int, default=1,
+                        help=f"parallel requests to the local server (1 to {MAX_WORKERS}, default: 1)")
+    parser.add_argument("--oldest-first", action=argparse.BooleanOptionalAction, default=True,
+                        help="save the oldest runs closest to expiring first (default: on)")
+    parser.add_argument("--batch", type=int, default=BATCH,
+                        help=f"points per request (default: {BATCH})")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     if args.until < args.since:
         parser.error("until precedes since")
     if args.max_minutes is not None and not (0 <= args.max_minutes < math.inf):
         parser.error("max-minutes must be finite and nonnegative")
+    if not (1 <= args.workers <= MAX_WORKERS):
+        parser.error(f"workers must be between 1 and {MAX_WORKERS}")
+    if args.batch < 1:
+        parser.error("batch must be at least 1")
     counts = dict.fromkeys(("points", "already", "skipped", "pending", "requests") if args.dry_run
                            else ("points", "already", "skipped", "saved", "unavailable", "failed"), 0)
     status = 0
