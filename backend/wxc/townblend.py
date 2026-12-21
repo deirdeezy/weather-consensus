@@ -74,7 +74,11 @@ def is_town_blend(place: dict) -> bool:
 def scored(place: dict, lead: int, var: str) -> bool:
     """Is this lead and variable scored (weights, habit fix, Certainty)? Every
     one is at a place with a truth station and no town blend. A light place
-    (job 31) is scored on days 1 to 7 only, all three variables."""
+    (job 31) is scored on days 1 to 7 only, all three variables. A place with
+    scored_leads_by_var scores only the listed leads per variable."""
+    by_var = place.get("scored_leads_by_var")
+    if by_var is not None and not is_town_blend(place):
+        return bool(place.get("truth")) and lead in (by_var.get(var) or ())
     if place.get("light") and not is_town_blend(place):
         return bool(place.get("truth")) and lead in SCORED_LEADS
     if not is_town_blend(place):

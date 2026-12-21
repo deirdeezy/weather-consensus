@@ -221,11 +221,21 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             if newest_run is not None and newest_run - p["run_unix"] <= LATE_RUN_H * 3600}
     fresh = max((p["fetched_unix"] for p in pulls.values()), default=None)
     stale = fresh is None or now - fresh > STALE_AFTER_H * 3600
+    stale_run_h = place.get("stale_run_hours")
+    if stale_run_h is not None and (newest_run is None or now - newest_run > stale_run_h * 3600):
+        stale = True
+        if newest_run is not None and (fresh is None or newest_run < fresh):
+            fresh = newest_run
+    stale_truth_d = place.get("stale_truth_days")
+    if stale_truth_d is not None:
+        obs_through = scores.get("obs_through")
+        if not obs_through or (issue - dt.date.fromisoformat(obs_through)).days > stale_truth_d:
+            stale = True
 
     targets = [issue + dt.timedelta(days=L) for L in ALL_LEADS]
     unverified = plain(place)
     town = tb.is_town_blend(place)  # to-do #71: only some leads and variables scored
-    partial = town or (bool(place.get("light")) and not unverified)  # job 31: light places, days 1 to 7
+    partial = town or (bool(place.get("light") or place.get("scored_leads_by_var") is not None) and not unverified)
     N = hz.normal_for(normal, targets) if normal is not None and not unverified and not partial else None
     labels = cfg.get("labels", {})
     shown = set()
@@ -234,8 +244,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
     rain_factors = {}
     # Opt-in per place: BCWIDE2 passed on held-out BC stations but hurt Kitimat's
     # long backtest (docs/ALGORITHM.md), so the 12 flagship places stay off.
-    half_enabled = (cfg.get("half_cooling_lows") and place.get("half_cooling_lows") is True
-                    and not unverified and not partial)
+    # Partial places (Stage A: highs and lows scored, rain not) halve only on scored low leads.
+    half_enabled = cfg.get("half_cooling_lows") and place.get("half_cooling_lows") is True and not unverified
     ease_enabled = cfg.get("valley_lows") and place.get("valley_lows") and not unverified and not partial
     days = []
     for L, T in zip(ALL_LEADS, targets):
@@ -272,9 +282,11 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             mm, w_pcp = _precip(_with_normal(row["pcp"], N, T, "pcp", L, hz.PCP_NORMAL_FROM_LEAD),
                                 _stats(scores, L, "pcp"))
         used_weights[L] = {"tmax": w, "tmin": w_lo, "pcp": w_pcp}
-        if (half_enabled or ease_enabled) and L in cs.LOW_LEADS and not math.isnan(lo):
+        low_scored = not partial or tb.scored(place, L, "tmin")
+        halve = half_enabled and low_scored
+        if (halve or ease_enabled) and L in cs.LOW_LEADS and not math.isnan(lo):
             raw = float((row["tmin"].reindex(w_lo.index) * w_lo).sum())
-            if half_enabled:
+            if halve:
                 halved = cs.half_cooling(raw, lo)
                 used_weights[L]["low_before_halving_c"] = _r(lo, 1) if halved != lo else None
                 lo = halved
