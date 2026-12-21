@@ -126,6 +126,10 @@ struct ContentView: View {
         .onChange(of: places.choice, initial: true) { _, choice in
             if expandedPlaces { applyChoice(choice) }
         }
+        .task {
+            let keepID = expandedPlaces && places.choice.placeID == nil ? places.choice.storageID : nil
+            await ForecastStore.appDefault().prunePointForecastsInBackground(keeping: keepID)
+        }
         .task(id: expandedPlaces) {
             if expandedPlaces { await places.loadCatalogue() }
         }

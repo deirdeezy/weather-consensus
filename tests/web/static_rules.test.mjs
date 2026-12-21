@@ -292,3 +292,20 @@ test("web copy uses the current app name", () => {
     assert.ok(!/weather consensus/i.test(fs.readFileSync(file, "utf8")), path.relative(ROOT, file));
   }
 });
+
+test("no user-visible web copy says Beta or Unscored", () => {
+  // Published JSON parity builders keep their schema note and method strings.
+  const publishedJsonBuilders = new Set([
+    "web/js/point/document.js",
+    "web/js/point/hourly.js",
+  ]);
+  for (const file of TEXT_FILES) {
+    const rel = path.relative(ROOT, file);
+    if (publishedJsonBuilders.has(rel)) continue;
+    const stripped = fs.readFileSync(file, "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\/\/[^\n]*/g, "");
+    assert.ok(!/\b(beta|unscored)\b/i.test(stripped), `Found Beta/Unscored in ${rel}`);
+    assert.ok(!/beta-pill/.test(stripped), `Found beta-pill in ${rel}`);
+  }
+});

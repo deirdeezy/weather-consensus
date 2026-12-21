@@ -252,16 +252,21 @@ struct BetaDisplayTests {
         let lines = NowText.infoLines(obs, now: now, age: age, hasTodayForecast: true,
                                       timeZone: vancouver, locale: Locale(identifier: "en_CA"))
         #expect(lines.first?.hasPrefix("Observed at ") == true)
-        let highLow = try #require(lines.last)
-        #expect(highLow.hasPrefix("Today's high and low mix what the station has measured since "))
+        let highLow = try #require(lines.first { $0.hasPrefix("Today's high and low mix what the station has measured since ") })
         #expect(!highLow.contains("midnight"))   // the station's day starts at 06 UTC, not midnight
+        #expect(!lines.contains(UnverifiedInfoText.note))
         let claim = try Regex(#"(?i)accura|verified|tested|checked against|reliable|precise"#)
-        for line in lines + [NowText.infoTitle] { #expect(line.firstMatch(of: claim) == nil, "\(line)") }
+        for line in lines + [NowText.infoTitle] {
+            #expect(line.firstMatch(of: claim) == nil, "\(line)")
+        }
+        #expect(UnverifiedInfoText.section(hasNextDay: true, hasHourly: true) == .nextDay)
+        #expect(UnverifiedInfoText.section(hasNextDay: false, hasHourly: true) == .hourly)
+        #expect(UnverifiedInfoText.section(hasNextDay: false, hasHourly: false) == .forecast)
     }
 
     @Test func noAccuracyClaimInTheBetaText() {
         let texts = [HourlyText.infoBody, ConditionText.day(.rain),
-                     String(localized: "Today, observed so far and forecast"), BetaText.title, BetaText.body]
+                     String(localized: "Today, observed so far and forecast")]
         let claim = try! Regex(#"(?i)accura|verified|tested|checked against|reliable|precise"#)
         for t in texts { #expect(t.firstMatch(of: claim) == nil, "\(t)") }
     }

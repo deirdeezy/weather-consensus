@@ -317,14 +317,26 @@ struct NewScreenTests {
 
     @Test func aboutTextHasNoFixedSourceCount() {
         #expect(AboutText.why.firstMatch(of: /\d/) == nil)
-        #expect(AboutText.why.contains("We make them compete"))
+        #expect(AboutText.why.contains("Adaptive Consensus compares several leading forecast models"))
         #expect(AboutText.tagline == "The forecast that keeps score.")
+    }
+
+    @Test(.disabled("Owner supplies before submission"))
+    func legalContactIsFilledIn() {
+        #expect(LegalContact.sellerName != "[SELLER NAME]")
+        #expect(LegalContact.contactEmail != "[CONTACT EMAIL]")
+        #expect(LegalContact.date != "[DATE]")
     }
 
     @Test func privacyPolicyNamesGitHubAndLinksItsStatement() {
         let all = PrivacyText.sections.flatMap(\.paragraphs).joined(separator: " ")
         #expect(all.contains("no accounts, ads, analytics or tracking"))
         #expect(all.contains("GitHub Pages"))
+        #expect(all.contains("saved on this device for offline use"))
+        #expect(all.contains("Older areas are deleted when a newer one is saved"))
+        #expect(all.contains(LegalContact.sellerName))
+        #expect(all.contains(LegalContact.contactEmail))
+        #expect(!all.contains("Test warnings"))
         let links = PrivacyText.sections.flatMap(\.links).map(\.url)
         #expect(links.contains(PrivacyText.githubPrivacyURL))
         #if os(macOS)
@@ -334,14 +346,12 @@ struct NewScreenTests {
         #expect(all.contains("rounded to about 1 km"))
         #expect(all.contains("90 days"))
         #expect(all.contains("only the rounded area is saved"))
-        #expect(all.contains("held in memory"))
         #expect(all.contains("Approximate access works"))
         #expect(!all.localizedLowercase.contains("published"))
         #expect(Set(links.compactMap { $0.host() }) == ["docs.github.com", "open-meteo.com", "www.apple.com"])
         #else
         #expect(all.contains("You can choose a place without giving the app access to your location"))
         #expect(all.contains("server logs"))
-        #expect(all.contains("held in memory"))
         #expect(all.contains("Select a named place to stop forecasts for the saved area"))
         #expect(all.contains("Pressing Search on the keyboard"))
         #expect(all.contains("does not specify a fixed retention period"))

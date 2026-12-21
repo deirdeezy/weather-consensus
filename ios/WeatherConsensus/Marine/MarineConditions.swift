@@ -404,7 +404,7 @@ struct MarineHoursCard: View {
 
     var body: some View {
         let shown = Array(hours.prefix(wide ? 24 : 12))
-        MarineCard(title: wide ? "Next 24 hours" : "Next 12 hours", icon: "wind", beta: true) {
+        MarineCard(title: wide ? "Next 24 hours" : "Next 12 hours", icon: "wind") {
             if shown.isEmpty {
                 MarineEmpty(icon: "clock.badge.exclamationmark", text: String(localized: "Model hours unavailable or out of date."))
             } else {
@@ -497,11 +497,12 @@ struct MarineDaysCard: View {
         MarineCard(
             title: "Next days",
             icon: "calendar",
-            beta: true,
             info: CardInfo(
                 title: String(localized: "Next days"),
                 accessibilityLabel: String(localized: "How to read the wind bars", comment: "VoiceOver label for the info button beside Next days on Marine"),
-                lines: [String(localized: "Bar: lowest to highest wind. Orange tick: strongest gust. Yellow line: 20 kt, where strong wind starts. The level follows the highest wind.")]
+                lines: [
+                    String(localized: "Bar: lowest to highest wind. Orange tick: strongest gust. Yellow line: 20 kt, where strong wind starts. The level follows the highest wind."),
+                ]
             )
         ) {
             if days.isEmpty {

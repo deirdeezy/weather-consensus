@@ -12,7 +12,14 @@ local.place.name = "Kitimat";
 
 test("search, select, save, reload offline, and choose a published place by location", async () => {
   const values = new Map();
-  const localStorage = {getItem: k => values.get(k) ?? null, setItem: (k, v) => values.set(k, v)};
+  values.set("wxc_forecast_v1_point-4900n-12300w", "{\"schema_version\":1}");
+  const localStorage = {
+    getItem: k => values.get(k) ?? null,
+    setItem: (k, v) => values.set(k, v),
+    removeItem: k => values.delete(k),
+    key: i => [...values.keys()][i] ?? null,
+    get length() { return values.size; },
+  };
   const nodes = new Map(["app", "modal-root", "sky-backdrop"].map(k => [k, {style: {}, dataset: {}, innerHTML: ""}]));
   const app = nodes.get("app");
   const events = {};
@@ -58,10 +65,15 @@ test("search, select, save, reload offline, and choose a published place by loca
   try {
     await import("../../web/js/app.js?first");
     await until(/<h1>Kitimat<\/h1>/);
+    assert.equal(values.has("wxc_forecast_v1_point-4900n-12300w"), false);
     assert.equal(fixCount, 0);
     const modal = nodes.get("modal-root");
-    click("open-beta");
-    assert.match(modal.innerHTML, /What Beta means/);
+    assert.doesNotMatch(app.innerHTML, /beta-pill|\bUnscored\b|\bBeta\b/i);
+    click("open-next-day-info");
+    assert.match(modal.innerHTML, /Made from the forecast sources\. Not yet checked against station records\./);
+    events.keydown({key: "Escape"});
+    click("open-hourly-info");
+    assert.doesNotMatch(modal.innerHTML, /Made from the forecast sources\. Not yet checked against station records\./);
     events.keydown({key: "Escape"});
     click("open-settings");
     const setPlaces = checked => events.change({target: {dataset: {action: "toggle-places"}, checked}});

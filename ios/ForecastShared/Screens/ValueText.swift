@@ -222,7 +222,7 @@ nonisolated enum CertaintyText {
 
     /// Weather tab Certainty card: "… The ring is the chance the high lands within 2 °C of our number."
     static func explainer(_ unit: TemperatureUnit) -> String {
-        String(localized: "Every day is adaptively tuned from the world's leading forecast models, led by the ones that know this place best. The ring is the chance the high lands within \(band(unit)) of our number.",
+        String(localized: "Where we have station records, models that have done better count more. The ring is the chance the high lands within \(band(unit)) of our number.",
                comment: "Weather tab, Certainty card. Value: the Certainty band in the chosen unit.")
     }
 

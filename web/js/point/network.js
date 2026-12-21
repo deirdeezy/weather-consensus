@@ -132,5 +132,22 @@ export function createPointService({fetcher = fetch, storage, sleep = wait} = {}
       controller.abort();
     }
   }
-  return {cached, load};
+  const FORECAST_PREFIX = "wxc_forecast_v1_point-";
+
+  function prune(keepIds = new Set()) {
+    if (!storage || typeof storage.removeItem !== "function") return;
+    const keep = new Set([...keepIds].map(id => "wxc_forecast_v1_" + id));
+    const toRemove = [];
+    if (typeof storage.length === "number" && typeof storage.key === "function") {
+      for (let i = 0; i < storage.length; i++) {
+        const k = storage.key(i);
+        if (k && k.startsWith(FORECAST_PREFIX) && !keep.has(k)) toRemove.push(k);
+      }
+    }
+    for (const k of toRemove) {
+      try { storage.removeItem(k); } catch { /* Storage disabled. */ }
+    }
+  }
+
+  return {cached, load, prune};
 }

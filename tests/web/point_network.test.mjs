@@ -38,7 +38,13 @@ test("metadata peaks at four reads, uses newest component and fills missing mode
 
 function setup() {
   const requests = [], store = new Map(), modes = {};
-  const storage = {getItem: k => store.get(k), setItem: (k,v) => store.set(k,v)};
+  const storage = {
+    getItem: k => store.get(k),
+    setItem: (k, v) => store.set(k, v),
+    removeItem: k => store.delete(k),
+    key: i => [...store.keys()][i] ?? null,
+    get length() { return store.size; },
+  };
   const fetcher = async (url, options) => {
     requests.push(url);
     assert.equal(options.credentials, "omit");
@@ -106,4 +112,12 @@ test("an older load cannot replace a newer saved forecast for the same cell", as
   const newer = await service.load(point, now + 15*60_000);
   const older = await service.load(point, now);
   assert.deepEqual(older, {...newer, saved: true});
+});
+test("prune deletes older point forecasts while keeping kept points and other keys", () => {
+  const {service, store} = setup();
+  store.set("wxc_forecast_v1_point-5478n-12718w", "{}");
+  store.set("wxc_forecast_v1_point-5576n-12024w", "{}");
+  store.set("wxc_bc_stations_v1", "{}");
+  service.prune(new Set(["point-5478n-12718w"]));
+  assert.deepEqual([...store.keys()].sort(), ["wxc_bc_stations_v1", "wxc_forecast_v1_point-5478n-12718w"]);
 });

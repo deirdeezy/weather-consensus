@@ -156,13 +156,10 @@ struct NowCard: View {
         }
     }
 
-    /// The card's Beta pill just to the left of the info button on one line (owner, 10 Dec 2026).
+    /// The info button at the top right of the card.
     private func topControls(age: ObservationAge) -> some View {
-        HStack(spacing: 8) {
-            headerBeta
-            infoButton(age: age)
-        }
-        .frame(minHeight: dynamicTypeSize.isAccessibilitySize ? 44 : 20)
+        infoButton(age: age)
+            .frame(minHeight: dynamicTypeSize.isAccessibilitySize ? 44 : 20)
     }
 
     private func infoButton(age: ObservationAge) -> some View {
@@ -248,14 +245,6 @@ struct NowCard: View {
         .frame(idealWidth: 300, maxWidth: 340, alignment: .leading)
         .presentationBackground(Color(Palette.card))
         .presentationCompactAdaptation(.popover)
-    }
-
-    /// One Beta mark for the card's modelled values (to-do #92): the condition, feels like, and the day's high and
-    /// low, and the temperature too when it is a blend of stations. The measured station values carry none.
-    @ViewBuilder private var headerBeta: some View {
-        if observation.condition?.condition != nil || betaMarks.blend || betaMarks.feelsLike || betaMarks.today {
-            BetaPill().zIndex(1)
-        }
     }
 
     private var summaryLine: some View { summaryLine(centered: false) }
@@ -681,8 +670,6 @@ struct ModelNowCard: View {
                 .foregroundStyle(Color(Palette.textSecondary))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            // The hour-by-hour blend is a beta (28 Nov 2026); the daily model average is the forecast itself.
-            if estimate || (day?.day == 0 && day?.hasDailyValues == true && forecast.today?.verified != true) { BetaPill() }
         }
         .frame(minHeight: 20)
         .padding(.horizontal, 4)
@@ -775,40 +762,37 @@ struct ModelNowCard: View {
         }
     }
 
-    /// The Beta pill and the i, top right, as on the station card. The i opens what this card is.
+    /// The i, top right, as on the station card. The i opens what this card is.
     private var estimateControls: some View {
-        HStack(spacing: 8) {
-            BetaPill().zIndex(1)
-            Button { showsInfo = true } label: {
-                Image(systemName: "info.circle")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Color(Palette.textSecondary))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(verbatim: ModelNowText.infoTitle))
-            .popover(isPresented: $showsInfo) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(verbatim: ModelNowText.infoTitle)
-                        .font(.inter(17, .extraBold, relativeTo: .headline))
-                        .accessibilityAddTraits(.isHeader)
-                    ForEach(ModelNowText.infoLines, id: \.self) { line in
-                        Text(verbatim: line)
-                            .font(.inter(15, .regular, relativeTo: .body))
-                            .foregroundStyle(Color(Palette.textBody))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .foregroundStyle(.white)
-                .padding(16)
-                .frame(idealWidth: 300, maxWidth: 340, alignment: .leading)
-                .presentationBackground(Color(Palette.card))
-                .presentationCompactAdaptation(.popover)
-            }
-            .padding(.horizontal, dynamicTypeSize.isAccessibilitySize ? 0 : -12)
-            .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 0 : -12)
+        Button { showsInfo = true } label: {
+            Image(systemName: "info.circle")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color(Palette.textSecondary))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: ModelNowText.infoTitle))
+        .popover(isPresented: $showsInfo) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(verbatim: ModelNowText.infoTitle)
+                    .font(.inter(17, .extraBold, relativeTo: .headline))
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(ModelNowText.infoLines, id: \.self) { line in
+                    Text(verbatim: line)
+                        .font(.inter(15, .regular, relativeTo: .body))
+                        .foregroundStyle(Color(Palette.textBody))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(16)
+            .frame(idealWidth: 300, maxWidth: 340, alignment: .leading)
+            .presentationBackground(Color(Palette.card))
+            .presentationCompactAdaptation(.popover)
+        }
+        .padding(.horizontal, dynamicTypeSize.isAccessibilitySize ? 0 : -12)
+        .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 0 : -12)
         .frame(minHeight: dynamicTypeSize.isAccessibilitySize ? 44 : 20)
     }
 
@@ -1305,8 +1289,8 @@ nonisolated enum NowText {
         let low = String(localized: "Low \(ValueText.shortTemperature(today.low, in: unit))", comment: "Now card: today's low")
         return SoFar(high: high, low: low,
                      since: String(localized: "Today, observed so far and forecast", comment: "Now card: today's high and low, a beta"),
-                     spoken: String(localized: "Today: high \(ValueText.shortTemperature(today.high, in: unit)), low \(ValueText.shortTemperature(today.low, in: unit)), observed so far and forecast. Beta.",
-                                    comment: "VoiceOver: today's high and low, a beta"))
+                     spoken: String(localized: "Today: high \(ValueText.shortTemperature(today.high, in: unit)), low \(ValueText.shortTemperature(today.low, in: unit)), observed so far and forecast.",
+                                    comment: "VoiceOver: today's high and low"))
     }
 
     /// The start of the station's day as people say it (owner, 29 Nov 2026): "11 PM last night" when it was

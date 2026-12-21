@@ -175,54 +175,23 @@ struct ConditionIcon: View {
     }
 }
 
-/// The small "Beta" pill on the beta parts: says they are new, makes no claim about accuracy.
-/// Tapping it opens a short explanation (owner, 28 Nov 2026).
-struct BetaPill: View {
-    @State private var showsInfo = false
-
-    static var label: some View {
-        Text("Beta", comment: "Pill on parts of the app that are new and not yet checked")
-            .font(.inter(11, .extraBold, relativeTo: .caption2))
-            .tracking(0.4)
-            .foregroundStyle(Color(Palette.cardInner))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(Capsule().fill(Color(Palette.textSecondary)))
-    }
-
-    var body: some View {
-        Button { showsInfo = true } label: {
-            Self.label
-                // A comfortable tap target without making the pill bigger.
-                .padding(.vertical, 10)
-                .contentShape(Rectangle())
-                .padding(.vertical, -10)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text("Beta"))
-        .accessibilityHint(Text("Explains what Beta means"))
-        .popover(isPresented: $showsInfo) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(verbatim: BetaText.title)
-                    .font(.inter(17, .extraBold, relativeTo: .headline))
-                    .accessibilityAddTraits(.isHeader)
-                Text(verbatim: BetaText.body)
-                    .font(.inter(15, .regular, relativeTo: .body))
-                    .foregroundStyle(Color(Palette.textBody))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundStyle(.white)
-            .padding(16)
-            .frame(idealWidth: 300, maxWidth: 340, alignment: .leading)
-            .presentationBackground(Color(Palette.card))
-            .presentationCompactAdaptation(.popover)
-        }
-    }
+/// Which forecast section on the Weather page carries `UnverifiedInfoText.note` (at most once per page).
+nonisolated enum UnverifiedNoteSection: Equatable, Sendable {
+    case nextDay
+    case hourly
+    case forecast
 }
 
-/// The Beta explanation, kept here so the tests can read it (no accuracy claim, no promise of when it ends).
-nonisolated enum BetaText {
-    static let title = String(localized: "What Beta means", comment: "Title of the popup from the Beta pill")
-    static let body = String(localized: "This part of the app is new. Sky conditions like Cloudy and the hour by hour forecast come from the same forecast sources as the rest of the app, but we have not scored them yet, so they have no Certainty %.",
-                             comment: "Popup from the Beta pill")
+/// Plain note added once per Weather page to the info popup of Next 24 hours (or the first shown forecast section).
+nonisolated enum UnverifiedInfoText {
+    static let note = String(
+        localized: "Made from the forecast sources. Not yet checked against station records.",
+        comment: "Info popup note for forecast values not yet checked against station records"
+    )
+
+    static func section(hasNextDay: Bool, hasHourly: Bool) -> UnverifiedNoteSection {
+        if hasNextDay { return .nextDay }
+        if hasHourly { return .hourly }
+        return .forecast
+    }
 }

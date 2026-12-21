@@ -76,7 +76,7 @@ export const FAQ_GROUPS = [
         id: "different",
         question: "How is this different from other weather apps?",
         answer:
-          "Other apps pick a model. We make them compete. Adaptive Consensus™ puts the world's leading forecast models head to head, then custom tunes your forecast to your exact location.",
+          "Adaptive Consensus compares several leading forecast models. Where we have local station records, it corrects and weighs each one by how it has done there. Everywhere else, every model counts the same.",
       },
       {
         id: "certainty",
@@ -107,12 +107,6 @@ export const FAQ_GROUPS = [
         answer:
           'See "Tested on real Kitimat weather" on the Consensus tab. Every number there comes from our published test against station records, not from a guess.',
         action: "consensus",
-      },
-      {
-        id: "beta",
-        question: "What does Beta mean?",
-        answer:
-          "Parts marked Beta are new and not yet scored against station records, so we make no accuracy claim for them.",
       },
     ],
   },
@@ -218,15 +212,15 @@ export const WEB_PRIVACY_SECTIONS = [
   {
     title: "In short",
     paragraphs: [
-      "There are no accounts, ads, cookies, analytics or tracking. This website asks for your location only when you click Use current location or turn on Follow me. Your exact position stays in your browser.",
-      "Feedback you choose to send goes to the team through Google Forms with the details listed in the form. No feedback is sent unless you press Send feedback.",
+      "We run no server that receives your personal information. Some features send limited data to the providers listed below. There are no accounts, ads, cookies, analytics or tracking. This website asks for your location only when you click Use current location or turn on Follow me. Your exact position stays in your browser.",
+      "Feedback you choose to send goes to [SELLER NAME] through Google Forms with your answers, optional first name, place, page, screen size, browser and time. No feedback is sent unless you press Send feedback. We keep it for 12 months; email [CONTACT EMAIL] to delete it.",
     ],
     links: [],
   },
   {
     title: "In this browser",
     paragraphs: [
-      "Cedar Sky uses local storage for your settings, selected and saved places, Follow me preference, station list and cached forecasts for rounded areas. Clearing site data in your browser removes it.",
+      "Cedar Sky uses local storage for your settings, selected and saved places, Follow me preference, station list and cached forecasts for rounded areas. Older unstarred areas are deleted when a newer one is saved. Clearing site data in your browser removes it.",
     ],
     links: [],
   },
@@ -234,7 +228,7 @@ export const WEB_PRIVACY_SECTIONS = [
     title: "Search and current location",
     paragraphs: [
       "Typing filters the places list in this browser. Pressing Return or choosing Search Open-Meteo sends your search to Open-Meteo.",
-      "For a town outside the catalogue or your current location, Open-Meteo receives a grid point rounded to about 1 km (0.6 mi). The browser finds the nearest station and requests readings from Environment and Climate Change Canada by station ID.",
+      "For a town outside the catalogue or your current location, Open-Meteo receives a grid point rounded to about 1 km (0.6 mi), hourly weather fields (temperature, precipitation, cloud, snowfall, humidity, wind speed and direction), model names and dates, and the site checks when each model last ran. Open-Meteo logs can hold coordinates and are deleted after 90 days. The browser finds the nearest station and requests readings from Environment and Climate Change Canada by station ID.",
       "Follow me checks your location when you return to the website, at most once every 15 minutes. Switch Follow me off under Places to stop new fixes.",
     ],
     links: [{ title: "Open-Meteo privacy", url: "https://open-meteo.com/en/terms" }],
@@ -242,7 +236,7 @@ export const WEB_PRIVACY_SECTIONS = [
   {
     title: "What this site fetches",
     paragraphs: [
-      "Forecast files, test results and marine files are fetched from this GitHub Pages site. No third-party scripts, fonts, images or trackers are loaded.",
+      "Forecast files, test results, the BC weather station list and marine files are fetched from this GitHub Pages site. No third-party scripts, fonts, images or trackers are loaded.",
       "GitHub hosts these files and, like any web host, may keep standard server logs. GitHub says that when a GitHub Pages site is visited, the visitor's IP address is logged and stored for security purposes. GitHub does not specify a fixed retention period for these logs.",
     ],
     links: [
@@ -254,6 +248,14 @@ export const WEB_PRIVACY_SECTIONS = [
     title: "External links",
     paragraphs: [
       "Opening an alert, tide, credit or policy link sends your browser to that site. The site receives the web request and handles it under its own policy.",
+    ],
+    links: [],
+  },
+  {
+    title: "Contact",
+    paragraphs: [
+      "Operator: [SELLER NAME]. Contact: [CONTACT EMAIL].",
+      "We keep support emails for up to 12 months, then delete them. To withdraw consent, turn off the feature or revoke permission. To ask for deletion, email [CONTACT EMAIL]. Providers listed here may process data outside Canada. This site is not directed to children. We will post changes here with a new date.",
     ],
     links: [],
   },
@@ -347,7 +349,7 @@ function renderSettingsRoot(state) {
           <span class="set-chev">${uiIcon("chevron-right", 14)}</span>
         </button>
         <label class="set-places-toggle">
-          Place search and location <span class="beta-pill">Beta</span>
+          Place search and location
           <input type="checkbox" class="set-switch" data-action="toggle-places" ${settings.expandedPlaces ? "checked" : ""}>
         </label>
       </section>
@@ -507,7 +509,7 @@ function renderAboutScreen(state) {
 
       <section class="set-section-card">
         <div class="set-section-head">WHY IT EXISTS</div>
-        <p class="set-para">Other apps pick a model. We make them compete. Adaptive Consensus™ custom tunes every major forecast model to your exact location.</p>
+        <p class="set-para">Adaptive Consensus compares several leading forecast models. Where we have local station records, it corrects and weighs each one by how it has done there. Everywhere else, every model counts the same.</p>
       </section>
     </div>
 
@@ -627,7 +629,7 @@ function renderPrivacyScreen() {
     <div class="set-col">${WEB_PRIVACY_SECTIONS.slice(0, 3).map(renderSec).join("")}</div>
     <div class="set-col">
       ${WEB_PRIVACY_SECTIONS.slice(3).map(renderSec).join("")}
-      <div class="set-sky-note">Last updated 11 December 2026 (web)</div>
+      <div class="set-sky-note">Last updated [DATE] (web)</div>
     </div>
   </div>`;
 }

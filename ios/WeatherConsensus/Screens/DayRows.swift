@@ -10,6 +10,8 @@ struct ForecastCard: View {
     /// When set, an info button by the title explains the Certainty ring on each day, with "How it works"
     /// opening the Consensus tab (owner, 28 Nov 2026: Certainty belongs with the days it rates).
     var openConsensus: (() -> Void)? = nil
+    /// Fallback for pages without Next 24 hours or Hour by hour: show the unverified note once here.
+    var showUnverifiedNote = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.unitChoice) private var units
@@ -74,6 +76,12 @@ struct ForecastCard: View {
                                                 .foregroundStyle(Color(Palette.textBody))
                                                 .fixedSize(horizontal: false, vertical: true)
                                         }
+                                        if showUnverifiedNote {
+                                            Text(verbatim: UnverifiedInfoText.note)
+                                                .font(.inter(14, .regular, relativeTo: .subheadline))
+                                                .foregroundStyle(Color(Palette.textBody))
+                                                .fixedSize(horizontal: false, vertical: true)
+                                        }
                                     }
                                     .foregroundStyle(.white)
                                     .padding(16)
@@ -108,16 +116,6 @@ struct ForecastCard: View {
                         .font(.inter(12.5, .semibold, relativeTo: .caption))
                         .foregroundStyle(Color(Palette.textSecondary))
                         .fixedSize(horizontal: false, vertical: true)
-                    }
-                    // The rows' sky conditions are new and not yet scored (to-do #58), as the widgets say.
-                    if DayRowText.conditionsAreBeta(days) {
-                        HStack(spacing: 8) {
-                            Text("Sky conditions", comment: "14-day card: the day rows' condition words and icons, a beta")
-                                .font(.inter(12.5, .semibold, relativeTo: .caption))
-                                .foregroundStyle(Color(Palette.textSecondary))
-                                .fixedSize(horizontal: false, vertical: true)
-                            BetaPill()
-                        }
                     }
                 }
                 .padding(.horizontal, 4)
@@ -312,7 +310,6 @@ struct DayRow: View {
 
     @ViewBuilder private var chanceOrBeta: some View {
         if day.day != 0 { chance }
-        else if issueValuesBeta { BetaPill.label }
     }
 
     private func conditionWord(_ condition: WeatherCondition) -> some View {
@@ -419,7 +416,6 @@ nonisolated extension DayRowText {
             if let mm = day.precipMM { parts.append(String(localized: "Precipitation \(ValueText.rowPrecipitation(mm, in: units.rain))")) }
             if let high = day.high { parts.append(String(localized: "High \(ValueText.shortTemperature(high, in: units.temperature))")) }
             if let low = day.low { parts.append(String(localized: "Low \(ValueText.shortTemperature(low, in: units.temperature))")) }
-            if beta { parts.append(String(localized: "Beta, not scored")) }
         }
         return parts.joined(separator: ". ")
     }
@@ -543,22 +539,18 @@ struct DayPanel: View {
         }
     }
 
-    /// The day's condition (beta): icon, word and the Beta pill. No accuracy claim.
+    /// The day's condition: icon and word.
     private func conditionLine(_ condition: WeatherCondition) -> some View {
         HStack(spacing: 10) {
-            HStack(spacing: 10) {
-                ConditionIcon(condition: condition, size: 36, cloudPct: DayRowText.iconDetail(hours).cloud,
-                              rate: DayRowText.iconDetail(hours).rate, sunnyBreaks: day.hasSunnyBreaks)
-                Text(verbatim: ConditionText.day(condition, sunnyBreaks: day.hasSunnyBreaks))
-                    .font(.inter(17, .extraBold, relativeTo: .headline))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: String(localized: "Condition: \(ConditionText.day(condition, sunnyBreaks: day.hasSunnyBreaks))",
-                                                     comment: "VoiceOver, opened day: the day's condition (the Beta button follows)")))
-            // Its own element, so VoiceOver can reach the Beta button.
-            BetaPill()
+            ConditionIcon(condition: condition, size: 36, cloudPct: DayRowText.iconDetail(hours).cloud,
+                          rate: DayRowText.iconDetail(hours).rate, sunnyBreaks: day.hasSunnyBreaks)
+            Text(verbatim: ConditionText.day(condition, sunnyBreaks: day.hasSunnyBreaks))
+                .font(.inter(17, .extraBold, relativeTo: .headline))
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: String(localized: "Condition: \(ConditionText.day(condition, sunnyBreaks: day.hasSunnyBreaks))",
+                                                 comment: "VoiceOver, opened day: the day's condition")))
     }
 
     private var facts: some View {

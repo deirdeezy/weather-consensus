@@ -26,7 +26,7 @@ struct MarineTripCard: View {
         let trip = TripWindow(launch: launch, back: back)
         let hours = trip.hours(doc?.hours(at: now) ?? [])
         let peak = hours.filter { $0.wind != nil }.max { $0.wind! < $1.wind! }
-        MarineCard(title: "Trip planner", icon: "sailboat", beta: true) {
+        MarineCard(title: "Trip planner", icon: "sailboat") {
             pickers
             if !trip.valid {
                 MarineEmpty(icon: "arrow.uturn.backward", text: String(localized: "Choose a return time after the launch."))
@@ -216,7 +216,7 @@ struct SampleTideChart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack { Text("SAMPLE · fictional gauge").bold(); BetaPill() }
+            Text("SAMPLE · fictional gauge").bold()
             Text("Illustration only · synthetic Chart Datum")
             Toggle("Show heights in feet", isOn: $feet)
             let cycle = floor(trip.launch.timeIntervalSince1970 / 43200) * 43200

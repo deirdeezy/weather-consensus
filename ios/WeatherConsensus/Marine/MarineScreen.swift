@@ -224,7 +224,6 @@ extension View {
 struct MarineCard<Content: View>: View {
     let title: LocalizedStringKey
     let icon: String
-    var beta = false
     var info: CardInfo? = nil
     var trailing: AnyView? = nil
     @ViewBuilder var content: Content
@@ -242,7 +241,6 @@ struct MarineCard<Content: View>: View {
                     Text(title).font(.inter(18, .extraBold, relativeTo: .headline))
                         .accessibilityAddTraits(.isHeader)
                         .fixedSize(horizontal: false, vertical: true)
-                    if beta { BetaPill() }
                     if let info { CardInfoButton(info: info) }
                     Spacer(minLength: 0)
                     if let trailing { trailing }

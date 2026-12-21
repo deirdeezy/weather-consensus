@@ -18,7 +18,6 @@ struct PlaceBrowser: View {
     var body: some View {
         SkyPage(model: model) {
             SectionCard(title: String(localized: "Find a place")) {
-                BetaPill()
                 HStack {
                     Image(systemName: "magnifyingglass")
                     TextField("Search for a town or city", text: $query,

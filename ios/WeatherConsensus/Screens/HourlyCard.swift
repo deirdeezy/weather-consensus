@@ -12,6 +12,7 @@ import SwiftUI
 struct HourlyCard: View {
     let forecast: PlaceForecast
     let now: Date
+    var showUnverifiedNote = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.unitChoice) private var units
@@ -28,11 +29,10 @@ struct HourlyCard: View {
                     HStack(spacing: 8) {
                         Text("Hour by hour").font(.inter(18, .extraBold, relativeTo: .headline))
                             .accessibilityAddTraits(.isHeader)
-                        BetaPill()
                         CardInfoButton(info: CardInfo(
                             title: String(localized: "Hour by hour"),
                             accessibilityLabel: String(localized: "About Hour by hour", comment: "VoiceOver label for the info button beside Hour by hour"),
-                            lines: [HourlyText.infoBody]
+                            lines: showUnverifiedNote ? [HourlyText.infoBody, UnverifiedInfoText.note] : [HourlyText.infoBody]
                         ))
                         Spacer(minLength: 0)
                     }

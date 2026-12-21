@@ -177,6 +177,33 @@ struct StorageTests {
         let values = try store.directory.resourceValues(forKeys: [.isExcludedFromBackupKey])
         #expect(values.isExcludedFromBackup == true)
     }
+
+    @Test func savingPointDeletesOlderPointsAndKeepsPublishedPlaces() throws {
+        let store = makeTemporaryStore()
+        let data = try Fixture.data()
+        try store.save(data, placeID: "kitimat")
+        try store.save(data, placeID: "terrace")
+        try store.save(data, placeID: "point-5478n-12718w")
+        try store.save(data, placeID: "point-5576n-12024w")
+
+        let names = Set(store.storedFiles().map(\.lastPathComponent))
+        #expect(names == ["kitimat.json", "terrace.json", "point-5576n-12024w.json"])
+    }
+
+    @Test func launchPruneKeepsSelectedPointAndPublishedPlaces() throws {
+        let store = makeTemporaryStore()
+        try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
+        let bytes = Data("{}".utf8)
+        for name in ["kitimat.json", "point-5478n-12718w.json", "point-5576n-12024w.json"] {
+            try bytes.write(to: store.directory.appending(path: name))
+        }
+
+        store.prunePointForecasts(keeping: "point-5478n-12718w")
+        #expect(Set(store.storedFiles().map(\.lastPathComponent)) == ["kitimat.json", "point-5478n-12718w.json"])
+
+        store.prunePointForecasts(keeping: nil)
+        #expect(Set(store.storedFiles().map(\.lastPathComponent)) == ["kitimat.json"])
+    }
 }
 
 @Suite("Loader")

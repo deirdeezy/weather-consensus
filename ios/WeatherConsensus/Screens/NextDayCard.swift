@@ -87,7 +87,12 @@ struct NextDayCard: View {
                     HStack(spacing: 8) {
                         Text("Next 24 hours").font(.inter(18, .extraBold, relativeTo: .headline))
                             .accessibilityAddTraits(.isHeader)
-                        BetaPill()
+                        CardInfoButton(info: CardInfo(
+                            title: String(localized: "Next 24 hours"),
+                            accessibilityLabel: String(localized: "About Next 24 hours", comment: "VoiceOver label for the info button beside Next 24 hours"),
+                            lines: [UnverifiedInfoText.note]
+                        ))
+                        Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 4)
                     if dynamicTypeSize.isAccessibilitySize {

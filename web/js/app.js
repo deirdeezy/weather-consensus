@@ -545,10 +545,6 @@ document.addEventListener("click", (event) => {
     case "open-about":
       openSettingsAt("about");
       break;
-    case "open-beta":
-      state.modal = { type: "beta" };
-      render();
-      break;
     case "open-credits":
       openSettingsAt("credits");
       break;
@@ -649,6 +645,10 @@ document.addEventListener("click", (event) => {
       break;
     case "open-model-now-info":
       state.modal = { type: "model-now-info" };
+      render();
+      break;
+    case "open-next-day-info":
+      state.modal = { type: "next-day-info" };
       render();
       break;
     case "open-hourly-info":

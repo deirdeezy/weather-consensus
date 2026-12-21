@@ -153,8 +153,15 @@ export function renderAgreementBadge(percent, buttonAttrs = "") {
   return `<button type="button" class="agree-btn" ${buttonAttrs} aria-label="Consensus strength ${esc(percent)} percent, ${esc(tier.toLowerCase())}">${inner}</button>`;
 }
 
-export function renderBetaPill() {
-  return `<button type="button" class="beta-pill" data-action="open-beta">Beta</button>`;
+export const UNVERIFIED_INFO_NOTE = "Made from the forecast sources. Not yet checked against station records.";
+
+/** Which Weather-page info modal carries UNVERIFIED_INFO_NOTE (once per page, never on Consensus or Marine). */
+export function unverifiedNoteModalType(forecast, now, units) {
+  if (!forecast) return null;
+  const upcoming = upcomingHours(forecast.hourlyStrip, now);
+  if (splitDayParts(upcoming, forecast.place, units.rain).length > 0) return "next-day-info";
+  if (upcoming.length > 0) return "hourly-info";
+  return "certainty-info";
 }
 
 // MARK: Sidebar & Shell
@@ -506,10 +513,8 @@ function renderNowCard(forecast, now, state, units) {
   const feels = feelsLikeFrom(obs.temp, obs.windKMH, obs.dewPoint);
   const hasToday = Boolean(today && (today.high != null || today.low != null));
   const hasSoFar = Boolean((obs.highSoFar != null || obs.lowSoFar != null) && obs.soFarSince);
-  const showBeta = Boolean(obs.condition?.condition || obs.isBlended || feels || (hasToday && today?.verified !== true));
 
   const topControls = `<div class="now-top-controls">
-    ${showBeta ? renderBetaPill() : ""}
     <button type="button" class="info-icon-btn" data-action="open-now-info" aria-label="About this observation">
       ${uiIcon("info", 16)}
     </button>
@@ -649,7 +654,6 @@ function renderModelNowCard(forecast, now, state, units) {
       <div class="now-topbar">
         <div class="now-topbar-left"></div>
         <div class="now-top-controls">
-          ${renderBetaPill()}
           <button type="button" class="info-icon-btn" data-action="open-model-now-info" aria-label="About this estimate">
             ${uiIcon("info", 16)}
           </button>
@@ -886,7 +890,9 @@ function renderNextDayCard(forecast, now, agreementStore, units) {
   return `<section class="card next-day-card" aria-label="Next 24 hours">
     <div class="card-header">
       <h2>Next 24 hours</h2>
-      ${renderBetaPill()}
+      <button type="button" class="info-icon-btn" data-action="open-next-day-info" aria-label="About Next 24 hours">
+        ${uiIcon("info", 15)}
+      </button>
     </div>
     <div class="part-windows-wrap" style="min-height:${winHeight}px">
       <div class="part-windows-grid" style="grid-template-columns:repeat(${n}, minmax(0, 1fr))">${windowsHtml}</div>
@@ -1066,7 +1072,6 @@ function renderHourlyCard(forecast, now, agreementStore, units) {
   return `<section class="card hourly-card" aria-label="Hour by hour">
     <div class="card-header">
       <h2>Hour by hour</h2>
-      ${renderBetaPill()}
       <button type="button" class="info-icon-btn" data-action="open-hourly-info" aria-label="About Hour by hour">
         ${uiIcon("info", 15)}
       </button>
@@ -1196,7 +1201,6 @@ function renderDayPanel(day, forecast, dayHours, dayFog, now, units) {
         ? `<div class="panel-cond-row">
             ${conditionIconSvg(day.condition, { size: 34, sunnyBreaks: day.hasSunnyBreaks })}
             <span class="panel-cond-word">${esc(conditionWord(day.condition, day.hasSunnyBreaks))}</span>
-            ${renderBetaPill()}
           </div>`
         : ""
     }
@@ -1271,7 +1275,6 @@ function renderDayRow(day, forecast, now, expandedDay, units) {
 function renderForecastCard(forecast, now, state, units) {
   const days = upcomingDaysFor(forecast, now);
   const fresh = freshnessInfo(forecast, now);
-  const hasConditions = days.some((d) => d.condition != null);
   const split = Math.ceil(days.length / 2);
   const leftDays = days.slice(0, split);
   const rightDays = days.slice(split);
@@ -1288,14 +1291,6 @@ function renderForecastCard(forecast, now, state, units) {
         ${uiIcon("clock", 13)}
         <span>${esc(fresh.headerText)}</span>
       </div>
-      ${
-        hasConditions
-          ? `<div class="sky-cond-beta">
-              <span>Sky conditions</span>
-              ${renderBetaPill()}
-            </div>`
-          : ""
-      }
     </div>
     <div class="days-grid${days.length > 7 ? " has-two-halves" : ""}">
       <div class="days-col">${leftDays.map((d) => renderDayRow(d, forecast, now, state.expandedDay, units)).join("")}</div>
@@ -1409,15 +1404,19 @@ export function renderModal(state) {
   const now = state.now;
   const units = unitsFromSettings(state.settings);
 
+  const noteModalType =
+    !state.page || state.page === "weather" ? unverifiedNoteModalType(forecast, now, units) : null;
+
   let title = "";
   let body = "";
 
-  if (modal.type === "beta") {
-    title = "What Beta means";
-    body = "<p>This part of the app is new. Sky conditions like Cloudy and the hour by hour forecast come from the same forecast sources as the rest of the app, but we have not scored them yet, so they have no Certainty %.</p>";
-  } else if (forecast?.isPointForecast && ["no-station", "certainty-info"].includes(modal.type)) {
+  if (forecast?.isPointForecast && ["no-station", "certainty-info"].includes(modal.type)) {
     title = "Local track record unavailable";
-    body = `<p>Each model counts equally here. Certainty stays empty until the forecast has a local track record.</p>`;
+    const condNote =
+      modal.type === "certainty-info" && noteModalType === "certainty-info"
+        ? `<p>${UNVERIFIED_INFO_NOTE}</p>`
+        : "";
+    body = `<p>Each model counts equally here. Certainty stays empty until the forecast has a local track record.</p>${condNote}`;
   } else if (modal.type === "no-station" && forecast) {
     const count = forecast.modelIDs.length;
     const models = count === 1 ? "1 model" : `${count} models`;
@@ -1444,18 +1443,23 @@ export function renderModal(state) {
   } else if (modal.type === "model-now-info") {
     title = "Model estimate";
     body = `<p>There is no approved live weather station for this place. These current values come from the forecast models for this hour, not a station reading.</p>`;
+  } else if (modal.type === "next-day-info") {
+    title = "Next 24 hours";
+    body = noteModalType === "next-day-info" ? `<p>${UNVERIFIED_INFO_NOTE}</p>` : "";
   } else if (modal.type === "hourly-info") {
     title = "Hour by hour";
-    body = `<p>Each hour is tuned from the same forecast models as the days, with no habit fix and no Certainty.</p>`;
+    const note = noteModalType === "hourly-info" ? `<p>${UNVERIFIED_INFO_NOTE}</p>` : "";
+    body = `<p>Each hour is tuned from the same forecast models as the days, with no habit fix and no Certainty.</p>${note}`;
   } else if (modal.type === "marine-days-info") {
     title = "Next days";
     body = `<p>Bar: lowest to highest wind. Orange tick: strongest gust. Yellow line: 20${NBSP}kt, where strong wind starts. The level follows the highest wind.</p>`;
   } else if (modal.type === "certainty-info" && forecast) {
+    const condNote = noteModalType === "certainty-info" ? `<p>${UNVERIFIED_INFO_NOTE}</p>` : "";
     if (forecast.place.consensusOnly) {
       const count = forecast.modelIDs.length;
       const models = count === 1 ? "1 model" : `${count} models`;
       title = "No local weather station";
-      body = `<p>There's no weather station here, so the forecast is a plain average of ${esc(models)}, without local scoring. Certainty can't be measured without a station, so each day's Certainty ring stays empty, with a dash.</p>`;
+      body = `<p>There's no weather station here, so the forecast is a plain average of ${esc(models)}, without local scoring. Certainty can't be measured without a station, so each day's Certainty ring stays empty, with a dash.</p>${condNote}`;
     } else {
       title = "Certainty";
       const firstDay = forecast.days.find((d) => d.certainty != null);
@@ -1482,7 +1486,7 @@ export function renderModal(state) {
           <div class="cert-legend-item"><span class="legend-dot" style="background:${PALETTE.tierMedium}"></span><div><strong>Medium</strong><div>50% to 74%</div></div></div>
           <div class="cert-legend-item"><span class="legend-dot" style="background:${PALETTE.tierLow}"></span><div><strong>Low</strong><div>under 50%</div></div></div>
         </div>
-        ${last ? `<p>Certainty is measured on days 1 to ${last} here. Later rings stay empty.</p>` : ""}`;
+        ${last ? `<p>Certainty is measured on days 1 to ${last} here. Later rings stay empty.</p>` : ""}${condNote}`;
     }
   } else if (modal.type === "fog-now" && forecast) {
     const tz = forecast.place.timeZone;
@@ -1654,7 +1658,7 @@ export function renderModal(state) {
   }
 
   return `<div class="modal-backdrop" data-action="close-modal">
-    <div class="modal-sheet${modal.type === "beta" ? " is-beta" : ""}" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div class="modal-head">
         <h3 id="modal-title">${esc(title)}</h3>
         <button type="button" class="modal-close-btn" data-action="close-modal" aria-label="Close">${uiIcon("close", 18)}</button>

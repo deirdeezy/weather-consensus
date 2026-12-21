@@ -209,7 +209,7 @@ nonisolated enum FAQText {
                     id: "different",
                     question: String(localized: "How is this different from other weather apps?",
                                      comment: "FAQ question 1"),
-                    answer: String(localized: "Other apps pick a model. We make them compete. Adaptive Consensus™ puts the world's leading forecast models head to head, then custom tunes your forecast to your exact location.",
+                    answer: String(localized: "Adaptive Consensus compares several leading forecast models. Where we have local station records, it corrects and weighs each one by how it has done there. Everywhere else, every model counts the same.",
                                    comment: "FAQ answer 1")
                 ),
                 Item(
@@ -247,13 +247,6 @@ nonisolated enum FAQText {
                     answer: String(localized: "See \"Tested on real Kitimat weather\" on the Consensus tab. Every number there comes from our published test against station records, not from a guess.",
                                    comment: "FAQ answer 6"),
                     action: .consensus
-                ),
-                Item(
-                    id: "beta",
-                    question: String(localized: "What does Beta mean?",
-                                     comment: "FAQ question 7"),
-                    answer: String(localized: "Parts marked Beta are new and not yet scored against station records, so we make no accuracy claim for them.",
-                                   comment: "FAQ answer 7")
                 ),
             ]
         ),

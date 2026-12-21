@@ -4,12 +4,12 @@ import Testing
 
 @Suite("Questions and answers")
 struct FAQTests {
-    @Test func seventeenQuestionsInFiveGroups() {
+    @Test func sixteenQuestionsInFiveGroups() {
         #expect(FAQText.groups.count == 5)
-        #expect(FAQText.allItems.count == 17)
-        #expect(FAQText.groups.map(\.items.count) == [7, 3, 3, 1, 3])
+        #expect(FAQText.allItems.count == 16)
+        #expect(FAQText.groups.map(\.items.count) == [6, 3, 3, 1, 3])
         #expect(Set(FAQText.groups.map(\.id)).count == 5)
-        #expect(Set(FAQText.allItems.map(\.id)).count == 17)
+        #expect(Set(FAQText.allItems.map(\.id)).count == 16)
         #expect(FAQText.groups.map(\.title) == [
             "The forecast",
             "Warnings",
