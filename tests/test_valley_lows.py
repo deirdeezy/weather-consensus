@@ -17,15 +17,15 @@ from wxc import consensus, publish
 ON, VALLEY = {"valley_lows": True}, dict(PLACE, valley_lows=True)
 
 
-def forecast(cfg, place, lows=(-2.0, -1.0)):
+def forecast(cfg, place, lows=(-2.0, -1.0), habit_fix=2.0):
     dates = pd.date_range(dt.date(2026, 11, 25), periods=15).date
     pulls = {m: dict(run_unix=NOW, fetched_unix=NOW,
                      daily=pd.DataFrame(dict(tmax=6., tmin=t, pcp=0.), index=dates))
              for m, t in zip(("steady", "middle"), lows)}
     stats = scores()
-    for lead in stats["leads"].values():  # both run warm, so the habit fix cools
+    for lead in stats["leads"].values():
         for s in lead["tmin"]["sources"].values():
-            s["habit_fix"] = 2.0
+            s["habit_fix"] = habit_fix
         lead["tmin"]["sources"] = {k: dict(v) for k, v in lead["tmin"]["sources"].items()}
     used = {}
     doc = publish.build(place, dict(cfg, deterministic_pool=list(pulls)), stats, pulls, None, NOW, used_out=used)
@@ -68,3 +68,64 @@ def test_off_elsewhere_and_above_freezing():
 def test_only_the_mapped_places():
     places = json.loads((ROOT / "config/places.json").read_text())["places"]
     assert {p["id"] for p in places if p.get("valley_lows")} == {"kitimat", "squamish"}
+
+
+HALF = {"half_cooling_lows": True}
+
+
+def test_half_cooling_grid():
+    import bc_wide2
+
+    grid = [-12., -2.5, 0., 1.5, 8., np.nan]
+    raw = pd.Series(np.repeat(grid, len(grid)))
+    low = pd.Series(np.tile(grid, len(grid)))
+    # The research frame scores complete pairs only. Keep S if R is missing.
+    expected = bc_wide2.low(raw, low, "half_cooling").where(raw.notna(), low)
+    np.testing.assert_allclose([consensus.half_cooling(r, s) for r, s in zip(raw, low)], expected)
+
+
+def test_half_cooling_publish_and_ledger():
+    import jsonschema
+    from test_publish import SCHEMA, validate
+
+    assert forecast(HALF, PLACE)[:2] == forecast({}, PLACE)[:2]  # opt-in only
+    PLACE_H = dict(PLACE, half_cooling_lows=True)
+
+    old, old_line, _ = forecast({}, PLACE)
+    doc, line, used = forecast(HALF, PLACE_H)
+    validate(doc)
+    for a, b in zip(old["days"], doc["days"]):
+        assert b == {**a, "low": a["low"] + (a["day"] <= 5)}
+    key = "low_before_halving_c"
+    for row, day in zip(old_line["days"], doc["days"]):
+        row[2] = day["low"]
+    assert line == {**old_line, key: [d["low"] if d["day"] <= 5 else None for d in old["days"]]}
+    jsonschema.validate(line[key], SCHEMA["$defs"]["ledgerLowBeforeHalving"])
+    assert forecast(HALF, PLACE_H, (4., 4.))[0]["days"][0]["low"] == 3.
+    warm, warm_line, _ = forecast(HALF, PLACE_H, habit_fix=-2.)
+    assert warm == forecast({}, PLACE, habit_fix=-2.)[0]
+    assert warm_line[key] == [None] * len(warm["days"])
+    assert key not in used[6]
+    assert key not in forecast(HALF, PLACE_H, (np.nan, np.nan))[2][1]
+
+
+def test_halving_precedes_valley_easing():
+    doc, line, _ = forecast({**HALF, **ON}, dict(VALLEY, half_cooling_lows=True), (-2.5, -2.5))
+    assert line["low_before_halving_c"][:5] == [-4.5] * 5
+    assert line["low_before_easing_c"][:5] == [-3.5] * 5
+    assert [d["low"] for d in doc["days"][:5]] == [-3.] * 5
+
+
+def test_halving_rollback_opt_out_and_exclusions():
+    cfg = json.loads((ROOT / "config/sources.json").read_text())
+    assert cfg["half_cooling_lows"] is True
+    places = json.loads((ROOT / "config/places.json").read_text())["places"]
+    assert not [p["id"] for p in places if "half_cooling_lows" in p]  # flagship places stay off
+    by_id = {p["id"]: p for p in places}
+    excluded = [by_id[k] for k in ("terrace", "lakelse-lake", "mk-bay-marina")]
+    for place in [VALLEY, dict(VALLEY, light=True), *excluded]:
+        base = json.dumps(forecast(ON, place)[:2])
+        assert json.dumps(forecast(dict(ON, half_cooling_lows=False), place)[:2]) == base
+        assert json.dumps(forecast({**HALF, **ON}, place)[:2]) == base
+        if place is not VALLEY:
+            assert json.dumps(forecast({**HALF, **ON}, dict(place, half_cooling_lows=True))[:2]) == base

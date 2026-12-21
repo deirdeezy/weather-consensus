@@ -39,6 +39,31 @@ Let R be the weighted low before the habit fix (same weights) and S the weighted
 
 **Rollback:** set `"valley_lows": false` in `config/sources.json`. The evening and morning ledger keeps each low before easing.
 
+## Half the cooling on lows (BC, 20 Dec 2026)
+
+On fully scored days 1 to 5, use the same weights for the raw low R and the habit-corrected low S. If S < R, use `R - (R - S) / 2`. Otherwise keep S. Valley easing, where enabled, runs next using the original R. Partial and unverified places keep their existing forecasts. **Opt-in per place** (`"half_cooling_lows": true` on the place): it is on for the BC station towns published by Stage A (`backend/scripts/stage_a.py`, docs/research/STAGE_A.md) and off for the 12 places in `config/places.json`, because Kitimat's long backtest below got worse. `"half_cooling_lows": false` in `config/sources.json` turns it off everywhere (rollback).
+
+[BCWIDE2](research/bc_wide2/results.md) scored 44 held-out stations without valley easing. Lows MAE was 1.555 °C (2.800 °F) for the plain average and 1.290 °C (2.322 °F) for the weighted forecast with half cooling.
+
+**Kitimat exceeded the 0.02 °C regression limit, so the flagship places stay off (lead decision under the owner's go-ahead, 20 Dec 2026).** With valley easing in both runs, lows MAE rose 0.041 °C. The day 1 high stayed byte-identical. The pilot covers 1 Jan to 30 Oct 2026.
+
+| Kitimat MAE (°C) | Rows | Before | After |
+| :--- | ---: | ---: | ---: |
+| Day 1 high | 285 | 1.004 | 1.004 |
+| Lows 1 to 5 | 1,429 | 1.106 | 1.147 |
+| Lows 1 to 5 with R below 0 °C (32 °F) | 231 | 1.533 | 1.476 |
+| Lows 1 to 5 without valley easing | 1,429 | 1.141 | 1.160 |
+
+Terrace is partial. Its 160 saved issue rows with observed lows on leads 1 to 5 (30 Nov to 17 Dec 2026) give 1.359 °C either way. Lakelse Lake and MK Bay Marina have no truth station to measure MAE. All three had identical forecast and ledger bytes in the publish test.
+
+```sh
+uv run python backend/scripts/backtest.py --valley
+uv run python backend/scripts/backtest.py --valley --half-cooling
+uv run python backend/scripts/backtest.py
+uv run python backend/scripts/backtest.py --half-cooling
+uv run python -c 'import pandas as pd; t=pd.read_csv("data/store/terrace/live_issues.csv"); print((t.low-t.obs_low).abs()[t.lead.between(1,5)].agg(["count","mean"]))'
+```
+
 ## Evidence (backtest, Kitimat Forest Ave, scored 1 Jan to 30 Oct 2026)
 Reproduce with `uv run python backend/scripts/backtest.py`. The last scored day is 30 Oct 2026: the cached forecasts end at 23:00 UTC on 31 Oct, short of the 31 Oct climate day (it runs to 06 UTC on 1 Nov, and a day needs 22 of 24 hours); Nov and Dec 2025 only warm up the rolling windows. The script also writes `data/backtest/kitimat.json` (committed), which `publish.py` puts in the place file as `backtest` for the Consensus tab's "Tested on real Kitimat weather" card. Every number there is from this script.
 

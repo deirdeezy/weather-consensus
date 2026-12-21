@@ -2,6 +2,7 @@
   "_note": "Open-Meteo model ids, checked against current docs 24 Nov 2026 (links in backend/wxc/openmeteo.py). deterministic_pool is what the pilot tested; ids kept as the pilot used them. meta_paths: model-update metadata paths per source; a seamless source counts as new when any of its paths shows a new run. Seamless components are from each provider's docs page; which component serves Kitimat at each lead is not documented.",
   "rain_trim": true,
   "valley_lows": true,
+  "half_cooling_lows": true,
   "deterministic_pool": [
     "ecmwf_ifs",
     "ecmwf_aifs025_single",

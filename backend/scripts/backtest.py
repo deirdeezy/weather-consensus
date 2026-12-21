@@ -143,7 +143,8 @@ def frame(models, lead, var, dates):
     return pd.DataFrame({m: d[lead][var] for m, d in models.items() if lead in d}).reindex(dates)
 
 
-def scores():
+def scores(half_cooling=False, valley=False):
+    lows = []
     obs, models = load()
     dates = pd.Index(sorted(obs.index))
     rows, calib, scored, versus = [], [], [], []
@@ -168,6 +169,14 @@ def scores():
                 ev = pd.DataFrame({"o": o, "c": tc.consensus, "c_nog": tn.consensus, "e": F["ecmwf_ifs"],
                                    "eqw": F.mean(axis=1), "p": p})
                 ev = ev[ev.index >= EVAL_FROM].dropna()
+                if var == "tmin" and lead in cs.LOW_LEADS:
+                    weights = tc.filter(regex="^w_").rename(columns=lambda c: c[2:])
+                    raw = (F * weights).sum(axis=1, min_count=1).reindex(ev.index)
+                    if half_cooling:
+                        ev["c"] = raw.combine(ev.c, cs.half_cooling)
+                    if valley:
+                        ev["c"] = raw.combine(ev.c, cs.ease_low)
+                    lows.append(ev.assign(raw=raw))
                 r.update(n=len(ev), consensus=(ev.c - ev.o).abs().mean(),
                          no_guardrails=(ev.c_nog - ev.o).abs().mean(),
                          ecmwf=(ev.e - ev.o).abs().mean(), equal_weights=(ev.eqw - ev.o).abs().mean())
@@ -183,6 +192,11 @@ def scores():
     for var in ("tmax", "tmin", "pcp"):
         print("==", var)
         print(R[R["var"] == var].drop(columns="var").dropna(axis=1, how="all").round(3).to_string(index=False), "\n")
+    low = pd.concat(lows)
+    miss = (low.c - low.o).abs()
+    freezing = miss[low.raw < 0]
+    print(f"{PLACE} lows 1 to 5 MAE (C) {miss.mean():.6f} n={len(miss)}, "
+          f"raw below zero {freezing.mean():.6f} n={len(freezing)}")
     A = pd.concat(calib)
     for var in ("tmax", "tmin"):
         a = A[A["var"] == var]
@@ -191,6 +205,8 @@ def scores():
         print(f"Certainty reliability, {var}, leads 1 to 7\n", t.round(3).to_string(), "\n")
     V = pd.DataFrame(versus)
     print_versus(V)
+    if half_cooling or valley:
+        return  # Keep comparison runs out of the published backtest card.
     if EVAL_FROM != pd.Timestamp("2026-01-01").date():
         print("--from given: printed only, no results file written")
         return
@@ -330,6 +346,8 @@ def align():
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
+    ap.add_argument("--half-cooling", action="store_true", help="halve cooling on lows 1 to 5, print only")
+    ap.add_argument("--valley", action="store_true", help="ease freezing lows after any halving, print only")
     ap.add_argument("--align", action="store_true")
     ap.add_argument("--place", choices=sorted(PLACES), default="kitimat")
     ap.add_argument("--fetch", action="store_true", help="download the place's inputs into data/cache")
@@ -341,4 +359,4 @@ if __name__ == "__main__":
     if args.fetch:
         fetch(args.place)
     else:
-        align() if args.align else scores()
+        align() if args.align else scores(args.half_cooling, args.valley)

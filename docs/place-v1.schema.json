@@ -500,6 +500,11 @@
     }
   },
   "$defs": {
+    "ledgerLowBeforeHalving": {
+      "description": "Issue ledger only. low_before_halving_c in days order, null when unchanged or ineligible.",
+      "type": "array",
+      "items": {"type": ["number", "null"]}
+    },
     "condition": {"enum": ["clear", "partly", "cloudy", "rain", "snow", "mixed", null]},
     "series": {
       "type": "object",
