@@ -4,7 +4,7 @@
 - **Inter** (`web/fonts/Inter-*.ttf`): Rasmus Andersson, SIL Open Font License 1.1 (`web/fonts/Inter-OFL.txt`).
 
 ## Icons
-- **Weather and UI icons** (`web/icons/weather-icons.js`): Original minimal inline SVG icons authored for Cedar Sky (MIT licence). No Apple SF Symbols are used.
+- **Weather, navigation and UI icons** (`web/icons/weather-icons.js`): Original minimal inline SVG icons authored for Cedar Sky (MIT licence), including the five navigation icons (Weather, Radar, Consensus, Marine, Places). No Apple SF Symbols are used.
 
 ## Sky paintings
 - **Sky paintings** (`web/img/sky/`): Sky paintings made for Cedar Sky.

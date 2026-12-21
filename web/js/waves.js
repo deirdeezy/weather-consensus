@@ -1,9 +1,14 @@
-// Source waves, ForecastHigh band, SourceWeights list and sky painting layers.
-// Mirrors ios/ForecastShared/Screens/WaveLayout.swift,
-// ios/WeatherConsensus/Screens/SourceWaves.swift and CedarSkyTheme.swift.
+// Source waves, ForecastHigh band, SourceWeights list and Look H sky layer.
+// Mirrors ios/ForecastShared/Screens/WaveLayout.swift and Look H Weather/Consensus views.
 
 import { uiIcon } from "../icons/weather-icons.js";
-import { sourceColor } from "./sky.js";
+import {
+  sourceColor,
+  certaintyRingClass,
+  renderNightSkyFallbackSvg,
+  DAY_SKY_GRADIENT,
+  NIGHT_SKY_GRADIENT,
+} from "./sky.js";
 import {
   MISSING,
   formatShortTemp,
@@ -12,6 +17,7 @@ import {
   sourceDisplayName,
 } from "./format.js";
 
+export { certaintyRingClass };
 export const WAVE_TOLERANCE = 2.0;
 
 function escHtml(str) {
@@ -112,36 +118,63 @@ export function waveAccessibleLabel(
   return parts.join(". ");
 }
 
-/** Sky painting layer (masthead leading-edge or wave trailing-edge with tint and 25% bottom fade). */
-export function renderSkyIllustration(sky, { wave = false } = {}) {
-  if (!sky?.paintingUrl) return "";
-  return `<div class="sky-painting-layer${wave ? " is-wave" : " is-masthead"}" aria-hidden="true">
-    <img src="${escHtml(sky.paintingUrl)}" alt="" class="sky-painting-img" decoding="async">
-    ${wave ? '<div class="sky-wave-tint"></div>' : ""}
+/** Top-of-page blue sky layer that scrolls with the page and fades smoothly into navy / navyDeep. */
+export function renderPageSky(sky, width = 1024) {
+  const isNight = Boolean(sky?.isNight);
+  const fallbackBg = sky?.backgroundCss || (isNight ? NIGHT_SKY_GRADIENT : DAY_SKY_GRADIENT);
+  const wideUrl = sky?.assetUrlWide || null;
+  const tallUrl = sky?.assetUrlTall || null;
+  const assetAttr = sky?.assetNameWide || sky?.assetName || "";
+
+  const pictureHtml =
+    wideUrl && tallUrl
+      ? `<picture class="page-sky-picture">
+          <source media="(min-width: 768px)" srcset="${escHtml(wideUrl)}">
+          <img src="${escHtml(tallUrl)}" alt="" class="page-sky-img" decoding="async">
+        </picture>`
+      : "";
+
+  const nightSvg = isNight
+    ? `<div class="page-sky-night-svg">${renderNightSkyFallbackSvg(width, "page-sky")}</div>`
+    : "";
+
+  return `<div class="page-sky${isNight ? " is-night" : " is-day"}" style="background:${fallbackBg}" data-sky-asset="${escHtml(assetAttr)}" aria-hidden="true">
+    ${nightSvg}
+    ${pictureHtml}
+    <div class="page-sky-fade"></div>
   </div>`;
 }
 
-/** Certainty ring SVG whose stroke adapts via CSS variables for day, night, wave band and modals. */
+/** Legacy helper kept as a no-op on Weather/Consensus cards since the sky sits at the top of the page. */
+export function renderSkyIllustration() {
+  return "";
+}
+
+/** Certainty ring SVG with explicit tier colour class (cert-ring-high / medium / low / empty). */
 export function renderCertaintyRingSvg(certainty, tier, size = 34, strokeWidth = 3, empty = false) {
   const r = (size - strokeWidth) / 2;
   const cx = size / 2;
   const c = 2 * Math.PI * r;
-  const pct = empty || certainty == null ? 0 : Math.max(0, Math.min(99, certainty));
+  const isEmpty = empty || certainty == null || !Number.isFinite(certainty);
+  const pct = isEmpty ? 0 : Math.max(0, Math.min(99, certainty));
   const dashOffset = c * (1 - pct / 100);
+  const ringClass = certaintyRingClass(certainty, isEmpty);
+  const resolvedTier =
+    tier || (pct >= 75 ? "High" : pct >= 50 ? "Medium" : "Low");
   const tierVar =
-    tier === "High"
-      ? "var(--g2-ring-high)"
-      : tier === "Medium"
-        ? "var(--g2-ring-medium)"
-        : tier === "Low"
-          ? "var(--g2-ring-low)"
-          : "var(--g2-ink)";
-  const trackClass = empty ? "cert-ring-track is-empty" : "cert-ring-track";
-  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" class="cert-ring-svg" aria-hidden="true">
+    ringClass === "cert-ring-high" || resolvedTier === "High"
+      ? "var(--h-ring-high)"
+      : ringClass === "cert-ring-medium" || resolvedTier === "Medium"
+        ? "var(--h-ring-medium)"
+        : ringClass === "cert-ring-low" || resolvedTier === "Low"
+          ? "var(--h-ring-low)"
+          : "var(--h-text-secondary)";
+  const trackClass = isEmpty ? "cert-ring-track is-empty" : "cert-ring-track";
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" class="cert-ring-svg ${ringClass}" aria-hidden="true">
     <circle cx="${cx}" cy="${cx}" r="${r.toFixed(2)}" fill="none" class="${trackClass}" stroke-width="${strokeWidth}"/>
     ${
       pct > 0
-        ? `<circle cx="${cx}" cy="${cx}" r="${r.toFixed(2)}" fill="none" stroke="${tierVar}" stroke-width="${strokeWidth}"
+        ? `<circle cx="${cx}" cy="${cx}" r="${r.toFixed(2)}" fill="none" class="cert-ring-arc" stroke="${tierVar}" stroke-width="${strokeWidth}"
              stroke-linecap="round" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${dashOffset.toFixed(2)}"
              transform="rotate(-90 ${cx} ${cx})"/>`
         : ""
@@ -149,7 +182,7 @@ export function renderCertaintyRingSvg(certainty, tier, size = 34, strokeWidth =
   </svg>`;
 }
 
-/** Glowing coloured source waves converging on our consensus high. */
+/** Glowing coloured source waves converging on one glowing white point. */
 export function renderSourceWavesSvg(
   day,
   {
@@ -165,9 +198,9 @@ export function renderSourceWavesSvg(
   if (!layout) return "";
 
   const W = 380;
-  const H = large ? 166 : 106;
-  const w = Math.max(0, W - 22);
-  const endX = w + 8;
+  const H = large ? 156 : 96;
+  const w = Math.max(0, W - 26);
+  const endX = w + 10;
   const endY = H * layout.meeting;
   const low = (day.certainty ?? 100) < 50;
 
@@ -182,21 +215,26 @@ export function renderSourceWavesSvg(
     .map((row, i) => {
       const color = sourceColor(row.id);
       const y = H * layout.curve(row).start.y;
-      const lift = (i % 2 === 0 ? -1 : 1) * H * (0.06 + 0.018 * (i % 4));
-      const c1x = 8 + w * 0.36;
+      const lift = (i % 2 === 0 ? -1 : 1) * H * (0.07 + 0.02 * (i % 4));
+      const c1x = 8 + w * 0.34;
       const c1y = y + lift;
-      const c2x = 8 + w * 0.53;
-      const c2y = endY - lift;
+      const c2x = 8 + w * 0.56;
+      const c2y = endY - lift * 0.7;
       const sw = waveWidth(row.weight);
       const d = `M 8 ${y.toFixed(2)} C ${c1x.toFixed(2)} ${c1y.toFixed(2)}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${endX.toFixed(2)} ${endY.toFixed(2)}`;
       return `<g class="source-wave-item" style="--wave-color:${color}">
-        <path d="${d}" pathLength="1" fill="none" stroke="${color}" stroke-width="${sw.toFixed(2)}" stroke-linecap="round" class="source-wave-path"/>
-        <circle cx="8" cy="${y.toFixed(2)}" r="2.5" fill="#FFFFFF" stroke="${color}" stroke-width="1.5" class="source-wave-dot"/>
+        <path d="${d}" pathLength="1" fill="none" stroke="${color}" stroke-width="${(sw * 0.85).toFixed(2)}" stroke-linecap="round" class="source-wave-path"/>
+        <circle cx="8" cy="${y.toFixed(2)}" r="2.2" fill="#FFFFFF" stroke="${color}" stroke-width="1.3" class="source-wave-dot"/>
       </g>`;
     })
     .join("");
 
-  const meetingDot = `<circle cx="${endX.toFixed(2)}" cy="${endY.toFixed(2)}" r="4" fill="#FFFFFF" class="source-wave-meeting"/>`;
+  const meetingDot = `<g class="source-wave-meeting-group">
+    <circle cx="${endX.toFixed(2)}" cy="${endY.toFixed(2)}" r="13" fill="#FFFFFF" opacity="0.18" class="source-wave-halo"/>
+    <circle cx="${endX.toFixed(2)}" cy="${endY.toFixed(2)}" r="7.5" fill="#E6F4FF" opacity="0.45" class="source-wave-halo"/>
+    <circle cx="${endX.toFixed(2)}" cy="${endY.toFixed(2)}" r="4.2" fill="#FFFFFF" class="source-wave-meeting"/>
+  </g>`;
+
   const label = waveAccessibleLabel(title, day, layout, {
     sources,
     placeName,
@@ -211,7 +249,44 @@ export function renderSourceWavesSvg(
   </svg>`;
 }
 
-/** ForecastHigh band: trailing-edge sky painting, source waves, consensus high and Certainty ring. */
+/** Weather page hero waves: glowing converging lines + "Weighted consensus" + i button. */
+export function renderWeightedConsensusWaves(
+  day,
+  {
+    title = "Tomorrow’s high",
+    noStation = false,
+    forecast = null,
+    units,
+    infoDay = null,
+  } = {}
+) {
+  if (!day || day.high == null) return "";
+  const layout = waveLayout(day);
+  if (!layout) return "";
+  const tempUnit = units?.temperature ?? "celsius";
+  const dayAttr = infoDay ?? day.day;
+
+  return `<div class="weighted-consensus-band">
+    <div class="weighted-consensus-plot">
+      ${renderSourceWavesSvg(day, {
+        title,
+        sources: forecast?.sources ?? [],
+        placeName: forecast?.place?.name ?? "",
+        tempUnit,
+        noStation,
+        large: true,
+      })}
+    </div>
+    <div class="weighted-consensus-tag">
+      <span class="weighted-consensus-label">Weighted consensus</span>
+      <button type="button" class="info-icon-btn weighted-consensus-info" data-action="open-forecast-high-info" data-day="${escHtml(dayAttr)}" data-title="${escHtml(title)}" aria-label="About weighted consensus">
+        ${uiIcon("info", 16)}
+      </button>
+    </div>
+  </div>`;
+}
+
+/** ForecastHigh band used on Consensus page and expanded Day detail panel. */
 export function renderForecastHigh(
   day,
   {
@@ -220,14 +295,12 @@ export function renderForecastHigh(
     noStation = false,
     large = false,
     besideReading = false,
-    sky = null,
     forecast = null,
     units,
     infoDay = null,
   } = {}
 ) {
   if (!day || day.high == null) return "";
-  const painted = Boolean(sky?.paintingUrl);
   const tempUnit = units?.temperature ?? "celsius";
   const layout = waveLayout(day);
   const emptyRing = noStation || day.certainty == null || day.highScored === false;
@@ -238,7 +311,7 @@ export function renderForecastHigh(
   const rangeText = waveRangeText(day, tempUnit);
   const dayAttr = infoDay ?? day.day;
 
-  const headingHtml = `<div class="forecast-high-heading sky-scrim-label">
+  const headingHtml = `<div class="forecast-high-heading">
     <span class="forecast-high-title">${escHtml(title)}</span>
     <button type="button" class="info-icon-btn" data-action="open-forecast-high-info" data-day="${escHtml(dayAttr)}" data-title="${escHtml(spokenTitle || title)}" aria-label="${escHtml(title)}">
       ${uiIcon("info", 15)}
@@ -256,7 +329,7 @@ export function renderForecastHigh(
       })}</div>`
     : "";
 
-  const resultHtml = `<div class="forecast-high-result${large && !besideReading ? " is-stacked" : ""} sky-scrim-label">
+  const resultHtml = `<div class="forecast-high-result${large && !besideReading ? " is-stacked" : ""}">
     <div class="forecast-high-temp">${escHtml(formatShortTemp(day.high, tempUnit))}</div>
     <div class="forecast-high-ring-col">
       <div class="cons-big-ring" style="width:${ringSize}px;height:${ringSize}px">
@@ -267,8 +340,7 @@ export function renderForecastHigh(
     </div>
   </div>`;
 
-  return `<div class="forecast-high-band${large ? " is-large" : ""}${besideReading ? " is-beside" : ""}${painted ? " has-wave-painting" : ""}">
-    ${renderSkyIllustration(sky, { wave: true })}
+  return `<div class="forecast-high-band${large ? " is-large" : ""}${besideReading ? " is-beside" : ""}">
     <div class="forecast-high-inner">
       ${!besideReading ? headingHtml : ""}
       <div class="forecast-high-body">
@@ -278,7 +350,7 @@ export function renderForecastHigh(
           ${resultHtml}
         </div>
       </div>
-      ${rangeText ? `<div class="forecast-high-range sky-scrim-label">${escHtml(rangeText)}</div>` : ""}
+      ${rangeText ? `<div class="forecast-high-range">${escHtml(rangeText)}</div>` : ""}
     </div>
   </div>`;
 }

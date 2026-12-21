@@ -10,15 +10,18 @@ import {
   decodeMarine,
   ForecastDecodeError,
 } from "./decode.js";
-import { skyStyleFor, cedarSkyTheme, renderSkyLayerSvg } from "./sky.js";
+import { skyStyleFor, cedarSkyTheme } from "./sky.js";
+import { renderPageSky } from "./waves.js";
 import { feedbackProgress, feedbackSteps, renderFeedback, sendFeedback } from "./feedback.js";
 import { loadSettings, saveSettings, unitsFromSettings } from "./settings.js";
 import { uiIcon } from "../icons/weather-icons.js";
 import { placeControls } from "./place-controls.js";
 import {
   renderSidebar,
+  renderPlacesPage,
   renderFeedbackButton,
   renderMobileTopBar,
+  renderMobileTabBar,
   renderPageSwitcher,
   renderWeatherPage,
   renderModal,
@@ -70,7 +73,7 @@ function resolveClock() {
 function resolveInitialPage() {
   try {
     const p = new URLSearchParams(window.location.search).get("page");
-    if (p === "weather" || p === "consensus" || p === "marine") return p;
+    if (p === "weather" || p === "consensus" || p === "marine" || p === "places") return p;
   } catch {
     // Ignore invalid query string.
   }
@@ -124,6 +127,29 @@ const appRoot = document.getElementById("app");
 const skyBackdrop = document.getElementById("sky-backdrop");
 const modalRoot = document.getElementById("modal-root");
 
+// Handle sky painting load/fallback silently without broken-image icons or console errors on screen.
+appRoot?.addEventListener?.(
+  "load",
+  (event) => {
+    const target = event.target;
+    if (target?.classList?.contains("page-sky-img")) {
+      target.classList.add("is-loaded");
+      target.closest?.(".page-sky")?.classList?.add("has-painting");
+    }
+  },
+  true
+);
+appRoot?.addEventListener?.(
+  "error",
+  (event) => {
+    const target = event.target;
+    if (target?.classList?.contains("page-sky-img")) {
+      target.style.display = "none";
+    }
+  },
+  true
+);
+
 function renderModalOverlay(sky) {
   if (!state.modal) return "";
   if (state.modal.type === "settings") {
@@ -171,8 +197,10 @@ function sizeMarineCharts() {
 let lastView;
 function render() {
   state.pointChoices = controls.choices();
+  const width = window.innerWidth || 1024;
+  const skyShape = width < 768 ? "tall" : "wide";
   const theme = cedarSkyTheme(state.forecast?.place, state.now);
-  const sky = skyStyleFor(state.forecast, state.now, state.settings.livingSky);
+  const sky = skyStyleFor(state.forecast, state.now, state.settings.livingSky, skyShape);
   if (document.body?.classList) {
     document.body.classList.toggle("theme-night", theme.night);
     document.body.classList.toggle("theme-day", !theme.night);
@@ -181,12 +209,11 @@ function render() {
   const themeMeta = document.querySelector?.('meta[name="theme-color"]');
   if (themeMeta) themeMeta.setAttribute("content", theme.surface);
   if (skyBackdrop) {
-    skyBackdrop.style.background = sky.backgroundCss;
-    const width = window.innerWidth || 390;
-    const skyKey = `${width}:${sky.time}:${sky.weather ?? "none"}`;
+    skyBackdrop.style.background = theme.surface;
+    const skyKey = `${width}:${sky.blueTime}:${sky.weather ?? "none"}`;
     if (skyBackdrop.dataset.skyKey !== skyKey) {
       skyBackdrop.dataset.skyKey = skyKey;
-      skyBackdrop.innerHTML = renderSkyLayerSvg(sky, width);
+      skyBackdrop.innerHTML = "";
     }
   }
   document.documentElement.style.setProperty("--card-opacity", String(sky.cardOpacity));
@@ -194,15 +221,18 @@ function render() {
   const placeName =
     state.page === "marine"
       ? DOUGLAS_CHANNEL.name
-      : state.forecast?.place?.name ||
-        state.places.find((p) => p.id === state.selectedId)?.name ||
-        null;
+      : state.page === "places"
+        ? "Places"
+        : state.forecast?.place?.name ||
+          state.places.find((p) => p.id === state.selectedId)?.name ||
+          null;
   document.title = placeName ? `${placeName} \u00b7 Cedar Sky` : "Cedar Sky";
 
   let mainContent = "";
   marineCharts.length = 0;
   if (state.page === "weather") mainContent = renderWeatherPage(state, sky);
   else if (state.page === "consensus") mainContent = renderConsensusPage(state, sky);
+  else if (state.page === "places") mainContent = renderPlacesPage(state);
   else mainContent = renderMarinePage(state, sky, marineChart);
 
   const activeId = document.activeElement?.id;
@@ -214,7 +244,7 @@ function render() {
   const settingsPage = state.modal?.type === "settings" ? state.settingsStack.at(-1) : null;
   const positions = [];
   if (view === lastView?.view) {
-    for (const selector of [".content-scroll", ".hourly-scroll", ".sidebar-list", ".settings-body", ".consensus-day-picker"]) {
+    for (const selector of [".content-scroll", ".hourly-h-list", ".hourly-scroll", ".sidebar-list", ".settings-body", ".consensus-day-picker"]) {
       if (selector === ".settings-body" && settingsPage !== lastView.settingsPage) continue;
       const node = document.querySelector?.(selector);
       if (node) positions.push([selector, node.scrollTop, node.scrollLeft]);
@@ -223,13 +253,21 @@ function render() {
   lastView = { view, settingsPage };
 
   appRoot.innerHTML = `<div class="shell${state.drawerOpen ? " is-drawer-open" : ""}">
-    ${renderMobileTopBar(state)}
     ${renderFeedbackButton(true)}
     <div class="sidebar-container">${renderSidebar(state)}</div>
     <main class="main-pane">
       <div class="switcher-bar">${renderPageSwitcher(state.page)}</div>
-      <div class="content-scroll">${mainContent}</div>
+      <div class="content-scroll">
+        <div class="page-stage">
+          ${renderPageSky(sky, width)}
+          <div class="page-content">
+            ${renderMobileTopBar(state)}
+            ${mainContent}
+          </div>
+        </div>
+      </div>
     </main>
+    ${renderMobileTabBar(state.page)}
   </div>`;
 
   sizeMarineCharts();
@@ -244,7 +282,7 @@ function render() {
     }
   }
 
-  if (activeId === "place-search" || activeId === "faq-search") {
+  if (activeId === "place-search" || activeId === "mobile-place-search" || activeId === "faq-search") {
     const input = document.getElementById(activeId);
     if (input) {
       input.focus();
@@ -422,10 +460,9 @@ async function init() {
 
 window.addEventListener("resize", () => {
   sizeMarineCharts();
-  if (skyBackdrop) {
-    const sky = skyStyleFor(state.forecast, state.now, state.settings.livingSky);
-    skyBackdrop.innerHTML = renderSkyLayerSvg(sky, window.innerWidth);
-    delete skyBackdrop.dataset.skyKey;
+  if (state.page === "places" && window.innerWidth >= 768) {
+    state.page = "weather";
+    render();
   }
 });
 
@@ -584,10 +621,15 @@ document.addEventListener("click", (event) => {
       break;
     case "open-places-from-settings":
       state.modal = null;
-      state.page = "weather";
-      state.drawerOpen = window.innerWidth < 760;
+      if (window.innerWidth < 768) {
+        state.page = "places";
+        state.drawerOpen = false;
+      } else {
+        state.page = "weather";
+        state.drawerOpen = false;
+      }
       render();
-      document.getElementById("place-search")?.focus();
+      document.getElementById(window.innerWidth < 768 ? "mobile-place-search" : "place-search")?.focus();
       break;
     case "open-consensus-from-settings":
       state.modal = null;
@@ -783,7 +825,7 @@ document.addEventListener("input", (event) => {
     }
     return;
   }
-  if (event.target?.id === "place-search") {
+  if (event.target?.id === "place-search" || event.target?.id === "mobile-place-search") {
     controls.reset(event.target.value);
     render();
   } else if (event.target?.id === "faq-search") {
@@ -793,7 +835,11 @@ document.addEventListener("input", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && event.target?.id === "place-search" && !event.isComposing) {
+  if (
+    event.key === "Enter" &&
+    (event.target?.id === "place-search" || event.target?.id === "mobile-place-search") &&
+    !event.isComposing
+  ) {
     event.preventDefault();
     controls.submit();
   }
