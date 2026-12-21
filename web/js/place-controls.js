@@ -27,6 +27,7 @@ export function placeControls(state, {read, write, render, load}) {
     const keep = new Set([...state.savedIds, state.selectedId]);
     for (const id of points.keys()) if (!keep.has(id)) points.delete(id);
     write(key, [...points.values()]);
+    service.prune(keep);
   }
   function find(id) {
     return state.towns.find(p => p.id === id) ?? points.get(id) ?? state.places.find(p => p.id === id);

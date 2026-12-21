@@ -181,7 +181,7 @@ struct BetaPill: View {
     @State private var showsInfo = false
 
     static var label: some View {
-        Text("Beta", comment: "Pill on parts of the app that are new and not yet checked")
+        Text("Unscored", comment: "Pill on parts of the app that are not yet checked")
             .font(.inter(11, .extraBold, relativeTo: .caption2))
             .tracking(0.4)
             .foregroundStyle(Color(Palette.cardInner))
@@ -199,8 +199,8 @@ struct BetaPill: View {
                 .padding(.vertical, -10)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text("Beta"))
-        .accessibilityHint(Text("Explains what Beta means"))
+        .accessibilityLabel(Text("Unscored"))
+        .accessibilityHint(Text("Explains what Unscored means"))
         .popover(isPresented: $showsInfo) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(verbatim: BetaText.title)
@@ -220,9 +220,9 @@ struct BetaPill: View {
     }
 }
 
-/// The Beta explanation, kept here so the tests can read it (no accuracy claim, no promise of when it ends).
+/// The Unscored explanation, kept here so the tests can read it (no accuracy claim, no promise of when it ends).
 nonisolated enum BetaText {
-    static let title = String(localized: "What Beta means", comment: "Title of the popup from the Beta pill")
-    static let body = String(localized: "This part of the app is new. Sky conditions like Cloudy and the hour by hour forecast come from the same forecast sources as the rest of the app, but we have not scored them yet, so they have no Certainty %.",
-                             comment: "Popup from the Beta pill")
+    static let title = String(localized: "What Unscored means", comment: "Title of the popup from the Unscored pill")
+    static let body = String(localized: "Sky conditions like Cloudy and the hour by hour forecast come from the same forecast sources as the rest of the app, but we have not scored them yet, so they have no Certainty %.",
+                             comment: "Popup from the Unscored pill")
 }

@@ -10,6 +10,10 @@ struct WeatherConsensusMac: App {
         Window("Cedar Sky", id: "forecast") {
             MacForecastWindow(session: session)
                 .frame(minWidth: 760, minHeight: 510)
+                .task {
+                    let keepID = session.places.choice.placeID == nil ? session.places.choice.storageID : nil
+                    await ForecastStore.appDefault().prunePointForecastsInBackground(keeping: keepID)
+                }
         }
         .defaultSize(width: 1120, height: 740)
         .windowResizability(.contentMinSize)

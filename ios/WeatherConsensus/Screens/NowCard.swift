@@ -1305,8 +1305,8 @@ nonisolated enum NowText {
         let low = String(localized: "Low \(ValueText.shortTemperature(today.low, in: unit))", comment: "Now card: today's low")
         return SoFar(high: high, low: low,
                      since: String(localized: "Today, observed so far and forecast", comment: "Now card: today's high and low, a beta"),
-                     spoken: String(localized: "Today: high \(ValueText.shortTemperature(today.high, in: unit)), low \(ValueText.shortTemperature(today.low, in: unit)), observed so far and forecast. Beta.",
-                                    comment: "VoiceOver: today's high and low, a beta"))
+                     spoken: String(localized: "Today: high \(ValueText.shortTemperature(today.high, in: unit)), low \(ValueText.shortTemperature(today.low, in: unit)), observed so far and forecast. Unscored.",
+                                    comment: "VoiceOver: today's high and low, unscored"))
     }
 
     /// The start of the station's day as people say it (owner, 29 Nov 2026): "11 PM last night" when it was

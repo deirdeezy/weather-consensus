@@ -503,7 +503,7 @@ nonisolated enum AboutText {
         }
         return String(localized: "\(modelCount) forecasts", comment: "About, How it works strip, step 1 subtitle; counted from the file")
     }
-    static let why = String(localized: "Other apps pick a model. We make them compete. Adaptive Consensus™ custom tunes every major forecast model to your exact location.",
+    static let why = String(localized: "Adaptive Consensus compares several leading forecast models. Where we have local station records, it corrects and weighs each one by how it has done there. Everywhere else, every model counts the same.",
                             comment: "About, Why it exists")
     static let deliveredBy = String(localized: "Open-Meteo, under CC\u{00A0}BY\u{00A0}4.0")
     /// The fog lines repeat Environment Canada's public forecast (licence: https://eccc-msc.github.io/open-data/licence/readme_en/,

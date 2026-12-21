@@ -419,7 +419,7 @@ nonisolated extension DayRowText {
             if let mm = day.precipMM { parts.append(String(localized: "Precipitation \(ValueText.rowPrecipitation(mm, in: units.rain))")) }
             if let high = day.high { parts.append(String(localized: "High \(ValueText.shortTemperature(high, in: units.temperature))")) }
             if let low = day.low { parts.append(String(localized: "Low \(ValueText.shortTemperature(low, in: units.temperature))")) }
-            if beta { parts.append(String(localized: "Beta, not scored")) }
+            if beta { parts.append(String(localized: "Unscored")) }
         }
         return parts.joined(separator: ". ")
     }

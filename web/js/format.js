@@ -134,7 +134,7 @@ export function certaintyBand(tempUnit = "celsius") {
 }
 
 export function certaintyExplainer(tempUnit = "celsius") {
-  return `Every day is adaptively tuned from the world's leading forecast models, led by the ones that know this place best. The ring is the chance the high lands within ${certaintyBand(tempUnit)} of our number.`;
+  return `Where we have station records, models that have done better count more. The ring is the chance the high lands within ${certaintyBand(tempUnit)} of our number.`;
 }
 
 export function certaintyDotsSentence(day, tempUnit = "celsius") {

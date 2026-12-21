@@ -266,8 +266,8 @@ function renderHeroCard(forecast) {
   const noStation = place.consensusOnly;
   const firstDay = forecast.days[0];
   const heroBody = noStation
-    ? `Other apps pick a model. We bring in every major one. ${place.name} has no weather station of its own, so here every model counts the same and nothing is checked locally.`
-    : `Powered by Adaptive Consensus™. Every major forecast model competes for the sky over ${place.name}. The ones that know it best get your trust, and Certainty tells you how sure we are.`;
+    ? `We bring in several leading models. ${place.name} has no station record we can check against, so every model counts the same.`
+    : `Adaptive Consensus checks each model against station records used for ${place.name}. Models that have done better get more weight, and Certainty shows how sure we are.`;
 
   let diagramHtml = "";
   if (firstDay) {

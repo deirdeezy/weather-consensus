@@ -158,16 +158,16 @@ nonisolated enum ConsensusText {
 
     static func heroBody(placeName: String, consensusOnly: Bool) -> String {
         consensusOnly
-            ? String(localized: "Other apps pick a model. We bring in every major one. \(placeName) has no weather station of its own, so here every model counts the same and nothing is checked locally.",
+            ? String(localized: "We bring in several leading models. \(placeName) has no station record we can check against, so every model counts the same.",
                      comment: "Consensus tab hero text for a place with no station. The value is the place name.")
-            : String(localized: "Powered by Adaptive Consensus™. Every major forecast model competes for the sky over \(placeName). The ones that know it best get your trust, and Certainty tells you how sure we are.",
+            : String(localized: "Adaptive Consensus checks each model against station records used for \(placeName). Models that have done better get more weight, and Certainty shows how sure we are.",
                      comment: "Consensus tab hero text. The value is the place name.")
     }
 
-    /// VoiceOver for the hero diagram: "Wednesday: 9 models, adaptively tuned into one consensus. Certainty 91 percent, High tier."
+    /// VoiceOver for the hero diagram: "Wednesday: 9 models combined into one consensus. Certainty 91 percent, High tier."
     static func diagramLabel(_ day: PlaceForecast.Day, noStation: Bool = false) -> String {
         let count = ConsensusFacts.shares(day).count
-        return String(localized: "\(ValueText.fullWeekday(day.date)): \(count) models, adaptively tuned into one consensus. \(CertaintyText.ringLabel(day, noStation: noStation)).",
+        return String(localized: "\(ValueText.fullWeekday(day.date)): \(count) models combined into one consensus. \(CertaintyText.ringLabel(day, noStation: noStation)).",
                       comment: "VoiceOver label for the Consensus tab hero diagram: weekday, number of sources, Certainty")
     }
 

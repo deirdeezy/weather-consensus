@@ -154,7 +154,7 @@ export function renderAgreementBadge(percent, buttonAttrs = "") {
 }
 
 export function renderBetaPill() {
-  return `<button type="button" class="beta-pill" data-action="open-beta">Beta</button>`;
+  return `<button type="button" class="beta-pill" data-action="open-beta">Unscored</button>`;
 }
 
 // MARK: Sidebar & Shell
@@ -1413,8 +1413,8 @@ export function renderModal(state) {
   let body = "";
 
   if (modal.type === "beta") {
-    title = "What Beta means";
-    body = "<p>This part of the app is new. Sky conditions like Cloudy and the hour by hour forecast come from the same forecast sources as the rest of the app, but we have not scored them yet, so they have no Certainty %.</p>";
+    title = "What Unscored means";
+    body = "<p>Sky conditions like Cloudy and the hour by hour forecast come from the same forecast sources as the rest of the app, but we have not scored them yet, so they have no Certainty %.</p>";
   } else if (forecast?.isPointForecast && ["no-station", "certainty-info"].includes(modal.type)) {
     title = "Local track record unavailable";
     body = `<p>Each model counts equally here. Certainty stays empty until the forecast has a local track record.</p>`;

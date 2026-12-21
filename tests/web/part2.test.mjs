@@ -406,7 +406,11 @@ test("Settings, About, FAQ, Privacy, Credits, Acknowledgements and Inter licence
   const privacyText = WEB_PRIVACY_SECTIONS.flatMap((s) => s.paragraphs).join(" ");
   assert.ok(privacyText.includes("no accounts, ads, cookies, analytics or tracking"));
   assert.ok(privacyText.includes("local storage"));
+  assert.ok(privacyText.includes("Older unstarred areas are deleted when a newer one is saved"));
   assert.ok(privacyText.includes("GitHub Pages"));
+  assert.ok(privacyText.includes("[SELLER NAME]"));
+  assert.ok(privacyText.includes("[CONTACT EMAIL]"));
+  assert.ok(privacyText.includes("12 months"));
   assert.ok(!privacyText.includes("Apple Maps"));
   assert.ok(!privacyText.includes("iCloud"));
   assert.ok(!privacyText.toLowerCase().includes("published"));

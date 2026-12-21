@@ -36,8 +36,8 @@ nonisolated struct ForecastStore: Sendable {
         #if os(iOS)
         for file in legacy.storedFiles() where file.pathExtension == "json" {
             let id = file.deletingPathExtension().lastPathComponent
-            if let data = legacy.savedData(placeID: id), let forecast = try? ForecastDecoder.decode(data),
-               id == forecast.place.id {
+            if !isPointPlaceID(id), let data = legacy.savedData(placeID: id),
+               let forecast = try? ForecastDecoder.decode(data), id == forecast.place.id {
                 _ = try? shared.accept(data, forecast: forecast)
             }
         }
@@ -82,6 +82,11 @@ nonisolated struct ForecastStore: Sendable {
         }
     }
 
+    /// Searched towns and current-location points are stored as `point-<lat>-<lon>.json`.
+    static func isPointPlaceID(_ id: String) -> Bool {
+        id.hasPrefix("point-")
+    }
+
     func fileURL(for placeID: String) -> URL {
         directory.appending(path: "\(placeID).json", directoryHint: .notDirectory)
     }
@@ -101,6 +106,9 @@ nonisolated struct ForecastStore: Sendable {
             throw .storage(error.localizedDescription)
         }
         removeOlderCopies()
+        if Self.isPointPlaceID(placeID) {
+            removeOtherPointFiles(keeping: placeID)
+        }
     }
 
     /// The saved bytes for a place, if any.
@@ -132,6 +140,30 @@ nonisolated struct ForecastStore: Sendable {
             if !isLatestFile {
                 try? FileManager.default.removeItem(at: url)
             }
+        }
+    }
+
+    /// Deletes every saved `point-*.json` file except `keepID` (if any).
+    /// Published places are never deleted. Safe to call at launch to clean older installs.
+    func prunePointForecasts(keeping keepID: String?) {
+        let fd = open(directory.path, O_RDONLY | O_DIRECTORY)
+        guard fd >= 0 else { return }
+        defer { close(fd) }
+        guard flock(fd, LOCK_EX) == 0 else { return }
+        removeOtherPointFiles(keeping: keepID)
+    }
+
+    @concurrent func prunePointForecastsInBackground(keeping keepID: String?) async {
+        prunePointForecasts(keeping: keepID)
+    }
+
+    private func removeOtherPointFiles(keeping keepID: String?) {
+        for url in storedFiles() {
+            let name = url.lastPathComponent
+            guard name.hasSuffix(".json") else { continue }
+            let id = String(name.dropLast(5))
+            guard Self.isPointPlaceID(id), id != keepID else { continue }
+            try? FileManager.default.removeItem(at: url)
         }
     }
 }

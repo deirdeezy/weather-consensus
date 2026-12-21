@@ -4,7 +4,7 @@ Formerly Weather Consensus.
 
 Many forecasts. One answer.
 
-Powered by Adaptive Consensus™. The world's leading forecast models, adaptively tuned to your exact location, with a Certainty rating that tells you how much to trust each day. No ads, no tracking, no account.
+Adaptive Consensus compares several leading forecast models. Where we have local station records, it corrects and weighs each one by how it has done there. Everywhere else, every model counts the same. No ads, no tracking, no account.
 
 Made in Kitimat, BC.
 
