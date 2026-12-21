@@ -20,6 +20,10 @@ for _p in (str(ROOT / "backend"), str(ROOT / "backend" / "scripts")):
         sys.path.insert(0, _p)
 
 import stage_a as sa  # noqa: E402
+
+
+def _no_bucket(url):
+    raise AssertionError(f"test reached the network: {url}")
 from wxc import consensus as cs  # noqa: E402
 from wxc import openmeteo as om  # noqa: E402
 from wxc import publish as pb  # noqa: E402
@@ -322,7 +326,7 @@ def test_cli_refuses_public_base_url(tmp_path):
             "--out", str(fx["out"]),
             "--base-url", "https://api.open-meteo.com",
             "--dry-run",
-        ], fetch=fx["fetch"])
+        ], fetch=fx["fetch"], meta_fetch=_no_bucket)
     assert not fx["calls"]
 
 
@@ -512,8 +516,8 @@ def test_store_formats_schema_validation_and_station_index(tmp_path):
 
 # --- 6. stale flags (local model run > 6h, truth > 3d) ------------------------
 
-def test_stale_flag_when_newest_local_model_run_over_6_hours(tmp_path):
-    fx = _build_fixture(tmp_path, run_age_hours=7, truth_lag_days=1)
+def test_stale_flag_when_newest_local_model_run_over_12_hours(tmp_path):
+    fx = _build_fixture(tmp_path, run_age_hours=13, truth_lag_days=1)
     res = sa.run(
         archive=fx["archive"],
         store=fx["store"],
@@ -532,8 +536,8 @@ def test_stale_flag_when_newest_local_model_run_over_6_hours(tmp_path):
     doc = json.loads((fx["out"] / "bc-1012475.json").read_text())
     validate(doc)
     assert doc["stale"] is True
-    assert doc["newest_run_at"] == pb.iso(NOW - 7 * 3600)
-    assert doc["fresh_data_at"] == pb.iso(NOW - 7 * 3600)
+    assert doc["newest_run_at"] == pb.iso(NOW - 13 * 3600)
+    assert doc["fresh_data_at"] == pb.iso(NOW - 13 * 3600)
     idx = json.loads((fx["out"] / "stations" / "bc.json").read_text())
     assert all(s["stale"] is True for s in idx["stations"])
 
@@ -610,7 +614,7 @@ def test_only_filter_and_max_minutes_and_late_truth_overlay(tmp_path):
         "--sources", str(fx["sources_path"]),
         "--only", "bc-1012475",
         "--issue", ISSUE.isoformat(),
-    ], fetch=fx["fetch"])
+    ], fetch=fx["fetch"], meta_fetch=_no_bucket)
     assert rc == 0
     assert (fx["out"] / "bc-1012475.json").is_file()
     assert not (fx["out"] / "bc-10459nn.json").exists()
@@ -659,3 +663,29 @@ def test_flagship_publish_unchanged():
     st = tp.scores()["leads"]["1"]["tmin"]["sources"]
     shipped_lo, _, _ = pb._temperature(raw_lo, st)
     assert doc["days"][0]["low"] == round(shipped_lo, 1)
+
+
+def test_bucket_meta_fetch_refuses_other_hosts():
+    for url in ("https://api.open-meteo.com/data/ecmwf_ifs/static/meta.json",
+                "http://openmeteo.s3.amazonaws.com/data/ecmwf_ifs/static/meta.json",
+                "https://openmeteo.s3.amazonaws.com/data/ecmwf_ifs/chunk_1.om",
+                "https://openmeteo.s3.amazonaws.com/data/x/static/meta.json?a=1"):
+        with pytest.raises(ValueError):
+            sa.bucket_meta_fetch(url)
+
+
+def test_meta_falls_back_to_bucket_when_local_has_none():
+    cfg = {"deterministic_pool": ["m"], "meta_paths": {"m": ["p"]}}
+    seen = []
+
+    def local(url):
+        raise ValueError("HTTP 404")
+
+    def bucket(url):
+        seen.append(url)
+        return {"last_run_initialisation_time": 100, "last_run_availability_time": 200}
+
+    out = sa.fetch_local_meta("http://127.0.0.1:8080", cfg, fetch=local, meta_fetch=bucket)
+    assert seen == ["https://openmeteo.s3.amazonaws.com/data/p/static/meta.json"]
+    assert out["m"] == {"runs": {"p": 100}, "avail": {"p": 200}}
+    assert sa.fetch_local_meta("http://127.0.0.1:8080", cfg, fetch=local)["m"]["runs"] == {}

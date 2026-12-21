@@ -9,7 +9,7 @@
 - **Weighted highs and lows:** Scores the 9 deterministic pool models from `config/sources.json` against each station's own ECCC daily highs and lows using the shipped algorithm (30-day habit fix, 60-day inverse squared error weights, 2% floor, 35% cap). Lows on leads 1 to 5 apply `wxc.consensus.half_cooling` as verified in `docs/research/bc_wide2/results.md`. No `valley_lows` override is enabled on these places.
 - **Unverified fields:** Everything not tested station by station (precipitation amount and chance, sky word, wind, hourly series, and 3-hour blocks) follows the existing publisher's unscored path (`plain_average_beta_v1`, `scored.precip = false`, no `rain_trim`, no `obs_station`, no new accuracy claims).
 - **Reuse of the flagship publisher:** Writes `scores.json`, `state.json`, raw forecast pulls, and live score CSVs under `--store/<place_id>/` in the exact formats written by `score.py` and `refresh.py`, then calls `wxc.publish.publish(...)` so Certainty, track record, credits, and schema validation (`docs/place-v1.schema.json`) stay aligned with the 12 flagship places without changing flagship output.
-- **Staleness handling:** Flags `stale: true` (and reflects stale model age in `fresh_data_at`) without dropping a place whenever the newest local model run is older than 6 hours or a station's newest ECCC truth date is older than 3 days.
+- **Staleness handling:** Flags `stale: true` (and reflects stale model age in `fresh_data_at`) without dropping a place whenever the newest model run started more than 12 hours ago (runs come out about 4 to 6 hours after they start, so this is about 6 hours with no new run, the flagship rule) or a station's newest ECCC truth date is older than 3 days.
 
 ## Inputs (Read Only)
 
@@ -59,14 +59,14 @@ uv run python backend/scripts/stage_a.py \
 
 ## Measured Runtime and Size
 
-*To be filled in by the lead after the first live run on the always-on Mac.*
+Measured by the lead on 20 Dec 2026 (issue date 2026-12-20), all numbers from one real run of the command below. Model run times come from Open-Meteo's open data bucket on AWS (`static/meta.json`, metadata only, no API call counted), because the local server reads that bucket and does not serve its own meta.json.
 
-- Stations published: TBD (expected 82 of 87; 5 skipped from `config/places.json`)
-- Wall-clock runtime (full run): TBD
-- Total `public-a/` size (uncompressed / gzipped): TBD
-- `public-a/stations/bc.json` size: TBD
-- Total `data/store-a/` size after first run: TBD
-- Stale count on first run: TBD
+- Stations published: 82 of 87 (5 skipped because they are already places in `config/places.json`)
+- Wall-clock runtime (full run): 197 s on the always-on Mac, while a Canada backfill was also using the local server
+- Total `public-a/` size: 2.4 MB uncompressed, 0.31 MB gzipped
+- `public-a/stations/bc.json` size: 22.1 kB
+- Total `data/store-a/` size after first run: 21 MB
+- Stale count on first run: 0. Day 1 Certainty across the 82 places: median 80%, range 44 to 99%.
 
 ## Not Yet Done
 

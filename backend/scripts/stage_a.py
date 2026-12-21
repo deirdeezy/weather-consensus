@@ -64,7 +64,10 @@ DEFAULT_BASE_URL = "http://127.0.0.1:8080"
 
 FORECAST_DAYS = 16
 MODEL_BATCH_SIZE = 9
-STALE_RUN_HOURS = 6
+# Measured on model start (init) times: runs come out about 4 to 6 hours after they
+# start, so 12 hours since the newest start is about 6 hours with no new run, the
+# flagship rule (publish.STALE_AFTER_H, measured on our own fetch time).
+STALE_RUN_HOURS = 12
 STALE_TRUTH_DAYS = 3
 
 # ECCC station suffixes and acronyms to keep uppercase when title-casing all-caps names.
@@ -219,8 +222,33 @@ def _usable_meta(payload) -> bool:
     )
 
 
-def fetch_local_meta(base_url: str, cfg: dict, fetch=local_fetch) -> dict[str, dict]:
-    """Read local /data/<path>/static/meta.json once per unique model path."""
+# The local server reads Open-Meteo's open data on AWS and does not serve meta.json,
+# so model run times come from the same bucket: free, no API call counted
+# (https://registry.opendata.aws/open-meteo/, CC BY 4.0). Metadata only.
+META_BUCKET = "https://openmeteo.s3.amazonaws.com"
+
+
+def bucket_meta_fetch(url: str, *, timeout: int = 30) -> dict:
+    """GET one model's static/meta.json from the open data bucket only."""
+    parts = urlsplit(url)
+    if (parts.scheme, parts.netloc) != ("https", "openmeteo.s3.amazonaws.com") or not (
+            parts.path.startswith("/data/") and parts.path.endswith("/static/meta.json")) or parts.query:
+        raise ValueError(f"refusing metadata URL {url}")
+    conn = http.client.HTTPSConnection(parts.netloc, timeout=timeout)
+    try:
+        conn.request("GET", parts.path, headers={"User-Agent": "weather-research"})
+        response = conn.getresponse()
+        body = response.read()
+        if response.status != 200:
+            raise ValueError(f"HTTP {response.status}")
+        return json.loads(body)
+    finally:
+        conn.close()
+
+
+def fetch_local_meta(base_url: str, cfg: dict, fetch=local_fetch, meta_fetch=None) -> dict[str, dict]:
+    """Read /data/<path>/static/meta.json once per unique model path: the local
+    server first, then (meta_fetch given) the open data bucket it reads from."""
     base = local_url(base_url)
     by_path: dict[str, dict | None] = {}
     meta_paths = cfg.get("meta_paths") or {}
@@ -234,6 +262,12 @@ def fetch_local_meta(base_url: str, cfg: dict, fetch=local_fetch) -> dict[str, d
                 by_path[path] = data if _usable_meta(data) else None
             except Exception:
                 by_path[path] = None
+            if by_path[path] is None and meta_fetch is not None:
+                try:
+                    data = meta_fetch(f"{META_BUCKET}/data/{path}/static/meta.json")
+                    by_path[path] = data if _usable_meta(data) else None
+                except Exception:
+                    by_path[path] = None
 
     out: dict[str, dict] = {}
     for m in cfg["deterministic_pool"]:
@@ -787,6 +821,7 @@ def run(
     issue: dt.date | None = None,
     now: int | None = None,
     fetch=local_fetch,
+    meta_fetch=None,
     model_batch_size: int = MODEL_BATCH_SIZE,
     clock=time.monotonic,
     echo=print,
@@ -837,7 +872,7 @@ def run(
     station_ids = [st["id"] for st in targets]
     truth, truth_stats = load_station_truth(Path(archive), station_ids)
     daily, replay_stats = load_replay_archive(replay_dir, station_ids, pool, issue)
-    meta = fetch_local_meta(base, cfg, fetch=fetch)
+    meta = fetch_local_meta(base, cfg, fetch=fetch, meta_fetch=meta_fetch)
 
     entries: list[dict] = []
     failed: list[str] = []
@@ -896,7 +931,7 @@ def run(
     }
 
 
-def main(argv=None, *, fetch=local_fetch) -> int:
+def main(argv=None, *, fetch=local_fetch, meta_fetch=bucket_meta_fetch) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, default=DEFAULT_ARCHIVE,
                         help="read-only archive root containing stations/ and replay-bc/")
@@ -922,6 +957,8 @@ def main(argv=None, *, fetch=local_fetch) -> int:
                         help="model pool config (default: config/sources.json)")
     parser.add_argument("--issue", type=dt.date.fromisoformat, default=None,
                         help="override issue date (YYYY-MM-DD)")
+    parser.add_argument("--no-bucket-meta", action="store_true",
+                        help="read model run times from the local server only, not the open data bucket")
     args = parser.parse_args(argv)
 
     if args.max_minutes is not None and not (0 <= args.max_minutes < math.inf):
@@ -943,6 +980,7 @@ def main(argv=None, *, fetch=local_fetch) -> int:
             max_minutes=args.max_minutes,
             issue=args.issue,
             fetch=fetch,
+            meta_fetch=None if args.no_bucket_meta else meta_fetch,
         )
     except (ValueError, OSError, KeyError) as err:
         print(f"stage_a: {err}", file=sys.stderr)
