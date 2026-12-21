@@ -40,6 +40,7 @@ flags=(--freshest-day)
 [ "${IF_NEEDED:-0}" = "1" ] && flags+=(--if-needed)
 py backend/scripts/score.py ${flags[@]+"${flags[@]}"}
 scored=$?
+py backend/scripts/now_replay.py --last 24h || echo "::warning::Now replay could not run"
 [ $scored -eq 0 ] || echo "::error::Scoring failed (see refusals below); the previous scores stay in use"
 
 # Adopt any newer ECCC alert files pushed by alerts.yml while scoring ran, so
