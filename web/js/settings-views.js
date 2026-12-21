@@ -708,6 +708,10 @@ function renderCreditsScreen(state) {
     <div class="credit-row-label">Icons (web)</div>
     <p class="set-para">Original minimal inline SVG icons authored for Cedar Sky (MIT licence). No Apple SF Symbols are used.</p>
   </div>`);
+  rows.push(`<div class="credit-row">
+    <div class="credit-row-label">Sky paintings</div>
+    <p class="set-para">Sky paintings made for Cedar Sky.</p>
+  </div>`);
 
   const statements = (forecast?.credits ?? [])
     .map((c) => {
@@ -757,6 +761,10 @@ function renderAcknowledgementsScreen(state) {
       <section class="set-section-card">
         <div class="set-section-head">WEATHER AND UI ICONS</div>
         <p class="set-para">Original minimal inline SVG icons authored for Cedar Sky (MIT licence). No Apple SF Symbols are used.</p>
+      </section>
+      <section class="set-section-card">
+        <div class="set-section-head">SKY PAINTINGS</div>
+        <p class="set-para">Sky paintings made for Cedar Sky.</p>
       </section>
     </div>
     <div class="set-col">

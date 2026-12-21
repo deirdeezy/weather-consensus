@@ -1018,3 +1018,22 @@ export function footerMiddle(modelCount) {
   if (modelCount === 1) return " · 1 model via ";
   return ` · ${modelCount} models via `;
 }
+
+export function sourceDisplayName(id, sources, placeName = "") {
+  switch (id) {
+    case "gem_seamless": return "Env. Canada";
+    case "ecmwf_ifs": return "ECMWF";
+    case "ecmwf_aifs025_single": return "ECMWF AI";
+    case "gfs_seamless": return "NOAA GFS";
+    case "icon_seamless": return "DWD ICON";
+    case "ukmo_seamless": return "UK Met Office";
+    case "jma_seamless": return "Japan JMA";
+    case "cma_grapes_global": return "China CMA";
+    case "meteofrance_seamless": return "Météo-France";
+    case "normal": return `${placeName} normal (1991 to 2020)`.trim();
+    default: {
+      const found = sources?.find((s) => s.id === id);
+      return found?.label || id;
+    }
+  }
+}

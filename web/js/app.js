@@ -10,7 +10,7 @@ import {
   decodeMarine,
   ForecastDecodeError,
 } from "./decode.js";
-import { skyStyleFor, renderSkyLayerSvg } from "./sky.js";
+import { skyStyleFor, cedarSkyTheme, renderSkyLayerSvg } from "./sky.js";
 import { feedbackProgress, feedbackSteps, renderFeedback, sendFeedback } from "./feedback.js";
 import { loadSettings, saveSettings, unitsFromSettings } from "./settings.js";
 import { uiIcon } from "../icons/weather-icons.js";
@@ -97,7 +97,10 @@ const state = {
   modal: null,
   settingsStack: ["root"],
   agreementDetails: [],
+  consensusInfos: {},
   // Consensus interactive controls
+  consensusSelectedDate: null,
+  consensusSourcesExpanded: false,
   trackVar: "high",
   trackLead: 1,
   trackBasis: "archive",
@@ -168,13 +171,23 @@ function sizeMarineCharts() {
 let lastView;
 function render() {
   state.pointChoices = controls.choices();
+  const theme = cedarSkyTheme(state.forecast?.place, state.now);
   const sky = skyStyleFor(state.forecast, state.now, state.settings.livingSky);
-  skyBackdrop.style.background = sky.backgroundCss;
-  const width = window.innerWidth || 390;
-  const skyKey = `${width}:${sky.time}:${sky.weather ?? "none"}`;
-  if (skyBackdrop.dataset.skyKey !== skyKey) {
-    skyBackdrop.dataset.skyKey = skyKey;
-    skyBackdrop.innerHTML = renderSkyLayerSvg(sky, width);
+  if (document.body?.classList) {
+    document.body.classList.toggle("theme-night", theme.night);
+    document.body.classList.toggle("theme-day", !theme.night);
+    document.body.classList.toggle("is-marine", state.page === "marine");
+  }
+  const themeMeta = document.querySelector?.('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.setAttribute("content", theme.surface);
+  if (skyBackdrop) {
+    skyBackdrop.style.background = sky.backgroundCss;
+    const width = window.innerWidth || 390;
+    const skyKey = `${width}:${sky.time}:${sky.weather ?? "none"}`;
+    if (skyBackdrop.dataset.skyKey !== skyKey) {
+      skyBackdrop.dataset.skyKey = skyKey;
+      skyBackdrop.innerHTML = renderSkyLayerSvg(sky, width);
+    }
   }
   document.documentElement.style.setProperty("--card-opacity", String(sky.cardOpacity));
 
@@ -201,7 +214,7 @@ function render() {
   const settingsPage = state.modal?.type === "settings" ? state.settingsStack.at(-1) : null;
   const positions = [];
   if (view === lastView?.view) {
-    for (const selector of [".content-scroll", ".hourly-scroll", ".sidebar-list", ".settings-body"]) {
+    for (const selector of [".content-scroll", ".hourly-scroll", ".sidebar-list", ".settings-body", ".consensus-day-picker"]) {
       if (selector === ".settings-body" && settingsPage !== lastView.settingsPage) continue;
       const node = document.querySelector?.(selector);
       if (node) positions.push([selector, node.scrollTop, node.scrollLeft]);
@@ -300,6 +313,8 @@ async function loadPlace(placeId) {
   state.backtest = null;
   state.expandedDay = null;
   state.nowTilesExpanded = false;
+  state.consensusSelectedDate = null;
+  state.consensusSourcesExpanded = false;
   state.drawerOpen = false;
   if (state.modal?.type !== "feedback") state.modal = null;
   state.trackLead = 1;
@@ -407,9 +422,11 @@ async function init() {
 
 window.addEventListener("resize", () => {
   sizeMarineCharts();
-  const sky = skyStyleFor(state.forecast, state.now, state.settings.livingSky);
-  skyBackdrop.innerHTML = renderSkyLayerSvg(sky, window.innerWidth);
-  delete skyBackdrop.dataset.skyKey;
+  if (skyBackdrop) {
+    const sky = skyStyleFor(state.forecast, state.now, state.settings.livingSky);
+    skyBackdrop.innerHTML = renderSkyLayerSvg(sky, window.innerWidth);
+    delete skyBackdrop.dataset.skyKey;
+  }
 });
 
 function showFeedback() {
@@ -597,6 +614,35 @@ document.addEventListener("click", (event) => {
       render();
       break;
     // Consensus controls
+    case "select-consensus-day":
+      state.consensusSelectedDate = target.dataset.date || null;
+      state.consensusSourcesExpanded = false;
+      render();
+      break;
+    case "toggle-consensus-sources":
+      state.consensusSourcesExpanded = !state.consensusSourcesExpanded;
+      render();
+      break;
+    case "open-forecast-high-info":
+      state.modal = {
+        type: "forecast-high-info",
+        day: Number(target.dataset.day),
+        title: target.dataset.title || "Forecast high",
+      };
+      render();
+      break;
+    case "open-source-weights-info":
+      state.modal = { type: "source-weights-info" };
+      render();
+      break;
+    case "open-consensus-info": {
+      const info = state.consensusInfos?.[target.dataset.infoKey];
+      if (info) {
+        state.modal = { type: "consensus-step-info", title: info.title, body: info.body };
+        render();
+      }
+      break;
+    }
     case "set-track-var":
       state.trackVar = target.dataset.val || "high";
       render();
