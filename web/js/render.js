@@ -153,7 +153,16 @@ export function renderAgreementBadge(percent, buttonAttrs = "") {
   return `<button type="button" class="agree-btn" ${buttonAttrs} aria-label="Consensus strength ${esc(percent)} percent, ${esc(tier.toLowerCase())}">${inner}</button>`;
 }
 
-const UNVERIFIED_INFO_NOTE = "Made from the forecast sources. Not yet checked against station records.";
+export const UNVERIFIED_INFO_NOTE = "Made from the forecast sources. Not yet checked against station records.";
+
+/** Which Weather-page info modal carries UNVERIFIED_INFO_NOTE (once per page, never on Consensus or Marine). */
+export function unverifiedNoteModalType(forecast, now, units) {
+  if (!forecast) return null;
+  const upcoming = upcomingHours(forecast.hourlyStrip, now);
+  if (splitDayParts(upcoming, forecast.place, units.rain).length > 0) return "next-day-info";
+  if (upcoming.length > 0) return "hourly-info";
+  return "certainty-info";
+}
 
 // MARK: Sidebar & Shell
 
@@ -881,6 +890,9 @@ function renderNextDayCard(forecast, now, agreementStore, units) {
   return `<section class="card next-day-card" aria-label="Next 24 hours">
     <div class="card-header">
       <h2>Next 24 hours</h2>
+      <button type="button" class="info-icon-btn" data-action="open-next-day-info" aria-label="About Next 24 hours">
+        ${uiIcon("info", 15)}
+      </button>
     </div>
     <div class="part-windows-wrap" style="min-height:${winHeight}px">
       <div class="part-windows-grid" style="grid-template-columns:repeat(${n}, minmax(0, 1fr))">${windowsHtml}</div>
@@ -1392,14 +1404,18 @@ export function renderModal(state) {
   const now = state.now;
   const units = unitsFromSettings(state.settings);
 
+  const noteModalType =
+    !state.page || state.page === "weather" ? unverifiedNoteModalType(forecast, now, units) : null;
+
   let title = "";
   let body = "";
 
   if (forecast?.isPointForecast && ["no-station", "certainty-info"].includes(modal.type)) {
     title = "Local track record unavailable";
-    const condNote = modal.type === "certainty-info" && forecast.days.some((d) => d.condition != null)
-      ? `<p>${UNVERIFIED_INFO_NOTE}</p>`
-      : "";
+    const condNote =
+      modal.type === "certainty-info" && noteModalType === "certainty-info"
+        ? `<p>${UNVERIFIED_INFO_NOTE}</p>`
+        : "";
     body = `<p>Each model counts equally here. Certainty stays empty until the forecast has a local track record.</p>${condNote}`;
   } else if (modal.type === "no-station" && forecast) {
     const count = forecast.modelIDs.length;
@@ -1426,15 +1442,19 @@ export function renderModal(state) {
       .join("");
   } else if (modal.type === "model-now-info") {
     title = "Model estimate";
-    body = `<p>There is no approved live weather station for this place. These current values come from the forecast models for this hour, not a station reading.</p><p>${UNVERIFIED_INFO_NOTE}</p>`;
+    body = `<p>There is no approved live weather station for this place. These current values come from the forecast models for this hour, not a station reading.</p>`;
+  } else if (modal.type === "next-day-info") {
+    title = "Next 24 hours";
+    body = noteModalType === "next-day-info" ? `<p>${UNVERIFIED_INFO_NOTE}</p>` : "";
   } else if (modal.type === "hourly-info") {
     title = "Hour by hour";
-    body = `<p>Each hour is tuned from the same forecast models as the days, with no habit fix and no Certainty.</p><p>${UNVERIFIED_INFO_NOTE}</p>`;
+    const note = noteModalType === "hourly-info" ? `<p>${UNVERIFIED_INFO_NOTE}</p>` : "";
+    body = `<p>Each hour is tuned from the same forecast models as the days, with no habit fix and no Certainty.</p>${note}`;
   } else if (modal.type === "marine-days-info") {
     title = "Next days";
-    body = `<p>Bar: lowest to highest wind. Orange tick: strongest gust. Yellow line: 20${NBSP}kt, where strong wind starts. The level follows the highest wind.</p><p>${UNVERIFIED_INFO_NOTE}</p>`;
+    body = `<p>Bar: lowest to highest wind. Orange tick: strongest gust. Yellow line: 20${NBSP}kt, where strong wind starts. The level follows the highest wind.</p>`;
   } else if (modal.type === "certainty-info" && forecast) {
-    const condNote = forecast.days.some((d) => d.condition != null) ? `<p>${UNVERIFIED_INFO_NOTE}</p>` : "";
+    const condNote = noteModalType === "certainty-info" ? `<p>${UNVERIFIED_INFO_NOTE}</p>` : "";
     if (forecast.place.consensusOnly) {
       const count = forecast.modelIDs.length;
       const models = count === 1 ? "1 model" : `${count} models`;

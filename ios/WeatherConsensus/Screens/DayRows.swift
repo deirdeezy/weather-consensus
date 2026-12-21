@@ -10,6 +10,8 @@ struct ForecastCard: View {
     /// When set, an info button by the title explains the Certainty ring on each day, with "How it works"
     /// opening the Consensus tab (owner, 28 Nov 2026: Certainty belongs with the days it rates).
     var openConsensus: (() -> Void)? = nil
+    /// Fallback for pages without Next 24 hours or Hour by hour: show the unverified note once here.
+    var showUnverifiedNote = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.unitChoice) private var units
@@ -74,7 +76,7 @@ struct ForecastCard: View {
                                                 .foregroundStyle(Color(Palette.textBody))
                                                 .fixedSize(horizontal: false, vertical: true)
                                         }
-                                        if DayRowText.conditionsAreBeta(days) {
+                                        if showUnverifiedNote {
                                             Text(verbatim: UnverifiedInfoText.note)
                                                 .font(.inter(14, .regular, relativeTo: .subheadline))
                                                 .foregroundStyle(Color(Palette.textBody))

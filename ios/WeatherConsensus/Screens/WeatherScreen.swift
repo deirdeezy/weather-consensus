@@ -94,11 +94,17 @@ struct WeatherScreen: View {
 
                 // The same cards in the same order at every place (to-do #70). A card with nothing in the file hides
                 // itself; at a place with no station the day rows show an empty ring that says so, never a number.
+                let upcomingHourly = HourlyText.upcoming(forecast.hourlyStrip, now: now)
+                let noteSection = UnverifiedInfoText.section(
+                    hasNextDay: !DayPart.split(upcomingHourly, timeZone: timeZone).isEmpty,
+                    hasHourly: !upcomingHourly.isEmpty
+                )
                 CardColumns(wide: regular) {
                     NextDayCard(forecast: forecast, now: now)
-                    HourlyCard(forecast: forecast, now: now)
+                    HourlyCard(forecast: forecast, now: now, showUnverifiedNote: noteSection == .hourly)
                 }
-                ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus)
+                ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus,
+                             showUnverifiedNote: noteSection == .forecast)
                 SourceLine(forecast: forecast, openCredits: openCredits)
             }
         }

@@ -502,7 +502,6 @@ struct MarineDaysCard: View {
                 accessibilityLabel: String(localized: "How to read the wind bars", comment: "VoiceOver label for the info button beside Next days on Marine"),
                 lines: [
                     String(localized: "Bar: lowest to highest wind. Orange tick: strongest gust. Yellow line: 20 kt, where strong wind starts. The level follows the highest wind."),
-                    UnverifiedInfoText.note,
                 ]
             )
         ) {

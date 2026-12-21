@@ -3095,6 +3095,9 @@
     "About Hour by hour" : {
       "comment" : "VoiceOver label for the info button beside Hour by hour"
     },
+    "About Next 24 hours" : {
+      "comment" : "VoiceOver label for the info button beside Next 24 hours"
+    },
     "About location and Follow me" : {
       "comment" : "VoiceOver label for the info button beside Location on Places"
     },

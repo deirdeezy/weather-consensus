@@ -647,6 +647,10 @@ document.addEventListener("click", (event) => {
       state.modal = { type: "model-now-info" };
       render();
       break;
+    case "open-next-day-info":
+      state.modal = { type: "next-day-info" };
+      render();
+      break;
     case "open-hourly-info":
       state.modal = { type: "hourly-info" };
       render();

@@ -175,10 +175,23 @@ struct ConditionIcon: View {
     }
 }
 
-/// Plain note added to existing info popups for forecast values not yet checked against station records.
+/// Which forecast section on the Weather page carries `UnverifiedInfoText.note` (at most once per page).
+nonisolated enum UnverifiedNoteSection: Equatable, Sendable {
+    case nextDay
+    case hourly
+    case forecast
+}
+
+/// Plain note added once per Weather page to the info popup of Next 24 hours (or the first shown forecast section).
 nonisolated enum UnverifiedInfoText {
     static let note = String(
         localized: "Made from the forecast sources. Not yet checked against station records.",
         comment: "Info popup note for forecast values not yet checked against station records"
     )
+
+    static func section(hasNextDay: Bool, hasHourly: Bool) -> UnverifiedNoteSection {
+        if hasNextDay { return .nextDay }
+        if hasHourly { return .hourly }
+        return .forecast
+    }
 }

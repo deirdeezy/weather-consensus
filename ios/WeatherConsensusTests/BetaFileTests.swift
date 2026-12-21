@@ -254,11 +254,14 @@ struct BetaDisplayTests {
         #expect(lines.first?.hasPrefix("Observed at ") == true)
         let highLow = try #require(lines.first { $0.hasPrefix("Today's high and low mix what the station has measured since ") })
         #expect(!highLow.contains("midnight"))   // the station's day starts at 06 UTC, not midnight
-        #expect(lines.last == UnverifiedInfoText.note)
+        #expect(!lines.contains(UnverifiedInfoText.note))
         let claim = try Regex(#"(?i)accura|verified|tested|checked against|reliable|precise"#)
-        for line in lines.filter({ $0 != UnverifiedInfoText.note }) + [NowText.infoTitle] {
+        for line in lines + [NowText.infoTitle] {
             #expect(line.firstMatch(of: claim) == nil, "\(line)")
         }
+        #expect(UnverifiedInfoText.section(hasNextDay: true, hasHourly: true) == .nextDay)
+        #expect(UnverifiedInfoText.section(hasNextDay: false, hasHourly: true) == .hourly)
+        #expect(UnverifiedInfoText.section(hasNextDay: false, hasHourly: false) == .forecast)
     }
 
     @Test func noAccuracyClaimInTheBetaText() {

@@ -385,15 +385,6 @@ export function nowInfoLines(obs, now, age, hasTodayForecast, timeZone) {
   } else if (since && (obs.highSoFar != null || obs.lowSoFar != null)) {
     lines.push(`The high and low are what the station has measured since ${since}.`);
   }
-  const hasModelledValues = Boolean(
-    obs.condition?.condition ||
-    obs.isBlended ||
-    feelsLikeFrom(obs.temp, obs.windKMH, obs.dewPoint) != null ||
-    hasTodayForecast
-  );
-  if (hasModelledValues) {
-    lines.push("Made from the forecast sources. Not yet checked against station records.");
-  }
   return lines;
 }
 

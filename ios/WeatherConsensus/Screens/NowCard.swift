@@ -852,7 +852,6 @@ nonisolated enum ModelNowText {
         String(localized: "No station reading is shown here right now. The temperature, feels like and sky are the forecast models' values for this hour, not a measurement.",
                comment: "Model top card i popover, line 1"),
         String(localized: "High and low are today's forecast.", comment: "Model top card i popover, line 2"),
-        UnverifiedInfoText.note,
     ]
     static let estimateTitle = String(localized: "MODEL ESTIMATE", comment: "Top card heading at a place with no station, in capitals: the models' value for this hour")
     static let tomorrowTitle = String(localized: "TOMORROW, MODEL AVERAGE", comment: "Top card heading at a place with no station and no hourly data, in capitals")
@@ -1112,13 +1111,6 @@ nonisolated enum NowText {
         } else if let since, observation.highSoFar != nil || observation.lowSoFar != nil {
             lines.append(String(localized: "The high and low are what the station has measured since \(since).",
                                 comment: "Now card info popup: observed high and low so far. Value: start of the station's day"))
-        }
-        let hasModelledValues = observation.condition?.condition != nil
-            || observation.isBlended
-            || FeelsLike.from(temp: observation.temp, windKMH: observation.windKMH, dewPoint: observation.dewPoint) != nil
-            || hasTodayForecast
-        if hasModelledValues {
-            lines.append(UnverifiedInfoText.note)
         }
         return lines
     }

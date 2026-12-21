@@ -69,8 +69,11 @@ test("search, select, save, reload offline, and choose a published place by loca
     assert.equal(fixCount, 0);
     const modal = nodes.get("modal-root");
     assert.doesNotMatch(app.innerHTML, /beta-pill|\bUnscored\b|\bBeta\b/i);
-    click("open-hourly-info");
+    click("open-next-day-info");
     assert.match(modal.innerHTML, /Made from the forecast sources\. Not yet checked against station records\./);
+    events.keydown({key: "Escape"});
+    click("open-hourly-info");
+    assert.doesNotMatch(modal.innerHTML, /Made from the forecast sources\. Not yet checked against station records\./);
     events.keydown({key: "Escape"});
     click("open-settings");
     const setPlaces = checked => events.change({target: {dataset: {action: "toggle-places"}, checked}});
