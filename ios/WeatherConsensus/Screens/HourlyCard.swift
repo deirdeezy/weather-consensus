@@ -154,7 +154,7 @@ struct HourTile: View {
 nonisolated enum HourlyText {
     static let chanceShownFrom = 30
     static let infoBody = String(
-        localized: "The hourly rings show how closely the forecast models agree. Each hour uses the same models as the days, with no habit fix or daily Certainty.",
+        localized: "Each hour is tuned from the same forecast models as the days, with no habit fix and no Certainty.",
         comment: "Hour by hour info popup: a beta, no accuracy claim"
     )
 

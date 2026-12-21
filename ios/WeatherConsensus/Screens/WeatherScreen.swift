@@ -338,7 +338,7 @@ nonisolated struct PlaceMenu: Equatable, Sendable {
 
 /// The place title includes local time where available. Places keeps its original pill.
 struct PlaceTitlePill: View {
-    nonisolated static let pinIcon = "mappin"
+    nonisolated static let pinIcon = "location"  // owner chose the location arrow for places (10 Dec)
 
     nonisolated static func menuAccessibilityLabel(_ name: String) -> String {
         String(localized: "\(name), change place",
