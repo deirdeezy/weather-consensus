@@ -65,6 +65,7 @@ import {
   currentHourEntry,
   daySummarySentence,
   splitDayParts,
+  footerMiddle,
   hourTileAmount,
   agreementTier,
   agreementForHour,
@@ -138,9 +139,10 @@ export function renderAgreementBadge(percent, buttonAttrs = "") {
 export const UNVERIFIED_INFO_NOTE = "Made from the forecast sources. Not yet checked against station records.";
 
 /** Which Weather-page info modal carries UNVERIFIED_INFO_NOTE (once per page, never on Consensus or Marine). */
-export function unverifiedNoteModalType(forecast, now) {
+export function unverifiedNoteModalType(forecast, now, units) {
   if (!forecast) return null;
   const upcoming = upcomingHours(forecast.hourlyStrip, now);
+  if (splitDayParts(upcoming, forecast.place, units?.rain).length > 0) return "next-day-info";
   if (upcoming.length > 0) return "hourly-info";
   return "certainty-info";
 }
@@ -790,8 +792,12 @@ function renderNextDayCard(forecast, now, units) {
   return `<section class="h-section next-day-card" aria-label="Next 24 hours">
     <div class="section-header">
       <h2>Next 24 hours</h2>
+      <button type="button" class="info-icon-btn" data-action="open-next-day-info" aria-label="About the next 24 hours">
+        ${uiIcon("info", 15)}
+      </button>
     </div>
     <div class="next24-list">${itemsHtml}</div>
+    ${partFogs.flat().length ? `<div class="next24-fog">${partFogs.map((fogList, i) => fogList.map((m) => `<div class="timeline-fog">${esc(parts[i].name)}: ${esc(m.periodName ? `${m.periodName}: ${m.text}` : m.text)}</div>`).join("")).join("")}</div>` : ""}
     ${
       anyFog && forecast.fog && fogIsCurrent(forecast.fog, now)
         ? `<div class="next-day-fog-credit">${uiIcon("fog", 12)} <span>Issued ${esc(formatClock(forecast.fog.issuedAt, tz))}. ${esc(forecast.fog.credit)}</span></div>`
@@ -1056,7 +1062,6 @@ export function renderCreditsFooter(forecast) {
   const count = forecast.modelIDs.length;
   const openMeteoCredit = forecast.credits.find((c) => /open[-\u2011]meteo/i.test(c.text));
   const openMeteoUrl = safeCreditUrl(openMeteoCredit?.url) ?? "https://open-meteo.com/";
-  const modelPart = count === 0 ? "" : count === 1 ? " · 1 model" : ` · ${count} models`;
 
   return `<footer class="credits-footer">
     <div class="source-pill">
@@ -1064,7 +1069,7 @@ export function renderCreditsFooter(forecast) {
         ${brandCirclesSvg(16)}
         <span class="underline-link">Adaptive Consensus™</span>
       </button>
-      <span class="source-provider">${esc(modelPart)} · Weather data by <a class="underline-link" href="${esc(openMeteoUrl)}" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a></span>
+      <span class="source-provider">${esc(footerMiddle(count))}<a class="underline-link" href="${esc(openMeteoUrl)}" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a></span>
     </div>
   </footer>`;
 }

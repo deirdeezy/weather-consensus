@@ -360,9 +360,9 @@ test("unchecked-forecast note appears at most once per Weather page (behind an i
     "source-weights-info",
   ];
 
-  // Variant 1: full forecast with hourly -> note only in hourly-info (behind Hour by hour i)
+  // Variant 1: full forecast with hourly -> note only in next-day-info (behind Next 24 hours i), as on iPhone
   const full = decodeForecast(makeRawForecast({ withHourly: true }));
-  assert.equal(unverifiedNoteModalType(full, now, units), "hourly-info");
+  assert.equal(unverifiedNoteModalType(full, now, units), "next-day-info");
   const state = {
     places: [full.place],
     savedIds: ["kitimat"],

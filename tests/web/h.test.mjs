@@ -276,7 +276,7 @@ test("Weighted consensus label and info button exist on Weather hero without sid
   assert.match(weatherHtml, /Weighted consensus/);
   assert.match(weatherHtml, /data-action="open-forecast-high-info"/);
   assert.doesNotMatch(weatherHtml, /\bSample\b/);
-  assert.match(weatherHtml, /Weather data by <a[^>]*>Open-Meteo\.com<\/a>/);
+  assert.match(weatherHtml, /models via <a[^>]*>Open-Meteo\.com<\/a>/);
 
   // Clicking the info button opens the full Tomorrow's high sheet (high, Certainty ring, range line, explanations)
   const sheetHtml = renderModal({
