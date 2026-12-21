@@ -6214,7 +6214,8 @@ a {
   }
 
   .weighted-consensus-plot .source-waves-svg {
-    height: 84px;
+    /* Full width, height from the drawing's own shape (a fixed height squeezed it to a sliver). */
+    height: auto;
   }
 
   .is-desktop-reading {
@@ -6382,7 +6383,8 @@ a {
   }
 
   .weighted-consensus-plot .source-waves-svg {
-    height: 70px;
+    /* Full width, height from the drawing's own shape (a fixed height squeezed it to a sliver). */
+    height: auto;
   }
 
   .weighted-consensus-label {
