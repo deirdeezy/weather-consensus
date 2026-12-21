@@ -356,7 +356,7 @@ struct PlaceMenuTests {
     ]
 
     @Test func placesUsePinAndMenuKeepsVoiceOverLabel() {
-        #expect(PlaceTitlePill.pinIcon == "mappin")
+        #expect(PlaceTitlePill.pinIcon == "location")
         #expect(PlaceTitlePill.menuAccessibilityLabel("Kitimat") == "Kitimat, change place")
         #expect(PlaceTitlePill.menuAccessibilityLabel("MK Bay Marina") == "MK Bay Marina, change place")
     }
