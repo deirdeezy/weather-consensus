@@ -20,6 +20,7 @@ struct WeatherScreen: View {
     @Environment(\.nowOverride) private var nowOverride
     @Environment(\.livingSky) private var livingSky
     @Environment(\.dynamicTypeSize) private var type
+    @State private var topInset: CGFloat = 0
 
     var body: some View {
         TimelineView(.everyMinute) { context in
@@ -36,6 +37,7 @@ struct WeatherScreen: View {
             }
             .scrollIndicators(.hidden)
             .scrollEdgeEffectHidden(for: .top)
+            .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { topInset = $0 }
             .overlay {
                 if model.forecast == nil { NoForecastView(model: model, style: style) }
             }
@@ -59,74 +61,103 @@ struct WeatherScreen: View {
         let desktop = false
         #endif
         VStack(alignment: .leading, spacing: 12) {
-            ForecastMasthead(openSettings: openSettings)
+            // One painting behind the whole top of the page: it scrolls with the page and fades into
+            // the page colour, with no separate band behind Tomorrow's high (owner, 20 Dec 2026).
+            VStack(alignment: .leading, spacing: 12) {
+                ForecastMasthead(openSettings: openSettings)
+                if let forecast = model.forecast {
+                    upperSection(forecast, now: now, style: style, theme: theme, desktop: desktop)
+                }
+            }
+            .background(alignment: .top) {
+                if desktop {
+                    SkyView(style: style).illustration(theme, wave: false, fadeFrom: 0.72)
+                        .padding(.horizontal, -16)
+                        .padding(.bottom, -56)
+                        .padding(.top, -(topInset + 8))
+                } else {
+                    // Whole painting, a little enlarged, from under the status bar.
+                    SkyView(style: style).illustration(theme, wave: false, fadeFrom: 0.55, alignment: .top)
+                        .aspectRatio(1.5 / 1.35, contentMode: .fit)
+                        .padding(.horizontal, -16)
+                        .padding(.top, -(topInset + 8))
+                }
+            }
             if let forecast = model.forecast {
-                let timeZone = forecast.place.timeZone
-                let tomorrow = forecast.upcomingDays(at: now).first { $0.date == .tomorrow(at: now, in: timeZone) }
-                HStack(alignment: .center, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        header(style: style, now: now)
-                        if let observation = forecast.now {
-                            NowCard(observation: observation, place: forecast.place, now: now,
-                                    today: forecast.localToday(at: now), fog: forecast.fog, summary: forecast)
-                        } else if forecast.place.consensusOnly || forecast.place.isTownBlend {
-                            ModelNowCard(forecast: forecast, now: now, summary: forecast)
-                        }
-                    }
-                    .skyTextBackdrop(theme)
-                    .frame(maxWidth: desktop ? 410 : .infinity, alignment: .leading)
-                    if desktop, let tomorrow, tomorrow.high != nil {
-                        ForecastHigh(day: tomorrow, title: String(localized: "Tomorrow"),
-                                     noStation: forecast.place.consensusOnly, large: true, besideReading: true)
-                    }
-                }
-                .padding(.vertical, 6)
-                .background {
-                    SkyView(style: style).illustration(theme, wave: false)
-                        .padding(.horizontal, -16)
-                }
-                if let alerts = forecast.alerts {
-                    // Every ECCC alert, fog advisories included, so the fog card is not shown as well.
-                    // A good check with nothing in effect shows nothing, not even its spacing (to-do #68).
-                    if AlertsSection.isShown(alerts, now: now) {
-                        AlertsSection(alerts: alerts, now: now, timeZone: timeZone)
-                    }
-                } else if let fog = forecast.fog {
-                    FogAlertCard(fog: fog, now: now, timeZone: timeZone)
-                }
-                if let observation = forecast.now {
-                    NowCard(observation: observation, place: forecast.place, now: now, readingsOnly: true)
-                }
-                if !desktop, let tomorrow, tomorrow.high != nil {
-                    ForecastHigh(day: tomorrow, title: String(localized: "Tomorrow’s high"),
-                                 noStation: forecast.place.consensusOnly)
-                        .padding(.horizontal, -16)
-                }
-                if StatusCard.isNeeded(forecast: forecast, now: now, problemNote: model.problemNote) {
-                    StatusCard(forecast: forecast, now: now, problemNote: model.problemNote)
-                }
-
-                let upcomingHourly = HourlyText.upcoming(forecast.hourlyStrip, now: now)
-                let noteSection = UnverifiedInfoText.section(
-                    hasNextDay: !DayPart.split(upcomingHourly, timeZone: timeZone).isEmpty,
-                    hasHourly: !upcomingHourly.isEmpty
-                )
-                let axis = desktop ? AnyLayout(HStackLayout(alignment: .top, spacing: 16))
-                                   : AnyLayout(VStackLayout(spacing: 12))
-                axis {
-                    NextDayCard(forecast: forecast, now: now)
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                    if desktop { Divider() }
-                    HourlyCard(forecast: forecast, now: now, showUnverifiedNote: noteSection == .hourly)
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                    if desktop { Divider() }
-                    ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus,
-                                 showUnverifiedNote: noteSection == .forecast)
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                }
-                SourceLine(forecast: forecast, openCredits: openCredits)
+                lowerSection(forecast, now: now, desktop: desktop)
             }
         }
+    }
+
+    @ViewBuilder
+    private func upperSection(_ forecast: PlaceForecast, now: Date, style: SkyStyle, theme: CedarSkyTheme,
+                              desktop: Bool) -> some View {
+        let timeZone = forecast.place.timeZone
+        let tomorrow = forecast.upcomingDays(at: now).first { $0.date == .tomorrow(at: now, in: timeZone) }
+        HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 3) {
+                header(style: style, now: now)
+                if let observation = forecast.now {
+                    NowCard(observation: observation, place: forecast.place, now: now,
+                            today: forecast.localToday(at: now), fog: forecast.fog, summary: forecast)
+                } else if forecast.place.consensusOnly || forecast.place.isTownBlend {
+                    ModelNowCard(forecast: forecast, now: now, summary: forecast)
+                }
+            }
+            .skyTextBackdrop(theme)
+            .frame(maxWidth: desktop ? 410 : .infinity, alignment: .leading)
+            if desktop, let tomorrow, tomorrow.high != nil {
+                ForecastHigh(day: tomorrow, title: String(localized: "Tomorrow"),
+                             noStation: forecast.place.consensusOnly, large: true, besideReading: true,
+                             ownSky: false)
+            }
+        }
+        .padding(.vertical, 6)
+        if let alerts = forecast.alerts {
+            // Every ECCC alert, fog advisories included, so the fog card is not shown as well.
+            // A good check with nothing in effect shows nothing, not even its spacing (to-do #68).
+            if AlertsSection.isShown(alerts, now: now) {
+                AlertsSection(alerts: alerts, now: now, timeZone: timeZone)
+            }
+        } else if let fog = forecast.fog {
+            FogAlertCard(fog: fog, now: now, timeZone: timeZone)
+        }
+        if let observation = forecast.now {
+            NowCard(observation: observation, place: forecast.place, now: now, readingsOnly: true)
+        }
+        if !desktop, let tomorrow, tomorrow.high != nil {
+            ForecastHigh(day: tomorrow, title: String(localized: "Tomorrow’s high"),
+                         noStation: forecast.place.consensusOnly, ownSky: false)
+                .padding(.horizontal, -16)
+        }
+    }
+
+    @ViewBuilder
+    private func lowerSection(_ forecast: PlaceForecast, now: Date, desktop: Bool) -> some View {
+        let timeZone = forecast.place.timeZone
+        if StatusCard.isNeeded(forecast: forecast, now: now, problemNote: model.problemNote) {
+            StatusCard(forecast: forecast, now: now, problemNote: model.problemNote)
+        }
+
+        let upcomingHourly = HourlyText.upcoming(forecast.hourlyStrip, now: now)
+        let noteSection = UnverifiedInfoText.section(
+            hasNextDay: !DayPart.split(upcomingHourly, timeZone: timeZone).isEmpty,
+            hasHourly: !upcomingHourly.isEmpty
+        )
+        let axis = desktop ? AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+                           : AnyLayout(VStackLayout(spacing: 12))
+        axis {
+            NextDayCard(forecast: forecast, now: now)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            if desktop { Divider() }
+            HourlyCard(forecast: forecast, now: now, showUnverifiedNote: noteSection == .hourly)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            if desktop { Divider() }
+            ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus,
+                         showUnverifiedNote: noteSection == .forecast)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+        SourceLine(forecast: forecast, openCredits: openCredits)
     }
 
     private func header(style: SkyStyle, now: Date) -> some View {

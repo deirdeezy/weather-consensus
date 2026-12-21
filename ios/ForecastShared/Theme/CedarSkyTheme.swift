@@ -67,7 +67,9 @@ nonisolated extension SkyStyle {
 }
 
 extension SkyView {
-    func illustration(_ theme: CedarSkyTheme, wave: Bool) -> some View {
+    /// `fadeFrom`: where the painting starts fading into the page colour (0 top, 1 bottom).
+    func illustration(_ theme: CedarSkyTheme, wave: Bool, fadeFrom: Double = 0.75,
+                      alignment: Alignment? = nil) -> some View {
         theme.surface.color.overlay {
             if let name = style.painting {
                 GeometryReader { proxy in
@@ -77,11 +79,11 @@ extension SkyView {
                     Image(name).resizable()
                         .frame(width: width, height: width / 1.5)
                         .frame(width: size.width, height: size.height,
-                               alignment: wave ? .trailing : .topLeading)
+                               alignment: alignment ?? (wave ? .trailing : .topLeading))
                         .clipped()
                         .overlay(theme.waveTint.color.opacity(wave ? theme.waveOpacity : 0))
                         .mask {
-                            LinearGradient(stops: [.init(color: .black, location: 0.75),
+                            LinearGradient(stops: [.init(color: .black, location: fadeFrom),
                                                    .init(color: .clear, location: 1)],
                                            startPoint: .top, endPoint: .bottom)
                         }

@@ -48,6 +48,8 @@ struct ForecastHigh: View {
     let noStation: Bool
     var large = false
     var besideReading = false
+    /// False on the Weather page, where one painting sits behind the whole top of the page (owner, 20 Dec 2026).
+    var ownSky = true
     @Environment(\.unitChoice) private var units
     @Environment(\.forecastSky) private var sky
     @Environment(\.cedarTheme) private var theme
@@ -110,7 +112,8 @@ struct ForecastHigh: View {
 
     var body: some View {
         let palette = theme ?? CedarSkyTheme(night: sky.time == .night)
-        let painted = sky.painting != nil
+        // On the Weather page phone layout the page painting has faded out behind this section.
+        let painted = sky.painting != nil && (ownSky || besideReading)
         let chart = WaveLayout(day)
         VStack(alignment: .leading, spacing: 6) {
             if !besideReading { heading }
@@ -150,9 +153,11 @@ struct ForecastHigh: View {
         .foregroundStyle(palette.text(painted).color)
         .environment(\.cedarTheme, painted ? CedarSkyTheme(night: true) : palette)
         .background {
-            SkyView(style: sky).illustration(palette, wave: true)
-                .padding(.leading, besideReading ? -16 : 0)
-                .padding(.trailing, besideReading ? -16 : 0)
+            if ownSky {
+                SkyView(style: sky).illustration(palette, wave: true)
+                    .padding(.leading, besideReading ? -16 : 0)
+                    .padding(.trailing, besideReading ? -16 : 0)
+            }
         }
     }
 }
