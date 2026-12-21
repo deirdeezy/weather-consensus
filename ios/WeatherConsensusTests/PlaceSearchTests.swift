@@ -189,4 +189,21 @@ struct PlaceSearchTests {
         let fallback = try #require(await fallbackSelection.resolveLocationFix(latitude: 55.759612, longitude: -120.237745))
         #expect(fallback.timeZoneID == nil)
     }
+
+    /// Follow me inside Kitimat shows Kitimat, with its station and name, not an unscored point (owner, 20 Dec 2026).
+    @Test func locationFixInsideANamedPlaceUsesThatPlace() async throws {
+        let suite = "place-follow-named-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let selection = PlaceSelection(defaults: defaults) { _ in
+            Issue.record("No time zone lookup for a named place")
+            return nil
+        }
+        // About 3 km from the Kitimat place point, as from a house in town.
+        let resolved = try #require(await selection.resolveLocationFix(
+            latitude: ForecastChoice.kitimat.latitude + 0.02, longitude: ForecastChoice.kitimat.longitude + 0.03))
+        #expect(resolved == .kitimat)
+        #expect(selection.locationNote == "Nearest forecast: Kitimat.")
+        #expect(PlaceSelection(defaults: defaults).choice == .kitimat)
+    }
 }

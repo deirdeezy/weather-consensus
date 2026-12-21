@@ -242,13 +242,12 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
             #endif
             return
         }
-        #if os(macOS)
+        // Inside a named place (iPhone, Mac and web alike): use that place, with its station and name.
         if nearbyPlace(for: cell) != nil {
             applyLocationFix(latitude: cell.latitude, longitude: cell.longitude)
             onSelection?()
             return
         }
-        #endif
         reverseGeocodeTask = Task {
             let resolved = await resolveLocationFix(latitude: cell.latitude, longitude: cell.longitude)
             guard !Task.isCancelled else { return }
@@ -265,11 +264,9 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
                                              latitude: latitude, longitude: longitude) else {
             return nil
         }
-        #if os(macOS)
         if nearbyPlace(for: cell) != nil {
             return applyLocationFix(latitude: cell.latitude, longitude: cell.longitude)
         }
-        #endif
         let resolvedZone = await timeZoneLookup(CLLocation(latitude: cell.latitude, longitude: cell.longitude))
         guard !Task.isCancelled else { return nil }
         return applyLocationFix(latitude: cell.latitude, longitude: cell.longitude, timeZoneID: resolvedZone)
@@ -283,23 +280,20 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
                                               timeZoneID: timeZoneID) else {
             return nil
         }
-        #if os(macOS)
         if let match = nearbyPlace(for: point) {
             save(match)
             locationNote = String(localized: "Nearest forecast: \(match.name).")
             return match
         }
         save(point)
+        #if os(macOS)
         locationNote = String(localized: "No forecast place near you yet. Showing the forecast for your area.")
-        return point
         #else
-        save(point)
         locationNote = String(localized: "Using your approximate area.")
-        return point
         #endif
+        return point
     }
 
-    #if os(macOS)
     /// Use the catalogue locality tolerance from town search, then rank candidates by ground distance.
     func nearbyPlace(for point: ForecastChoice) -> ForecastChoice? {
         let cell = CLLocation(latitude: point.latitude, longitude: point.longitude)
@@ -310,7 +304,6 @@ final class PlaceSelection: NSObject, CLLocationManagerDelegate {
                 CLLocation(latitude: $1.latitude, longitude: $1.longitude).distance(from: cell)
         }
     }
-    #endif
 
     func locationManager(_ source: CLLocationManager, didFailWithError error: Error) {
         guard manager === source else { return }
