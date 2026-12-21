@@ -486,4 +486,136 @@ struct WidgetTests {
             #expect(keys.contains(key), "Missing catalog string: \(key)")
         }
     }
+
+    // MARK: Look H (WIDGETH)
+
+    @Test func lookHPaintingNamePerSizeAndTime() {
+        for layout in ForecastLayout.allCases {
+            for time in SkyTime.allCases {
+                let period = (time == .night || time == .dusk) ? "night" : "day"
+                for weather in SkyWeather.allCases {
+                    let style = SkyStyle(time: time, weather: weather)
+                    let name = WidgetSkyLook.paintingName(for: style, layout: layout)
+                    if layout.accessory {
+                        #expect(name == nil, "Lock Screen \(layout) must stay system-tinted with no painting")
+                    } else {
+                        let shape = layout.usesWidePainting ? "wide" : "tall"
+                        let expected = "blue-\(period)-\(weather.rawValue)-\(shape)"
+                        #expect(name == expected, "\(layout) \(time) \(weather)")
+                        #expect(WidgetSkyLook.hasBundledPainting(named: expected), "Missing asset \(expected)")
+                    }
+                }
+            }
+        }
+        // Explicitly verify size-to-shape mapping.
+        let sample = SkyStyle(time: .day, weather: .partly)
+        #expect(WidgetSkyLook.paintingName(for: sample, layout: .small) == "blue-day-partly-cloudy-tall")
+        #expect(WidgetSkyLook.paintingName(for: sample, layout: .medium) == "blue-day-partly-cloudy-wide")
+        #expect(WidgetSkyLook.paintingName(for: sample, layout: .large) == "blue-day-partly-cloudy-wide")
+        #expect(WidgetSkyLook.paintingName(for: sample, layout: .portrait) == "blue-day-partly-cloudy-tall")
+        #if os(macOS)
+        #expect(WidgetSkyLook.paintingName(for: sample, layout: .extraLarge) == "blue-day-partly-cloudy-wide")
+        #else
+        #expect(WidgetSkyLook.paintingName(for: sample, layout: .inline) == nil)
+        #expect(WidgetSkyLook.paintingName(for: sample, layout: .circular) == nil)
+        #expect(WidgetSkyLook.paintingName(for: sample, layout: .rectangular) == nil)
+        #endif
+    }
+
+    @Test func lookHFallbackGradientWhenNoPainting() {
+        let dayNoWeather = SkyStyle(time: .day, weather: nil)
+        let nightNoWeather = SkyStyle(time: .night, weather: nil)
+        let brightDay = SkyStyle(time: .day, weather: .clear)
+
+        for layout in ForecastLayout.allCases {
+            #expect(WidgetSkyLook.drawsBackground(for: layout) == !layout.accessory)
+            if layout.accessory {
+                #expect(!WidgetSkyLook.usesFallback(for: dayNoWeather, layout: layout))
+                #expect(!WidgetSkyLook.usesFallback(for: brightDay, layout: layout, imageExists: { _ in false }))
+            } else {
+                #expect(WidgetSkyLook.paintingName(for: dayNoWeather, layout: layout) == nil)
+                #expect(WidgetSkyLook.paintingName(for: nightNoWeather, layout: layout) == nil)
+                #expect(WidgetSkyLook.usesFallback(for: dayNoWeather, layout: layout))
+                #expect(WidgetSkyLook.usesFallback(for: nightNoWeather, layout: layout))
+                // Missing asset name falls back to the Look H gradient.
+                #expect(WidgetSkyLook.usesFallback(for: brightDay, layout: layout, imageExists: { _ in false }))
+                // Present asset uses the painting, not the fallback.
+                #expect(!WidgetSkyLook.usesFallback(for: brightDay, layout: layout, imageExists: { _ in true }))
+            }
+        }
+
+        // Exact Look H fallback gradient stops (day and night).
+        let dayStops = WidgetSkyLook.fallbackStops(night: false)
+        #expect(dayStops.map(\.color) == [RGB(0x3B7BD6), RGB(0x1C4E9F), CedarSkyTheme.navy])
+        #expect(dayStops.map(\.location) == [0, 0.55, 1])
+
+        let nightStops = WidgetSkyLook.fallbackStops(night: true)
+        #expect(nightStops.map(\.color) == [RGB(0x14295A), RGB(0x0A1736), CedarSkyTheme.navyDeep])
+        #expect(nightStops.map(\.location) == [0, 0.55, 1])
+    }
+
+    @Test func lookHColoursScrimContrastAndRings() {
+        #expect(WidgetSkyLook.cardNavy == RGB(0x081A3A))
+        #expect(WidgetSkyLook.accent == RGB(0x3D8BFF))
+
+        let dayTheme = CedarSkyTheme(night: false)
+        #expect(dayTheme.ring(.high) == RGB(0x2BD3E0))
+        #expect(dayTheme.ring(.medium) == RGB(0xF5C242))
+        #expect(dayTheme.ring(.low) == RGB(0xF26B5B))
+
+        // On the brightest painting pixel (pure white sun/cloud peak), the navy scrim keeps white text >= 4.5:1.
+        let brightPeak = WidgetSkyLook.scrimSeen(over: Palette.white, night: false, inBrightHighlight: true)
+        #expect(Palette.white.contrast(with: brightPeak) >= 4.5, "Day peak contrast: \(Palette.white.contrast(with: brightPeak))")
+
+        // Secondary ink (white 72%) and accent (#3D8BFF) keep >= 4.5:1 on navy #081A3A cards.
+        let secondaryOnNavy = Palette.white.over(WidgetSkyLook.cardNavy, alpha: 0.72)
+        #expect(secondaryOnNavy.contrast(with: WidgetSkyLook.cardNavy) >= 4.5)
+        #expect(WidgetSkyLook.accent.contrast(with: WidgetSkyLook.cardNavy) >= 4.5)
+    }
+
+    @Test func noCedarGreenOrForbiddenTokensInWidgetCode() throws {
+        let iosRoot = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let widgetFolders = ["WidgetShared", "WeatherWidget"]
+        let files = try widgetFolders.flatMap { folder in
+            try #require(FileManager.default.enumerator(at: iosRoot.appending(path: folder), includingPropertiesForKeys: nil))
+                .compactMap { $0 as? URL }
+                .filter { $0.pathExtension == "swift" }
+        }
+        #expect(files.count >= 4)
+
+        let forbiddenHex = ["0x0e3132", "0x06383c", "0x072021", "0x12393a", "0x0b2b2c", "0x1a5253", "0x3dd68c"]
+        let forbiddenTokens = [
+            "DayPartLook.pill",
+            "WidgetGlass",
+            "CardFill",
+            "Palette.tierHigh",
+            "Palette.tierMedium",
+            "Palette.tierLow",
+            "Palette.tierText",
+            "SkyView(",
+            "\"mappin",
+            "\u{2014}",
+        ]
+        let stringLiteral = try Regex(#""(?:[^"\\]|\\.)*""#)
+        let blendWord = try Regex(#"\bblend(s|ed|ing)?\b"#).ignoresCase()
+
+        for file in files {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            let lower = source.lowercased()
+            for hex in forbiddenHex {
+                #expect(!lower.contains(hex), "\(file.lastPathComponent) contains cedar green hex \(hex)")
+            }
+            for token in forbiddenTokens {
+                #expect(!source.contains(token), "\(file.lastPathComponent) contains forbidden token \(token)")
+            }
+            for (index, line) in source.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+                if line.trimmingCharacters(in: .whitespaces).hasPrefix("//") { continue }
+                for match in line.matches(of: stringLiteral) {
+                    let literal = String(line[match.range])
+                    #expect(literal.firstMatch(of: blendWord) == nil,
+                            "\(file.lastPathComponent):\(index + 1) uses 'blend' in string literal: \(literal)")
+                }
+            }
+        }
+    }
 }

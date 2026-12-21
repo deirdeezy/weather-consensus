@@ -58,6 +58,17 @@ nonisolated enum ForecastLayout: String, CaseIterable {
     /// Medium, Large, Portrait and Mac Extra Large show the Next 24 hours tiles and the linked credit.
     var showsDayParts: Bool { !accessory && self != .small }
     var linkedCredit: Bool { !accessory && self != .small }
+
+    /// Wide sky paintings for Medium, Large and Mac Extra Large; tall paintings for Small and Portrait.
+    var usesWidePainting: Bool {
+        switch self {
+        case .medium, .large: true
+        #if os(macOS)
+        case .extraLarge: true
+        #endif
+        default: false
+        }
+    }
 }
 
 /// A widget URL identifies a published place. Legacy URLs carrying `?alert=` still open the place without opening a sheet.
