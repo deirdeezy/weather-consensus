@@ -3036,3 +3036,7 @@
 {"time": "2026-12-21T19:33:38Z", "place": "burnaby", "source": "ecmwf_ifs", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure centralus (runner setup record)"}
 {"time": "2026-12-21T19:33:48Z", "place": "burnaby", "source": "jma_seamless", "kind": "single_run", "detail": "2026-12-20: open-meteo error: No data is available for this location", "runner": "Azure centralus (runner setup record)"}
 {"time": "2026-12-21T19:34:03Z", "place": "vancouver", "source": "jma_seamless", "kind": "single_run", "detail": "2026-12-20: open-meteo error: No data is available for this location", "runner": "Azure centralus (runner setup record)"}
+{"time": "2026-12-21T19:56:34Z", "place": "kitimat", "source": "eccc_citypage", "kind": "network", "detail": "try 1/3: <urlopen error timed out>", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-21T19:57:44Z", "place": "kitimat", "source": "eccc_citypage", "kind": "network", "detail": "try 2/3: <urlopen error timed out>", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-21T19:59:14Z", "place": "kitimat", "source": "eccc_citypage", "kind": "network", "detail": "try 3/3: <urlopen error timed out>", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-21T19:59:14Z", "place": "kitimat", "source": "eccc_citypage", "kind": "network", "detail": "no answer after 3 tries: <urlopen error timed out>", "runner": "AWS us-west-2 (runner setup record)"}
