@@ -1,0 +1,1124 @@
+{
+  "winner": "half_cooling",
+  "again": false,
+  "sha256": {
+    "bc_wide2.py": "f4f68217bb2a35603572f52d1d51d2256fe1dfd3a078706277cb207cd09e0909",
+    "PREREGISTRATION.md": "ade35f4b29883a3c06c8c8acf66c23a3617a2d1bb636ea9ad267fa312db2aacc",
+    "split.json": "4249ab98e89441736bf885646f07f9c3ed7431efae5f3c8995c8baeae8bebd14",
+    "bc_wide.py": "58c11c3edc8e0be78b6705c5992ae2938006c4087c193bdf698cf656cdf94d1d",
+    "consensus.py": "9c5cebc0c13fc18e02eab65836ae545e500779d9ee0bd06db41957c160a5eb85"
+  },
+  "DEV": {
+    "high": {
+      "verdict": "FAIL",
+      "marks": [
+        {
+          "number": 1,
+          "name": "Pooled 10% lower",
+          "needed": "MAE at least 10% lower than Plain on leads 1 to 5 and 95% CI below 0",
+          "got": "1.505 C (2.709 F) to 1.345 C (2.421 F) (-10.64%), 95% CI [-0.2219, -0.1092] C ([-0.3994, -0.1966] F)",
+          "pass": true,
+          "numbers": {
+            "rows": 11022,
+            "plain_mae": 1.5049862216404133,
+            "weighted_mae": 1.3448840887137747,
+            "change_pct": -10.638112869374282,
+            "ci95_low": -0.22190100004963476,
+            "ci95_high": -0.10922916937718165
+          }
+        },
+        {
+          "number": 2,
+          "name": "Three quarters of stations",
+          "needed": "better than Plain at 75% or more of stations with 20+ scored days",
+          "got": "32/43 (74.4%)",
+          "pass": false,
+          "numbers": {
+            "better": 32,
+            "eligible": 43,
+            "share": 0.7441860465116279
+          }
+        },
+        {
+          "number": 3,
+          "name": "Few stations hurt",
+          "needed": "at most 1 in 20 (5%) stations over 10% worse than Plain",
+          "got": "0/43 (0.0%), worst +4.34%",
+          "pass": true,
+          "numbers": {
+            "worse_over_10pct": 0,
+            "eligible": 43,
+            "share": 0.0,
+            "worst_station_id": "119BLM0",
+            "worst_change_pct": 4.340254629514617
+          }
+        },
+        {
+          "number": 4,
+          "name": "Leads 1, 3 and 5",
+          "needed": "better than Plain on each of leads 1, 3 and 5",
+          "got": "lead 1: 1.429 C (2.572 F) to 1.274 C (2.294 F) (-10.80%), lead 3: 1.478 C (2.661 F) to 1.338 C (2.408 F) (-9.50%), lead 5: 1.673 C (3.011 F) to 1.482 C (2.667 F) (-11.42%)",
+          "pass": true,
+          "numbers": {
+            "1": {
+              "rows": 2457,
+              "plain_mae": 1.4287396392555125,
+              "weighted_mae": 1.2744021789712896,
+              "change_pct": -10.802350270385519,
+              "better": true
+            },
+            "3": {
+              "rows": 2201,
+              "plain_mae": 1.4781124020106302,
+              "weighted_mae": 1.3377322345477443,
+              "change_pct": -9.497259293131643,
+              "better": true
+            },
+            "5": {
+              "rows": 1957,
+              "plain_mae": 1.6728520329951089,
+              "weighted_mae": 1.4817642105112663,
+              "change_pct": -11.422876543463023,
+              "better": true
+            }
+          }
+        },
+        {
+          "number": 5,
+          "name": "Beat every raw model",
+          "numbers": {
+            "ecmwf_ifs": {
+              "rows": 11022,
+              "mae": 1.7842769007439665
+            },
+            "ecmwf_aifs025_single": {
+              "rows": 11022,
+              "mae": 1.929123571039739
+            },
+            "gfs_seamless": {
+              "rows": 11022,
+              "mae": 1.9704863001270185
+            },
+            "gem_seamless": {
+              "rows": 11022,
+              "mae": 1.7773725276719285
+            },
+            "icon_seamless": {
+              "rows": 10822,
+              "mae": 1.5685640362225097
+            },
+            "ukmo_seamless": {
+              "rows": 11022,
+              "mae": 1.7572763563781528
+            },
+            "jma_seamless": {
+              "rows": 9748,
+              "mae": 1.9369306524415262
+            },
+            "cma_grapes_global": {
+              "rows": 5803,
+              "mae": 2.1012235050835777
+            },
+            "meteofrance_seamless": {
+              "rows": 6989,
+              "mae": 2.6367005294033485
+            }
+          },
+          "got": "1.345 C (2.421 F)",
+          "pass": true
+        }
+      ],
+      "first": 27,
+      "summary": {
+        "pooled": {
+          "plain": {
+            "rows": 11022,
+            "mae": 1.5049862216404133,
+            "lean": -0.3253111921899347,
+            "within": 0.7374342224641626
+          },
+          "weighted": {
+            "rows": 11022,
+            "mae": 1.3448840887137747,
+            "lean": -0.14897065678302576,
+            "within": 0.7737252767192887
+          }
+        },
+        "group coast": {
+          "plain": {
+            "rows": 5149,
+            "mae": 1.290991200325537,
+            "lean": -0.38694803583374177,
+            "within": 0.7960769081375024
+          },
+          "weighted": {
+            "rows": 5149,
+            "mae": 1.0828622326696402,
+            "lean": -0.24203651970414522,
+            "within": 0.8448242377160614
+          }
+        },
+        "group inland": {
+          "plain": {
+            "rows": 4350,
+            "mae": 1.7851790731618318,
+            "lean": -0.189543513957307,
+            "within": 0.6602298850574713
+          },
+          "weighted": {
+            "rows": 4350,
+            "mae": 1.6799928091668987,
+            "lean": -0.07096475704415905,
+            "within": 0.6809195402298851
+          }
+        },
+        "group north": {
+          "plain": {
+            "rows": 1523,
+            "mae": 1.428178250945815,
+            "lean": -0.5047079698589876,
+            "within": 0.7596848325673013
+          },
+          "weighted": {
+            "rows": 1523,
+            "mae": 1.273595581031672,
+            "lean": -0.0571318752224389,
+            "within": 0.7984241628365069
+          }
+        },
+        "lead 1": {
+          "plain": {
+            "rows": 2457,
+            "mae": 1.4287396392555125,
+            "lean": 0.08103353877163401,
+            "within": 0.757020757020757
+          },
+          "weighted": {
+            "rows": 2457,
+            "mae": 1.2744021789712896,
+            "lean": -0.0498666673160769,
+            "within": 0.7940577940577941
+          }
+        },
+        "lead 2": {
+          "plain": {
+            "rows": 2331,
+            "mae": 1.433700196795435,
+            "lean": -0.11094512880227164,
+            "within": 0.7610467610467611
+          },
+          "weighted": {
+            "rows": 2331,
+            "mae": 1.280449670875941,
+            "lean": -0.10585526059089173,
+            "within": 0.7876447876447876
+          }
+        },
+        "lead 3": {
+          "plain": {
+            "rows": 2201,
+            "mae": 1.4781124020106302,
+            "lean": -0.2570182745216821,
+            "within": 0.7514766015447524
+          },
+          "weighted": {
+            "rows": 2201,
+            "mae": 1.3377322345477443,
+            "lean": -0.17794082862760374,
+            "within": 0.7701044979554748
+          }
+        },
+        "lead 4": {
+          "plain": {
+            "rows": 2076,
+            "mae": 1.5455167905312412,
+            "lean": -0.6577151573538856,
+            "within": 0.7215799614643545
+          },
+          "weighted": {
+            "rows": 2076,
+            "mae": 1.3791988829714903,
+            "lean": -0.1900110199857913,
+            "within": 0.766859344894027
+          }
+        },
+        "lead 5": {
+          "plain": {
+            "rows": 1957,
+            "mae": 1.6728520329951089,
+            "lean": -0.8149986617028007,
+            "within": 0.685743484925907
+          },
+          "weighted": {
+            "rows": 1957,
+            "mae": 1.4817642105112663,
+            "lean": -0.24863205096049157,
+            "within": 0.742973939703628
+          }
+        },
+        "lead 6": {
+          "plain": {
+            "rows": 1836,
+            "mae": 1.8997839506172838,
+            "lean": -1.2071768336964417,
+            "within": 0.619281045751634
+          },
+          "weighted": {
+            "rows": 1836,
+            "mae": 1.6326767822314552,
+            "lean": -0.3332898157006295,
+            "within": 0.6977124183006536
+          }
+        },
+        "lead 7": {
+          "plain": {
+            "rows": 1709,
+            "mae": 2.11459040374488,
+            "lean": -1.4020860152135752,
+            "within": 0.5716793446459918
+          },
+          "weighted": {
+            "rows": 1709,
+            "mae": 1.8298211423086745,
+            "lean": -0.3766606201375703,
+            "within": 0.6395552954944412
+          }
+        }
+      }
+    },
+    "low": {
+      "verdict": "PASS",
+      "marks": [
+        {
+          "number": 1,
+          "name": "Pooled 10% lower",
+          "needed": "MAE at least 10% lower than Plain on leads 1 to 5 and 95% CI below 0",
+          "got": "1.640 C (2.952 F) to 1.358 C (2.445 F) (-17.18%), 95% CI [-0.3167, -0.2550] C ([-0.5700, -0.4591] F)",
+          "pass": true,
+          "numbers": {
+            "rows": 11027,
+            "plain_mae": 1.639792245152951,
+            "weighted_mae": 1.3581381736550315,
+            "change_pct": -17.176204627778823,
+            "ci95_low": -0.31669177962889994,
+            "ci95_high": -0.2550342380644435
+          }
+        },
+        {
+          "number": 2,
+          "name": "Three quarters of stations",
+          "needed": "better than Plain at 75% or more of stations with 20+ scored days",
+          "got": "41/43 (95.3%)",
+          "pass": true,
+          "numbers": {
+            "better": 41,
+            "eligible": 43,
+            "share": 0.9534883720930233
+          }
+        },
+        {
+          "number": 3,
+          "name": "Few stations hurt",
+          "needed": "at most 1 in 20 (5%) stations over 10% worse than Plain",
+          "got": "0/43 (0.0%), worst +5.62%",
+          "pass": true,
+          "numbers": {
+            "worse_over_10pct": 0,
+            "eligible": 43,
+            "share": 0.0,
+            "worst_station_id": "1183002",
+            "worst_change_pct": 5.6242130767568455
+          }
+        },
+        {
+          "number": 4,
+          "name": "Leads 1, 3 and 5",
+          "needed": "better than Plain on each of leads 1, 3 and 5",
+          "got": "lead 1: 1.604 C (2.887 F) to 1.255 C (2.260 F) (-21.74%), lead 3: 1.607 C (2.892 F) to 1.322 C (2.380 F) (-17.70%), lead 5: 1.767 C (3.181 F) to 1.538 C (2.768 F) (-13.00%)",
+          "pass": true,
+          "numbers": {
+            "1": {
+              "rows": 2458,
+              "plain_mae": 1.6040658458935513,
+              "weighted_mae": 1.2553935497835764,
+              "change_pct": -21.73678200321917,
+              "better": true
+            },
+            "3": {
+              "rows": 2202,
+              "plain_mae": 1.6066695320271613,
+              "weighted_mae": 1.3222735329852513,
+              "change_pct": -17.700964222747352,
+              "better": true
+            },
+            "5": {
+              "rows": 1958,
+              "plain_mae": 1.7672600807432266,
+              "weighted_mae": 1.5375659984459837,
+              "change_pct": -12.997186141422057,
+              "better": true
+            }
+          }
+        },
+        {
+          "number": 5,
+          "name": "Beat every raw model",
+          "numbers": {
+            "ecmwf_ifs": {
+              "rows": 11027,
+              "mae": 2.127641244218736
+            },
+            "ecmwf_aifs025_single": {
+              "rows": 11027,
+              "mae": 1.9857531513557634
+            },
+            "gfs_seamless": {
+              "rows": 11027,
+              "mae": 2.0682143828783897
+            },
+            "gem_seamless": {
+              "rows": 11027,
+              "mae": 2.0599619116713517
+            },
+            "icon_seamless": {
+              "rows": 10827,
+              "mae": 2.127782395862196
+            },
+            "ukmo_seamless": {
+              "rows": 11027,
+              "mae": 2.3124875306066928
+            },
+            "jma_seamless": {
+              "rows": 9753,
+              "mae": 2.412970368091869
+            },
+            "cma_grapes_global": {
+              "rows": 5806,
+              "mae": 2.616861867034103
+            },
+            "meteofrance_seamless": {
+              "rows": 6992,
+              "mae": 3.356006864988558
+            }
+          },
+          "got": "1.358 C (2.445 F)",
+          "pass": true
+        }
+      ],
+      "first": 36,
+      "summary": {
+        "pooled": {
+          "plain": {
+            "rows": 11027,
+            "mae": 1.639792245152951,
+            "lean": 0.3952090719604549,
+            "within": 0.7054502584565159
+          },
+          "weighted": {
+            "rows": 11027,
+            "mae": 1.3581381736550315,
+            "lean": 0.15322915533468198,
+            "within": 0.7717420876031559
+          }
+        },
+        "group coast": {
+          "plain": {
+            "rows": 5154,
+            "mae": 1.269952025241606,
+            "lean": 0.12295400859865353,
+            "within": 0.8038416763678696
+          },
+          "weighted": {
+            "rows": 5154,
+            "mae": 0.9884393811096326,
+            "lean": 0.12509653051430378,
+            "within": 0.8861078773767948
+          }
+        },
+        "group inland": {
+          "plain": {
+            "rows": 4350,
+            "mae": 1.9543212917350847,
+            "lean": 0.5454370552818828,
+            "within": 0.6264367816091954
+          },
+          "weighted": {
+            "rows": 4350,
+            "mae": 1.6792186024808096,
+            "lean": 0.06063695629201656,
+            "within": 0.6691954022988506
+          }
+        },
+        "group north": {
+          "plain": {
+            "rows": 1523,
+            "mae": 1.9930129547989037,
+            "lean": 0.8874683425569835,
+            "within": 0.5981615233092581
+          },
+          "weighted": {
+            "rows": 1523,
+            "mae": 1.6921681876976127,
+            "lean": 0.5128953497928724,
+            "within": 0.6776099803020355
+          }
+        },
+        "lead 1": {
+          "plain": {
+            "rows": 2458,
+            "mae": 1.6040658458935513,
+            "lean": 0.6551686588657704,
+            "within": 0.7172497965825875
+          },
+          "weighted": {
+            "rows": 2458,
+            "mae": 1.2553935497835764,
+            "lean": 0.2996188420441675,
+            "within": 0.7953620829943043
+          }
+        },
+        "lead 2": {
+          "plain": {
+            "rows": 2332,
+            "mae": 1.5522673670668954,
+            "lean": 0.4762923201012823,
+            "within": 0.7268439108061749
+          },
+          "weighted": {
+            "rows": 2332,
+            "mae": 1.2514521110676193,
+            "lean": 0.19184237706320997,
+            "within": 0.7993138936535163
+          }
+        },
+        "lead 3": {
+          "plain": {
+            "rows": 2202,
+            "mae": 1.6066695320271613,
+            "lean": 0.4834943521762323,
+            "within": 0.7138964577656676
+          },
+          "weighted": {
+            "rows": 2202,
+            "mae": 1.3222735329852513,
+            "lean": 0.2093516486016992,
+            "within": 0.7824704813805631
+          }
+        },
+        "lead 4": {
+          "plain": {
+            "rows": 2077,
+            "mae": 1.695294265997203,
+            "lean": 0.18613957860467248,
+            "within": 0.6894559460760713
+          },
+          "weighted": {
+            "rows": 2077,
+            "mae": 1.468389710123039,
+            "lean": 0.021959643452200694,
+            "within": 0.745305729417429
+          }
+        },
+        "lead 5": {
+          "plain": {
+            "rows": 1958,
+            "mae": 1.7672600807432266,
+            "lean": 0.09478330658105939,
+            "within": 0.6726251276813074
+          },
+          "weighted": {
+            "rows": 1958,
+            "mae": 1.5375659984459837,
+            "lean": -0.00040048562389877803,
+            "within": 0.7252298263534218
+          }
+        },
+        "lead 6": {
+          "plain": {
+            "rows": 1837,
+            "mae": 1.7618163672654692,
+            "lean": 0.07330611504264196,
+            "within": 0.6668481219379423
+          },
+          "weighted": {
+            "rows": 1837,
+            "mae": 1.6788807430795596,
+            "lean": -0.46271166565544414,
+            "within": 0.683723462166576
+          }
+        },
+        "lead 7": {
+          "plain": {
+            "rows": 1710,
+            "mae": 1.914280701754386,
+            "lean": -0.12888888888888891,
+            "within": 0.6374269005847953
+          },
+          "weighted": {
+            "rows": 1710,
+            "mae": 1.8271334364638092,
+            "lean": -0.4741843664895141,
+            "within": 0.6485380116959064
+          }
+        }
+      }
+    }
+  },
+  "HOLDOUT": {
+    "high": {
+      "verdict": "PASS",
+      "marks": [
+        {
+          "number": 1,
+          "name": "Pooled 10% lower",
+          "needed": "MAE at least 10% lower than Plain on leads 1 to 5 and 95% CI below 0",
+          "got": "1.445 C (2.601 F) to 1.277 C (2.299 F) (-11.62%), 95% CI [-0.2292, -0.1145] C ([-0.4126, -0.2061] F)",
+          "pass": true,
+          "numbers": {
+            "rows": 11069,
+            "plain_mae": 1.4451104507512045,
+            "weighted_mae": 1.2772533625644875,
+            "change_pct": -11.615519637233307,
+            "ci95_low": -0.22920787556418498,
+            "ci95_high": -0.11447932267565811
+          }
+        },
+        {
+          "number": 2,
+          "name": "Three quarters of stations",
+          "needed": "better than Plain at 75% or more of stations with 20+ scored days",
+          "got": "39/44 (88.6%)",
+          "pass": true,
+          "numbers": {
+            "better": 39,
+            "eligible": 44,
+            "share": 0.8863636363636364
+          }
+        },
+        {
+          "number": 3,
+          "name": "Few stations hurt",
+          "needed": "at most 1 in 20 (5%) stations over 10% worse than Plain",
+          "got": "2/44 (4.5%), worst +13.65%",
+          "pass": true,
+          "numbers": {
+            "worse_over_10pct": 2,
+            "eligible": 44,
+            "share": 0.045454545454545456,
+            "worst_station_id": "1026273",
+            "worst_change_pct": 13.648385588361966
+          }
+        },
+        {
+          "number": 4,
+          "name": "Leads 1, 3 and 5",
+          "needed": "better than Plain on each of leads 1, 3 and 5",
+          "got": "lead 1: 1.346 C (2.422 F) to 1.204 C (2.167 F) (-10.55%), lead 3: 1.403 C (2.526 F) to 1.252 C (2.253 F) (-10.79%), lead 5: 1.665 C (2.997 F) to 1.433 C (2.579 F) (-13.95%)",
+          "pass": true,
+          "numbers": {
+            "1": {
+              "rows": 2467,
+              "plain_mae": 1.345612240302147,
+              "weighted_mae": 1.2037156603027845,
+              "change_pct": -10.545131483606362,
+              "better": true
+            },
+            "3": {
+              "rows": 2210,
+              "plain_mae": 1.40318663362781,
+              "weighted_mae": 1.25172000685226,
+              "change_pct": -10.794474743815584,
+              "better": true
+            },
+            "5": {
+              "rows": 1966,
+              "plain_mae": 1.6648197936346463,
+              "weighted_mae": 1.4325134306337417,
+              "change_pct": -13.95384436736733,
+              "better": true
+            }
+          }
+        },
+        {
+          "number": 5,
+          "name": "Beat every raw model",
+          "numbers": {
+            "ecmwf_ifs": {
+              "rows": 11069,
+              "mae": 1.7481796006866022
+            },
+            "ecmwf_aifs025_single": {
+              "rows": 11069,
+              "mae": 1.9134519830156291
+            },
+            "gfs_seamless": {
+              "rows": 11069,
+              "mae": 1.9776312223326409
+            },
+            "gem_seamless": {
+              "rows": 11069,
+              "mae": 1.6759327852561208
+            },
+            "icon_seamless": {
+              "rows": 10855,
+              "mae": 1.4706586826347305
+            },
+            "ukmo_seamless": {
+              "rows": 11069,
+              "mae": 1.7285030264703225
+            },
+            "jma_seamless": {
+              "rows": 9785,
+              "mae": 1.84877874297394
+            },
+            "cma_grapes_global": {
+              "rows": 5817,
+              "mae": 1.924342444559051
+            },
+            "meteofrance_seamless": {
+              "rows": 7014,
+              "mae": 2.1902195608782438
+            }
+          },
+          "got": "1.277 C (2.299 F)",
+          "pass": true
+        }
+      ],
+      "first": 32,
+      "summary": {
+        "pooled": {
+          "plain": {
+            "rows": 11069,
+            "mae": 1.4451104507512045,
+            "lean": -0.42348147694046145,
+            "within": 0.7444213569428133
+          },
+          "weighted": {
+            "rows": 11069,
+            "mae": 1.2772533625644875,
+            "lean": -0.17407260569741564,
+            "within": 0.7926641973077966
+          }
+        },
+        "group coast": {
+          "plain": {
+            "rows": 5080,
+            "mae": 1.1032117860267467,
+            "lean": -0.5757447506561679,
+            "within": 0.8460629921259842
+          },
+          "weighted": {
+            "rows": 5080,
+            "mae": 0.9604517846507247,
+            "lean": -0.17534477028432136,
+            "within": 0.8893700787401575
+          }
+        },
+        "group inland": {
+          "plain": {
+            "rows": 4278,
+            "mae": 1.8483119615307555,
+            "lean": -0.16094562805642748,
+            "within": 0.6187470780738663
+          },
+          "weighted": {
+            "rows": 4278,
+            "mae": 1.6936804023759842,
+            "lean": -0.2513503480860808,
+            "within": 0.6589527816736793
+          }
+        },
+        "group north": {
+          "plain": {
+            "rows": 1711,
+            "mae": 1.4520941758741295,
+            "lean": -0.6278245108680528,
+            "within": 0.7568673290473408
+          },
+          "weighted": {
+            "rows": 1711,
+            "mae": 1.1766555481216658,
+            "lean": 0.022921420042029267,
+            "within": 0.8398597311513735
+          }
+        },
+        "lead 1": {
+          "plain": {
+            "rows": 2467,
+            "mae": 1.345612240302147,
+            "lean": -0.04538511526756363,
+            "within": 0.7709768950141873
+          },
+          "weighted": {
+            "rows": 2467,
+            "mae": 1.2037156603027845,
+            "lean": -0.07069473256069682,
+            "within": 0.8017835427644913
+          }
+        },
+        "lead 2": {
+          "plain": {
+            "rows": 2337,
+            "mae": 1.3484209337707413,
+            "lean": -0.2562307700144671,
+            "within": 0.7723577235772358
+          },
+          "weighted": {
+            "rows": 2337,
+            "mae": 1.20227089075116,
+            "lean": -0.1279963457493911,
+            "within": 0.8194266153187848
+          }
+        },
+        "lead 3": {
+          "plain": {
+            "rows": 2210,
+            "mae": 1.40318663362781,
+            "lean": -0.3897035480859011,
+            "within": 0.7638009049773755
+          },
+          "weighted": {
+            "rows": 2210,
+            "mae": 1.25172000685226,
+            "lean": -0.19622302599686953,
+            "within": 0.7963800904977375
+          }
+        },
+        "lead 4": {
+          "plain": {
+            "rows": 2089,
+            "mae": 1.5083601176229229,
+            "lean": -0.68984134582507,
+            "within": 0.7209191000478697
+          },
+          "weighted": {
+            "rows": 2089,
+            "mae": 1.3288756557225712,
+            "lean": -0.22299469035212896,
+            "within": 0.7802776448061274
+          }
+        },
+        "lead 5": {
+          "plain": {
+            "rows": 1966,
+            "mae": 1.6648197936346463,
+            "lean": -0.851687012546626,
+            "within": 0.6810783316378434
+          },
+          "weighted": {
+            "rows": 1966,
+            "mae": 1.4325134306337417,
+            "lean": -0.2816833731548571,
+            "within": 0.7583926754832147
+          }
+        },
+        "lead 6": {
+          "plain": {
+            "rows": 1837,
+            "mae": 1.9025113409544547,
+            "lean": -1.231355470876429,
+            "within": 0.6156777354382145
+          },
+          "weighted": {
+            "rows": 1837,
+            "mae": 1.570523426305176,
+            "lean": -0.33242943299663213,
+            "within": 0.708764289602613
+          }
+        },
+        "lead 7": {
+          "plain": {
+            "rows": 1703,
+            "mae": 2.0663476218438053,
+            "lean": -1.392037580739871,
+            "within": 0.5836758661186142
+          },
+          "weighted": {
+            "rows": 1703,
+            "mae": 1.7394114656011423,
+            "lean": -0.35622958424738393,
+            "within": 0.6711685261303582
+          }
+        }
+      }
+    },
+    "low": {
+      "verdict": "PASS",
+      "marks": [
+        {
+          "number": 1,
+          "name": "Pooled 10% lower",
+          "needed": "MAE at least 10% lower than Plain on leads 1 to 5 and 95% CI below 0",
+          "got": "1.555 C (2.800 F) to 1.290 C (2.322 F) (-17.06%), 95% CI [-0.2960, -0.2387] C ([-0.5327, -0.4296] F)",
+          "pass": true,
+          "numbers": {
+            "rows": 11074,
+            "plain_mae": 1.5553556736643246,
+            "weighted_mae": 1.2900478830942435,
+            "change_pct": -17.057692659135128,
+            "ci95_low": -0.2959624972939936,
+            "ci95_high": -0.23866630465598615
+          }
+        },
+        {
+          "number": 2,
+          "name": "Three quarters of stations",
+          "needed": "better than Plain at 75% or more of stations with 20+ scored days",
+          "got": "42/44 (95.5%)",
+          "pass": true,
+          "numbers": {
+            "better": 42,
+            "eligible": 44,
+            "share": 0.9545454545454546
+          }
+        },
+        {
+          "number": 3,
+          "name": "Few stations hurt",
+          "needed": "at most 1 in 20 (5%) stations over 10% worse than Plain",
+          "got": "0/44 (0.0%), worst +1.69%",
+          "pass": true,
+          "numbers": {
+            "worse_over_10pct": 0,
+            "eligible": 44,
+            "share": 0.0,
+            "worst_station_id": "1016943",
+            "worst_change_pct": 1.6894688981226702
+          }
+        },
+        {
+          "number": 4,
+          "name": "Leads 1, 3 and 5",
+          "needed": "better than Plain on each of leads 1, 3 and 5",
+          "got": "lead 1: 1.455 C (2.619 F) to 1.164 C (2.095 F) (-20.00%), lead 3: 1.500 C (2.701 F) to 1.243 C (2.237 F) (-17.16%), lead 5: 1.774 C (3.193 F) to 1.528 C (2.750 F) (-13.89%)",
+          "pass": true,
+          "numbers": {
+            "1": {
+              "rows": 2468,
+              "plain_mae": 1.4547822444753158,
+              "weighted_mae": 1.1637765305780379,
+              "change_pct": -20.00338641761692,
+              "better": true
+            },
+            "3": {
+              "rows": 2211,
+              "plain_mae": 1.5003480074375595,
+              "weighted_mae": 1.2428581023239362,
+              "change_pct": -17.162012002361347,
+              "better": true
+            },
+            "5": {
+              "rows": 1967,
+              "plain_mae": 1.7740310359019051,
+              "weighted_mae": 1.5276098289009743,
+              "change_pct": -13.890467641996572,
+              "better": true
+            }
+          }
+        },
+        {
+          "number": 5,
+          "name": "Beat every raw model",
+          "numbers": {
+            "ecmwf_ifs": {
+              "rows": 11074,
+              "mae": 2.146613689723677
+            },
+            "ecmwf_aifs025_single": {
+              "rows": 11074,
+              "mae": 1.8268647281921615
+            },
+            "gfs_seamless": {
+              "rows": 11074,
+              "mae": 1.9972277406537835
+            },
+            "gem_seamless": {
+              "rows": 11074,
+              "mae": 1.9756095358497383
+            },
+            "icon_seamless": {
+              "rows": 10860,
+              "mae": 1.9643462246777164
+            },
+            "ukmo_seamless": {
+              "rows": 11074,
+              "mae": 2.1910691710312444
+            },
+            "jma_seamless": {
+              "rows": 9790,
+              "mae": 2.1928396322778347
+            },
+            "cma_grapes_global": {
+              "rows": 5820,
+              "mae": 2.5922336769759453
+            },
+            "meteofrance_seamless": {
+              "rows": 7017,
+              "mae": 2.7457317942140516
+            }
+          },
+          "got": "1.290 C (2.322 F)",
+          "pass": true
+        }
+      ],
+      "first": 38,
+      "summary": {
+        "pooled": {
+          "plain": {
+            "rows": 11074,
+            "mae": 1.5553556736643246,
+            "lean": 0.22595458115821124,
+            "within": 0.7179880801878273
+          },
+          "weighted": {
+            "rows": 11074,
+            "mae": 1.2900478830942435,
+            "lean": 0.08919602970254283,
+            "within": 0.792396604659563
+          }
+        },
+        "group coast": {
+          "plain": {
+            "rows": 5080,
+            "mae": 1.2258116954130733,
+            "lean": 0.1850770997375328,
+            "within": 0.8202755905511812
+          },
+          "weighted": {
+            "rows": 5080,
+            "mae": 0.9784116149749609,
+            "lean": 0.18358129033875953,
+            "within": 0.8942913385826772
+          }
+        },
+        "group inland": {
+          "plain": {
+            "rows": 4283,
+            "mae": 1.8184913408121441,
+            "lean": 0.22271012381915953,
+            "within": 0.6362362829792202
+          },
+          "weighted": {
+            "rows": 4283,
+            "mae": 1.594642729660526,
+            "lean": -0.11634299864117287,
+            "within": 0.6915713285080551
+          }
+        },
+        "group north": {
+          "plain": {
+            "rows": 1711,
+            "mae": 1.8750946258105816,
+            "lean": 0.355442375664468,
+            "within": 0.6189362945645821
+          },
+          "weighted": {
+            "rows": 1711,
+            "mae": 1.452837195895277,
+            "lean": 0.3234722040825274,
+            "within": 0.7422559906487435
+          }
+        },
+        "lead 1": {
+          "plain": {
+            "rows": 2468,
+            "mae": 1.4547822444753158,
+            "lean": 0.3973322817781894,
+            "within": 0.7532414910858996
+          },
+          "weighted": {
+            "rows": 2468,
+            "mae": 1.1637765305780379,
+            "lean": 0.20340251388633687,
+            "within": 0.8342787682333873
+          }
+        },
+        "lead 2": {
+          "plain": {
+            "rows": 2338,
+            "mae": 1.4380386336171194,
+            "lean": 0.24618577470908526,
+            "within": 0.7506415739948674
+          },
+          "weighted": {
+            "rows": 2338,
+            "mae": 1.1768738501364717,
+            "lean": 0.10060117428639831,
+            "within": 0.8297690333618477
+          }
+        },
+        "lead 3": {
+          "plain": {
+            "rows": 2211,
+            "mae": 1.5003480074375595,
+            "lean": 0.29075456053067983,
+            "within": 0.7304387155133424
+          },
+          "weighted": {
+            "rows": 2211,
+            "mae": 1.2428581023239362,
+            "lean": 0.13505850511241793,
+            "within": 0.804161013116237
+          }
+        },
+        "lead 4": {
+          "plain": {
+            "rows": 2090,
+            "mae": 1.65774322169059,
+            "lean": 0.11908749145591248,
+            "within": 0.6904306220095694
+          },
+          "weighted": {
+            "rows": 2090,
+            "mae": 1.3921009189538485,
+            "lean": 0.013154997127408152,
+            "within": 0.7617224880382775
+          }
+        },
+        "lead 5": {
+          "plain": {
+            "rows": 1967,
+            "mae": 1.7740310359019051,
+            "lean": 0.02759096521170743,
+            "within": 0.6502287747839349
+          },
+          "weighted": {
+            "rows": 1967,
+            "mae": 1.5276098289009743,
+            "lean": -0.03841098913419337,
+            "within": 0.7147941026944585
+          }
+        },
+        "lead 6": {
+          "plain": {
+            "rows": 1838,
+            "mae": 1.8340496916938702,
+            "lean": -0.006563293434892968,
+            "within": 0.6371055495103374
+          },
+          "weighted": {
+            "rows": 1838,
+            "mae": 1.666656803530843,
+            "lean": -0.4608646030128254,
+            "within": 0.6730141458106638
+          }
+        },
+        "lead 7": {
+          "plain": {
+            "rows": 1704,
+            "mae": 1.9542576291079812,
+            "lean": -0.18628227699530514,
+            "within": 0.6109154929577465
+          },
+          "weighted": {
+            "rows": 1704,
+            "mae": 1.7816393937983999,
+            "lean": -0.5253114773313085,
+            "within": 0.659037558685446
+          }
+        }
+      }
+    }
+  },
+  "verdict": "PASS"
+}
