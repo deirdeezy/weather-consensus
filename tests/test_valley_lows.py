@@ -127,5 +127,5 @@ def test_halving_rollback_opt_out_and_exclusions():
         base = json.dumps(forecast(ON, place)[:2])
         assert json.dumps(forecast(dict(ON, half_cooling_lows=False), place)[:2]) == base
         assert json.dumps(forecast({**HALF, **ON}, place)[:2]) == base
-        if place is not VALLEY:
+        if place.get("id") in ("lakelse-lake", "mk-bay-marina"):  # no truth station: never halved
             assert json.dumps(forecast({**HALF, **ON}, dict(place, half_cooling_lows=True))[:2]) == base
