@@ -408,8 +408,8 @@ test("Settings, About, FAQ, Privacy, Credits, Acknowledgements and Inter licence
   assert.ok(privacyText.includes("local storage"));
   assert.ok(privacyText.includes("Older unstarred areas are deleted when a newer one is saved"));
   assert.ok(privacyText.includes("GitHub Pages"));
-  assert.ok(privacyText.includes("[SELLER NAME]"));
-  assert.ok(privacyText.includes("[CONTACT EMAIL]"));
+  assert.ok(!privacyText.includes("["));
+  assert.ok(privacyText.includes("operator and a contact email will be listed here before release"));
   assert.ok(privacyText.includes("12 months"));
   assert.ok(!privacyText.includes("Apple Maps"));
   assert.ok(!privacyText.includes("iCloud"));

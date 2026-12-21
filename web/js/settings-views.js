@@ -213,7 +213,7 @@ export const WEB_PRIVACY_SECTIONS = [
     title: "In short",
     paragraphs: [
       "We run no server that receives your personal information. Some features send limited data to the providers listed below. There are no accounts, ads, cookies, analytics or tracking. This website asks for your location only when you click Use current location or turn on Follow me. Your exact position stays in your browser.",
-      "Feedback you choose to send goes to [SELLER NAME] through Google Forms with your answers, optional first name, place, page, screen size, browser and time. No feedback is sent unless you press Send feedback. We keep it for 12 months; email [CONTACT EMAIL] to delete it.",
+      "Feedback you choose to send goes to the developer through Google Forms with your answers, optional first name, place, page, screen size, browser and time. No feedback is sent unless you press Send feedback. We keep it for 12 months.",
     ],
     links: [],
   },
@@ -254,8 +254,8 @@ export const WEB_PRIVACY_SECTIONS = [
   {
     title: "Contact",
     paragraphs: [
-      "Operator: [SELLER NAME]. Contact: [CONTACT EMAIL].",
-      "We keep support emails for up to 12 months, then delete them. To withdraw consent, turn off the feature or revoke permission. To ask for deletion, email [CONTACT EMAIL]. Providers listed here may process data outside Canada. This site is not directed to children. We will post changes here with a new date.",
+      "This is a test version. The operator and a contact email will be listed here before release.",
+      "To withdraw consent, turn off the feature or revoke permission. Providers listed here may process data outside Canada. This site is not directed to children. We will post changes here with a new date.",
     ],
     links: [],
   },
@@ -629,7 +629,7 @@ function renderPrivacyScreen() {
     <div class="set-col">${WEB_PRIVACY_SECTIONS.slice(0, 3).map(renderSec).join("")}</div>
     <div class="set-col">
       ${WEB_PRIVACY_SECTIONS.slice(3).map(renderSec).join("")}
-      <div class="set-sky-note">Last updated [DATE] (web)</div>
+      <div class="set-sky-note">Last updated 20 December 2026 (web)</div>
     </div>
   </div>`;
 }

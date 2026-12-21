@@ -31,7 +31,10 @@ struct PrivacyScreen: View {
 nonisolated enum LegalContact {
     static let sellerName = "[SELLER NAME]"
     static let contactEmail = "[CONTACT EMAIL]"
-    static let date = "[DATE]"
+    static let date = "20 December 2026"
+    /// The owner fills in the operator and contact before submission; until then the policy says so
+    /// instead of showing placeholders to testers.
+    static var isSet: Bool { !sellerName.hasPrefix("[") && !contactEmail.hasPrefix("[") }
 }
 
 nonisolated enum PrivacyText {
@@ -59,9 +62,12 @@ nonisolated enum PrivacyText {
         String(localized: "If you turn on warnings, the app sends Apple your chosen places, warning colours and whether you want notices when a warning ends. Apple stores these subscriptions in iCloud for your account and delivers public warning headlines. Cedar Sky keeps no device tokens or subscriber list.")
     ])
     #endif
-    static let contact = Section(title: String(localized: "Contact"), paragraphs: [
+    static let contact = Section(title: String(localized: "Contact"), paragraphs: LegalContact.isSet ? [
         String(localized: "Operator: \(LegalContact.sellerName). Contact: \(LegalContact.contactEmail)."),
         String(localized: "We keep support emails for up to 12 months, then delete them. To withdraw consent, turn off the feature or revoke permission. To ask for deletion, email \(LegalContact.contactEmail). Providers listed here may process data outside Canada. The app is not directed to children.")
+    ] : [
+        String(localized: "This is a test version. The operator and a contact email will be listed here before release.", comment: "Privacy policy, Contact, before the owner fills in the operator"),
+        String(localized: "To withdraw consent, turn off the feature or revoke permission. Providers listed here may process data outside Canada. The app is not directed to children.")
     ])
 
     #if os(macOS)
