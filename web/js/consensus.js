@@ -1,10 +1,16 @@
-// Pure renderers and helpers for the Consensus page.
-// Mirrors ios/WeatherConsensus/Screens/ConsensusScreen.swift, ConsensusParts.swift,
-// TrackRecordViews.swift, TrackRecordText.swift and TestedCard.swift.
+// Pure renderers and helpers for the Consensus page (G2 look).
+// Mirrors ios/WeatherConsensus/Screens/ConsensusScreen.swift, SourceWaves.swift,
+// ConsensusParts.swift, TrackRecordViews.swift, TrackRecordText.swift and TestedCard.swift.
 
 import { brandCirclesSvg, uiIcon } from "../icons/weather-icons.js";
-import { sourceColor, tierColor, fixPillColors, PALETTE } from "./sky.js";
+import { sourceColor, fixPillColors } from "./sky.js";
 import { unitsFromSettings } from "./settings.js";
+import { localDateOf, localDateAddDays, upcomingDaysFor } from "./decode.js";
+import {
+  renderSkyIllustration,
+  renderForecastHigh,
+  renderSourceWeights,
+} from "./waves.js";
 import {
   NBSP,
   MISSING,
@@ -14,17 +20,22 @@ import {
   formatPercent,
   formatShare,
   formatDateShort,
+  formatWeekday,
   formatFullWeekday,
   formatDayMonth,
   formatDayMonthYear,
   formatNarrowWeekday,
+  formatPlaceDateTime,
   filledDots,
+  sourceDisplayName,
 } from "./format.js";
 import {
   esc,
   renderCertaintyRing,
   renderCreditsFooter,
 } from "./render.js";
+
+export { sourceDisplayName };
 
 const CHIP_ORDER = [
   "gem_seamless",
@@ -41,23 +52,11 @@ const CHIP_ORDER = [
 const CONSENSUS_BAR_GRADIENT =
   "linear-gradient(90deg, #FF5A5F, #4C8DFF, #3DD68C, #FFC531, #9B7BFF, #2EC4B6)";
 
-export function sourceDisplayName(id, sources, placeName) {
-  switch (id) {
-    case "gem_seamless": return "Env. Canada";
-    case "ecmwf_ifs": return "ECMWF";
-    case "ecmwf_aifs025_single": return "ECMWF AI";
-    case "gfs_seamless": return "NOAA GFS";
-    case "icon_seamless": return "DWD ICON";
-    case "ukmo_seamless": return "UK Met Office";
-    case "jma_seamless": return "Japan JMA";
-    case "cma_grapes_global": return "China CMA";
-    case "meteofrance_seamless": return "Météo-France";
-    case "normal": return `${placeName} normal (1991 to 2020)`;
-    default: {
-      const found = sources?.find((s) => s.id === id);
-      return found?.label || id;
-    }
-  }
+function tierVarCss(tier) {
+  if (tier === "High") return "var(--g2-ring-high)";
+  if (tier === "Medium") return "var(--g2-ring-medium)";
+  if (tier === "Low") return "var(--g2-ring-low)";
+  return "var(--g2-ink)";
 }
 
 export function orderedModels(forecast) {
@@ -248,26 +247,37 @@ function renderChoiceSegments(action, dataKey, options, selected) {
   </div>`;
 }
 
-function renderStepCard(number, title, bodyText, innerHtml) {
-  return `<section class="card cons-step-card">
+function registerInfo(infoStore, key, title, body) {
+  infoStore[key] = { title, body };
+  return `<button type="button" class="info-icon-btn" data-action="open-consensus-info" data-info-key="${esc(key)}" aria-label="${esc(title)}">
+    ${uiIcon("info", 15)}
+  </button>`;
+}
+
+function renderStepCard(number, title, bodyText, innerHtml, infoStore) {
+  const infoBtn = registerInfo(infoStore, `step-${number}`, title, bodyText);
+  return `<section class="g2-section cons-step-card">
     <div class="cons-step-head">
       <span class="cons-step-num" aria-hidden="true">${number}</span>
       <h2>${esc(title)}</h2>
+      ${infoBtn}
     </div>
-    <p class="cons-body-text">${esc(bodyText)}</p>
     ${innerHtml}
   </section>`;
 }
 
 // MARK: Cards
 
-function renderHeroCard(forecast) {
+function renderHeroCard(forecast, infoStore) {
   const place = forecast.place;
   const noStation = place.consensusOnly;
   const firstDay = forecast.days[0];
+  const heroTitle = "Many forecasts in. One consensus out.";
   const heroBody = noStation
     ? `We bring in several leading models. ${place.name} has no station record we can check against, so every model counts the same.`
     : `Adaptive Consensus checks each model against station records used for ${place.name}. Models that have done better get more weight, and Certainty shows how sure we are.`;
+
+  const infoBtn = registerInfo(infoStore, "hero", heroTitle, heroBody);
 
   let diagramHtml = "";
   if (firstDay) {
@@ -290,15 +300,17 @@ function renderHeroCard(forecast) {
     </div>`;
   }
 
-  return `<section class="card cons-hero-card">
+  return `<section class="g2-section cons-hero-card">
     <div class="cons-caps">CEDAR SKY</div>
-    <h2 class="cons-hero-title">Many forecasts in.<br>One consensus out.</h2>
-    <p class="cons-body-text">${esc(heroBody)}</p>
+    <div class="cons-hero-head">
+      <h2 class="cons-hero-title">Many forecasts in.<br>One consensus out.</h2>
+      ${infoBtn}
+    </div>
     ${diagramHtml}
   </section>`;
 }
 
-function renderGatherStep(forecast) {
+function renderGatherStep(forecast, infoStore) {
   const models = orderedModels(forecast);
   const normal = forecast.sources.find((s) => s.id === "normal");
   const placeName = forecast.place.name;
@@ -320,7 +332,8 @@ function renderGatherStep(forecast) {
         ? `<div class="cons-caps">PLUS THE NORMAL</div>
           <div class="cons-chip-flow">${renderSourceChip(normal.id, sourceDisplayName(normal.id, forecast.sources, placeName))}</div>`
         : ""
-    }`
+    }`,
+    infoStore
   );
 }
 
@@ -352,15 +365,19 @@ function renderTrackRecordChart(forecast, stationName, state, units) {
       const val = trackMissValue(r.miss, variable, units);
       let caption = null;
       if (r.miss == null) {
-        caption = r.isConsensus && shownBasis === "live" && r.days == null
-          ? "Not recorded yet"
-          : `Too few days (${r.days ?? 0})`;
+        caption =
+          r.isConsensus && shownBasis === "live" && r.days == null
+            ? "Not recorded yet"
+            : `Too few days (${r.days ?? 0})`;
       } else if (r.days != null && r.days !== usual && !r.isConsensus) {
         caption = daysShort(r.days);
       }
-      const weightText = shownBasis === "archive" && !r.isConsensus
-        ? (r.weight != null ? formatShare(r.weight) : MISSING)
-        : "";
+      const weightText =
+        shownBasis === "archive" && !r.isConsensus
+          ? r.weight != null
+            ? formatShare(r.weight)
+            : MISSING
+          : "";
       const pct = r.miss != null && longest > 0 ? Math.max(4, Math.min(100, (r.miss / longest) * 100)) : 0;
       const barBg = r.isConsensus ? CONSENSUS_BAR_GRADIENT : sourceColor(r.id);
 
@@ -413,11 +430,16 @@ function renderTrackRecordChart(forecast, stationName, state, units) {
   }
 
   return `<div class="track-chart-wrap">
-    ${renderChoiceSegments("set-track-var", "val", [
-      { value: "high", label: "Highs" },
-      { value: "low", label: "Lows" },
-      { value: "rain", label: "Rain" },
-    ], variable)}
+    ${renderChoiceSegments(
+      "set-track-var",
+      "val",
+      [
+        { value: "high", label: "Highs" },
+        { value: "low", label: "Lows" },
+        { value: "rain", label: "Rain" },
+      ],
+      variable
+    )}
     ${
       leads.length > 1
         ? renderChoiceSegments(
@@ -430,10 +452,15 @@ function renderTrackRecordChart(forecast, stationName, state, units) {
     }
     ${
       liveReady
-        ? renderChoiceSegments("set-track-basis", "val", [
-            { value: "archive", label: "Archived runs" },
-            { value: "live", label: "Our record" },
-          ], shownBasis)
+        ? renderChoiceSegments(
+            "set-track-basis",
+            "val",
+            [
+              { value: "archive", label: "Archived runs" },
+              { value: "live", label: "Our record" },
+            ],
+            shownBasis
+          )
         : ""
     }
     <div class="miss-chart">
@@ -450,7 +477,7 @@ function renderTrackRecordChart(forecast, stationName, state, units) {
   </div>`;
 }
 
-function renderHomeworkStep(forecast, state, units) {
+function renderHomeworkStep(forecast, state, units, infoStore) {
   const place = forecast.place;
   const noStation = place.consensusOnly || !place.truthStation;
   const text = noStation
@@ -467,7 +494,8 @@ function renderHomeworkStep(forecast, state, units) {
           <div class="fact-label">Checked against</div>
           <div class="fact-value">No station here</div>
         </div>
-      </div>`
+      </div>`,
+      infoStore
     );
   }
 
@@ -490,11 +518,12 @@ function renderHomeworkStep(forecast, state, units) {
           : ""
       }
     </div>
-    ${renderTrackRecordChart(forecast, st.name, state, units)}`
+    ${renderTrackRecordChart(forecast, st.name, state, units)}`,
+    infoStore
   );
 }
 
-function renderHabitsStep(forecast, state, units) {
+function renderHabitsStep(forecast, state, units, infoStore) {
   const noStation = forecast.place.consensusOnly;
   const placeName = forecast.place.name;
   const text = noStation
@@ -502,7 +531,7 @@ function renderHabitsStep(forecast, state, units) {
     : `Every source has quirks in ${placeName}. We correct them before they count, using the last 30 days of results.`;
 
   if (noStation) {
-    return renderStepCard(3, "We fix their habits", text, "");
+    return renderStepCard(3, "We fix their habits", text, "", infoStore);
   }
 
   const record = forecast.trackRecord;
@@ -511,7 +540,8 @@ function renderHabitsStep(forecast, state, units) {
       3,
       "We fix their habits",
       text,
-      `<p class="cons-note">Each source's habit fix is not in this forecast file yet.</p>`
+      `<p class="cons-note">Each source's habit fix is not in this forecast file yet.</p>`,
+      infoStore
     );
   }
 
@@ -544,10 +574,15 @@ function renderHabitsStep(forecast, state, units) {
     "We fix their habits",
     text,
     `<div class="habit-list-wrap">
-      ${renderChoiceSegments("set-habit-var", "val", [
-        { value: "high", label: "Highs" },
-        { value: "low", label: "Lows" },
-      ], habitVar)}
+      ${renderChoiceSegments(
+        "set-habit-var",
+        "val",
+        [
+          { value: "high", label: "Highs" },
+          { value: "low", label: "Lows" },
+        ],
+        habitVar
+      )}
       <div class="cons-caps">DAY 1 HABITS</div>
       <div class="habit-rows">
         ${habits
@@ -568,11 +603,12 @@ function renderHabitsStep(forecast, state, units) {
           .join("")}
       </div>
       <p class="cons-note">${esc(note)}</p>
-    </div>`
+    </div>`,
+    infoStore
   );
 }
 
-function renderWeightStep(forecast) {
+function renderWeightStep(forecast, infoStore) {
   const noStation = forecast.place.consensusOnly;
   const placeName = forecast.place.name;
   const text = noStation
@@ -589,7 +625,8 @@ function renderWeightStep(forecast) {
       `<div class="cons-caps">${esc(head)}</div>
       <div class="cons-chip-flow">
         ${models.map((m) => renderSourceChip(m.id, sourceDisplayName(m.id, forecast.sources, placeName))).join("")}
-      </div>`
+      </div>`,
+      infoStore
     );
   }
 
@@ -640,10 +677,10 @@ function renderWeightStep(forecast) {
       <p class="cons-note shift-note">${esc(shiftText)}</p>`;
   }
 
-  return renderStepCard(4, "We weight by track record", text, `${day1Html}${shiftHtml}`);
+  return renderStepCard(4, "We weight by track record", text, `${day1Html}${shiftHtml}`, infoStore);
 }
 
-function renderSureStep(forecast, units) {
+function renderSureStep(forecast, units, infoStore) {
   const noStation = forecast.place.consensusOnly;
   const band = certaintyBand(units.temperature);
   const text = noStation
@@ -671,7 +708,7 @@ function renderSureStep(forecast, units) {
           <div class="cons-example-copy">
             <div class="cons-example-title">${esc(`${formatDateShort(day.date)} · ${day.certaintyTier}`)}</div>
             <div class="cert-dots" aria-hidden="true">
-              ${Array.from({ length: 10 }, (_, i) => `<span class="cert-dot${i < dots ? " is-filled" : ""}" style="${i < dots ? `background:${tierColor(day.certaintyTier)}` : ""}"></span>`).join("")}
+              ${Array.from({ length: 10 }, (_, i) => `<span class="cert-dot${i < dots ? " is-filled" : ""}" style="${i < dots ? `background:${tierVarCss(day.certaintyTier)}` : ""}"></span>`).join("")}
             </div>
             <div class="cons-example-note">About ${dots} of 10 days like this land within ${esc(band)}.</div>
           </div>
@@ -687,7 +724,7 @@ function renderSureStep(forecast, units) {
           const pct = noStation || !d.highScored || d.certainty == null ? 0 : Math.max(0, Math.min(100, d.certainty));
           return `<div class="cert-day-col">
             <div class="cert-day-bar-slot${noStation || !d.highScored ? " is-empty" : ""}">
-              ${pct > 0 ? `<div class="cert-day-bar" style="height:${pct}%;background:${tierColor(d.certaintyTier)}"></div>` : ""}
+              ${pct > 0 ? `<div class="cert-day-bar" style="height:${pct}%;background:${tierVarCss(d.certaintyTier)}"></div>` : ""}
             </div>
             <div class="cert-day-wd">${esc(formatNarrowWeekday(d.date))}</div>
           </div>`;
@@ -699,7 +736,8 @@ function renderSureStep(forecast, units) {
     5,
     "We tell you how sure we are",
     text,
-    `<div class="cons-examples-list">${examplesHtml}</div>${chartHtml}`
+    `<div class="cons-examples-list">${examplesHtml}</div>${chartHtml}`,
+    infoStore
   );
 }
 
@@ -709,9 +747,10 @@ export function renderTestedCard(backtest, placeName, sources, units) {
   if (!backtest) return "";
   const daysSpan = (backtest.scoredTo.utcMidnight.getTime() - backtest.scoredFrom.utcMidnight.getTime()) / 86_400_000 + 1;
   const months = roundHalfAway(daysSpan / (365.25 / 12));
-  const heading = (months === 12
-    ? `Tested on a year of real ${placeName} weather`
-    : `Tested on ${months} months of real ${placeName} weather`
+  const heading = (
+    months === 12
+      ? `Tested on a year of real ${placeName} weather`
+      : `Tested on ${months} months of real ${placeName} weather`
   ).toUpperCase();
 
   const d1 = backtest.leads.find((l) => l.lead === 1);
@@ -757,7 +796,7 @@ export function renderTestedCard(backtest, placeName, sources, units) {
     : `A backtest on archived forecasts, checked against ${station}.`;
   const when = `Scored ${formatDayMonthYear(backtest.scoredFrom)} to ${formatDayMonthYear(backtest.scoredTo)}, ${d1Days} days for day 1 highs. Not our own live record.`;
 
-  return `<section class="card tested-card">
+  return `<section class="g2-section tested-card">
     <div class="cons-caps">${esc(heading)}</div>
     <div class="tested-tiles">
       <div class="tested-tile is-ours">
@@ -776,6 +815,84 @@ export function renderTestedCard(backtest, placeName, sources, units) {
   </section>`;
 }
 
+// MARK: Consensus Explorer (mirrors ConsensusScreen.swift explorer)
+
+function renderConsensusExplorer(forecast, state, sky, units) {
+  const now = state.now || new Date();
+  const place = forecast.place;
+  const painted = Boolean(sky?.paintingUrl);
+  const localTime = formatPlaceDateTime(now, place.timeZone);
+  const days = upcomingDaysFor(forecast, now);
+  const choice = days.find((d) => d.date.raw === state.consensusSelectedDate) ?? days[0] ?? null;
+
+  let infoBtn = "";
+  if (place.consensusOnly) {
+    infoBtn = `<button type="button" class="place-info-btn is-no-station" data-action="open-no-station-info" aria-label="No local weather station">${uiIcon("info-filled", 22)}</button>`;
+  } else if (place.isTownBlend) {
+    infoBtn = `<button type="button" class="place-info-btn is-town-blend" data-action="open-town-blend-info" aria-label="How ${esc(place.name)} is checked">${uiIcon("info-filled", 22)}</button>`;
+  }
+
+  const localNow = localDateOf(now, place.timeZone);
+  const tomorrowDate = localNow ? localDateAddDays(localNow, 1) : null;
+
+  let dayBlock = "";
+  if (choice) {
+    const isTomorrow = tomorrowDate && choice.date.raw === tomorrowDate.raw;
+    const title = isTomorrow ? "Tomorrow’s high" : `Day ${choice.day} high`;
+
+    const pickerHtml = `<div class="consensus-day-picker" role="tablist" aria-label="Choose a forecast day">
+      ${days
+        .map((item, idx) => {
+          const active = item.date.raw === choice.date.raw;
+          return `<button type="button" role="tab" aria-selected="${active ? "true" : "false"}" class="consensus-day-tab${active ? " is-active" : ""}" data-action="select-consensus-day" data-date="${esc(item.date.raw)}">
+            <span class="consensus-day-wd">${esc(formatWeekday(item.date))}</span>
+            ${idx >= 7 ? `<span class="consensus-day-dm">${esc(formatDayMonth(item.date))}</span>` : ""}
+          </button>`;
+        })
+        .join("")}
+    </div>`;
+
+    dayBlock = `
+      ${renderForecastHigh(choice, {
+        title,
+        noStation: place.consensusOnly,
+        large: true,
+        besideReading: false,
+        sky,
+        forecast,
+        units,
+        infoDay: choice.day,
+      })}
+      ${pickerHtml}
+      ${renderSourceWeights(choice, {
+        sources: forecast.sources,
+        placeName: place.name,
+        units,
+        collapsible: true,
+        expanded: Boolean(state.consensusSourcesExpanded),
+        toggleAction: "toggle-consensus-sources",
+      })}
+    `;
+  }
+
+  return `<div class="consensus-explorer">
+    <div class="consensus-header-band${painted ? " has-wave-painting" : ""}">
+      ${renderSkyIllustration(sky, { wave: true })}
+      <div class="consensus-header-copy sky-scrim-label">
+        <header class="place-header">
+          <div class="place-title-block">
+            <h1>${esc(place.name)}</h1>
+            <div class="place-local-time">${esc(localTime)}</div>
+          </div>
+          ${infoBtn}
+        </header>
+        <div class="consensus-page-title">Consensus</div>
+      </div>
+    </div>
+    ${dayBlock}
+  </div>`;
+}
+
 // MARK: Full Consensus Page
 
 export function renderConsensusPage(state, sky) {
@@ -784,7 +901,7 @@ export function renderConsensusPage(state, sky) {
 
   if (state.loading && !forecast) {
     return `<div class="empty-state-wrap">
-      <div class="loader-box" style="color:${sky.headerInk}">
+      <div class="loader-box">
         <div class="loader-circles">${brandCirclesSvg(40)}</div>
         <div class="loader-caption">Loading forecast</div>
       </div>
@@ -802,33 +919,24 @@ export function renderConsensusPage(state, sky) {
     </div>`;
   }
 
-  const place = forecast.place;
-  const infoBtn = place.consensusOnly
-    ? `<button type="button" class="place-info-btn is-no-station" style="background:${sky.headerBackdrop}" data-action="open-no-station-info" aria-label="No local weather station">${uiIcon("info-filled", 22)}</button>`
-    : "";
+  const infoStore = {};
+  state.consensusInfos = infoStore;
 
   return `<div class="consensus-page">
+    ${renderConsensusExplorer(forecast, state, sky, units)}
     <div class="consensus-columns">
       <div class="consensus-col">
-        <header class="place-header">
-          <div class="place-pill" style="color:${sky.headerInk};background:${sky.headerBackdrop}">
-            <span class="place-pill-pin">${uiIcon("pin", 20)}</span>
-            <div class="place-pill-text">
-              <h1>${esc(place.name)}</h1>
-            </div>
-          </div>
-          ${infoBtn}
-        </header>
-        ${renderHeroCard(forecast)}
-        ${renderGatherStep(forecast)}
-        ${renderHomeworkStep(forecast, state, units)}
-        ${renderHabitsStep(forecast, state, units)}
+        ${renderHeroCard(forecast, infoStore)}
+        ${renderGatherStep(forecast, infoStore)}
+        ${renderHomeworkStep(forecast, state, units, infoStore)}
+        ${renderHabitsStep(forecast, state, units, infoStore)}
       </div>
       <div class="consensus-col">
-        ${renderWeightStep(forecast)}
-        ${renderSureStep(forecast, units)}
-        ${state.backtest ? renderTestedCard(state.backtest, place.name, forecast.sources, units) : ""}
+        ${renderWeightStep(forecast, infoStore)}
+        ${renderSureStep(forecast, units, infoStore)}
+        ${state.backtest ? renderTestedCard(state.backtest, forecast.place.name, forecast.sources, units) : ""}
         ${renderCreditsFooter(forecast)}
+        <div class="brand-signoff">${uiIcon("mountain", 40)} <span>Made in Kitimat, BC</span></div>
       </div>
     </div>
   </div>`;

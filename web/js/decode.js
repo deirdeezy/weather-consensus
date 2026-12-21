@@ -394,6 +394,24 @@ function decodeDay(raw, defaultScored) {
         }))
     : [];
 
+  const highBySource =
+    high != null && Array.isArray(raw.high_by_source)
+      ? raw.high_by_source
+          .filter(
+            (s) =>
+              s &&
+              typeof s === "object" &&
+              typeof s.id === "string" &&
+              asNum(s.high) != null &&
+              asNum(s.weight) != null
+          )
+          .map((s) => ({
+            id: s.id,
+            high: asNum(s.high),
+            weight: asNum(s.weight),
+          }))
+      : null;
+
   return {
     day: dayNum,
     date,
@@ -410,6 +428,7 @@ function decodeDay(raw, defaultScored) {
     hasSunnyBreaks: raw.sky_breaks === true,
     normal,
     bySource,
+    highBySource,
   };
 }
 

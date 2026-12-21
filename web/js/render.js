@@ -1,4 +1,4 @@
-// Pure HTML renderers for the Cedar Sky web app.
+// Pure HTML renderers for the Cedar Sky web app (G2 look, mirroring the Mac app).
 // Mirrors MacForecastWindow.swift, WeatherScreen.swift, NowCard.swift,
 // NextDayCard.swift, HourlyCard.swift, RainRibbon.swift, DayRows.swift,
 // AgreementViews.swift, AlertViews.swift and FogViews.swift.
@@ -13,12 +13,19 @@ import {
   pressureDialSvg,
   moonPhaseSvg,
 } from "../icons/weather-icons.js";
-import { localDateOf, localTodayFor, upcomingDaysFor } from "./decode.js";
+import { localDateOf, localDateAddDays, localTodayFor, upcomingDaysFor } from "./decode.js";
 import { searchState } from "./search.js";
 import { stationLines } from "./point/stations.js";
 import { solarTimes, isNight, sunProgress, moonPhase } from "./astronomy.js";
 import { sourceColor, tierColor, tierPillColors, PALETTE } from "./sky.js";
 import { unitsFromSettings } from "./settings.js";
+import {
+  renderCertaintyRingSvg,
+  renderSkyIllustration,
+  renderForecastHigh,
+  renderSourceWeights,
+  waveLayout,
+} from "./waves.js";
 import {
   NBSP,
   MISSING,
@@ -37,7 +44,6 @@ import {
   certaintyOddsSentence,
   conditionWord,
   formatWeekday,
-  formatFullWeekday,
   formatDayMonth,
   formatSpokenDate,
   formatClock,
@@ -59,8 +65,6 @@ import {
   currentHourEntry,
   daySummarySentence,
   splitDayParts,
-  PART_SKY_GRADIENTS,
-  PART_WATER_GRADIENTS,
   groupHourlyByDay,
   hourTileAmount,
   ribbonBand,
@@ -117,22 +121,7 @@ export function safeCreditUrl(url) {
 }
 
 export function renderCertaintyRing(certainty, tier, size = 34, strokeWidth = 3, empty = false) {
-  const r = (size - strokeWidth) / 2;
-  const cx = size / 2;
-  const c = 2 * Math.PI * r;
-  const pct = empty || certainty == null ? 0 : Math.max(0, Math.min(99, certainty));
-  const dashOffset = c * (1 - pct / 100);
-  const color = empty || certainty == null ? "transparent" : tierColor(tier);
-  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" class="cert-ring-svg" aria-hidden="true">
-    <circle cx="${cx}" cy="${cx}" r="${r.toFixed(2)}" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="${strokeWidth}"/>
-    ${
-      pct > 0
-        ? `<circle cx="${cx}" cy="${cx}" r="${r.toFixed(2)}" fill="none" stroke="${color}" stroke-width="${strokeWidth}"
-             stroke-linecap="round" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${dashOffset.toFixed(2)}"
-             transform="rotate(-90 ${cx} ${cx})"/>`
-        : ""
-    }
-  </svg>`;
+  return renderCertaintyRingSvg(certainty, tier, size, strokeWidth, empty);
 }
 
 export function renderCertaintyBadge(day, empty) {
@@ -144,12 +133,11 @@ export function renderCertaintyBadge(day, empty) {
 }
 
 export function renderAgreementBadge(percent, buttonAttrs = "") {
-  const tier = agreementTier(percent);
   const inner = `<span class="agree-badge">
-    ${renderCertaintyRing(percent, tier, 30, 3, false)}
     <span class="agree-badge-text">${esc(percent)}</span>
   </span>`;
   if (!buttonAttrs) return inner;
+  const tier = agreementTier(percent);
   return `<button type="button" class="agree-btn" ${buttonAttrs} aria-label="Consensus strength ${esc(percent)} percent, ${esc(tier.toLowerCase())}">${inner}</button>`;
 }
 
@@ -172,14 +160,31 @@ export function renderFeedbackButton(floating = false) {
   </button>`;
 }
 
+const PAGE_TABS = [
+  { id: "weather", label: "Weather", icon: () => uiIcon("weather-tab", 18) },
+  { id: "consensus", label: "Consensus", icon: () => consensusRingsSvg(20) },
+  { id: "marine", label: "Marine", icon: () => uiIcon("waves", 15) },
+];
+
+function renderSidebarPageSwitcher(page) {
+  return `<nav class="sidebar-page-switcher" aria-label="Forecast view">
+    ${PAGE_TABS.map((t) => {
+      const active = page === t.id;
+      return `<button type="button" class="sidebar-page-tab${active ? " is-active" : ""}" data-action="select-page" data-page="${t.id}" aria-pressed="${active ? "true" : "false"}">
+        <span class="sidebar-page-icon">${t.icon()}</span>
+        <span>${esc(t.label)}</span>
+      </button>`;
+    }).join("")}
+  </nav>`;
+}
+
 export function renderSidebar(state) {
-  // W3 place groups share the Mac's local-first search state.
   const choices = [...state.places, ...(state.pointChoices ?? [])];
   const search = searchState(state.searchQuery, choices, state.towns, state.searchNote);
   const savedSet = new Set(state.savedIds);
-  const saved = search.matches.filter(p => savedSet.has(p.id));
-  const published = search.matches.filter(p => !savedSet.has(p.id) && !p.id.startsWith("point-"));
-  const selected = search.matches.filter(p => !savedSet.has(p.id) && p.id === state.selectedId && p.id.startsWith("point-"));
+  const saved = search.matches.filter((p) => savedSet.has(p.id));
+  const published = search.matches.filter((p) => !savedSet.has(p.id) && !p.id.startsWith("point-"));
+  const selected = search.matches.filter((p) => !savedSet.has(p.id) && p.id === state.selectedId && p.id.startsWith("point-"));
 
   const renderGroup = (title, items) => {
     if (!items.length) return "";
@@ -187,11 +192,11 @@ export function renderSidebar(state) {
       <div class="sidebar-group-title">${esc(title)}</div>
       ${items
         .map((p) => {
-          const selected = p.id === state.selectedId;
+          const isSelected = p.id === state.selectedId;
           const isSaved = savedSet.has(p.id);
-          return `<div class="place-row-wrap${selected ? " is-selected" : ""}">
-            <button type="button" class="place-row" data-action="select-place" data-place-id="${esc(p.id)}" aria-current="${selected ? "page" : "false"}">
-              <span class="place-row-icon">${uiIcon(selected ? "pin-circle-filled" : "pin-circle", 17)}</span>
+          return `<div class="place-row-wrap${isSelected ? " is-selected" : ""}">
+            <button type="button" class="place-row" data-action="select-place" data-place-id="${esc(p.id)}" aria-current="${isSelected ? "page" : "false"}">
+              <span class="place-row-icon">${uiIcon(isSelected ? "pin-circle-filled" : "pin-circle", 17)}</span>
               <span class="place-row-name">${esc(p.name)}</span>
             </button>
             <button type="button" class="place-save-btn${isSaved ? " is-saved" : ""}" data-action="toggle-save" data-place-id="${esc(p.id)}"
@@ -204,16 +209,19 @@ export function renderSidebar(state) {
     </div>`;
   };
 
-  return `<aside class="sidebar glass-panel" aria-label="Places">
-    <button type="button" class="brand-header" data-action="open-about" title="About Cedar Sky">
-      <img src="./brand/app-icon.svg" width="38" height="38" alt="" class="header-mark">
-      <div class="brand-copy">
-        <div class="brand-name">Cedar Sky</div>
-        <div class="brand-tagline">The forecast that keeps score.</div>
-      </div>
-    </button>
-    <div class="sidebar-divider"></div>
-    <h2 class="sidebar-title">Places</h2>
+  return `<aside class="sidebar" aria-label="Places">
+    <div class="sidebar-top-row">
+      <button type="button" class="brand-header" data-action="open-about" title="About Cedar Sky">
+        <img src="./brand/app-icon.svg" width="38" height="38" alt="" class="header-mark">
+        <div class="brand-copy">
+          <div class="brand-name">Cedar Sky</div>
+          <div class="brand-tagline">The forecast that keeps score.</div>
+        </div>
+      </button>
+      <button type="button" class="sidebar-settings-btn" data-action="open-settings" aria-label="Settings" title="Settings">
+        ${uiIcon("menu", 17)}
+      </button>
+    </div>
     <div class="search-field"${state.settings?.expandedPlaces === false ? " hidden" : ""}>
       <span class="search-icon">${uiIcon("search", 14)}</span>
       <input type="search" id="place-search" class="search-input" value="${esc(state.searchQuery)}"
@@ -224,6 +232,9 @@ export function renderSidebar(state) {
           : ""
       }
     </div>
+    ${renderSidebarPageSwitcher(state.page || "weather")}
+    <div class="sidebar-divider"></div>
+    <h2 class="sidebar-title">Places</h2>
     <div class="sidebar-list">
       ${renderGroup("Selected forecast", selected)}
       ${renderGroup("Saved places", saved)}
@@ -252,7 +263,7 @@ export function renderSidebar(state) {
 export function renderMobileTopBar(state) {
   const current = state.places.find((p) => p.id === state.selectedId);
   const name = current?.name || state.forecast?.place?.name || "Places";
-  return `<div class="mobile-topbar glass-panel">
+  return `<div class="mobile-topbar">
     <button type="button" class="mobile-brand-btn" data-action="open-about" title="About Cedar Sky">
       <img src="./brand/app-icon.svg" width="28" height="28" alt="" class="header-mark">
       <span class="mobile-brand-name">Cedar Sky</span>
@@ -271,24 +282,17 @@ export function renderMobileTopBar(state) {
 }
 
 export function renderPageSwitcher(page) {
-  const tabs = [
-    { id: "weather", label: "Weather", icon: uiIcon("weather-tab", 19) },
-    { id: "consensus", label: "Consensus", icon: consensusRingsSvg(18) },
-    { id: "marine", label: "Marine", icon: uiIcon("waves", 15) },
-  ];
   return `<div class="switcher-row">
-    <nav class="page-switcher glass-panel" aria-label="Forecast view">
-      ${tabs
-        .map((t) => {
-          const active = page === t.id;
-          return `<button type="button" class="page-tab${active ? " is-active" : ""}" data-action="select-page" data-page="${t.id}" aria-pressed="${active ? "true" : "false"}">
-            <span class="page-tab-icon">${t.icon}</span>
-            <span>${esc(t.label)}</span>
-          </button>`;
-        })
-        .join("")}
+    <nav class="page-switcher" aria-label="Forecast view">
+      ${PAGE_TABS.map((t) => {
+        const active = page === t.id;
+        return `<button type="button" class="page-tab${active ? " is-active" : ""}" data-action="select-page" data-page="${t.id}" aria-pressed="${active ? "true" : "false"}">
+          <span class="page-tab-icon">${t.icon()}</span>
+          <span>${esc(t.label)}</span>
+        </button>`;
+      }).join("")}
     </nav>
-    <button type="button" class="switcher-menu-btn glass-panel" data-action="open-settings" aria-label="Settings" title="Settings">
+    <button type="button" class="switcher-menu-btn" data-action="open-settings" aria-label="Settings" title="Settings">
       ${uiIcon("menu", 17)}
     </button>
   </div>`;
@@ -296,7 +300,7 @@ export function renderPageSwitcher(page) {
 
 export function renderComingSoon(page) {
   const title = page === "consensus" ? "Consensus" : "Marine";
-  return `<section class="card coming-soon-card">
+  return `<section class="g2-section coming-soon-card">
     <div class="coming-soon-inner">
       ${brandCirclesSvg(48)}
       <h2>${esc(title)}</h2>
@@ -359,7 +363,7 @@ function renderAlertsSection(forecast, now) {
   if (forecast.fog && forecast.fog.alerts.length) {
     const active = fogActiveAlerts(forecast.fog, now);
     if (!active.length) return "";
-    return `<section class="card fog-alert-card" aria-label="Fog advisories">
+    return `<section class="g2-section fog-alert-card" aria-label="Fog advisories">
       ${active
         .map((a) => {
           const style = alertLevelStyle(a.colour);
@@ -380,9 +384,8 @@ function renderAlertsSection(forecast, now) {
   return "";
 }
 
-// MARK: Now Card
+// MARK: Now Reading & Readings Strip (G2 NowCard)
 
-// The Mac draws one fixed symbol per phase (SolarTimes.swift moonphase.* names), not the exact fraction.
 function moonSymbolFraction(moon) {
   const n = String(moon.name || "").toLowerCase();
   if (n.includes("new")) return 0;
@@ -393,18 +396,18 @@ function moonSymbolFraction(moon) {
   return moon.illuminated;
 }
 
-function renderMoonTile(moon) {
-  return `<div class="now-tile">
-      <div class="tile-head"><span class="tile-ico" style="color:#FFE08A"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6 1a7 7 0 1 0 9 9A8 8 0 0 1 6 1"/></svg></span><span>Moon</span></div>
-      <div class="tile-body-graphic moon-body">
-        ${moonPhaseSvg(moonSymbolFraction(moon), moon.elongation < 180)}
-        <div class="tile-value tile-value-sm">${esc(moon.name)}</div>
-        <div class="tile-note">${esc(moon.litText)}</div>
-      </div>
-    </div>`;
+function renderMoonDetailTile(moon) {
+  return `<div class="now-detail-row">
+    <div class="tile-head"><span class="tile-ico">${uiIcon("sun-small", 13)}</span><span>Moon</span></div>
+    <div class="tile-body-graphic moon-body">
+      ${moonPhaseSvg(moonSymbolFraction(moon), moon.elongation < 180)}
+      <div class="tile-value tile-value-sm">${esc(moon.name)}</div>
+      <div class="tile-note">${esc(moon.litText)}</div>
+    </div>
+  </div>`;
 }
 
-function renderNowTiles(obs, forecast, now, units) {
+function renderNowDetailsList(obs, forecast, now, units) {
   const tz = forecast.place.timeZone;
   const sun = solarTimes(now, forecast.place.lat, forecast.place.lon, tz);
   const progress = sunProgress(sun, now);
@@ -443,29 +446,38 @@ function renderNowTiles(obs, forecast, now, units) {
     sunLinesHtml = `<div class="tile-note">Sun stays down</div>`;
   }
 
-  return `<div class="now-tiles-grid">
-    <div class="now-tile">
-      <div class="tile-head"><span class="tile-ico" style="color:${PALETTE.rain}">${uiIcon("rain-cloud", 14)}</span><span>Last hour</span></div>
+  return `<div class="now-details-list">
+    <div class="now-detail-row">
+      <div class="tile-head"><span class="tile-ico">${uiIcon("gauge", 14)}</span><span>Pressure</span></div>
+      <div class="tile-body-graphic">
+        ${obs.pressureKPA != null ? pressureDialSvg(obs.pressureKPA, tendency) : ""}
+        <div class="tile-value${units.pressure === "inchesOfMercury" ? " is-imperial-pressure" : ""}">${esc(pressureVal)}</div>
+        ${pressureNote ? `<div class="tile-note">${esc(pressureNote)}</div>` : ""}
+      </div>
+    </div>
+    <div class="now-detail-row">
+      <div class="tile-head"><span class="tile-ico">${uiIcon("sun-small", 14)}</span><span>Sunrise/Sunset</span></div>
+      <div class="tile-body-graphic">
+        ${sunArcSvg(progress, sun, now)}
+        ${sunLinesHtml}
+      </div>
+    </div>
+    ${renderMoonDetailTile(moon)}
+    <div class="now-detail-row">
+      <div class="tile-head"><span class="tile-ico">${uiIcon("rain-cloud", 14)}</span><span>Last hour</span></div>
       <div class="tile-value">${esc(formatPrecip(obs.precip1hMM, units.rain))}</div>
       ${precipNote ? `<div class="tile-note">${esc(precipNote)}</div>` : ""}
     </div>
-    <div class="now-tile">
-      <div class="tile-head"><span class="tile-ico" style="color:${PALETTE.windTint}">${uiIcon("wind", 14)}</span><span>Wind</span></div>
+    <div class="now-detail-row">
+      <div class="tile-head"><span class="tile-ico">${uiIcon("wind", 14)}</span><span>Wind</span></div>
       <div class="tile-body-graphic">
         ${windCompassSvg(arrowDeg)}
         <div class="tile-value">${esc(windVal)}</div>
         ${windNote ? `<div class="tile-note">${esc(windNote)}</div>` : ""}
       </div>
     </div>
-    <div class="now-tile">
-      <div class="tile-head"><span class="tile-ico" style="color:#FFC531">${uiIcon("sun-small", 14)}</span><span>Sun</span></div>
-      <div class="tile-body-graphic">
-        ${sunArcSvg(progress, sun, now)}
-        ${sunLinesHtml}
-      </div>
-    </div>
-    <div class="now-tile">
-      <div class="tile-head"><span class="tile-ico" style="color:${PALETTE.rain}">${uiIcon("drop", 13)}</span><span>Humidity</span></div>
+    <div class="now-detail-row">
+      <div class="tile-head"><span class="tile-ico">${uiIcon("drop", 13)}</span><span>Humidity</span></div>
       ${
         humPct != null
           ? `<div class="humidity-bar" aria-hidden="true"><div class="humidity-bar-fill" style="--humidity:${Math.max(0, Math.min(100, humPct))}%"></div></div>`
@@ -474,35 +486,17 @@ function renderNowTiles(obs, forecast, now, units) {
       <div class="tile-value">${esc(formatPercent(humPct))}</div>
       ${dewNote ? `<div class="tile-note">${esc(dewNote)}</div>` : ""}
     </div>
-    <div class="now-tile">
-      <div class="tile-head"><span class="tile-ico">${uiIcon("gauge", 14)}</span><span>Pressure</span></div>
-      <div class="tile-body-graphic">
-        ${obs.pressureKPA != null ? pressureDialSvg(obs.pressureKPA, tendency) : ""}
-        <div class="tile-value${units.pressure === "inchesOfMercury" ? " is-imperial-pressure" : ""}">${esc(pressureVal)}</div>
-        ${pressureNote ? `<div class="tile-note">${esc(pressureNote)}</div>` : ""}
-      </div>
-    </div>
-    ${renderMoonTile(moon)}
   </div>`;
 }
 
-function renderSummaryTile(forecast, now, units) {
+function renderSummaryLine(forecast, now, units) {
   const upcoming = upcomingHours(forecast.hourlyStrip, now);
   const sentence = daySummarySentence(upcoming, forecast.place.timeZone, units.rain);
   if (!sentence) return "";
-  return `<div class="summary-tile">
-    <span class="summary-icon">${uiIcon("summary", 16)}</span>
-    <span class="summary-text">${esc(sentence)}</span>
-  </div>`;
+  return `<div class="day-summary-line sky-scrim-label">${esc(sentence)}</div>`;
 }
 
-// NowCard.Ridges scales horizontally only, on a canvas extending 16 px past either edge.
-const ridges = `<svg class="now-ridges" viewBox="0 0 390 90" preserveAspectRatio="none" aria-hidden="true">
-  <path fill="#1A4F4E" d="M0 90V52L38 26 68 44 114 6 154 36 180 22 232 56 266 34 314 64 350 44 390 70V90Z"/>
-  <path fill="#1E5654" d="M0 90V70L52 48 88 62 146 32 190 58 230 46 280 68 326 50 390 72V90Z"/>
-</svg>`;
-
-function renderNowCard(forecast, now, state, units) {
+function renderNowHero(forecast, now, units) {
   const obs = forecast.now;
   const tz = forecast.place.timeZone;
   const today = localTodayFor(forecast, now);
@@ -510,273 +504,234 @@ function renderNowCard(forecast, now, state, units) {
   const dimmed = age.state === "dimmed";
   const hidden = age.state === "hidden";
 
+  const labels = age.state === "fresh" ? [] : nowLabelLines(obs, age);
+  const staleHtml = labels.length
+    ? `<div class="now-stale-lines sky-scrim-label">${labels.map((l) => `<div>${esc(l)}</div>`).join("")}</div>`
+    : "";
+
+  const infoBtn = `<button type="button" class="info-icon-btn now-info-btn sky-scrim-label" data-action="open-now-info" aria-label="About this observation">
+    ${uiIcon("info", 16)}
+  </button>`;
+
+  if (hidden) {
+    return `<div class="now-hero-block">
+      ${staleHtml}
+      <div class="now-hero-top-row">${infoBtn}</div>
+    </div>`;
+  }
+
   const feels = feelsLikeFrom(obs.temp, obs.windKMH, obs.dewPoint);
   const hasToday = Boolean(today && (today.high != null || today.low != null));
   const hasSoFar = Boolean((obs.highSoFar != null || obs.lowSoFar != null) && obs.soFarSince);
-
-  const topControls = `<div class="now-top-controls">
-    <button type="button" class="info-icon-btn" data-action="open-now-info" aria-label="About this observation">
-      ${uiIcon("info", 16)}
-    </button>
-  </div>`;
-
-  const labels = age.state === "fresh" ? [] : nowLabelLines(obs, age);
-  if (forecast.isPointForecast && obs.station) {
-    labels.splice(0, 1, ...stationLines(obs.station));
-  }
-  const staleLines = labels.length
-    ? `<div class="now-stale-lines">${labels.map(l => `<div>${esc(l)}</div>`).join("")}</div>`
-    : "";
-
-  if (hidden) {
-    return `<section class="card now-card" aria-label="Latest observation">
-      <div class="now-topbar">
-        ${staleLines}
-        ${topControls}
-      </div>
-    </section>`;
-  }
-
-  const night = isNight(now, forecast.place);
+  const hiVal = hasToday ? today.high : hasSoFar ? obs.highSoFar : null;
+  const loVal = hasToday ? today.low : hasSoFar ? obs.lowSoFar : null;
   const cond = obs.condition?.condition;
+  const tempUnitSym = units.temperature === "fahrenheit" ? "°F" : "°C";
+
   const localNow = localDateOf(now, tz);
   const currentSlot = Math.floor(localHourOf(now, tz) / 6);
   const fogNow = forecast.fog ? fogMentionsForSlot(forecast.fog, localNow, currentSlot, now) : [];
-  const fogHint = obs.fogHint ?? null;
-  const showFogChip = Boolean(fogHint) || fogNow.length > 0;
+  const showFogChip = Boolean(obs.fogHint) || fogNow.length > 0;
 
-  const tempUnitSym = units.temperature === "fahrenheit" ? "°F" : "°C";
-  const hiVal = hasToday ? today.high : hasSoFar ? obs.highSoFar : null;
-  const loVal = hasToday ? today.low : hasSoFar ? obs.lowSoFar : null;
-  const hiLoHtml =
-    hiVal != null || loVal != null
-      ? `<div class="now-hilo">
-          <div class="hilo-row"><span class="hilo-arrow warm">${uiIcon("arrow-up", 13)}</span><span>High ${esc(formatShortTemp(hiVal, units.temperature))}</span></div>
-          <div class="hilo-row"><span class="hilo-arrow cool">${uiIcon("arrow-down", 13)}</span><span>Low ${esc(formatShortTemp(loVal, units.temperature))}</span></div>
-        </div>`
-      : "";
+  const pointLines = forecast.isPointForecast && obs.station ? stationLines(obs.station) : [];
+  const pointNoteHtml = pointLines.length
+    ? `<div class="now-point-note sky-scrim-label">${pointLines.map((l) => `<div>${esc(l)}</div>`).join("")}</div>`
+    : "";
 
-  const tilesHtml = renderNowTiles(obs, forecast, now, units);
+  return `<div class="now-hero-block${dimmed ? " is-aged" : ""}">
+    ${staleHtml}
+    <div class="now-hero-top-row">
+      <div class="now-big-temp sky-scrim-label" aria-label="Temperature ${esc(formatShortTemp(obs.temp, units.temperature))}${units.temperature === "fahrenheit" ? "F" : "C"}">
+        <span class="now-temp-num">${esc(formatBigTemp(obs.temp, units.temperature))}</span>
+        <span class="now-temp-unit">${tempUnitSym}</span>
+      </div>
+      ${infoBtn}
+    </div>
+    ${cond ? `<div class="now-cond-word sky-scrim-label">${esc(conditionWord(cond))}</div>` : ""}
+    <div class="now-meta-line sky-scrim-label">
+      <span class="now-feels">${esc(feelsLikeLine(feels, units.temperature))}</span>
+      ${
+        hiVal != null || loVal != null
+          ? `<span class="now-hilo-inline">
+              <span>High ${esc(formatShortTemp(hiVal, units.temperature))}</span>
+              <span>Low ${esc(formatShortTemp(loVal, units.temperature))}</span>
+            </span>`
+          : ""
+      }
+    </div>
+    ${
+      showFogChip
+        ? `<button type="button" class="fog-chip sky-scrim-label" data-action="open-fog-now">${uiIcon("fog", 12)} <span>Possible fog</span></button>`
+        : ""
+    }
+    ${pointNoteHtml}
+    ${renderSummaryLine(forecast, now, units)}
+  </div>`;
+}
+
+function renderNowReadingsStrip(forecast, now, state, units) {
+  const obs = forecast.now;
+  if (!obs) return "";
+  const age = observationAge(obs.cardAsOf, now);
+  if (age.state === "hidden") return "";
+  const dimmed = age.state === "dimmed";
+  const tz = forecast.place.timeZone;
+  const sun = solarTimes(now, forecast.place.lat, forecast.place.lon, tz);
+  const moon = moonPhase(now);
+  const humPct = obs.humidity != null ? Math.round(obs.humidity) : null;
   const expanded = state.nowTilesExpanded;
 
-  return `<section class="card now-card${dimmed ? " is-dimmed" : ""}" aria-label="Latest observation">
-    <div class="now-topbar">
-      <div class="now-topbar-left">${staleLines}</div>
-      ${topControls}
-    </div>
-    ${ridges}
-    <div class="now-layout">
-      <div class="now-reading">
-        <div class="now-hero-row">
-          <div class="now-big-temp" aria-label="Temperature ${esc(formatShortTemp(obs.temp, units.temperature))}${units.temperature === "fahrenheit" ? "F" : "C"}">
-            <span class="now-temp-num">${esc(formatBigTemp(obs.temp, units.temperature))}</span>
-            <span class="now-temp-unit">${tempUnitSym}</span>
-          </div>
-          ${
-            cond
-              ? `<div class="now-cond-block">
-                  ${conditionIconSvg(cond, { night, size: 64, cloudPct: obs.condition?.cloudPct, rate: obs.precip1hMM })}
-                  <div class="now-cond-word">${esc(conditionWord(cond))}</div>
-                </div>`
-              : ""
-          }
-        </div>
-        <div class="now-details">
-          <div class="now-feels">${esc(feelsLikeLine(feels, units.temperature))}</div>
-          ${
-            showFogChip
-              ? `<button type="button" class="fog-chip" data-action="open-fog-now">${uiIcon("fog", 12)} <span>Possible fog</span></button>`
-              : ""
-          }
-          ${hiLoHtml}
-        </div>
-        ${renderSummaryTile(forecast, now, units)}
-      </div>
-      <div class="now-tiles-wrap${expanded ? " is-expanded" : ""}">
-        ${tilesHtml}
-        <button type="button" class="now-more-btn" data-action="toggle-now-tiles" aria-expanded="${expanded ? "true" : "false"}">
-          <span>${expanded ? "Show less" : "More"}</span>
-          ${uiIcon(expanded ? "chevron-up" : "chevron-down", 14)}
-        </button>
-      </div>
-    </div>
+  const cell = (title, value, desktopOnly = false) =>
+    `<span class="reading-cell${desktopOnly ? " is-desktop-reading" : ""}">
+      <span class="reading-title">${esc(title)}</span>
+      <span class="reading-val">${esc(value)}</span>
+    </span>`;
+
+  let sunCells = "";
+  if (sun.kind === "normal") {
+    sunCells =
+      `<span class="reading-sep is-desktop-reading" aria-hidden="true"></span>` +
+      cell("Sunrise", formatClock(sun.sunrise, tz), true) +
+      `<span class="reading-sep is-desktop-reading" aria-hidden="true"></span>` +
+      cell("Sunset", formatClock(sun.sunset, tz), true);
+  } else {
+    sunCells =
+      `<span class="reading-sep is-desktop-reading" aria-hidden="true"></span>` +
+      cell("Sun", sun.kind === "alwaysUp" ? "Stays up" : "Stays down", true);
+  }
+
+  return `<section class="now-readings-strip${dimmed ? " is-dimmed" : ""}" aria-label="Current station readings">
+    <button type="button" class="now-readings-btn" data-action="toggle-now-tiles" aria-expanded="${expanded ? "true" : "false"}">
+      <span class="now-readings-row">
+        ${cell("Last hour", formatPrecip(obs.precip1hMM, units.rain))}
+        <span class="reading-sep" aria-hidden="true"></span>
+        ${cell("Wind", nowWindValue(obs, units.wind))}
+        <span class="reading-sep" aria-hidden="true"></span>
+        ${cell("Humidity", formatPercent(humPct))}
+        <span class="reading-sep is-desktop-reading" aria-hidden="true"></span>
+        ${cell("Pressure", formatPressure(obs.pressureKPA, units.pressure), true)}
+        ${sunCells}
+        <span class="reading-sep is-desktop-reading" aria-hidden="true"></span>
+        ${cell("Moon", moon.name, true)}
+      </span>
+      <span class="now-readings-chev" aria-hidden="true">${uiIcon(expanded ? "chevron-up" : "chevron-right", 14)}</span>
+    </button>
+    ${expanded ? renderNowDetailsList(obs, forecast, now, units) : ""}
   </section>`;
 }
 
-function renderModelNowCard(forecast, now, state, units) {
+function renderModelNowHero(forecast, now, state, units) {
   const tz = forecast.place.timeZone;
   const current = currentHourEntry(forecast.hourlyStrip, now);
   const today = localTodayFor(forecast, now);
-  const night = isNight(now, forecast.place);
   const sun = solarTimes(now, forecast.place.lat, forecast.place.lon, tz);
   const progress = sunProgress(sun, now);
   const moon = moonPhase(now);
   const expanded = state.nowTilesExpanded;
   const tempUnitSym = units.temperature === "fahrenheit" ? "°F" : "°C";
 
+  const sunBlock = `<div class="now-tile">
+    <div class="tile-head"><span class="tile-ico">${uiIcon("sun-small", 14)}</span><span>Sun</span></div>
+    <div class="tile-body-graphic">
+      ${sunArcSvg(progress, sun, now)}
+      ${
+        sun.kind === "normal"
+          ? `<div class="sun-times">
+              <div class="sun-row"><span class="sun-ico">${uiIcon("sunrise", 13)}</span><span>${esc(formatClock(sun.sunrise, tz))}</span></div>
+              <div class="sun-row"><span class="sun-ico">${uiIcon("sunset", 13)}</span><span>${esc(formatClock(sun.sunset, tz))}</span></div>
+            </div>`
+          : `<div class="tile-note">${sun.kind === "alwaysUp" ? "Sun stays up" : "Sun stays down"}</div>`
+      }
+    </div>
+  </div>`;
+
   if (current) {
     const cond = current.condition;
-    const hiLoHtml =
-      today && (today.high != null || today.low != null)
-        ? `<div class="now-hilo">
-            <div class="hilo-row"><span class="hilo-arrow warm">${uiIcon("arrow-up", 13)}</span><span>High ${esc(formatShortTemp(today.high, units.temperature))}</span></div>
-            <div class="hilo-row"><span class="hilo-arrow cool">${uiIcon("arrow-down", 13)}</span><span>Low ${esc(formatShortTemp(today.low, units.temperature))}</span></div>
-          </div>`
-        : "";
-
     const tilesHtml = `<div class="now-tiles-grid now-tiles-3">
       <div class="now-tile">
-        <div class="tile-head"><span class="tile-ico" style="color:${PALETTE.rain}">${uiIcon("rain-cloud", 14)}</span><span>This hour</span></div>
+        <div class="tile-head"><span class="tile-ico">${uiIcon("rain-cloud", 14)}</span><span>This hour</span></div>
         <div class="tile-value">${esc(formatPrecip(current.precipMM, units.rain))}</div>
         ${current.precipChance != null ? `<div class="tile-note">${esc(formatPercent(current.precipChance))} chance</div>` : ""}
       </div>
       <div class="now-tile">
-        <div class="tile-head"><span class="tile-ico" style="color:${PALETTE.windTint}">${uiIcon("wind", 14)}</span><span>Wind</span></div>
+        <div class="tile-head"><span class="tile-ico">${uiIcon("wind", 14)}</span><span>Wind</span></div>
         <div class="tile-value">${esc(formatWind(current.windKMH, units.wind))}</div>
       </div>
-      <div class="now-tile">
-        <div class="tile-head"><span class="tile-ico" style="color:#FFC531">${uiIcon("sun-small", 14)}</span><span>Sun</span></div>
-        <div class="tile-body-graphic">
-          ${sunArcSvg(progress, sun, now)}
-          ${
-            sun.kind === "normal"
-              ? `<div class="sun-times">
-                  <div class="sun-row"><span class="sun-ico">${uiIcon("sunrise", 13)}</span><span>${esc(formatClock(sun.sunrise, tz))}</span></div>
-                  <div class="sun-row"><span class="sun-ico">${uiIcon("sunset", 13)}</span><span>${esc(formatClock(sun.sunset, tz))}</span></div>
-                </div>`
-              : ""
-          }
-        </div>
-      </div>
+      ${sunBlock}
     </div>`;
 
-    return `<section class="card now-card" aria-label="Current model estimate">
-      <div class="now-topbar">
-        <div class="now-topbar-left"></div>
-        <div class="now-top-controls">
-          <button type="button" class="info-icon-btn" data-action="open-model-now-info" aria-label="About this estimate">
-            ${uiIcon("info", 16)}
-          </button>
+    return `<div class="now-hero-block">
+      <div class="now-hero-top-row">
+        <div class="now-big-temp sky-scrim-label">
+          <span class="now-temp-num">${esc(formatBigTemp(current.temp, units.temperature))}</span>
+          <span class="now-temp-unit">${tempUnitSym}</span>
         </div>
+        <button type="button" class="info-icon-btn now-info-btn sky-scrim-label" data-action="open-model-now-info" aria-label="About this estimate">
+          ${uiIcon("info", 16)}
+        </button>
       </div>
-      ${ridges}
-      <div class="now-layout">
-        <div class="now-reading">
-          <div class="now-hero-row">
-            <div class="now-big-temp">
-              <span class="now-temp-num">${esc(formatBigTemp(current.temp, units.temperature))}</span>
-              <span class="now-temp-unit">${tempUnitSym}</span>
-            </div>
-            ${
-              cond
-                ? `<div class="now-cond-block">
-                    ${conditionIconSvg(cond, { night, size: 64, cloudPct: current.cloudPct, rate: hourlyRate(current) })}
-                    <div class="now-cond-word">${esc(conditionWord(cond))}</div>
-                  </div>`
-                : ""
-            }
-          </div>
-          <div class="now-details">
-            ${current.feelsLike != null ? `<div class="now-feels">Feels like ${esc(formatShortTemp(current.feelsLike, units.temperature))}</div>` : ""}
-            ${hiLoHtml}
-          </div>
-          ${renderSummaryTile(forecast, now, units)}
-        </div>
-        <div class="now-tiles-wrap${expanded ? " is-expanded" : ""}">
-          ${tilesHtml}
-          <button type="button" class="now-more-btn" data-action="toggle-now-tiles" aria-expanded="${expanded ? "true" : "false"}">
-            <span>${expanded ? "Show less" : "More"}</span>
-            ${uiIcon(expanded ? "chevron-up" : "chevron-down", 14)}
-          </button>
-        </div>
-      </div>
-    </section>`;
-  }
-
-  // Daily outlook fallback when file has no hourly strip (e.g., Terrace / Lakelse preview fixtures)
-  const day = upcomingDaysFor(forecast, now)[0];
-  if (!day) return "";
-  const title = `${formatWeekday(day.date).toUpperCase()}, MODEL CONSENSUS`;
-  const tilesHtml = `<div class="now-tiles-grid now-tiles-3">
-    <div class="now-tile">
-      <div class="tile-head"><span class="tile-ico" style="color:${PALETTE.rain}">${uiIcon("rain-cloud", 14)}</span><span>Precipitation</span></div>
-      <div class="tile-value">${esc(formatPrecip(day.precipMM, units.rain))}</div>
-      ${day.precipChance != null ? `<div class="tile-note">${esc(formatPercent(day.precipChance))} chance</div>` : ""}
-    </div>
-    <div class="now-tile">
-      <div class="tile-head"><span class="tile-ico" style="color:#FFC531">${uiIcon("sun-small", 14)}</span><span>Sun</span></div>
-      <div class="tile-body-graphic">
-        ${sunArcSvg(progress, sun, now)}
+      ${cond ? `<div class="now-cond-word sky-scrim-label">${esc(conditionWord(cond))}</div>` : ""}
+      <div class="now-meta-line sky-scrim-label">
+        ${current.feelsLike != null ? `<span class="now-feels">Feels like ${esc(formatShortTemp(current.feelsLike, units.temperature))}</span>` : ""}
         ${
-          sun.kind === "normal"
-            ? `<div class="sun-times">
-                <div class="sun-row"><span class="sun-ico">${uiIcon("sunrise", 13)}</span><span>${esc(formatClock(sun.sunrise, tz))}</span></div>
-                <div class="sun-row"><span class="sun-ico">${uiIcon("sunset", 13)}</span><span>${esc(formatClock(sun.sunset, tz))}</span></div>
-              </div>`
+          today && (today.high != null || today.low != null)
+            ? `<span class="now-hilo-inline">
+                <span>High ${esc(formatShortTemp(today.high, units.temperature))}</span>
+                <span>Low ${esc(formatShortTemp(today.low, units.temperature))}</span>
+              </span>`
             : ""
         }
       </div>
-    </div>
-    ${renderMoonTile(moon)}
-  </div>`;
-
-  return `<section class="card now-card" aria-label="Model outlook">
-    <div class="now-topbar">
-      <div class="now-outlook-label">${esc(title)}</div>
-    </div>
-    ${ridges}
-    <div class="now-layout">
-      <div class="now-reading">
-        <div class="now-hero-row">
-          <div class="now-big-temp">
-            <span class="now-temp-num">${esc(formatBigTemp(day.high, units.temperature))}</span>
-            <span class="now-temp-unit">${tempUnitSym}</span>
-          </div>
-          ${
-            day.condition
-              ? `<div class="now-cond-block">
-                  ${conditionIconSvg(day.condition, { size: 64, sunnyBreaks: day.hasSunnyBreaks })}
-                  <div class="now-cond-word">${esc(conditionWord(day.condition, day.hasSunnyBreaks))}</div>
-                </div>`
-              : ""
-          }
-        </div>
-        <div class="now-details">
-          <div class="now-hilo">
-            <div class="hilo-row"><span class="hilo-arrow warm">${uiIcon("arrow-up", 13)}</span><span>High ${esc(formatShortTemp(day.high, units.temperature))}</span></div>
-            <div class="hilo-row"><span class="hilo-arrow cool">${uiIcon("arrow-down", 13)}</span><span>Low ${esc(formatShortTemp(day.low, units.temperature))}</span></div>
-          </div>
-        </div>
-      </div>
-      <div class="now-tiles-wrap${expanded ? " is-expanded" : ""}">
-        ${tilesHtml}
-        <button type="button" class="now-more-btn" data-action="toggle-now-tiles" aria-expanded="${expanded ? "true" : "false"}">
+      ${renderSummaryLine(forecast, now, units)}
+      <div class="model-now-collapsible sky-scrim-label">
+        ${expanded ? tilesHtml : ""}
+        <button type="button" class="model-more-btn" data-action="toggle-now-tiles" aria-expanded="${expanded ? "true" : "false"}">
           <span>${expanded ? "Show less" : "More"}</span>
-          ${uiIcon(expanded ? "chevron-up" : "chevron-down", 14)}
+          ${uiIcon(expanded ? "chevron-up" : "chevron-down", 13)}
         </button>
       </div>
-    </div>
-  </section>`;
-}
-
-// MARK: Next 24 hours
-
-// DayPartLook uses a level surface. Keep ripple spacing in CSS pixels as the tile grows.
-function rainWater(height, slot) {
-  const [top, bottom] = PART_WATER_GRADIENTS[slot] ?? PART_WATER_GRADIENTS[2];
-  const inset = 0.75;
-  let bands = "";
-  for (let row = 0, y = 13; y < height - 2; row++, y += 11) {
-    const shift = (row * 1.9 * 18) / (2 * Math.PI);
-    // One 18px cycle per pair of curves, clipped by the SVG viewport.
-    bands += `<path d="M-${shift.toFixed(2)} ${y + inset} ${"q4.5 2.4 9 0t9 0".repeat(64)}" stroke-dashoffset="${row * 11}"/>`;
+    </div>`;
   }
-  return `<svg class="part-water is-rain" width="100%" height="${height + inset}" style="background:linear-gradient(${top}, ${bottom})" stroke="white" fill="none" aria-hidden="true">
-    <line x2="100%" y1="${inset}" y2="${inset}" opacity=".7"/>
-    ${height > 6 ? '<line x2="100%" y1="4.75" y2="4.75" stroke-width=".8" opacity=".12"/>' : ""}
-    <g stroke-opacity=".06" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="9 13">${bands}</g>
-  </svg>`;
+
+  const day = upcomingDaysFor(forecast, now)[0];
+  if (!day) return "";
+  const title = `${formatWeekday(day.date).toUpperCase()}, MODEL AVERAGE`;
+  const tilesHtml = `<div class="now-tiles-grid now-tiles-3">
+    <div class="now-tile">
+      <div class="tile-head"><span class="tile-ico">${uiIcon("rain-cloud", 14)}</span><span>Precipitation</span></div>
+      <div class="tile-value">${esc(formatPrecip(day.precipMM, units.rain))}</div>
+      ${day.precipChance != null ? `<div class="tile-note">${esc(formatPercent(day.precipChance))} chance</div>` : ""}
+    </div>
+    ${sunBlock}
+    ${renderMoonDetailTile(moon)}
+  </div>`;
+
+  return `<div class="now-hero-block">
+    <div class="now-outlook-label sky-scrim-label">${esc(title)}</div>
+    <div class="now-hero-top-row">
+      <div class="now-big-temp sky-scrim-label">
+        <span class="now-temp-num">${esc(formatBigTemp(day.high, units.temperature))}</span>
+        <span class="now-temp-unit">${tempUnitSym}</span>
+      </div>
+    </div>
+    ${day.condition ? `<div class="now-cond-word sky-scrim-label">${esc(conditionWord(day.condition, day.hasSunnyBreaks))}</div>` : ""}
+    <div class="now-meta-line sky-scrim-label">
+      <span class="now-hilo-inline">
+        <span>High ${esc(formatShortTemp(day.high, units.temperature))}</span>
+        <span>Low ${esc(formatShortTemp(day.low, units.temperature))}</span>
+      </span>
+    </div>
+    <div class="model-now-collapsible sky-scrim-label">
+      ${expanded ? tilesHtml : ""}
+      <button type="button" class="model-more-btn" data-action="toggle-now-tiles" aria-expanded="${expanded ? "true" : "false"}">
+        <span>${expanded ? "Show less" : "More"}</span>
+        ${uiIcon(expanded ? "chevron-up" : "chevron-down", 13)}
+      </button>
+    </div>
+  </div>`;
 }
+
+// MARK: Next 24 hours (G2 timeline list, mirrors NextDayCard.swift)
 
 function renderNextDayCard(forecast, now, agreementStore, units) {
   const upcoming = upcomingHours(forecast.hourlyStrip, now);
@@ -786,125 +741,53 @@ function renderNextDayCard(forecast, now, agreementStore, units) {
 
   const partFogs = parts.map((p) => (forecast.fog ? fogMentionsForSlot(forecast.fog, p.date, p.slot, now) : []));
   const anyFog = partFogs.some((f) => f.length > 0);
-  const winHeight = 236 + (anyFog ? 22 : 0);
-  const tempTop = 102 + (anyFog ? 22 : 0);
-  const tempBottom = 121 + (anyFog ? 22 : 0);
+  const details = parts.map((p) => agreementForPart(p, tz, forecast.sources));
 
-  const temps = parts.map((p) => p.temp).filter((v) => v != null);
-  const lo = (temps.length ? Math.min(...temps) : 0) - 1.5;
-  const hi = (temps.length ? Math.max(...temps) : 1) + 1.5;
-  const span = Math.max(hi - lo, 0.1);
-
-  const n = parts.length;
-  const pts = parts.map((p, i) => {
-    const xPct = ((i + 0.5) / n) * 100;
-    const yPx = tempBottom - (tempBottom - tempTop) * (((p.temp ?? lo) - lo) / span);
-    return { xPct, yPx };
-  });
-
-  // Smooth cubic curve in a 400 x winHeight viewBox
-  const vbW = 400;
-  let curveD = "";
-  if (pts.length >= 2) {
-    const p0x = (pts[0].xPct / 100) * vbW;
-    curveD = `M ${p0x.toFixed(1)} ${pts[0].yPx.toFixed(1)}`;
-    for (let i = 1; i < pts.length; i++) {
-      const ax = (pts[i - 1].xPct / 100) * vbW;
-      const ay = pts[i - 1].yPx;
-      const bx = (pts[i].xPct / 100) * vbW;
-      const by = pts[i].yPx;
-      const mx = (ax + bx) / 2;
-      curveD += ` C ${mx.toFixed(1)} ${ay.toFixed(1)}, ${mx.toFixed(1)} ${by.toFixed(1)}, ${bx.toFixed(1)} ${by.toFixed(1)}`;
-    }
-  }
-
-  const windowsHtml = parts
+  const rowsHtml = parts
     .map((p, idx) => {
-      const [skyTop, skyBot] = PART_SKY_GRADIENTS[p.slot] ?? PART_SKY_GRADIENTS[2];
-      const wet = p.waterHeight > 0;
-      const snowEdge = p.slot !== 0 ? "rgba(10,42,43,0.9)" : "rgba(255,255,255,0.7)";
-      const pillBottom =
-        wet && p.waterHeight + 0.75 < 39 ? p.waterHeight + 4.75 : 5;
       const fogList = partFogs[idx];
-      const borderAlpha = p.slot === 2 ? 0.25 : p.slot === 3 ? 0.8 : 0.7;
+      const detail = details[idx];
+      let agHtml = "";
+      if (detail) {
+        const key = `ag-${agreementStore.length}`;
+        agreementStore.push(detail);
+        agHtml = renderAgreementBadge(detail.percent, `data-action="open-agreement" data-ag-key="${key}"`);
+      }
+      const isFirst = idx === 0;
+      const isLast = idx === parts.length - 1;
+      const metaLine = [p.amountText, formatPercent(p.chance)].join(" · ");
 
-      // Keep the amount and temperature clear of the rain or snow marks.
-      const marks = wet ? Array.from({ length: Math.min(24, Math.ceil(p.waterHeight / 2)) }, (_, i) => {
-        const x = 5 + (i * 37 + idx * 19) % 90;
-        const y = 8 + (i * 29 + idx * 11) % 88;
-        return p.isSnow ? `<circle cx="${x}" cy="${y}" r="1.4"/>` : `<path d="M${x} ${y}l-3 10"/>`;
-      }).join("") : "";
-
-      return `<div class="part-window" style="background:linear-gradient(180deg, ${skyTop}, ${skyBot})">
-        ${
-          !wet ? "" : p.isSnow
-            ? `<div class="part-water" style="height:${p.waterHeight.toFixed(1)}px;background:linear-gradient(180deg, rgba(255,255,255,0.85), rgba(255,255,255,0.55));border-top:1px solid ${snowEdge}" aria-hidden="true"></div>`
-            : rainWater(p.waterHeight, p.slot)
-        }
-        ${wet ? `<svg class="part-marks" style="--water:${p.waterHeight}px" viewBox="0 0 100 112" preserveAspectRatio="none" aria-hidden="true">${marks}</svg>` : ""}
-        <div class="part-top">
-          <div class="part-name">${esc(p.name)}</div>
-          ${conditionIconSvg(p.condition, { night: p.night, size: 32, cloudPct: p.peakCloudPct, rate: p.peakRate })}
-          <div class="part-word-band">
-            ${p.word ? `<span class="part-word">${esc(p.word)}</span>` : ""}
+      return `<div class="timeline-item">
+        <div class="timeline-track" aria-hidden="true">
+          <span class="timeline-line${isFirst ? " is-hidden" : ""}"></span>
+          <span class="timeline-dot"></span>
+          <span class="timeline-line${isLast ? " is-hidden" : ""}"></span>
+        </div>
+        <div class="timeline-row">
+          <span class="timeline-icon">${conditionIconSvg(p.condition, { night: p.night, size: 36, cloudPct: p.peakCloudPct, rate: p.peakRate })}</span>
+          <div class="timeline-copy">
+            <div class="timeline-name">${esc(p.name)}</div>
+            ${p.word ? `<div class="timeline-word">${esc(p.word)}</div>` : ""}
+            <div class="timeline-meta">${esc(metaLine)}</div>
+            ${fogList.map((m) => `<div class="timeline-fog">${esc(m.periodName ? `${m.periodName}: ${m.text}` : m.text)}</div>`).join("")}
           </div>
-          ${
-            anyFog
-              ? `<div class="part-fog-band">${
-                  fogList.length
-                    ? `<span class="part-fog-pill">${uiIcon("fog", 10)} <span>${esc(fogShortLabel(fogList))}</span></span>`
-                    : ""
-                }</div>`
-              : ""
-          }
-        </div>
-        <div class="part-temp-pill" style="top:${(pts[idx].yPx - 13).toFixed(1)}px;border-color:rgba(255,255,255,${borderAlpha})">
-          ${esc(formatShortTemp(p.temp, units.temperature))}
-        </div>
-        <div class="part-amount-pill" style="bottom:${pillBottom.toFixed(1)}px">
-          <div class="part-amount">${esc(p.amountText)}</div>
-          <div class="part-chance">${esc(formatPercent(p.chance))}</div>
+          <div class="timeline-right">
+            <span class="timeline-temp">${esc(formatShortTemp(p.temp, units.temperature))}</span>
+            ${agHtml}
+          </div>
         </div>
       </div>`;
     })
     .join("");
 
-  const details = parts.map((p) => agreementForPart(p, tz, forecast.sources));
-  let agreementHtml = "";
-  if (details.some(Boolean)) {
-    agreementHtml = `<div class="part-agreement-section">
-      <div class="part-agreement-caption">Consensus strength</div>
-      <div class="part-agreement-row">
-        ${details
-          .map((d) => {
-            if (!d) return `<div class="part-agreement-cell"></div>`;
-            const key = `ag-${agreementStore.length}`;
-            agreementStore.push(d);
-            return `<div class="part-agreement-cell">${renderAgreementBadge(d.percent, `data-action="open-agreement" data-ag-key="${key}"`)}</div>`;
-          })
-          .join("")}
-      </div>
-    </div>`;
-  }
-
-  return `<section class="card next-day-card" aria-label="Next 24 hours">
+  return `<section class="g2-section next-day-card" aria-label="Next 24 hours">
     <div class="card-header">
       <h2>Next 24 hours</h2>
-      <button type="button" class="info-icon-btn" data-action="open-next-day-info" aria-label="About Next 24 hours">
+      <button type="button" class="info-icon-btn" data-action="open-next-day-info" aria-label="About the next 24 hours">
         ${uiIcon("info", 15)}
       </button>
     </div>
-    <div class="part-windows-wrap" style="min-height:${winHeight}px">
-      <div class="part-windows-grid" style="grid-template-columns:repeat(${n}, minmax(0, 1fr))">${windowsHtml}</div>
-      ${
-        curveD
-          ? `<svg class="part-temp-curve" style="height:${winHeight}px" viewBox="0 0 ${vbW} ${winHeight}" preserveAspectRatio="none" aria-hidden="true">
-              <path d="${curveD}" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 4"/>
-            </svg>`
-          : ""
-      }
-    </div>
-    ${agreementHtml}
+    <div class="timeline-list">${rowsHtml}</div>
     ${
       anyFog && forecast.fog && fogIsCurrent(forecast.fog, now)
         ? `<div class="next-day-fog-credit">${uiIcon("fog", 12)} <span>Issued ${esc(formatClock(forecast.fog.issuedAt, tz))}. ${esc(forecast.fog.credit)}</span></div>`
@@ -913,7 +796,7 @@ function renderNextDayCard(forecast, now, agreementStore, units) {
   </section>`;
 }
 
-// MARK: Hour by hour + Rain ribbon
+// MARK: Hour by hour + Rain ribbon (mirrors HourlyCard.swift)
 
 function renderRainRibbonSvg(entries, now, tileW, gap, height, gradId) {
   const step = tileW + gap;
@@ -968,18 +851,18 @@ function renderRainRibbonSvg(entries, now, tileW, gap, height, gradId) {
     });
     const peakDot =
       peakIdx >= 0 && peakRate >= 0.5
-        ? `<circle cx="${pts[peakIdx].x.toFixed(1)}" cy="${pts[peakIdx].y.toFixed(1)}" r="4" fill="#FFFFFF"/>`
+        ? `<circle cx="${pts[peakIdx].x.toFixed(1)}" cy="${pts[peakIdx].y.toFixed(1)}" r="4" fill="currentColor"/>`
         : "";
     wetSvg = `<defs>
       <linearGradient id="${gradId}" x1="0" y1="0" x2="1" y2="0">${stops}</linearGradient>
       <linearGradient id="${gradId}-fade" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#13403F" stop-opacity="0"/>
-        <stop offset="100%" stop-color="#13403F" stop-opacity="0.72"/>
+        <stop offset="0%" stop-color="var(--g2-surface)" stop-opacity="0"/>
+        <stop offset="100%" stop-color="var(--g2-surface)" stop-opacity="0.72"/>
       </linearGradient>
     </defs>
     <path d="${areaD}" fill="url(#${gradId})"/>
     <path d="${areaD}" fill="url(#${gradId}-fade)"/>
-    <path d="${crestD}" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="5" stroke-linecap="round"/>
+    <path d="${crestD}" fill="none" stroke="currentColor" stroke-opacity="0.2" stroke-width="5" stroke-linecap="round"/>
     <path d="${crestD}" fill="none" stroke="url(#${gradId})" stroke-width="2" stroke-linecap="round"/>
     ${peakDot}`;
   }
@@ -1001,7 +884,7 @@ function renderRainRibbonSvg(entries, now, tileW, gap, height, gradId) {
 
   return `<div class="rain-ribbon" style="width:${width}px;height:${height}px" aria-hidden="true">
     <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-      <line x1="2" y1="${height - 1}" x2="${width - 2}" y2="${height - 1}" stroke="rgba(255,255,255,0.28)" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 5"/>
+      <line x1="2" y1="${height - 1}" x2="${width - 2}" y2="${height - 1}" stroke="currentColor" stroke-opacity="0.28" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 5"/>
       ${wetSvg}
     </svg>
     ${dryMarks}
@@ -1051,13 +934,36 @@ function renderHourlyCard(forecast, now, agreementStore, units) {
   const groups = groupHourlyByDay(entries, forecast.place, now);
   const ribbonHeight = anyWet ? 46 : 24;
 
+  // Desktop 4-hour vertical list (matches HourlyCard.swift #if os(macOS))
+  const desktopRowsHtml = entries
+    .slice(0, 4)
+    .map((hour) => {
+      const night = isNight(hour.time, forecast.place);
+      const detail = agreementForHour(hour, tz, forecast.sources);
+      let agHtml = "";
+      if (detail) {
+        const key = `ag-${agreementStore.length}`;
+        agreementStore.push(detail);
+        agHtml = renderAgreementBadge(detail.percent, `data-action="open-agreement" data-ag-key="${key}"`);
+      }
+      return `<div class="hourly-desktop-row">
+        <span class="hourly-desktop-time">${esc(formatHour(hour.time, tz))}</span>
+        <span class="hourly-desktop-right">
+          ${conditionIconSvg(hour.condition, { night, size: 24, cloudPct: hour.cloudPct, rate: hourlyRate(hour) })}
+          <span class="hourly-desktop-temp">${esc(formatShortTemp(hour.temp, units.temperature))}</span>
+          ${agHtml}
+        </span>
+      </div>`;
+    })
+    .join("");
+
   const stripHtml = groups
     .map((group, idx) => {
       const divider = idx > 0 ? `<div class="hourly-day-divider" aria-hidden="true"></div>` : "";
       const tiles = group.entries
         .map((e) => renderHourTile(e, forecast.place, forecast.sources, showsAgreement, agreementStore, units))
         .join("");
-      const ribbon = renderRainRibbonSvg(group.entries, now, 56, 6, ribbonHeight, `rib-${idx}`);
+      const ribbon = renderRainRibbonSvg(group.entries, now, 60, 6, ribbonHeight, `rib-${idx}`);
       return `${divider}<div class="hourly-day-group">
         <div class="hourly-day-title">${esc(group.shortTitle)}</div>
         <div class="hourly-tiles-row">${tiles}</div>
@@ -1069,13 +975,14 @@ function renderHourlyCard(forecast, now, agreementStore, units) {
   const next12 = entries.slice(0, 12);
   const wetSoon = next12.some((e) => (e.precipMM ?? 0) >= 0.05);
 
-  return `<section class="card hourly-card" aria-label="Hour by hour">
+  return `<section class="g2-section hourly-card" aria-label="Hour by hour">
     <div class="card-header">
       <h2>Hour by hour</h2>
       <button type="button" class="info-icon-btn" data-action="open-hourly-info" aria-label="About Hour by hour">
         ${uiIcon("info", 15)}
       </button>
     </div>
+    <div class="hourly-desktop-list">${desktopRowsHtml}</div>
     <div class="hourly-scroll">${stripHtml}</div>
     ${
       wetSoon || anyWet
@@ -1091,7 +998,7 @@ function renderHourlyCard(forecast, now, agreementStore, units) {
                     <span><i style="background:#8CD3FF"></i>Light</span>
                     <span><i style="background:#4E9BFF"></i>Moderate</span>
                     <span><i style="background:#B794FF"></i>Heavy</span>
-                    <span><i style="background:#FFFFFF"></i>Snow</span>
+                    <span><i class="ribbon-key-snow"></i>Snow</span>
                   </div>`
                 : ""
             }
@@ -1101,7 +1008,7 @@ function renderHourlyCard(forecast, now, agreementStore, units) {
   </section>`;
 }
 
-// MARK: 14-day Forecast Card
+// MARK: 14-day Forecast Card (mirrors DayRows.swift)
 
 function renderDayAmountHtml(day, units) {
   const amt = dayAmount(day, units.rain);
@@ -1113,20 +1020,20 @@ function renderDayAmountHtml(day, units) {
   }
   if (amt.snowText) {
     return `<span class="day-precip is-mixed">
-      <span class="precip-ico rain">${uiIcon("drop", 9)}</span><span>${esc(amt.text)}</span>
-      <span class="precip-ico snow">${uiIcon("snowflake", 9)}</span><span>${esc(amt.snowText)}</span>
+      <span class="precip-ico">${uiIcon("drop", 9)}</span><span>${esc(amt.text)}</span>
+      <span class="precip-ico">${uiIcon("snowflake", 9)}</span><span>${esc(amt.snowText)}</span>
     </span>`;
   }
   if (amt.kind === "snow") {
-    return `<span class="day-precip is-snow"><span class="precip-ico snow">${uiIcon("snowflake", 9)}</span><span>${esc(amt.text)}</span></span>`;
+    return `<span class="day-precip is-snow"><span class="precip-ico">${uiIcon("snowflake", 9)}</span><span>${esc(amt.text)}</span></span>`;
   }
   if (amt.kind === "mixed") {
-    return `<span class="day-precip is-mixed"><span class="precip-ico rain">${uiIcon("drop", 9)}</span><span class="precip-ico snow">${uiIcon("snowflake", 9)}</span><span>${esc(amt.text)}</span></span>`;
+    return `<span class="day-precip is-mixed"><span class="precip-ico">${uiIcon("drop", 9)}</span><span class="precip-ico">${uiIcon("snowflake", 9)}</span><span>${esc(amt.text)}</span></span>`;
   }
-  return `<span class="day-precip is-rain"><span class="precip-ico rain">${uiIcon("drop", 9)}</span><span>${esc(amt.text)}</span></span>`;
+  return `<span class="day-precip is-rain"><span class="precip-ico">${uiIcon("drop", 9)}</span><span>${esc(amt.text)}</span></span>`;
 }
 
-function renderDayPanel(day, forecast, dayHours, dayFog, now, units) {
+function renderDayPanel(day, forecast, dayHours, dayFog, now, units, sky) {
   const noStation = forecast.place.consensusOnly;
   const emptyRing = noStation || !day.highScored;
   const amt = dayAmount(day, units.rain);
@@ -1189,17 +1096,40 @@ function renderDayPanel(day, forecast, dayHours, dayFog, now, units) {
   const certHead = emptyRing
     ? "Certainty not measured"
     : `${formatPercent(day.certainty)} Certainty · ${day.certaintyTier ?? MISSING}`;
-  const certNote = forecast.isPointForecast ? "Local track record unavailable" : noStation
-    ? "No weather station here to check against"
-    : emptyRing
-      ? "Not checked this far ahead yet"
-      : `Chance the high lands within ${certaintyBand(units.temperature)} of our number`;
+  const certNote = forecast.isPointForecast
+    ? "Local track record unavailable"
+    : noStation
+      ? "No weather station here to check against"
+      : emptyRing
+        ? "Not checked this far ahead yet"
+        : `Chance the high lands within ${certaintyBand(units.temperature)} of our number`;
+
+  const waveBlock =
+    day.high != null
+      ? `${renderForecastHigh(day, {
+          title: `Day ${day.day} high`,
+          noStation,
+          large: false,
+          besideReading: false,
+          sky,
+          forecast,
+          units,
+          infoDay: day.day,
+        })}
+        ${renderSourceWeights(day, {
+          sources: forecast.sources,
+          placeName: forecast.place.name,
+          units,
+          collapsible: false,
+        })}`
+      : "";
 
   return `<div class="day-panel">
+    ${waveBlock}
     ${
       day.condition
         ? `<div class="panel-cond-row">
-            ${conditionIconSvg(day.condition, { size: 34, sunnyBreaks: day.hasSunnyBreaks })}
+            ${conditionIconSvg(day.condition, { size: 36, sunnyBreaks: day.hasSunnyBreaks })}
             <span class="panel-cond-word">${esc(conditionWord(day.condition, day.hasSunnyBreaks))}</span>
           </div>`
         : ""
@@ -1233,53 +1163,56 @@ function renderDayPanel(day, forecast, dayHours, dayFog, now, units) {
   </div>`;
 }
 
-function renderDayRow(day, forecast, now, expandedDay, units) {
+function renderDayRow(day, forecast, now, expandedDay, units, sky) {
   const isExpanded = expandedDay === day.day;
   const noStation = forecast.place.consensusOnly;
-  const emptyRing = day.day === 0 || noStation || !day.highScored;
+  const emptyRing = day.day === 0 || noStation || !day.highScored || day.certainty == null;
   const dayHours = hoursForDay(day.date, forecast.hourlyStrip, forecast.place.timeZone, now);
   const dayFog = forecast.fog ? fogMentionsForDate(forecast.fog, day.date, now) : [];
   const clouds = dayHours.map((h) => h.cloudPct).filter((v) => v != null);
   const avgCloud = clouds.length ? Math.round(clouds.reduce((a, b) => a + b, 0) / clouds.length) : null;
   const rates = dayHours.map(hourlyRate).filter((v) => v != null);
   const maxRate = rates.length ? Math.max(...rates) : null;
+  const lowStr = formatShortTemp(day.low, units.temperature);
+  const highStr = formatShortTemp(day.high, units.temperature);
 
   return `<div class="day-row-wrap${isExpanded ? " is-expanded" : ""}">
     <button type="button" class="day-row" data-action="toggle-day" data-day="${day.day}" aria-expanded="${isExpanded ? "true" : "false"}">
-      <span class="day-date">
-        <span class="day-wd">${esc(formatWeekday(day.date))}</span>
-        <span class="day-dm">${esc(formatDayMonth(day.date))}</span>
+      <span class="day-row-top">
+        <span class="day-date">
+          <span class="day-wd">${esc(formatWeekday(day.date))}</span>
+          <span class="day-dm">${esc(formatDayMonth(day.date))}</span>
+        </span>
+        ${
+          day.condition
+            ? `<span class="day-icon">${conditionIconSvg(day.condition, { size: 30, cloudPct: avgCloud, rate: maxRate, sunnyBreaks: day.hasSunnyBreaks })}</span>`
+            : ""
+        }
+        <span class="day-spacer"></span>
+        <span class="day-range">${esc(`${lowStr} to ${highStr}`)}</span>
+        ${renderCertaintyBadge(day, emptyRing)}
+        <span class="day-chevron">${uiIcon(isExpanded ? "chevron-up" : "chevron-down", 12)}</span>
       </span>
-      <span class="day-icon">
-        ${conditionIconSvg(day.condition, { size: 30, cloudPct: avgCloud, rate: maxRate, sunnyBreaks: day.hasSunnyBreaks })}
-      </span>
-      <span class="day-mid">
+      <span class="day-row-bottom">
         <span class="day-cond-line">
           ${day.condition ? `<span class="day-cond-word">${esc(conditionWord(day.condition, day.hasSunnyBreaks))}</span>` : ""}
           ${dayFog.length ? `<span class="day-fog-mark">${uiIcon("fog", 10)} ${esc(fogShortLabel(dayFog))}</span>` : ""}
         </span>
-        ${renderDayAmountHtml(day, units)}
+        <span class="day-precip-group">
+          ${renderDayAmountHtml(day, units)}
+          ${day.day !== 0 ? `<span class="day-chance">${esc(formatPercent(day.precipChance))}</span>` : ""}
+        </span>
       </span>
-      <span class="day-chance">${esc(formatPercent(day.precipChance))}</span>
-      <span class="day-hilo">
-        <span class="day-hi">${esc(formatShortTemp(day.high, units.temperature))}</span>
-        <span class="day-lo">${esc(formatShortTemp(day.low, units.temperature))}</span>
-      </span>
-      <span class="day-chevron">${uiIcon(isExpanded ? "chevron-up" : "chevron-down", 13)}</span>
-      ${renderCertaintyBadge(day, emptyRing)}
     </button>
-    ${isExpanded ? renderDayPanel(day, forecast, dayHours, dayFog, now, units) : ""}
+    ${isExpanded ? renderDayPanel(day, forecast, dayHours, dayFog, now, units, sky) : ""}
   </div>`;
 }
 
-function renderForecastCard(forecast, now, state, units) {
+function renderForecastCard(forecast, now, state, units, sky) {
   const days = upcomingDaysFor(forecast, now);
   const fresh = freshnessInfo(forecast, now);
-  const split = Math.ceil(days.length / 2);
-  const leftDays = days.slice(0, split);
-  const rightDays = days.slice(split);
 
-  return `<section class="card forecast-card" aria-label="14-day forecast">
+  return `<section class="g2-section forecast-card" aria-label="14-day forecast">
     <div class="forecast-head">
       <div class="card-header">
         <h2>14-day forecast</h2>
@@ -1292,13 +1225,8 @@ function renderForecastCard(forecast, now, state, units) {
         <span>${esc(fresh.headerText)}</span>
       </div>
     </div>
-    <div class="days-grid${days.length > 7 ? " has-two-halves" : ""}">
-      <div class="days-col">${leftDays.map((d) => renderDayRow(d, forecast, now, state.expandedDay, units)).join("")}</div>
-      ${
-        rightDays.length
-          ? `<div class="days-col">${rightDays.map((d) => renderDayRow(d, forecast, now, state.expandedDay, units)).join("")}</div>`
-          : ""
-      }
+    <div class="days-list">
+      ${days.map((d) => renderDayRow(d, forecast, now, state.expandedDay, units, sky)).join("")}
     </div>
   </section>`;
 }
@@ -1329,7 +1257,7 @@ export function renderWeatherPage(state, sky) {
 
   if (state.loading && !forecast) {
     return `<div class="empty-state-wrap">
-      <div class="loader-box" style="color:${sky.headerInk}">
+      <div class="loader-box">
         <div class="loader-circles">${brandCirclesSvg(40)}</div>
         <div class="loader-caption">Loading forecast</div>
       </div>
@@ -1349,13 +1277,15 @@ export function renderWeatherPage(state, sky) {
 
   const place = forecast.place;
   const localTime = formatPlaceDateTime(now, place.timeZone);
+  const painted = Boolean(sky?.paintingUrl);
+
   let infoBtn = "";
   if (place.consensusOnly) {
-    infoBtn = `<button type="button" class="place-info-btn is-no-station" style="background:${sky.headerBackdrop}" data-action="open-no-station-info" aria-label="${forecast.isPointForecast ? "Local track record unavailable" : "No local weather station"}">
+    infoBtn = `<button type="button" class="place-info-btn is-no-station" data-action="open-no-station-info" aria-label="${forecast.isPointForecast ? "Local track record unavailable" : "No local weather station"}">
       ${uiIcon("info-filled", 22)}
     </button>`;
   } else if (place.isTownBlend) {
-    infoBtn = `<button type="button" class="place-info-btn is-town-blend" style="background:${sky.headerBackdrop}" data-action="open-town-blend-info" aria-label="How ${esc(place.name)} is checked">
+    infoBtn = `<button type="button" class="place-info-btn is-town-blend" data-action="open-town-blend-info" aria-label="How ${esc(place.name)} is checked">
       ${uiIcon("info-filled", 22)}
     </button>`;
   }
@@ -1364,33 +1294,64 @@ export function renderWeatherPage(state, sky) {
   state.agreementDetails = agreementStore;
   const units = unitsFromSettings(state.settings);
 
-  const topCard = forecast.now
-    ? renderNowCard(forecast, now, state, units)
-    : renderModelNowCard(forecast, now, state, units);
+  const heroBody = forecast.now
+    ? renderNowHero(forecast, now, units)
+    : renderModelNowHero(forecast, now, state, units);
+
+  const localNow = localDateOf(now, place.timeZone);
+  const tomorrowDate = localNow ? localDateAddDays(localNow, 1) : null;
+  const tomorrow = tomorrowDate
+    ? upcomingDaysFor(forecast, now).find((d) => d.date.raw === tomorrowDate.raw)
+    : null;
+
+  const tomorrowHtml =
+    tomorrow && tomorrow.high != null
+      ? `<div class="weather-hero-tomorrow">
+          ${renderForecastHigh(tomorrow, {
+            title: "Tomorrow",
+            spokenTitle: "Tomorrow’s high",
+            noStation: place.consensusOnly,
+            large: true,
+            besideReading: true,
+            sky,
+            forecast,
+            units,
+            infoDay: tomorrow.day,
+          })}
+        </div>`
+      : "";
+
+  const readingsStripHtml = forecast.now ? renderNowReadingsStrip(forecast, now, state, units) : "";
+  const alertsHtml = renderAlertsSection(forecast, now);
 
   const nextDayHtml = renderNextDayCard(forecast, now, agreementStore, units);
   const hourlyHtml = renderHourlyCard(forecast, now, agreementStore, units);
-  const middleColumns =
-    nextDayHtml || hourlyHtml
-      ? `<div class="card-columns">${nextDayHtml}${hourlyHtml}</div>`
-      : "";
+  const forecastHtml = renderForecastCard(forecast, now, state, units, sky);
+  const threeColItems = [nextDayHtml, hourlyHtml, forecastHtml].filter(Boolean);
 
   return `<div class="weather-page">
-    <header class="place-header">
-      <div class="place-pill" style="color:${sky.headerInk};background:${sky.headerBackdrop}">
-        <span class="place-pill-pin">${uiIcon("pin", 28)}</span>
-        <div class="place-pill-text">
-          <h1>${esc(place.name)}</h1>
-          <div class="place-pill-time">${esc(localTime)}</div>
+    <div class="weather-top-grid${tomorrowHtml ? " has-tomorrow" : ""}">
+      <div class="weather-hero-reading${painted ? " has-masthead-painting" : ""}">
+        ${renderSkyIllustration(sky, { wave: false })}
+        <div class="weather-hero-copy${painted ? " sky-text-backdrop" : ""}">
+          <header class="place-header sky-scrim-label">
+            <div class="place-title-block">
+              <h1>${esc(place.name)}</h1>
+              <div class="place-local-time">${esc(localTime)}</div>
+            </div>
+            ${infoBtn}
+          </header>
+          ${heroBody}
         </div>
       </div>
-      ${infoBtn}
-    </header>
-    ${state.showingSaved ? '<div role="status">Showing the last saved forecast. <button type="button" class="retry-btn" data-action="retry-load">Try again</button></div>' : ""}
-    ${renderAlertsSection(forecast, now)}
-    ${topCard}
-    ${middleColumns}
-    ${renderForecastCard(forecast, now, state, units)}
+      ${tomorrowHtml}
+      ${state.showingSaved ? '<div class="saved-forecast-status" role="status">Showing the last saved forecast. <button type="button" class="retry-btn" data-action="retry-load">Try again</button></div>' : ""}
+      ${alertsHtml}
+      ${readingsStripHtml}
+    </div>
+    <div class="weather-three-col" style="--col-count:${threeColItems.length}">
+      ${threeColItems.join('<div class="weather-col-divider" aria-hidden="true"></div>')}
+    </div>
     ${renderCreditsFooter(forecast)}
   </div>`;
 }
@@ -1442,14 +1403,42 @@ export function renderModal(state) {
       .join("");
   } else if (modal.type === "model-now-info") {
     title = "Model estimate";
-    body = `<p>There is no approved live weather station for this place. These current values come from the forecast models for this hour, not a station reading.</p>`;
+    body = `<p>No station reading is shown here right now. The temperature, feels like and sky are the forecast models' values for this hour, not a measurement.</p><p>High and low are today's forecast.</p>`;
   } else if (modal.type === "next-day-info") {
     title = "Next 24 hours";
-    body = noteModalType === "next-day-info" ? `<p>${UNVERIFIED_INFO_NOTE}</p>` : "";
+    const note = noteModalType === "next-day-info" ? `<p>${UNVERIFIED_INFO_NOTE}</p>` : "";
+    body = `<p>The next four parts of the day use local time. Tap a number beside a temperature to see how closely the models agree.</p>${note}`;
   } else if (modal.type === "hourly-info") {
     title = "Hour by hour";
     const note = noteModalType === "hourly-info" ? `<p>${UNVERIFIED_INFO_NOTE}</p>` : "";
     body = `<p>Each hour is tuned from the same forecast models as the days, with no habit fix and no Certainty.</p>${note}`;
+  } else if (modal.type === "forecast-high-info" && forecast) {
+    const day = forecast.days.find((d) => d.day === modal.day) ?? upcomingDaysFor(forecast, now)[0];
+    title = modal.title || "Forecast high";
+    const lines = [];
+    if (day && waveLayout(day)) {
+      lines.push(
+        day.certainty == null
+          ? "Each line is one forecast source. Without local station scores, every source counts equally."
+          : "Each line is one forecast source, placed at its high after we correct its usual error. Thicker lines carry more weight."
+      );
+    }
+    if (day && day.certainty != null) {
+      lines.push(
+        units.temperature === "celsius"
+          ? "The ring is our track record: the chance the high lands within 2° of our number."
+          : "The ring is our track record: the chance the high lands within 3.6°F of our number."
+      );
+    } else {
+      lines.push("Certainty needs readings from a local weather station, so this ring stays empty.");
+    }
+    body = lines.map((l) => `<p>${esc(l)}</p>`).join("");
+  } else if (modal.type === "source-weights-info") {
+    title = "Source weights";
+    body = `<p>The bars show each source’s share of the forecast high.</p>`;
+  } else if (modal.type === "consensus-step-info") {
+    title = modal.title || "Consensus";
+    body = `<p>${esc(modal.body || "")}</p>`;
   } else if (modal.type === "marine-days-info") {
     title = "Next days";
     body = `<p>Bar: lowest to highest wind. Orange tick: strongest gust. Yellow line: 20${NBSP}kt, where strong wind starts. The level follows the highest wind.</p>`;
@@ -1589,9 +1578,11 @@ export function renderModal(state) {
             <div class="cert-box-top">
               ${renderCertaintyBadge(day, true)}
               <p>${esc(
-                forecast.isPointForecast ? "Local track record unavailable" : noStation
-                  ? "Certainty needs readings from a local weather station, and there isn't one here."
-                  : "This far ahead the models are a plain average here, not yet checked against the stations, so there is no Certainty."
+                forecast.isPointForecast
+                  ? "Local track record unavailable"
+                  : noStation
+                    ? "Certainty needs readings from a local weather station, and there isn't one here."
+                    : "This far ahead the models are a plain average here, not yet checked against the stations, so there is no Certainty."
               )}</p>
             </div>
           </div>`
@@ -1654,7 +1645,7 @@ export function renderModal(state) {
     body = `<p>Cedar Sky weighs up to 12 weather models by their local track record.</p>
       ${items ? `<ul class="modal-credits-list">${items}</ul>` : ""}
       <hr class="modal-hr">
-      <p class="modal-muted">Typography: Inter (SIL Open Font License 1.1). Icons: custom inline SVGs (MIT). No analytics, no cookies, no tracking.</p>`;
+      <p class="modal-muted">Sky paintings made for Cedar Sky. Typography: Inter (SIL Open Font License 1.1). Icons: custom inline SVGs (MIT). No analytics, no cookies, no tracking.</p>`;
   }
 
   return `<div class="modal-backdrop" data-action="close-modal">

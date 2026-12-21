@@ -1,7 +1,69 @@
-// Palette, source colours and living sky (gradient + weather layer).
-// Mirrors ios/ForecastShared/Theme/Palette.swift, LivingSky.swift and SkyView.swift.
+// Palette, G2 theme tokens, source colours and living sky (paintings + weather layer).
+// Mirrors ios/ForecastShared/Theme/CedarSkyTheme.swift, Palette.swift, LivingSky.swift and SkyView.swift.
 
 import { solarTimes } from "./astronomy.js";
+
+export const CEDAR_THEME = Object.freeze({
+  paper: "#F6EEDF",
+  plum: "#2E1730",
+  cedar: "#0F3B2E",
+  nightAccent: "#F2B79A",
+  warning: "#C2410C",
+  dayWaveTint: "#12343B",
+  nightWaveTint: "#2E1730",
+  dayWaveOpacity: 0.30,
+  nightWaveOpacity: 0.35,
+  agedReadingOpacity: 0.94,
+});
+
+export const SKY_TIMES = Object.freeze(["dawn", "day", "dusk", "night"]);
+export const SKY_WEATHERS = Object.freeze([
+  "clear",
+  "partly-cloudy",
+  "cloudy",
+  "rain",
+  "snow",
+  "fog",
+  "storm",
+]);
+
+export function g2TierColor(tier, night = false) {
+  if (tier === "High") return night ? "#47E596" : "#008555";
+  if (tier === "Medium") return night ? "#FFC44A" : "#B46500";
+  if (tier === "Low") return night ? "#FF646E" : "#CC313F";
+  return night ? CEDAR_THEME.paper : CEDAR_THEME.cedar;
+}
+
+export function cedarSkyTheme(placeOrOpts, now = new Date()) {
+  let night = false;
+  if (placeOrOpts && typeof placeOrOpts.night === "boolean") {
+    night = placeOrOpts.night;
+  } else if (placeOrOpts && typeof placeOrOpts.lat === "number" && typeof placeOrOpts.lon === "number") {
+    night = skyTimeAt(now, placeOrOpts) === "night";
+  }
+  const surface = night ? CEDAR_THEME.plum : CEDAR_THEME.paper;
+  const ink = night ? CEDAR_THEME.paper : CEDAR_THEME.cedar;
+  const accent = night ? CEDAR_THEME.nightAccent : CEDAR_THEME.cedar;
+  const waveTint = night ? CEDAR_THEME.nightWaveTint : CEDAR_THEME.dayWaveTint;
+  const waveOpacity = night ? CEDAR_THEME.nightWaveOpacity : CEDAR_THEME.dayWaveOpacity;
+  return {
+    night,
+    themeClass: night ? "theme-night" : "theme-day",
+    surface,
+    ink,
+    accent,
+    warning: CEDAR_THEME.warning,
+    waveTint,
+    waveOpacity,
+    agedReadingOpacity: CEDAR_THEME.agedReadingOpacity,
+    text(wave) {
+      return wave ? CEDAR_THEME.paper : ink;
+    },
+    ring(tier) {
+      return g2TierColor(tier, night);
+    },
+  };
+}
 
 export const PALETTE = {
   card: "#13403F",
@@ -147,25 +209,46 @@ export function skyWeatherFrom(forecast, now) {
   if (!forecast) return null;
   const dimAfterMs = 3 * 3600_000;
   if (forecast.now && now.getTime() - forecast.now.observedAt.getTime() <= dimAfterMs) {
-    const c = forecast.now.condition?.condition;
-    if (c) return mapConditionToSky(c);
+    const raw = forecast.now.condition?.condition ?? forecast.now.condition?.classRaw;
+    const mapped = mapConditionToSky(raw);
+    if (mapped) return mapped;
   }
   const current = forecast.hourlyStrip.find(
     (h) => h.time <= now && now.getTime() < h.time.getTime() + Math.max(h.hours, 1) * 3600_000
   );
-  return current?.condition ? mapConditionToSky(current.condition) : null;
+  return mapConditionToSky(current?.condition);
 }
 
-function mapConditionToSky(cond) {
-  if (cond === "clear" || cond === "partly") return "clear";
+export function mapConditionToSky(cond) {
+  if (!cond) return null;
+  if (cond === "clear") return "clear";
+  if (cond === "partly" || cond === "partly-cloudy") return "partly-cloudy";
   if (cond === "cloudy") return "cloudy";
   if (cond === "rain") return "rain";
   if (cond === "snow" || cond === "mixed") return "snow";
-  return "clear";
+  if (cond === "storm") return "storm";
+  if (cond === "fog") return "fog";
+  return null;
+}
+
+export function skyPaintingName(time, weather) {
+  if (!time || !weather || !SKY_TIMES.includes(time)) return null;
+  const mapped = mapConditionToSky(weather);
+  if (!mapped) return null;
+  return `sky-${time}-${mapped}`;
+}
+
+export function skyPaintingUrl(time, weather) {
+  const name = skyPaintingName(time, weather);
+  return name ? `./img/sky/${name}.webp` : null;
 }
 
 export function buildSkyStyle(time, weather) {
-  const row = SKY_TABLE[time]?.[weather ?? "clear"] ?? SKY_TABLE.day.clear;
+  const mappedWeather = mapConditionToSky(weather);
+  const tableKey = mappedWeather === "partly-cloudy" ? "clear" : (mappedWeather ?? "clear");
+  const row = SKY_TABLE[time]?.[tableKey] ?? SKY_TABLE.day.clear;
+  const painting = skyPaintingName(time, mappedWeather);
+  const paintingUrl = painting ? `./img/sky/${painting}.webp` : null;
 
   // Header ink contrast check across top..middle band (matches LivingSky.swift)
   const topRgb = hexToRgb(row.top);
@@ -188,7 +271,9 @@ export function buildSkyStyle(time, weather) {
 
   return {
     time,
-    weather,
+    weather: mappedWeather,
+    painting,
+    paintingUrl,
     ...row,
     headerInk: whiteInk ? "#FFFFFF" : PALETTE.ink,
     headerBackdrop: whiteInk ? "rgba(10, 42, 43, 0.50)" : "rgba(255, 255, 255, 0.62)",
@@ -246,7 +331,7 @@ export function renderSkyLayerSvg(sky, width = 390, layer = "sky") {
   const night = sky.time === "night";
   const w = sky.weather;
   const o = { sun: 0, moon: 0, stars: 0, fewStars: 0, clouds: 0, bigClouds: 0, rain: 0, snow: 0, fog: 0 };
-  if (w === "clear") {
+  if (w === "clear" || w === "partly-cloudy") {
     if (night) { o.moon = 1; o.stars = 1; } else { o.sun = 1; o.clouds = 0.5; }
   } else if (w === "cloudy") {
     o.clouds = night ? 0.22 : 0.7; o.bigClouds = night ? 0.18 : 0.6;
