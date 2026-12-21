@@ -209,7 +209,7 @@ private struct WeatherOutlook: View {
         let hours = HourlyText.nextTwelve(forecast.hourlyStrip, now: now)
         let upcoming = HourlyText.upcoming(forecast.hourlyStrip, now: now)
         let parts = !DayPart.split(upcoming, timeZone: forecast.place.timeZone).isEmpty
-        let note = UnverifiedInfoText.section(hasNextDay: parts, hasHourly: !hours.isEmpty)
+        let noteSection = UnverifiedInfoText.section(hasNextDay: parts, hasHourly: !hours.isEmpty)
         let layout = desktop ? AnyLayout(CardColumns(parts: parts, hours: !hours.isEmpty))
                              : AnyLayout(VStackLayout(spacing: 0))
         VStack(alignment: .leading, spacing: 0) {
@@ -230,12 +230,12 @@ private struct WeatherOutlook: View {
                         .outlookColumn(desktop)
                 }
                 if !hours.isEmpty {
-                    HourlyCard(forecast: forecast, now: now, showUnverifiedNote: note == .hourly, desktop: desktop)
+                    HourlyCard(forecast: forecast, now: now, showUnverifiedNote: noteSection == .hourly, desktop: desktop)
                         .padding(.leading, desktop && parts ? 12 : 0)
                         .outlookColumn(desktop)
                 }
                 ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus,
-                             showUnverifiedNote: note == .forecast)
+                             showUnverifiedNote: noteSection == .forecast)
                     .padding(.leading, desktop && (parts || !hours.isEmpty) ? 14 : 0)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
             }
