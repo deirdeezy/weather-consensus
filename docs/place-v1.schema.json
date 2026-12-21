@@ -334,7 +334,7 @@
           }
         },
         "condition": {
-          "description": "Added 28 Nov 2026. Current condition uses measured precipitation first and forecast cloud. With daily fixes, phase uses station wet-bulb first, then the forecast hour's P1 phase. See basis for each value.",
+          "description": "Added 28 Nov 2026. Current condition uses two-signal precipitation confirmation (weighing gauge, tipping bucket after the cold rule, and forecast models; or weighing gauge 0.5 mm+ alone) and forecast cloud. With daily fixes, phase uses station wet-bulb first, then the forecast hour's P1 phase. See basis for each value.",
           "type": "object",
           "required": ["class", "falling", "phase", "cloud_pct", "method"],
           "properties": {
@@ -343,7 +343,17 @@
             "phase": {"enum": ["rain", "snow", "mixed", null]},
             "cloud_pct": {"type": ["integer", "null"], "minimum": 0, "maximum": 100},
             "forecast_hour": {"anyOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}]},
-            "method": {"type": "string"}
+            "method": {"type": "string"},
+            "override": {
+              "description": "Optional (added 21 Dec 2026). Present when a single precipitation signal was overridden to the sky class for lack of a second confirming signal.",
+              "type": "object",
+              "required": ["said", "by", "missing"],
+              "properties": {
+                "said": {"enum": ["rain", "snow", "mixed", null]},
+                "by": {"type": "string"},
+                "missing": {"type": "string"}
+              }
+            }
           }
         },
         "fog_hint": {
@@ -364,9 +374,9 @@
           }
         },
         "basis": {
-          "description": "Added 28 Nov 2026. For each value of this block that has one, \"measured\" (the station), \"blended\" (several stations and the forecast, see blend) or \"forecast\". Keys are this block's field names, and condition's: condition, falling, phase, cloud_pct.",
+          "description": "Added 28 Nov 2026. For each value of this block that has one, \"measured\" (the station), \"blended\" (several stations and the forecast, see blend), \"forecast\" or \"unconfirmed\" (a single precipitation signal without a second confirming signal). Keys are this block's field names, and condition's: condition, falling, phase, cloud_pct.",
           "type": "object",
-          "additionalProperties": {"enum": ["measured", "blended", "forecast"]}
+          "additionalProperties": {"enum": ["measured", "blended", "forecast", "unconfirmed"]}
         },
         "station_values": {
           "description": "Added 28 Nov 2026 evening. The place's own station's temp, dew_point and humidity before the blend. Only when blend.status is blended.",

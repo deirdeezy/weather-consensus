@@ -963,6 +963,21 @@ If all pass, G ships in the "now" word in backend, website and app together. If 
 
 Report only: each station alone; Kitimat and Squamish switches with depth; freezing rain, freezing drizzle and ice pellet hours switched; hours lost to missing gauge data.
 
+## "Now" rain or snow requires two agreeing signals (21 Dec 2026)
+
+Why: on 21 Dec 2026 Kitimat showed Snow falling under a clear sky at -3 deg C (27 deg F). One station sensor reported falling while the other gauge and the forecast models (19% cloud, 0 mm, 0% chance) all said dry. `obs.py` already drops a lone cold tipping-bucket tip when the weighing gauge is readable and dry; `condition()` in `backend/wxc/nowcast.py` now also requires confirmation before showing precipitation falling now.
+
+When a station precipitation reading (`precip_now`) is present, three independent signals can vote for falling precipitation:
+1. Weighing gauge (`gauge_10min_mm`): 0.1 mm (0.004 in) or more in 10 minutes.
+2. Tipping bucket (`rain_gauge_10min_mm`): 0.2 mm (0.008 in) or more in 10 minutes, after `obs.py`'s cold lone-tip rule.
+3. Forecast models for the current hour: `wet` true, precipitation chance 50% or more, or median amount 0.2 mm (0.008 in) or more. All model fields together count as one signal.
+
+Rule:
+- Show rain, snow or mixed only when at least two independent signals agree. The two station gauges count as two only when both are readable.
+- Exception: the weighing gauge alone at 0.5 mm (0.020 in) or more in 10 minutes confirms falling precipitation so heavy precipitation the models missed is still shown.
+- When only one signal fires and is not confirmed, show the sky class from forecast cloud (`sky_class`), set `basis.falling` to `"unconfirmed"`, and record `condition.override` (`{"said", "by", "missing"}`) so overrides can be counted in history.
+- Without a station precipitation reading (`precip_now` absent or neither gauge readable), the forecast models decide as before.
+
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
 - Days 8 to 14 in winter and spring (the horizon test covers 1 Jul to 23 Nov 2026 only).

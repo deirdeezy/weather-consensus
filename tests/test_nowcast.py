@@ -158,23 +158,124 @@ def test_snow_share_sets_the_forecast_phase():
     assert fc["wet"] is True and fc["phase"] == "snow"
 
 
-def block(falling=False, phase=None):
+def block(falling=False, phase=None, gauge=0.0, bucket=0.0, wb=None, air=None):
+    pn = {"observed_at": "2026-11-28T04:40:00Z", "falling": falling, "phase": phase,
+          "gauge_10min_mm": gauge, "rain_gauge_10min_mm": bucket}
+    if wb is not None:
+        pn["wet_bulb"] = wb
+    if air is not None:
+        pn["air_temp"] = air
     return {"temp": 5.7, "humidity": 91, "precip_1h_mm": 0.0, "dew_point": None,
-            "precip_now": {"observed_at": "2026-11-28T04:40:00Z", "falling": falling, "phase": phase}}
+            "precip_now": pn}
 
 
 def test_dry_now_takes_its_sky_from_the_forecast_and_says_so():
     out = nc.with_condition(block(), SOURCES, NOW)
     c, b = out["condition"], out["basis"]
     assert c["class"] == "cloudy" and c["falling"] is False and c["cloud_pct"] == 90
+    assert "override" not in c
     assert b["falling"] == "measured" and b["cloud_pct"] == "forecast" and b["condition"] == "forecast"
     assert b["temp"] == "measured" and "dew_point" not in b  # null values have no basis
 
 
-def test_measured_rain_wins_over_a_dry_forecast():
-    out = nc.with_condition(block(True, "snow"), SOURCES, NOW)
-    assert out["condition"]["class"] == "snow"
-    assert out["basis"]["condition"] == "measured" and out["basis"]["phase"] == "measured"
+def test_kitimat_21_dec_cold_tip_with_dry_models_shows_clear():
+    # Live Kitimat 21 Dec 2026: 0.2 mm tip, weighing gauge 0.0, wet bulb -3.7 C, air -3.0 C,
+    # models 19% cloud, 0 mm, 0% chance.
+    recs = minutes(wb=-3.7, air=-3.0)
+    recs[4]["rnfl_amt_pst1mt"] = 0.2
+    pn = obs.precip_now(recs, None, NOW)
+    dry_clear = {k: src(-3.0, 0.0, 19) for k in "abc"}
+    out = nc.with_condition({"temp": -3.0, "humidity": 75, "precip_now": pn}, dry_clear, NOW)
+    c, b = out["condition"], out["basis"]
+    assert c["class"] == "clear" and c["falling"] is False and c["phase"] is None
+    assert b["falling"] == "measured" and "override" not in c
+
+    # Even if the weighing gauge were unreadable so obs.py left falling=True on the lone cold tip,
+    # the two-signal rule overrides it and records the override.
+    for r in recs:
+        r["pcpn_amt_pst10mts-data_flag-value"] = 4
+    pn_no_gauge = obs.precip_now(recs, None, NOW)
+    assert pn_no_gauge["falling"] is True
+    out2 = nc.with_condition({"temp": -3.0, "humidity": 75, "precip_now": pn_no_gauge}, dry_clear, NOW)
+    c2, b2 = out2["condition"], out2["basis"]
+    assert c2["class"] == "clear" and c2["falling"] is False and c2["phase"] is None
+    assert b2["falling"] == "unconfirmed" and b2["condition"] == "forecast"
+    assert c2["override"] == {"said": "mixed", "by": "bucket", "missing": "gauge, models"}
+
+    # With P1 station values (as at Kitimat live), minute wet-bulb -3.7 C would have said snow.
+    c3, b3 = nc.condition(
+        {"temp": -3.0, "humidity": 75, "precip_now": pn_no_gauge},
+        {"wet": False, "chance": 0, "precip_mm": 0.0, "cloud": 19},
+        station_values={"temp": -3.0, "humidity": 75},
+    )
+    assert c3["class"] == "clear" and c3["falling"] is False and b3["falling"] == "unconfirmed"
+    assert c3["override"] == {"said": "snow", "by": "bucket", "missing": "gauge, models"}
+
+
+def test_single_light_gauge_with_dry_models_is_overridden_to_sky():
+    dry_clear = {k: src(-3.0, 0.0, 19) for k in "abc"}
+    out = nc.with_condition(block(True, "snow", gauge=0.2, bucket=0.0, wb=-3.0), dry_clear, NOW)
+    c, b = out["condition"], out["basis"]
+    assert c["class"] == "clear" and c["falling"] is False and c["phase"] is None
+    assert b["falling"] == "unconfirmed" and b["condition"] == "forecast"
+    assert c["override"] == {"said": "snow", "by": "gauge", "missing": "bucket, models"}
+
+
+def test_gauge_and_wet_models_confirm_snow():
+    wet_snow = {k: src(-2.0, 0.5, 100, snow=0.4) for k in "abc"}
+    out = nc.with_condition(block(True, "snow", gauge=0.1, bucket=0.0, wb=-2.5), wet_snow, NOW)
+    c, b = out["condition"], out["basis"]
+    assert c["class"] == "snow" and c["falling"] is True and c["phase"] == "snow"
+    assert b["falling"] == "measured" and b["phase"] == "measured" and "override" not in c
+
+
+def test_gauge_and_forecast_chance_or_amount_confirm_falling():
+    # Forecast chance >= 50% or precip_mm >= 0.2 counts as the models signal even if wet is False.
+    b = block(True, "snow", gauge=0.1, bucket=0.0, wb=-2.5)
+    c_chance, basis_c = nc.condition(b, {"wet": False, "chance": 50, "precip_mm": 0.1, "cloud": 90})
+    assert c_chance["class"] == "snow" and c_chance["falling"] is True and basis_c["falling"] == "measured"
+    c_amt, basis_a = nc.condition(b, {"wet": False, "chance": 33, "precip_mm": 0.2, "cloud": 90})
+    assert c_amt["class"] == "snow" and c_amt["falling"] is True and basis_a["falling"] == "measured"
+
+
+def test_wet_models_and_bucket_with_unreadable_gauge_confirm_rain():
+    wet_rain = {k: src(5.0, 0.5, 100) for k in "abc"}
+    out = nc.with_condition(block(True, "rain", gauge=None, bucket=0.2, wb=4.0), wet_rain, NOW)
+    c, b = out["condition"], out["basis"]
+    assert c["class"] == "rain" and c["falling"] is True and c["phase"] == "rain"
+    assert b["falling"] == "measured" and b["phase"] == "measured" and "override" not in c
+
+
+def test_both_gauges_readable_and_wet_confirm_without_models():
+    out = nc.with_condition(block(True, "rain", gauge=0.2, bucket=0.2, wb=4.0), SOURCES, NOW)
+    c, b = out["condition"], out["basis"]
+    assert c["class"] == "rain" and c["falling"] is True and c["phase"] == "rain"
+    assert b["falling"] == "measured" and b["phase"] == "measured" and "override" not in c
+
+
+def test_heavy_weighing_gauge_alone_confirms_falling():
+    dry_clear = {k: src(-2.0, 0.0, 19) for k in "abc"}
+    out = nc.with_condition(block(True, "snow", gauge=0.6, bucket=0.0, wb=-2.0), dry_clear, NOW)
+    c, b = out["condition"], out["basis"]
+    assert c["class"] == "snow" and c["falling"] is True and c["phase"] == "snow"
+    assert b["falling"] == "measured" and b["phase"] == "measured" and "override" not in c
+
+    # Boundary: 0.5 mm confirms, 0.4 mm does not.
+    c_half, b_half = nc.condition(block(True, "snow", gauge=0.5, bucket=0.0), {"wet": False, "cloud": 19})
+    assert c_half["falling"] is True and c_half["class"] == "snow" and b_half["falling"] == "measured"
+    c_below, b_below = nc.condition(block(True, "snow", gauge=0.4, bucket=0.0), {"wet": False, "cloud": 19})
+    assert c_below["falling"] is False and c_below["class"] == "clear" and b_below["falling"] == "unconfirmed"
+    assert c_below["override"] == {"said": "snow", "by": "gauge", "missing": "bucket, models"}
+
+
+def test_wet_models_with_both_gauges_readable_and_dry_shows_sky():
+    # Both wet=True and chance=100, precip_mm=2.0 still count as one model signal.
+    wet = {k: src(5.0, 2.0, 90) for k in "abc"}
+    out = nc.with_condition(block(False, None, gauge=0.0, bucket=0.0), wet, NOW)
+    c, b = out["condition"], out["basis"]
+    assert c["class"] == "cloudy" and c["falling"] is False and c["phase"] is None
+    assert b["falling"] == "unconfirmed" and b["condition"] == "forecast"
+    assert c["override"] == {"said": "rain", "by": "models", "missing": "gauge, bucket"}
 
 
 def test_missing_station_minutes_fall_back_to_the_forecast_and_say_so():
@@ -182,8 +283,13 @@ def test_missing_station_minutes_fall_back_to_the_forecast_and_say_so():
     b = block()
     b["precip_now"] = None
     out = nc.with_condition(b, wet, NOW)
-    assert out["condition"]["class"] == "rain"
+    assert out["condition"]["class"] == "rain" and "override" not in out["condition"]
     assert out["basis"]["falling"] == "forecast" and out["basis"]["phase"] == "forecast"
+
+    dry = {k: src(5.0, 0.0, 15) for k in "abc"}
+    out_dry = nc.with_condition({"temp": 5.0}, dry, NOW)
+    assert out_dry["condition"]["class"] == "clear" and out_dry["condition"]["falling"] is False
+    assert out_dry["basis"]["falling"] == "forecast" and "override" not in out_dry["condition"]
 
 
 def test_condition_adds_fields_and_changes_none():
@@ -302,7 +408,10 @@ def test_no_log_yet_scores_nothing(tmp_path):
 def test_p1_now_falling_and_phase_have_independent_bases(falling, values, word, basis):
     s = src(3., 1. if falling is None else 0., 100)
     s["rh"] = dict.fromkeys(s["temp"], 98)
-    station = {**values, "precip_now": {"falling": falling, "phase": "rain"}}
+    pn = {"falling": falling, "phase": "rain"}
+    if falling is True:
+        pn.update({"gauge_10min_mm": 0.2, "rain_gauge_10min_mm": 0.2})
+    station = {**values, "precip_now": pn}
     out = nc.with_condition(station, {"a": s}, NOW, fixes={"a": 3.})
     assert out["condition"]["class"] == out["condition"]["phase"] == word
     assert out["basis"]["condition"] == out["basis"]["phase"] == basis
@@ -324,7 +433,7 @@ def test_publish_p1_uses_final_station_values(tmp_path, monkeypatch):
     monkeypatch.setattr(tb.nb, "run", cold_stations)
     path = store / "kitimat" / "now.json"
     station = json.loads(path.read_text())
-    station["precip_now"] = block(True, "rain")["precip_now"]
+    station["precip_now"] = block(True, "rain", gauge=0.2, bucket=0.2)["precip_now"]
     path.write_text(json.dumps(station))
     doc = tb.publish(tmp_path, store, now_only=True)
     tb.tp.validate(doc, tb.tp.strict(tb.tp.SCHEMA))
@@ -332,6 +441,24 @@ def test_publish_p1_uses_final_station_values(tmp_path, monkeypatch):
     assert now["station_values"]["temp"] > 5
     assert now["condition"]["class"] == "snow" and now["basis"]["phase"] == "measured"
     assert now["basis"]["temp"] == "blended"
+
+
+def test_publish_unconfirmed_override_matches_strict_schema(tmp_path):
+    import test_nowblend as tb
+    store = tb.kitimat_store(tmp_path)
+    path = store / "kitimat" / "now.json"
+    station = json.loads(path.read_text())
+    station["precip_now"] = {
+        **block(True, "snow", gauge=0.1, bucket=0.0, wb=-3.0)["precip_now"],
+        "wet_bulb_from": "minute",
+    }
+    path.write_text(json.dumps(station))
+    doc = tb.publish(tmp_path, store, now_only=True)
+    tb.tp.validate(doc, tb.tp.strict(tb.tp.SCHEMA))
+    now = doc["now"]
+    assert now["condition"]["falling"] is False
+    assert now["basis"]["falling"] == "unconfirmed"
+    assert now["condition"]["override"] == {"said": "snow", "by": "gauge", "missing": "bucket, models"}
 
 
 def test_p1_now_phase_prefers_the_gauge_stations_own_minute_wet_bulb():
