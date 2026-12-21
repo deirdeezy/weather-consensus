@@ -28,12 +28,11 @@ nonisolated enum SkyTime: String, CaseIterable, Sendable {
 /// Weather for the living sky.
 nonisolated enum SkyWeather: String, CaseIterable, Sendable {
     case clear, cloudy, rain, snow, storm, fog
+    case partly = "partly-cloudy"
 
     /// The sky follows the current condition (beta, 28 Nov 2026): `now.condition` (rain or snow measured by the
     /// station, the sky from the forecast) while the observation is under 3 h old; otherwise the hourly
     /// forecast for the current hour; otherwise nil (time of day only, nothing drawn that we do not know).
-    /// Map: clear and partly cloudy draw the clear sky, cloudy the cloudy sky, rain the rain sky, snow and
-    /// rain-and-snow the snow sky. Storm and fog are not driven (the file has no such condition).
     static func from(_ forecast: PlaceForecast, now: Date = .now) -> SkyWeather? {
         if let obs = forecast.now, now.timeIntervalSince(obs.observedAt) <= ObservationAge.dimAfter,
            let c = obs.condition?.condition {
@@ -45,7 +44,8 @@ nonisolated enum SkyWeather: String, CaseIterable, Sendable {
 
     static func from(_ condition: WeatherCondition) -> SkyWeather {
         switch condition {
-        case .clear, .partly: .clear
+        case .clear: .clear
+        case .partly: .partly
         case .cloudy: .cloudy
         case .rain: .rain
         case .snow, .mixed: .snow
@@ -74,7 +74,8 @@ nonisolated struct SkyStyle: Equatable, Sendable {
     init(time: SkyTime, weather: SkyWeather?) {
         self.time = time
         self.weather = weather
-        let row = SkyStyle.table[time]![weather ?? .clear]!
+        // The original living sky still uses the clear palette for partly cloudy.
+        let row = SkyStyle.table[time]![weather == .partly ? .clear : (weather ?? .clear)]!
         top = row.top
         middle = row.middle
         base = row.base

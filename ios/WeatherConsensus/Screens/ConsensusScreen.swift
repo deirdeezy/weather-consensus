@@ -9,6 +9,7 @@ struct ConsensusScreen: View {
     @Environment(\.nowOverride) private var nowOverride
     @Environment(\.livingSky) private var livingSky
     var openSettings: () -> Void = {}
+    @ScaledMetric(relativeTo: .body) private var dayWidth: CGFloat = 49
     @State private var selected: LocalDate?
     @Environment(\.dynamicTypeSize) private var type
 
@@ -37,6 +38,7 @@ struct ConsensusScreen: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
+            .scrollEdgeEffectHidden(for: .top)
             .overlay {
                 if model.forecast == nil { NoForecastView(model: model, style: style) }
             }
@@ -51,6 +53,7 @@ struct ConsensusScreen: View {
 
     @ViewBuilder
     private func explorer(_ forecast: PlaceForecast, now: Date, style: SkyStyle, theme: CedarSkyTheme) -> some View {
+        let painted = style.painting != nil
         let days = forecast.upcomingDays(at: now)
         let choice = days.first { $0.date == selected } ?? days.first
         VStack(alignment: .leading, spacing: 6) {
@@ -65,10 +68,14 @@ struct ConsensusScreen: View {
             Text("Consensus").font(.inter(42, .extraBold, relativeTo: .largeTitle))
                 .accessibilityAddTraits(.isHeader)
         }
+        .skyLabel()
+        .foregroundStyle(theme.text(painted).color)
+        .environment(\.cedarTheme, painted ? CedarSkyTheme(night: true) : theme)
+        .skyTextBackdrop(theme, wave: true, enabled: painted)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            SkyView(style: style).illustration(theme, wave: false)
-                .overlay(theme.surface.color.opacity(theme.opacity(false))).padding(.horizontal, -16)
+            SkyView(style: style).illustration(theme, wave: true)
+                .padding(.horizontal, -16)
         }
         if let day = choice {
             let title = day.date == LocalDate.tomorrow(at: now, in: forecast.place.timeZone)
@@ -86,7 +93,12 @@ struct ConsensusScreen: View {
                                     Text(verbatim: ValueText.dayMonth(item.date)).font(.inter(12, .medium, relativeTo: .caption))
                                 }
                             }
-                            .fixedSize().frame(minWidth: 46, minHeight: 48)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(minHeight: 48)
+                            .containerRelativeFrame(.horizontal) { width, _ in
+                                let count = max(1, min(days.count, Int(width / max(44, dayWidth))))
+                                return width / CGFloat(count)
+                            }
                             .overlay(alignment: .bottom) {
                                 if active { Capsule().fill(theme.accent.color).frame(height: 4) }
                             }
@@ -97,7 +109,11 @@ struct ConsensusScreen: View {
                         .accessibilityAddTraits(active ? .isSelected : [])
                     }
                 }
-            }.overlay(alignment: .bottom) { Divider() }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.viewAligned)
+            .scrollEdgeEffectHidden(for: .horizontal)
+            .overlay(alignment: .bottom) { Divider() }
             SourceWeights(day: day, names: SourceNames(forecast), collapsible: true).id(day.date)
         }
     }

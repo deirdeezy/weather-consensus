@@ -42,20 +42,20 @@ struct NowCard: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 5) {
-                if age.state != .fresh { staleLabel(age: age) }
+                if age.state != .fresh { staleLabel(age: age).skyLabel() }
                 let axis = dynamicTypeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading))
                     : AnyLayout(HStackLayout(alignment: .top))
                 axis {
                     if age.state != .hidden {
-                        bigTemperature
+                        bigTemperature.skyLabel()
                         Spacer(minLength: 0)
                     }
-                    topControls(age: age).padding(.top, 8)
+                    topControls(age: age).skyLabel().padding(.top, 8)
                 }
                 if age.state != .hidden {
                     if let condition = observation.condition?.condition {
                         Text(verbatim: ConditionText.now(condition, night: Daylight.isNight(now, place: place)))
-                            .font(.inter(hero ? 48 : 34, .extraBold, relativeTo: .largeTitle))
+                            .font(.inter(hero ? 48 : 34, .extraBold, relativeTo: .largeTitle)).skyLabel()
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     let feels = FeelsLike.from(temp: observation.temp, windKMH: observation.windKMH, dewPoint: observation.dewPoint)
@@ -69,12 +69,12 @@ struct NowCard: View {
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(Text(verbatim: values.spoken))
                         }
-                    }.font(.inter(hero ? 17 : 14, .semibold, relativeTo: .subheadline))
+                    }.font(.inter(hero ? 17 : 14, .semibold, relativeTo: .subheadline)).skyLabel()
                     if Self.showsFogChip(observation: observation, mentions: fogNow) {
-                        fogChip(fogHint: observation.fogHint, mentions: fogNow, fog: fog)
+                        fogChip(fogHint: observation.fogHint, mentions: fogNow, fog: fog).skyLabel()
                     }
-                    pointStationNote
-                    if let summary { DaySummaryLine(forecast: summary, now: now) }
+                    pointStationNote.skyLabel()
+                    if let summary { DaySummaryLine(forecast: summary, now: now).skyLabel() }
                 }
             }.opacity(dim ? CedarSkyTheme.agedReadingOpacity : 1)
         }
@@ -369,11 +369,11 @@ struct ModelNowCard: View {
             if let current {
                 estimate(current)
                 modelSummary
-                collapsible { tiles(current: current) }
+                collapsible { tiles(current: current) }.skyLabel()
             } else if let day {
-                header(estimate: false, day: day)
-                outlook(day)
-                collapsible { tiles(day: day) }
+                header(estimate: false, day: day).skyLabel()
+                outlook(day).skyLabel()
+                collapsible { tiles(day: day) }.skyLabel()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -407,7 +407,7 @@ struct ModelNowCard: View {
     }
 
     @ViewBuilder private var modelSummary: some View {
-        if let summary { DaySummaryLine(forecast: summary, now: now) }
+        if let summary { DaySummaryLine(forecast: summary, now: now).skyLabel() }
     }
 
     private func header(estimate: Bool, day: PlaceForecast.Day?) -> some View {
@@ -472,13 +472,13 @@ struct ModelNowCard: View {
             let axis = dynamicTypeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading))
                 : AnyLayout(HStackLayout(alignment: .top))
             axis {
-                bigNumber(hour.temp, spoken: ModelNowText.spokenEstimate(hour.temp, unit: units.temperature))
+                bigNumber(hour.temp, spoken: ModelNowText.spokenEstimate(hour.temp, unit: units.temperature)).skyLabel()
                 Spacer(minLength: 0)
-                estimateControls
+                estimateControls.skyLabel()
             }
             if let condition = hour.condition {
                 Text(verbatim: ConditionText.now(condition, night: Daylight.isNight(now, place: place)))
-                    .font(.inter(hero ? 48 : 34, .extraBold, relativeTo: .largeTitle))
+                    .font(.inter(hero ? 48 : 34, .extraBold, relativeTo: .largeTitle)).skyLabel()
             }
             axis {
                 if let feels = hour.feelsLike {
@@ -488,7 +488,7 @@ struct ModelNowCard: View {
                     line(values.high)
                     line(values.low)
                 }
-            }
+            }.skyLabel()
         }
     }
 

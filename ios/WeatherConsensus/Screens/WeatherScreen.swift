@@ -35,6 +35,7 @@ struct WeatherScreen: View {
                     .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
+            .scrollEdgeEffectHidden(for: .top)
             .overlay {
                 if model.forecast == nil { NoForecastView(model: model, style: style) }
             }
@@ -72,6 +73,7 @@ struct WeatherScreen: View {
                             ModelNowCard(forecast: forecast, now: now, summary: forecast)
                         }
                     }
+                    .skyTextBackdrop(theme)
                     .frame(maxWidth: desktop ? 410 : .infinity, alignment: .leading)
                     if desktop, let tomorrow, tomorrow.high != nil {
                         ForecastHigh(day: tomorrow, title: String(localized: "Tomorrow"),
@@ -81,7 +83,6 @@ struct WeatherScreen: View {
                 .padding(.vertical, 6)
                 .background {
                     SkyView(style: style).illustration(theme, wave: false)
-                        .overlay(theme.surface.color.opacity(theme.opacity(false)))
                         .padding(.horizontal, -16)
                 }
                 if let alerts = forecast.alerts {
@@ -130,8 +131,9 @@ struct WeatherScreen: View {
             } else if let forecast = model.forecast, forecast.place.isTownBlend {
                 TownBlendInfoButton(forecast: forecast, style: style)
             }
-            Spacer(minLength: 0)
         }
+        .skyLabel()
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder

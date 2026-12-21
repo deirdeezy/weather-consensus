@@ -77,7 +77,7 @@ struct ForecastHigh: View {
             Text(verbatim: title).font(.inter(large ? 23 : 20, .extraBold, relativeTo: .title2))
                 .accessibilityHidden(true)
             CardInfoButton(info: explanation)
-        }
+        }.skyLabel()
     }
 
     private var result: some View {
@@ -93,6 +93,7 @@ struct ForecastHigh: View {
                 Text("Certainty").font(.inter(13, .bold, relativeTo: .caption))
             }
         }
+        .skyLabel()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: WaveText.spoken(besideReading ? String(localized: "Tomorrow’s high") : title, day: day, unit: units.temperature, noStation: noStation)))
     }
@@ -105,19 +106,11 @@ struct ForecastHigh: View {
                 SourceWaves(layout: chart, low: (day.certainty ?? 100) < 50,
                             drawn: reduceMotion || drawnDay == day.date)
             }
-            .background {
-                // Leave richer light in the open strip where there is no overlaid text.
-                SkyView(style: sky).illustration(theme ?? CedarSkyTheme(night: false), wave: true)
-                    .opacity(0.58)
-                    .mask {
-                        LinearGradient(colors: [.clear, .black, .black, .clear], startPoint: .leading, endPoint: .trailing)
-                            .mask(LinearGradient(colors: [.clear, .black, .black, .clear], startPoint: .top, endPoint: .bottom))
-                    }
-            }
     }
 
     var body: some View {
         let palette = theme ?? CedarSkyTheme(night: sky.time == .night)
+        let painted = sky.painting != nil
         let chart = WaveLayout(day)
         VStack(alignment: .leading, spacing: 6) {
             if !besideReading { heading }
@@ -147,34 +140,17 @@ struct ForecastHigh: View {
             if let range = WaveText.range(day, unit: units.temperature) {
                 Text(verbatim: range).font(.inter(15, .semibold, relativeTo: .subheadline))
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    .skyLabel()
                     .frame(maxWidth: .infinity)
                     .accessibilityHidden(true)
             }
         }
+        .skyTextBackdrop(palette, wave: true, enabled: painted)
         .padding(.horizontal, 14).padding(.vertical, 13)
-        .foregroundStyle(palette.text(true).color)
-        .environment(\.cedarTheme, CedarSkyTheme(night: true))
+        .foregroundStyle(palette.text(painted).color)
+        .environment(\.cedarTheme, painted ? CedarSkyTheme(night: true) : palette)
         .background {
             SkyView(style: sky).illustration(palette, wave: true)
-                .overlay(palette.scrim(true).color.opacity(palette.opacity(true)))
-                .mask {
-                    let fade: CGFloat = besideReading ? 70 : 12
-                    VStack(spacing: 0) {
-                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: fade)
-                        Color.black
-                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: fade)
-                    }
-                }
-                .padding(.vertical, besideReading ? -70 : -12)
-                .mask {
-                    HStack(spacing: 0) {
-                        if besideReading {
-                            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
-                                .frame(width: 16)
-                        }
-                        Color.black
-                    }
-                }
                 .padding(.leading, besideReading ? -16 : 0)
                 .padding(.trailing, besideReading ? -16 : 0)
         }

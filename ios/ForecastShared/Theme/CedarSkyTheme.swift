@@ -14,13 +14,12 @@ nonisolated struct CedarSkyTheme: Equatable, Sendable {
 
     init(night: Bool) { self.night = night }
     init(place: PlaceForecast.Place?, now: Date) {
-        night = place.map { Daylight.isNight(now, place: $0) } ?? false
+        night = place.map { SkyTime.at(now, place: $0) == .night } ?? false
     }
 
     func text(_ wave: Bool) -> RGB { wave ? Self.paper : ink }
-    func scrim(_ wave: Bool) -> RGB { wave && !night ? RGB(0x04384C) : surface }
-    // Keep even pure white moonlight and pure black shadows inside the contrast bounds.
-    func opacity(_ wave: Bool) -> Double { wave ? 0.76 : 0.71 }
+    var waveTint: RGB { night ? Self.plum : RGB(0x12343B) }
+    var waveOpacity: Double { night ? 0.35 : 0.30 }
 
     func ring(_ tier: CertaintyTier?) -> RGB {
         switch tier {
@@ -29,15 +28,6 @@ nonisolated struct CedarSkyTheme: Equatable, Sendable {
         case .low: RGB(night ? 0xFF646E : 0xCC313F)
         case nil: ink
         }
-    }
-
-    func skyStops(_ sky: SkyStyle, wave: Bool) -> [RGB] {
-        let twilight = sky.time == .dawn || sky.time == .dusk
-        let wet = sky.weather == .rain || sky.weather == .storm
-        let depth = night ? RGB(0x391637) : RGB(wet ? 0x143E64 : 0x04536A)
-        let air = night ? RGB(0x743C75) : RGB(wet ? 0x367899 : 0x55ABBB)
-        let light = twilight ? sky.glow : RGB(night ? 0xCAA3D9 : 0xFFFAED)
-        return [air.mixed(with: sky.top, 0.18), depth, light, wave ? air : surface]
     }
 }
 
@@ -72,74 +62,80 @@ extension View {
     }
 }
 
+nonisolated extension SkyStyle {
+    var painting: String? { weather.map { "sky-\(time.rawValue)-\($0.rawValue)" } }
+}
+
 extension SkyView {
-    /// Static, layered cloud banks. The open centre of the second sky belongs to the curves.
     func illustration(_ theme: CedarSkyTheme, wave: Bool) -> some View {
-        let stops = theme.skyStops(style, wave: wave).map(\.color)
-        return Canvas { context, size in
-            let w = size.width, h = size.height
-            let bounds = CGRect(origin: .zero, size: size)
-            let wet = style.weather == .rain || style.weather == .storm
-            context.fill(Path(bounds), with: .linearGradient(Gradient(colors: [stops[0], stops[1], stops[3]]),
-                                                            startPoint: .zero, endPoint: CGPoint(x: 0, y: h)))
-            let orb = CGPoint(x: w * 0.79, y: h * 0.21)
-            func light(_ centre: CGPoint, _ radius: CGFloat, _ colors: [Color]) {
-                context.fill(Path(bounds), with: .radialGradient(Gradient(colors: colors), center: centre,
-                                                                 startRadius: 0, endRadius: radius))
-            }
-            light(orb, h * 0.72, [stops[2].opacity(0.85), .clear])
-            if !wet && !wave && style.weather != nil && style.weather != .fog {
-                let r = min(30, h * 0.105)
-                light(orb, 2 * r, [.white, .clear])
-                let disk = CGRect(x: orb.x - r, y: orb.y - r, width: 2 * r, height: 2 * r)
-                context.fill(Path(ellipseIn: disk), with: .color(stops[2]))
-            }
-            if let weather = style.weather, weather != .clear {
-                for layer in 0..<5 {
-                    let base = wave ? [0.04, 0.13, 0.88, 0.98, 1.06][layer] : 0.23 + Double(layer) * 0.16
-                    let radius = min(h * 0.23, 78)
-                    let count = Int(w / max(radius * 0.46, 1)) + 4
-                    for index in 0..<count {
-                        let t = CGFloat(index) / CGFloat(count - 1)
-                        let seed = Double(index * 17 + layer * 41)
-                        let r = radius * (0.78 + 0.24 * cos(seed))
-                        let x = t * (w + radius) - radius / 2
-                        let slope = (wave ? 0.05 : 0.35) * (1 - t)
-                        let y = h * (base + slope + 0.08 * sin(seed * 0.6) + 0.04 * cos(14 * t))
-                        let rect = CGRect(x: x - r, y: y - r, width: 2 * r, height: 2.3 * r)
-                        let tint = wet ? stops[0] : stops[2]
-                        let edge = Gradient(stops: [
-                            .init(color: tint.opacity(0.93), location: 0),
-                            .init(color: stops[0].opacity(0.78), location: 0.46),
-                            .init(color: stops[1].opacity(0.43), location: 0.8),
-                            .init(color: stops[1].opacity(0), location: 1)
-                        ])
-                        context.fill(Path(ellipseIn: rect), with: .radialGradient(
-                            edge,
-                            center: CGPoint(x: x - 0.12 * r, y: y - 0.75 * r), startRadius: 0, endRadius: 1.6 * r))
-                    }
-                }
-            }
-            if wet || style.weather == .snow {
-                for i in 0..<Int(w * h / 460) {
-                    let x = (CGFloat(i) * 53.87).truncatingRemainder(dividingBy: max(w, 1))
-                    let y = h * (0.5 + 0.5 * sin(Double(i) * 31.7))
-                    let length = wet ? 12 + 9 * cos(Double(i)) : 1
-                    var drop = Path()
-                    drop.move(to: CGPoint(x: x, y: y))
-                    drop.addLine(to: CGPoint(x: x - length * 0.24, y: y + length))
-                    context.stroke(drop, with: .color(.white.opacity(0.54)), lineWidth: wet ? 1 : 3)
+        theme.surface.color.overlay {
+            if let name = style.painting {
+                GeometryReader { proxy in
+                    let size = proxy.size
+                    // Keep the cloudy right side even in a shallow, wide wave band.
+                    let width = max(size.height * 1.5, size.width * (wave ? 1.5 : 1))
+                    Image(name).resizable()
+                        .frame(width: width, height: width / 1.5)
+                        .frame(width: size.width, height: size.height,
+                               alignment: wave ? .trailing : .topLeading)
+                        .clipped()
+                        .overlay(theme.waveTint.color.opacity(wave ? theme.waveOpacity : 0))
+                        .mask {
+                            LinearGradient(stops: [.init(color: .black, location: 0.75),
+                                                   .init(color: .clear, location: 1)],
+                                           startPoint: .top, endPoint: .bottom)
+                        }
                 }
             }
         }
-        .overlay {
-            if !wave {
-                LinearGradient(colors: [theme.surface.color, .clear, .clear, theme.surface.color],
-                               startPoint: .top, endPoint: .bottom)
-                LinearGradient(colors: [theme.surface.color, .clear, .clear],
-                               startPoint: .leading, endPoint: .trailing)
-            }
-        }
+        .transaction { $0.animation = nil }
         .accessibilityHidden(true)
+        .allowsHitTesting(false)
     }
 }
+
+private struct SkyLabels: PreferenceKey {
+    static var defaultValue: [Anchor<CGRect>] { [] }
+    static func reduce(value: inout [Anchor<CGRect>], nextValue: () -> [Anchor<CGRect>]) {
+        value += nextValue()
+    }
+}
+
+extension View {
+    func skyLabel() -> some View {
+        anchorPreference(key: SkyLabels.self, value: .bounds) { [$0] }
+    }
+
+    /// Draw the union behind all labels so feathered edges never obscure adjacent text.
+    func skyTextBackdrop(_ theme: CedarSkyTheme, wave: Bool = false, enabled: Bool = true) -> some View {
+        backgroundPreferenceValue(SkyLabels.self) { labels in
+            GeometryReader { proxy in
+                Path { path in
+                    for label in labels where enabled {
+                        path.addRoundedRect(in: proxy[label].insetBy(dx: -16, dy: -16),
+                                            cornerSize: CGSize(width: 16, height: 16))
+                    }
+                }
+                .fill((wave ? theme.waveTint : theme.surface).color.opacity(wave ? 0.78 : 0.74))
+                .blur(radius: 6)
+                .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+#if DEBUG
+#Preview("Painted skies", arguments: SkyPreviewCase.all) { item in
+    let sky = SkyStyle(time: item.time, weather: item.weather)
+    let theme = CedarSkyTheme(night: item.time == .night)
+    VStack(spacing: 0) {
+        SkyView(style: sky).illustration(theme, wave: false).frame(height: 310)
+        SkyView(style: sky).illustration(theme, wave: true).frame(height: 190)
+    }
+    #if os(macOS)
+    .frame(width: 1065)
+    #else
+    .frame(width: 390)
+    #endif
+}
+#endif
