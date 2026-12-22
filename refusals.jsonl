@@ -3368,3 +3368,5 @@
 {"time": "2026-12-22T21:12:54Z", "place": "victoria", "source": "ukmo_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus3 (runner setup record)"}
 {"time": "2026-12-22T21:14:14Z", "place": "tsawwassen", "source": "eccc_swob", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T06:00Z", "runner": "Azure westus3 (runner setup record)"}
 {"time": "2026-12-22T21:14:14Z", "place": "tsawwassen", "source": "eccc_swob_archive", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T00:00:00Z", "runner": "Azure westus3 (runner setup record)"}
+{"time": "2026-12-22T21:55:45Z", "place": "tsawwassen", "source": "eccc_swob", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T06:00Z", "runner": "Azure eastus (runner setup record)"}
+{"time": "2026-12-22T21:55:45Z", "place": "tsawwassen", "source": "eccc_swob_archive", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T00:00:00Z", "runner": "Azure eastus (runner setup record)"}
