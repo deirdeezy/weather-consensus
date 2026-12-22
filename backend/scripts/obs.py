@@ -9,9 +9,10 @@ How and why: backend/wxc/obs.py. Failed tries go to data/store/refusals.jsonl.
 Exit code 1 if an approved station could not be read (the last block stays).
 
 Also saves the station's hourly records to data/store/<place>/swob/ (shadow
-only, never published; backend/wxc/swob_archive.py). A refused archive
-request is logged and does not change the exit code: it is filled in on a
-later run.
+only, never published; backend/wxc/swob_archive.py) and its minute
+precipitation records (last 75 minutes, UTC day files, past days gzipped;
+backend/wxc/swob_minutes.py). Refused archive requests are logged and do not
+change the exit code.
 
 Also fetches the Province's current-hour air station file once and saves the
 approved nearby stations' rows to data/store/<place>/bc_air/ (owner decision
@@ -39,13 +40,14 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from wxc import places as catalogue_places
-from wxc import bcair, citypage  # noqa: E402
+from wxc import bcair, citypage, swob_minutes  # noqa: E402
 from wxc.obs import fetch_now  # noqa: E402
 from wxc.swob_archive import archive  # noqa: E402
 
@@ -62,6 +64,7 @@ def main() -> int:
 
     ok = True
     city_pages = citypage.RunCache()
+    minutes_spent = 0.0
     for place in places:
         if place.get("eccc_city_forecast"):
             c = citypage.fetch(place, STORE, cache=city_pages)
@@ -77,6 +80,11 @@ def main() -> int:
             continue
         b = fetch_now(place, STORE)
         a = archive(place, STORE)
+        t_min = time.monotonic()
+        m = swob_minutes.archive(
+            place, STORE, deadline=t_min + max(0.0, swob_minutes.BUDGET_S - minutes_spent)
+        )
+        minutes_spent += time.monotonic() - t_min
         if place.get("nearby_stations"):
             n = bcair.fetch(place, STORE)
             print(f"{place['name']}: nearby stations (Province file): "
@@ -86,6 +94,11 @@ def main() -> int:
         print(f"{place['name']}: hourly record archive (shadow): "
               + (f"asked from {a['asked_from']}, received {a['received']}, "
                  f"added {a['added']}, changed {a['changed']}" if a else "request refused (logged)"))
+        print(f"{place['name']}: minute record archive (shadow): "
+              + (f"skipped ({m['reason']})" if m and m.get("skipped")
+                 else f"asked from {m['asked_from']}, received {m['received']}, "
+                      f"added {m['added']}, changed {m['changed']}" if m
+                 else "request refused (logged)"))
         if b is None:
             print(f"{place['name']}: {st['name']}: nothing new saved")
             ok = False

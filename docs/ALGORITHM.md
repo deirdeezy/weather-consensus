@@ -977,6 +977,7 @@ Rule:
 - Exception: the weighing gauge alone at 0.5 mm (0.020 in) or more in 10 minutes confirms falling precipitation so heavy precipitation the models missed is still shown.
 - When only one signal fires and is not confirmed, show the sky class from forecast cloud (`sky_class`), set `basis.falling` to `"unconfirmed"`, and record `condition.override` (`{"said", "by", "missing"}`) so overrides can be counted in history.
 - Without a station precipitation reading (`precip_now` absent or neither gauge readable), the forecast models decide as before.
+- From 22 Dec 2026, each run also archives each approved station's minute precipitation, temperature, humidity and dew point records (`backend/wxc/swob_minutes.py`, `data/store/<place>/swob/minutes-<YYYY-MM-DD>.jsonl` with past UTC days gzipped) so `backend/scripts/now_replay.py` scores exact within-hour timing when present and falls back to hourly totals otherwise.
 
 ## Not yet tested
 - Ensembles at any lead (no history from Open-Meteo; our own record starts 25 Nov 2026; test after 60+ days).
