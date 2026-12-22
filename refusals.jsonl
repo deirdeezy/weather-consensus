@@ -3271,3 +3271,5 @@
 {"time": "2026-12-22T12:10:57Z", "place": "yuma", "source": "meteofrance_seamless", "kind": "gave_up", "detail": "Daily API request limit exceeded. Please try again tomorrow.", "runner": "AWS us-east-1 (runner setup record)"}
 {"time": "2026-12-22T12:11:05Z", "place": "tsawwassen", "source": "eccc_swob", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-21T23:11Z", "runner": "AWS us-east-1 (runner setup record)"}
 {"time": "2026-12-22T12:11:05Z", "place": "tsawwassen", "source": "eccc_swob_archive", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T00:00:00Z", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-12-22T12:55:42Z", "place": "tsawwassen", "source": "eccc_swob", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-21T23:55Z", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-22T12:55:42Z", "place": "tsawwassen", "source": "eccc_swob_archive", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T00:00:00Z", "runner": "AWS us-west-2 (runner setup record)"}
