@@ -240,7 +240,7 @@ test("sky asset name rule and dawn/dusk mapping (blue-<time>-<weather>-<shape>)"
   assert.match(pageSkyHtml, /page-sky-fade/);
 });
 
-test("Weighted consensus waves show three-circle mark, Tomorrow high, Certainty ring and info button", () => {
+test("Adaptive consensus waves show three-circle mark, Tomorrow high, Certainty ring and info button", () => {
   const forecast = decodeForecast(makeLookHForecast());
   const now = new Date("2026-12-20T18:55:00Z");
   const sky = buildSkyStyle("day", "cloudy", "wide");
@@ -273,11 +273,11 @@ test("Weighted consensus waves show three-circle mark, Tomorrow high, Certainty 
   assert.match(heroWaves, /cert-ring-svg cert-ring-high/);
   assert.match(heroWaves, /87%/);
   assert.match(heroWaves, /Certainty/);
-  assert.match(heroWaves, /Weighted consensus/);
+  assert.match(heroWaves, /Adaptive consensus/);
   assert.match(heroWaves, /data-action="open-forecast-high-info"/);
 
   const weatherHtml = renderWeatherPage(state, sky);
-  assert.match(weatherHtml, /Weighted consensus/);
+  assert.match(weatherHtml, /Adaptive consensus/);
   assert.match(weatherHtml, /data-action="open-forecast-high-info"/);
   assert.doesNotMatch(weatherHtml, /\bSample\b/);
   assert.match(weatherHtml, /models via <a[^>]*>Open-Meteo\.com<\/a>/);

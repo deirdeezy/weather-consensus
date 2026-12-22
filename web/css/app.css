@@ -5099,9 +5099,9 @@ a {
 
 .weighted-consensus-summary {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
   flex-shrink: 0;
 }
 
@@ -5114,8 +5114,9 @@ a {
 
 .weighted-consensus-values {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
 
 .weighted-consensus-high {

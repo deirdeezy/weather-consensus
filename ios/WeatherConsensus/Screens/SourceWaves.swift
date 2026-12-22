@@ -135,20 +135,20 @@ struct ForecastHigh: View {
     private var stripResult: some View {
         VStack(spacing: 3) {
             HStack(spacing: 12) {
+                VStack(spacing: 2) {
+                    BigCertaintyRing(day: day, size: large ? 42 : 34, fontSize: 11,
+                                     noStation: noStation || day.certainty == nil)
+                    Text("Certainty").font(.inter(10, .medium, relativeTo: .caption2))
+                }
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Tomorrow").font(.inter(12, .medium, relativeTo: .caption))
                     Text(verbatim: ValueText.shortTemperature(day.high, in: units.temperature))
                         .font(.inter(large ? 38 : 29, .extraBold, relativeTo: .title))
                         .foregroundStyle(.white)
                 }
-                VStack(spacing: 2) {
-                    BigCertaintyRing(day: day, size: large ? 42 : 34, fontSize: 11,
-                                     noStation: noStation || day.certainty == nil)
-                    Text("Certainty").font(.inter(10, .medium, relativeTo: .caption2))
-                }
             }
             HStack(spacing: 5) {
-                Text("Weighted consensus").font(.inter(large ? 13 : 11, .medium, relativeTo: .caption))
+                Text("Adaptive consensus").font(.inter(large ? 13 : 11, .medium, relativeTo: .caption))
                 Image(systemName: "info.circle").font(.footnote)
             }
             .foregroundStyle(CedarSkyTheme.secondary)

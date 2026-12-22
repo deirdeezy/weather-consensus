@@ -264,7 +264,7 @@ export function renderSourceWavesSvg(
 }
 
 /** Weather page hero waves: converging lines meeting at the three-circle mark,
- * beside Tomorrow's high and Certainty ring, with a small "Weighted consensus" caption + i button. */
+ * beside Tomorrow's high and Certainty ring, with a small "Adaptive consensus" caption + i button. */
 export function renderWeightedConsensusWaves(
   day,
   {
@@ -297,22 +297,22 @@ export function renderWeightedConsensusWaves(
         })}
       </div>
       <div class="weighted-consensus-summary">
-        <div class="weighted-consensus-day">Tomorrow</div>
-        <div class="weighted-consensus-values">
-          <span class="weighted-consensus-high">${escHtml(formatShortTemp(day.high, tempUnit))}</span>
-          <div class="weighted-consensus-cert">
-            <div class="weighted-consensus-ring">
-              ${renderCertaintyRingSvg(day.certainty, day.certaintyTier, 44, 4, emptyRing)}
-              <span class="weighted-consensus-ring-text${emptyRing ? " is-empty" : ""}">${escHtml(ringText)}</span>
-            </div>
-            <span class="weighted-consensus-cert-label">Certainty</span>
+        <div class="weighted-consensus-cert">
+          <div class="weighted-consensus-ring">
+            ${renderCertaintyRingSvg(day.certainty, day.certaintyTier, 44, 4, emptyRing)}
+            <span class="weighted-consensus-ring-text${emptyRing ? " is-empty" : ""}">${escHtml(ringText)}</span>
           </div>
+          <span class="weighted-consensus-cert-label">Certainty</span>
+        </div>
+        <div class="weighted-consensus-values">
+          <div class="weighted-consensus-day">Tomorrow</div>
+          <span class="weighted-consensus-high">${escHtml(formatShortTemp(day.high, tempUnit))}</span>
         </div>
       </div>
     </div>
     <div class="weighted-consensus-caption">
-      <span class="weighted-consensus-label">Weighted consensus</span>
-      <button type="button" class="info-icon-btn weighted-consensus-info" data-action="open-forecast-high-info" data-day="${escHtml(dayAttr)}" data-title="${escHtml(title)}" aria-label="About weighted consensus">
+      <span class="weighted-consensus-label">Adaptive consensus</span>
+      <button type="button" class="info-icon-btn weighted-consensus-info" data-action="open-forecast-high-info" data-day="${escHtml(dayAttr)}" data-title="${escHtml(title)}" aria-label="About adaptive consensus">
         ${uiIcon("info", 14)}
       </button>
     </div>

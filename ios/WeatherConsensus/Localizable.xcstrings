@@ -19,7 +19,7 @@
     "Shows tomorrow’s high and how the sources contribute." : {
       "comment" : "VoiceOver hint for the wave information sheet."
     },
-    "Weighted consensus" : {
+    "Adaptive consensus" : {
       "comment" : "Button beside tomorrow’s forecast waves."
     },
     "Search" : {
