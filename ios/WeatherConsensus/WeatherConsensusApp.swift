@@ -7,8 +7,12 @@ struct WeatherConsensusApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-            ContentView()
-                .environment(\.nowOverride, DebugLaunch.now)
+            if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+                Color.clear
+            } else {
+                ContentView()
+                    .environment(\.nowOverride, DebugLaunch.now)
+            }
             #else
             ContentView()
             #endif

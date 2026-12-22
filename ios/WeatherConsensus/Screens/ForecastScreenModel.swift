@@ -17,10 +17,19 @@ enum RefreshRecovery {
         switch problem {
         case .offline: detail = "offline"
         case .httpStatus(let status): detail = "HTTP \(status)"
-        case .network(let code): detail = Int(code).map { "network \($0)" } ?? "network"
+        case .network(let code):
+            if let number = Int(code) {
+                detail = "network \(number) · \(NSError(domain: NSURLErrorDomain, code: number).localizedDescription)"
+            } else {
+                detail = "network · request failed"
+            }
         case .unsupportedSchemaVersion(let version): detail = "schema \(version)"
         case .storage: detail = "storage"
-        case .unreadable: detail = "unreadable data"
+        case .unreadable(let message):
+            // Keep the decoder failure kind without storing its payload.
+            let kind = message.prefix { $0.isLetter }
+            detail = ["typeMismatch", "valueNotFound", "keyNotFound", "dataCorrupted"].contains(String(kind))
+                ? "unreadable data · \(kind)" : "unreadable data"
         }
         let source = marine ? "Marine" : "Weather"
         UserDefaults.standard.set("\(source) · \(detail) · \(Date.now.formatted(.iso8601))", forKey: "lastRefreshProblem")
@@ -61,16 +70,19 @@ final class ForecastScreenModel {
     private let backtests: BacktestLoader?
     private let clock: () -> Date
     private let pointLoader: PointDocumentLoader
+    private let retrySleep: (Duration) async throws -> Void
     private var inFlight: Task<Void, Never>?
 
     init(placeID: String, loader: ForecastLoader, backtests: BacktestLoader? = nil,
          point: ForecastChoice? = nil, clock: @escaping () -> Date = { Date() },
+         retrySleep: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
          pointLoader: @escaping PointDocumentLoader = { try await PointForecast.loadDocument($0) }) {
         self.point = point
         self.placeID = placeID
         self.loader = loader
         self.backtests = backtests
         self.clock = clock
+        self.retrySleep = retrySleep
         self.pointLoader = pointLoader
     }
 
@@ -81,6 +93,7 @@ final class ForecastScreenModel {
         self.loader = loader
         self.backtests = nil
         self.clock = { Date() }
+        self.retrySleep = { try await Task.sleep(for: $0) }
         self.pointLoader = { try await PointForecast.loadDocument($0) }
         self.point = point
         self.forecast = forecast
@@ -162,8 +175,8 @@ final class ForecastScreenModel {
         guard let problem else { return }
         RefreshRecovery.record(problem)
         guard index < RefreshRecovery.delays.count else { return }
-        retry = Task { [weak self] in
-            do { try await Task.sleep(for: RefreshRecovery.delays[index]) } catch { return }
+        retry = Task { [weak self, retrySleep] in
+            do { try await retrySleep(RefreshRecovery.delays[index]) } catch { return }
             guard !Task.isCancelled else { return }
             self?.retry = nil
             await self?.attempt(index + 1)

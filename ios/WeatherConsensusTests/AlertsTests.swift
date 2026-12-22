@@ -159,10 +159,21 @@ struct PublishedFileTests {
             return name.hasPrefix("fixture-") && !name.contains("marine") && !name.contains("backtest")
         })
         #expect(places.count >= 10)
+        #expect(places.contains { $0.lastPathComponent == "fixture-kitimat-current-sample.json" })
+        let previews = Bundle.main.urls(forResourcesWithExtension: "json", subdirectory: nil) ?? []
+        for file in previews where file.lastPathComponent.hasPrefix("preview-") {
+            let data = try Data(contentsOf: file)
+            let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            if object?["place"] != nil, object?["days"] != nil {
+                _ = try ForecastDecoder.decode(data)
+            }
+        }
         for file in places {
             let forecast = try ForecastDecoder.decode(Data(contentsOf: file))
             if file.lastPathComponent.contains("current-sample") {
                 let events = try #require(forecast.alerts?.events)
+                try #require(events.count == 2)
+                #expect(events[1].text == nil && events[1].impact == nil && events[1].confidence == nil && events[1].area == nil)
                 let data = try JSONEncoder().encode(events)
                 let rows = try #require(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
                 #expect(rows[0]["text"] as? String == "Sample snowfall warning.\n\nHeavy snow is expected overnight.\nVisibility may drop suddenly.")

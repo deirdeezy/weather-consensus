@@ -861,9 +861,6 @@
     "A backtest: each day was rebuilt from archived forecasts using only data from before it, then checked against %@." : {
       "comment" : "Tested card footnote. Value: station name."
     },
-    "A newer forecast needs an app update. Showing the last saved forecast." : {
-
-    },
     "A recent location was unavailable. Try again." : {
 
     },
@@ -1047,9 +1044,6 @@
 
     },
     "Could not load the forecast." : {
-
-    },
-    "Could not refresh. Showing the last saved forecast." : {
 
     },
     "Could not save the forecast on this phone." : {
@@ -1627,9 +1621,6 @@
       }
     },
     "Offline." : {
-
-    },
-    "Offline. Showing the last saved forecast." : {
 
     },
     "On day %lld, the %@ is %@ of the high." : {
@@ -2542,9 +2533,6 @@
       "comment" : "Marine tab"
     },
     "Marine data unavailable. The official links below still work." : {
-      "comment" : "Marine tab"
-    },
-    "Showing saved marine data. Could not refresh." : {
       "comment" : "Marine tab"
     },
     "Marine area: %@" : {

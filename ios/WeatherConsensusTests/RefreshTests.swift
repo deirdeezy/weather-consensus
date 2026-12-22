@@ -207,3 +207,21 @@ extension RefreshModelTests {
         #expect(RefreshRecovery.note(issue, now: issue + 10801, zone: .gmt) != nil)
     }
 }
+
+extension RefreshModelTests {
+    @Test func retriesStopAfterThreeDelays() async throws {
+        let server = FakeServer()
+        await server.set(offline: true)
+        let loader = ForecastLoader(store: makeTemporaryStore()) { _ in try await server.fetch() }
+        var delays: [Duration] = []
+        let model = ForecastScreenModel(placeID: "kitimat", loader: loader, retrySleep: { delays.append($0) })
+        await model.load()
+        let deadline = ContinuousClock.now + .seconds(2)
+        while await server.calls < 4 && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(delays == [.seconds(2), .seconds(5), .seconds(15)])
+        #expect(await server.calls == 4)
+        #expect(model.problem == .offline)
+    }
+}

@@ -8,15 +8,13 @@ struct WeatherConsensusMac: App {
 
     var body: some Scene {
         Window("Cedar Sky", id: "forecast") {
-            MacForecastWindow(session: session)
-                .frame(minWidth: 760, minHeight: 510)
-                .task {
-                    let keepID = session.places.choice.placeID == nil ? session.places.choice.storageID : nil
-                    await ForecastStore.appDefault().prunePointForecastsInBackground(keeping: keepID)
-                }
+            if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+                Color.clear
+            } else {
+                forecast
+            }
         }
         .defaultSize(width: 1120, height: 740)
-        .windowResizability(.contentMinSize)
         // The sky runs under the title bar: no grey bar, and the window drags from any open patch of sky
         // (owner, 4 Dec 2026).
         .windowStyle(.hiddenTitleBar)
@@ -29,6 +27,15 @@ struct WeatherConsensusMac: App {
             }
         }
         Settings { MacSettings(session: session) }
+    }
+
+    private var forecast: some View {
+        MacForecastWindow(session: session)
+            .frame(minWidth: 760, minHeight: 510)
+            .task {
+                let keepID = session.places.choice.placeID == nil ? session.places.choice.storageID : nil
+                await ForecastStore.appDefault().prunePointForecastsInBackground(keeping: keepID)
+            }
     }
 }
 

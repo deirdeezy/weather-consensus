@@ -396,7 +396,8 @@ actor MarineStore {
                 try Task.checkCancellation()
                 do {
                     let bytes = try await fetch(url)
-                    return (bytes, try MarineForecast.decode(bytes, for: area))
+                    do { return (bytes, try MarineForecast.decode(bytes, for: area)) }
+                    catch { throw LoadProblem.unreadable(String(describing: error)) }
                 } catch {
                     try Task.checkCancellation()
                     RefreshRecovery.record(ForecastLoader.problem(from: error), marine: true)
