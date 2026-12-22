@@ -17,6 +17,11 @@ import { loadSettings, saveSettings, unitsFromSettings } from "./settings.js";
 import { uiIcon } from "../icons/weather-icons.js";
 import { placeControls } from "./place-controls.js";
 import {
+  retryQuietly,
+  formatLastError,
+  createRefreshTriggers,
+} from "./refresh.js";
+import {
   renderSidebar,
   renderPlacesPage,
   renderFeedbackButton,
@@ -38,6 +43,7 @@ import { renderSettingsSheet } from "./settings-views.js";
 
 const STORAGE_SAVED = "wxc_saved_places_v1";
 const STORAGE_SELECTED = "wxc_selected_place_v1";
+const STORAGE_PUBLISHED_PREFIX = "wxc_published_v1_";
 
 function readStorageJson(key, fallback) {
   try {
@@ -94,6 +100,8 @@ const state = {
   backtest: null,
   loading: true,
   error: null,
+  refreshFailed: false,
+  lastError: null,
   expandedDay: null,
   nowTilesExpanded: false,
   drawerOpen: false,
@@ -339,51 +347,108 @@ async function ensureInterLicence() {
   }
 }
 
-async function loadPlace(placeId) {
+function readCachedPublished(placeId) {
+  const raw = readStorageJson(STORAGE_PUBLISHED_PREFIX + placeId, null);
+  if (!raw || typeof raw !== "object") return null;
+  try {
+    return decodeForecast(raw);
+  } catch {
+    return null;
+  }
+}
+
+async function loadPlace(placeId, { silent = false } = {}) {
   forecastRequest?.abort();
   const request = new AbortController();
   forecastRequest = request;
-  state.forecast = null;
-  state.showingSaved = false;
-  state.selectedId = placeId;
-  state.loading = true;
-  state.error = null;
-  state.backtest = null;
-  state.expandedDay = null;
-  state.nowTilesExpanded = false;
-  state.consensusSelectedDate = null;
-  state.consensusSourcesExpanded = false;
-  state.drawerOpen = false;
-  if (state.modal?.type !== "feedback") state.modal = null;
-  state.trackLead = 1;
-  state.trackBasis = "archive";
+  const samePlace = state.selectedId === placeId && state.forecast != null;
   const point = placeId.startsWith("point-") ? controls.find(placeId) : null;
-  if (point) {
-    const cached = controls.service.cached(point);
-    if (cached) state.forecast = decodeForecast(cached);
-  }
-  controls.savePoints();
-  writeStorageJson(STORAGE_SELECTED, placeId);
 
-  if (state.savedIds.length === 0) {
-    state.savedIds = [placeId];
-    writeStorageJson(STORAGE_SAVED, state.savedIds);
+  if (!silent || !samePlace) {
+    state.forecast = samePlace ? state.forecast : null;
+    state.showingSaved = false;
+    state.refreshFailed = false;
+    state.selectedId = placeId;
+    state.error = null;
+    if (!samePlace) {
+      state.backtest = null;
+      state.expandedDay = null;
+      state.nowTilesExpanded = false;
+      state.consensusSelectedDate = null;
+      state.consensusSourcesExpanded = false;
+      state.trackLead = 1;
+      state.trackBasis = "archive";
+    }
+    state.drawerOpen = false;
+    if (state.modal?.type !== "feedback") state.modal = null;
+
+    if (!state.forecast) {
+      if (point) {
+        const cached = controls.service.cached(point);
+        if (cached) state.forecast = decodeForecast(cached);
+      } else {
+        const cached = readCachedPublished(placeId);
+        if (cached) state.forecast = cached;
+      }
+    }
+    state.loading = !state.forecast;
+    controls.savePoints();
+    writeStorageJson(STORAGE_SELECTED, placeId);
+
+    if (state.savedIds.length === 0) {
+      state.savedIds = [placeId];
+      writeStorageJson(STORAGE_SAVED, state.savedIds);
+    }
+    render();
   }
-  render();
 
   try {
-    let raw;
-    if (point) {
-      const result = await controls.service.load(point, resolveClock().getTime(), request.signal);
-      raw = result.document;
-      if (!request.signal.aborted) state.showingSaved = result.saved;
-    } else {
-      const res = await fetch(`../${encodeURIComponent(placeId)}.json`, {cache: "no-cache", signal: request.signal});
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      raw = await res.json();
-    }
-    if (request.signal.aborted) return;
-    state.forecast = decodeForecast(raw);
+    const decoded = await retryQuietly(
+      async () => {
+        if (typeof window === "undefined" || typeof document === "undefined") {
+          throw new DOMException("Aborted", "AbortError");
+        }
+        if (point) {
+          const result = await controls.service.load(point, resolveClock().getTime(), request.signal);
+          if (request.signal.aborted) return null;
+          const doc = decodeForecast(result.document);
+          if (result.saved) {
+            state.forecast = doc;
+            state.loading = false;
+            throw new Error(controls.service.lastError?.() || "Could not refresh forecast");
+          }
+          return doc;
+        }
+        const res = await fetch(`../${encodeURIComponent(placeId)}.json`, {
+          cache: "no-cache",
+          signal: request.signal,
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const raw = await res.json();
+        let doc;
+        try {
+          doc = decodeForecast(raw);
+        } catch (decodeErr) {
+          if (decodeErr instanceof ForecastDecodeError && decodeErr.code === "unsupportedSchemaVersion") {
+            decodeErr.noRetry = true;
+          }
+          throw decodeErr;
+        }
+        writeStorageJson(STORAGE_PUBLISHED_PREFIX + placeId, raw);
+        return doc;
+      },
+      {
+        signal: request.signal,
+        onAttemptError(err) {
+          if (typeof window === "undefined") return;
+          state.lastError = { message: formatLastError(err), at: resolveClock() };
+        },
+      }
+    );
+    if (request.signal.aborted || !decoded || typeof window === "undefined") return;
+    state.forecast = decoded;
+    state.showingSaved = false;
+    state.refreshFailed = false;
     state.loading = false;
     state.error = null;
     render();
@@ -391,14 +456,19 @@ async function loadPlace(placeId) {
       loadBacktest(placeId, state.forecast.backtestFile);
     }
   } catch (err) {
-    if (request.signal.aborted) return;
+    if (request.signal.aborted || typeof window === "undefined") return;
     state.loading = false;
+    state.refreshFailed = true;
+    state.lastError = { message: formatLastError(err), at: resolveClock() };
     if (err instanceof ForecastDecodeError && err.code === "unsupportedSchemaVersion") {
       state.error = "This forecast needs a newer version of the site.";
+      state.forecast = null;
+    } else if (state.forecast) {
+      state.showingSaved = true;
+      state.error = null;
     } else {
       state.error = "Could not load the forecast.";
     }
-    state.forecast = null;
     render();
   }
 }
@@ -445,6 +515,13 @@ async function init() {
 
   const firstLoad = loadPlace(initialId);
   controls.start();
+  createRefreshTriggers({
+    onTrigger() {
+      if (state.selectedId && (state.refreshFailed || state.showingSaved)) {
+        loadPlace(state.selectedId, { silent: true });
+      }
+    },
+  });
   await firstLoad;
   if (state.page === "marine") {
     loadMarine();

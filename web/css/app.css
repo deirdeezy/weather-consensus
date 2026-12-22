@@ -2327,7 +2327,37 @@ a {
 
 .alert-detail-rows > div {
   display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.alert-detail-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 14px;
+  line-height: 1.5;
+  margin-top: 4px;
+}
+
+.alert-detail-link-secondary {
+  font-size: 13px;
+  color: var(--h-text-secondary);
+  margin-top: 4px;
+}
+
+.set-brand-mark {
+  flex-shrink: 0;
+  border-radius: 9px;
+}
+
+.set-error-note {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--h-text-secondary);
+  opacity: 0.68;
+  text-align: center;
+  margin-top: 2px;
+  word-break: break-word;
 }
 
 .cert-box {
@@ -5048,8 +5078,16 @@ a {
 
 .weighted-consensus-band {
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.weighted-consensus-main {
+  display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
   min-width: 0;
 }
@@ -5059,24 +5097,88 @@ a {
   min-width: 120px;
 }
 
-.weighted-consensus-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.weighted-consensus-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   flex-shrink: 0;
 }
 
-.weighted-consensus-label {
+.weighted-consensus-day {
   font-size: 13px;
   font-weight: 600;
+  color: var(--h-text-secondary);
   line-height: 1.2;
-  color: rgba(255, 255, 255, 0.92);
-  max-width: 74px;
-  text-shadow: 0 1px 10px rgba(5, 14, 36, 0.35);
+}
+
+.weighted-consensus-values {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.weighted-consensus-high {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.9px;
+  line-height: 1;
+  color: var(--h-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.weighted-consensus-cert {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.weighted-consensus-ring {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+}
+
+.weighted-consensus-ring-text {
+  position: absolute;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--h-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.weighted-consensus-ring-text.is-empty {
+  color: var(--h-text-secondary);
+}
+
+.weighted-consensus-cert-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--h-text-secondary);
+  line-height: 1;
+}
+
+.weighted-consensus-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+}
+
+.weighted-consensus-label {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--h-text-secondary);
+  text-shadow: 0 1px 8px rgba(5, 14, 36, 0.35);
 }
 
 .weighted-consensus-info {
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--h-text-secondary);
 }
 
 .source-waves-svg {
@@ -5087,7 +5189,7 @@ a {
 }
 
 .source-waves-svg.is-large {
-  height: 162px;
+  height: 146px;
 }
 
 .source-wave-item {
@@ -5103,6 +5205,14 @@ a {
 .source-wave-meeting {
   filter: drop-shadow(0 0 6px #FFFFFF) drop-shadow(0 0 14px rgba(170, 220, 255, 0.95));
   animation: h-wave-appear 0.72s ease-out both;
+}
+
+.source-wave-brand-group {
+  animation: h-wave-appear 0.72s ease-out both;
+}
+
+.source-wave-brand-mark {
+  filter: drop-shadow(0 0 8px rgba(170, 220, 255, 0.72));
 }
 
 .source-wave-halo {
@@ -5126,6 +5236,16 @@ a {
 }
 
 /* Saved Status & Alerts (glass navy when present) */
+
+.offline-status {
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: var(--h-glass-bg);
+  border: 1px solid var(--h-hairline);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--h-text-secondary);
+}
 
 .saved-forecast-status {
   display: flex;
@@ -5330,15 +5450,15 @@ a {
 }
 
 .weather-three-col > .next-day-card {
-  flex: 1.05 1 0;
+  flex: 0.96 1 0;
 }
 
 .weather-three-col > .hourly-card {
-  flex: 0.78 1 0;
+  flex: 1.06 1 0;
 }
 
 .weather-three-col > .forecast-card {
-  flex: 1.48 1 0;
+  flex: 1.44 1 0;
 }
 
 .weather-col-divider {
@@ -5402,38 +5522,74 @@ a {
 .hourly-h-list {
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 9px;
 }
 
 .hourly-h-item {
-  display: flex;
+  display: grid;
+  grid-template-columns: 44px 22px 32px minmax(0, 1fr) 26px;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 36px;
-}
-
-.hourly-h-meta {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  min-height: 30px;
 }
 
 .hourly-h-time {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   color: rgba(255, 255, 255, 0.84);
   white-space: nowrap;
 }
 
+.hourly-h-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .hourly-h-temp {
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--h-text-primary);
+  text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+.hourly-h-precip {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hourly-h-chance {
+  font-weight: 600;
+  color: #7CC8FF;
+}
+
+.hourly-h-amount {
+  font-weight: 500;
+  color: var(--h-text-secondary);
+}
+
+.hourly-h-dry {
+  font-weight: 400;
+  color: var(--h-text-secondary);
+}
+
+.hourly-h-ring {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.hourly-h-ring-empty {
+  width: 26px;
+  height: 26px;
+  display: inline-block;
 }
 
 /* Agreement / Hour Certainty Ring */
@@ -5457,11 +5613,20 @@ a {
   color: var(--h-text-primary);
 }
 
+.agree-badge.is-compact {
+  width: 26px;
+  height: 26px;
+}
+
 .agree-badge-text {
   position: absolute;
   font-size: 11.5px;
   font-weight: 700;
   color: var(--h-text-primary);
+}
+
+.agree-badge.is-compact .agree-badge-text {
+  font-size: 9.5px;
 }
 
 /* 14-day Forecast */
@@ -5509,7 +5674,7 @@ a {
   min-height: 40px;
   padding: 6px 4px;
   display: grid;
-  grid-template-columns: 38px 24px minmax(0, 1fr) auto 64px;
+  grid-template-columns: 44px 24px minmax(0, 1fr) auto 64px;
   align-items: center;
   gap: 8px;
   border-radius: 8px;
@@ -5538,6 +5703,7 @@ a {
   font-size: 10.5px;
   font-weight: 500;
   color: var(--h-text-secondary);
+  white-space: nowrap;
 }
 
 .day-icon {
@@ -6174,6 +6340,7 @@ a {
     grid-row: 1;
   }
 
+  .weather-top-grid.has-tomorrow .offline-status,
   .weather-top-grid.has-tomorrow .saved-forecast-status,
   .weather-top-grid.has-tomorrow .alerts-section,
   .weather-top-grid.has-tomorrow .now-readings-strip {
@@ -6249,29 +6416,38 @@ a {
   .hourly-h-list {
     flex-direction: row;
     overflow-x: auto;
-    gap: 18px;
+    gap: 14px;
     scrollbar-width: none;
     padding-bottom: 4px;
   }
 
   .hourly-h-item {
-    gap: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 56px;
     flex-shrink: 0;
   }
 
-  .hourly-h-meta {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-  }
-
   .hourly-h-time {
-    font-size: 12px;
+    font-size: 11.5px;
     color: var(--h-text-secondary);
   }
 
   .hourly-h-temp {
-    font-size: 15px;
+    font-size: 14.5px;
+    text-align: center;
+  }
+
+  .hourly-h-precip {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    min-height: 26px;
+    font-size: 11px;
+    line-height: 1.15;
   }
 
   .consensus-columns,
@@ -6382,14 +6558,44 @@ a {
     font-weight: 500;
   }
 
+  .weighted-consensus-main {
+    gap: 8px;
+  }
+
   .weighted-consensus-plot .source-waves-svg {
     /* Full width, height from the drawing's own shape (a fixed height squeezed it to a sliver). */
     height: auto;
   }
 
-  .weighted-consensus-label {
+  .weighted-consensus-values {
+    gap: 7px;
+  }
+
+  .weighted-consensus-high {
+    font-size: 26px;
+    letter-spacing: -0.7px;
+  }
+
+  .weighted-consensus-day {
     font-size: 12px;
-    max-width: 68px;
+  }
+
+  .weighted-consensus-ring {
+    width: 40px;
+    height: 40px;
+  }
+
+  .weighted-consensus-ring svg {
+    width: 40px;
+    height: 40px;
+  }
+
+  .weighted-consensus-ring-text {
+    font-size: 10.5px;
+  }
+
+  .weighted-consensus-label {
+    font-size: 11.5px;
   }
 
   .reading-cell {
@@ -6444,7 +6650,7 @@ a {
   }
 
   .day-row {
-    grid-template-columns: 34px 22px minmax(0, 1fr) auto 60px;
+    grid-template-columns: 42px 22px minmax(0, 1fr) auto 60px;
     gap: 6px;
     padding: 6px 2px;
   }

@@ -49,6 +49,7 @@ export async function fetchRuns(fetcher, now, signal) {
 export function createPointService({fetcher = fetch, storage, sleep = wait} = {}) {
   const observations = new Map();
   let listCache;
+  let lastLoadError = null;
   let metadataDone = Promise.resolve();
   function modelRuns(now, signal) {
     // A superseded forecast may still be unwinding its reads when the next one starts.
@@ -122,9 +123,11 @@ export function createPointService({fetcher = fetch, storage, sleep = wait} = {}
       const previous = cached(point);
       if (previous && Date.parse(previous.issued_at) > Date.parse(document.issued_at)) return {document: previous, saved: true};
       write(key, document);
+      lastLoadError = null;
       return {document, saved: false};
     } catch (error) {
       signal?.throwIfAborted();
+      lastLoadError = error?.message || String(error);
       const document = cached(point);
       if (!document) throw error;
       return {document, saved: true};
@@ -149,5 +152,5 @@ export function createPointService({fetcher = fetch, storage, sleep = wait} = {}
     }
   }
 
-  return {cached, load, prune};
+  return {cached, load, prune, lastError: () => lastLoadError};
 }

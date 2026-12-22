@@ -98,7 +98,7 @@ export function uiIcon(name, size = 16, className = "") {
     case "nav-radar":
       return `<svg ${common}><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/><line x1="12" y1="2" x2="12" y2="5.5"/><line x1="12" y1="18.5" x2="12" y2="22"/><line x1="2" y1="12" x2="5.5" y2="12"/><line x1="18.5" y1="12" x2="22" y2="12"/></svg>`;
     case "nav-consensus":
-      return `<svg ${common}><circle cx="12" cy="5.5" r="2.2"/><circle cx="6" cy="17" r="2.2"/><circle cx="18" cy="17" r="2.2"/><line x1="10.9" y1="7.5" x2="7.1" y2="15" stroke-dasharray="1.5 2.2"/><line x1="13.1" y1="7.5" x2="16.9" y2="15" stroke-dasharray="1.5 2.2"/><line x1="8.2" y1="17" x2="15.8" y2="17" stroke-dasharray="1.5 2.2"/></svg>`;
+      return `<svg width="${size}" height="${size}" viewBox="190 188 644 644" fill="none" stroke="currentColor" stroke-width="52" aria-hidden="true"${cls}><circle cx="406" cy="418" r="186"/><circle cx="618" cy="418" r="186"/><circle cx="512" cy="602" r="186"/></svg>`;
     case "nav-marine":
       return `<svg ${common}><path d="M2.5 8c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M2.5 13c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M2.5 18c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/></svg>`;
     case "nav-places":

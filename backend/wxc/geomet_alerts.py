@@ -39,7 +39,7 @@ from pathlib import Path
 
 from . import citypage
 from .obs import USER_AGENT
-from .refresh import iso, refusal_logger
+from .refresh import _write_json, iso, refusal_logger
 
 URL = "https://api.weather.gc.ca/collections/weather-alerts/items"
 SOURCE_ID = "geomet_alerts"
@@ -50,6 +50,9 @@ TRY_TIMEOUT_S = 20     # one try never waits longer than this (or what is left o
 RUN_PLACE = "all"      # refusal log "place" for the one request shared by every place
 PRODUCT = "GeoMet weather-alerts (shadow)"
 SHADOW = "alerts_shadow.jsonl"
+LATEST = "geomet_alerts.json"
+SAME_RUN_S = 900       # max gap between citypage check and GeoMet run to enrich published events
+ENRICH_FIELDS = ("text", "impact", "confidence", "area")
 SHADOW_MAX_LINES = 2000
 ENDED_STATUS = {"ended", "cancelled", "canceled"}
 TEXT_FIELDS = ("alert_code", "alert_type", "alert_name_en", "alert_short_name_en", "alert_text_en",
@@ -476,6 +479,110 @@ def merge_shadow(a: str, b: str) -> str:
     return "".join(x + "\n" for _, _, x in recs[-SHADOW_MAX_LINES:])
 
 
+def load_latest(store: Path, place: dict) -> dict | None:
+    """Read the place's latest saved GeoMet alerts block, or None."""
+    path = store / place["id"] / LATEST
+    try:
+        rec = json.loads(path.read_text()) if path.exists() else None
+        return rec if isinstance(rec, dict) else None
+    except Exception:
+        return None
+
+
+def prefer_latest(a: dict | None, b: dict | None) -> dict | None:
+    """Pick the newer saved geomet_alerts.json record (conflict resolution on data branch)."""
+    if not isinstance(a, dict) and not isinstance(b, dict):
+        return None
+    if not isinstance(a, dict):
+        return b
+    if not isinstance(b, dict):
+        return a
+
+    def rank(rec: dict) -> tuple:
+        t = citypage._unix(rec.get("checked_at")) or -1.0
+        return (t, 1 if rec.get("check_verified") else 0)
+
+    return b if rank(b) > rank(a) else a
+
+
+def _event_span(item: dict) -> tuple[float | None, float | None]:
+    start = citypage._unix(item.get("issued_at"))
+    if start is None:
+        start = citypage._unix(item.get("valid_at"))
+    end = citypage._unix(item.get("expires_at"))
+    if end is None:
+        end = citypage._unix(item.get("event_end_at"))
+    return start, end
+
+
+def _times_overlap(a: dict, b: dict) -> bool:
+    a0, a1 = _event_span(a)
+    b0, b1 = _event_span(b)
+    if a0 is not None and a1 is not None and a1 < a0:
+        return False
+    if b0 is not None and b1 is not None and b1 < b0:
+        return False
+    return (a1 is None or b0 is None or a1 > b0) and (b1 is None or a0 is None or b1 > a0)
+
+
+def _same_event(pub_ev: dict, geo_ev: dict) -> bool:
+    t1 = (pub_ev.get("type") or "").strip().lower() if isinstance(pub_ev.get("type"), str) else ""
+    t2 = (geo_ev.get("type") or "").strip().lower() if isinstance(geo_ev.get("type"), str) else ""
+    if not t1 or t1 != t2:
+        return False
+    k1 = name_key(pub_ev.get("description"))
+    k2 = name_key(geo_ev.get("description"))
+    if not k1 or k1 != k2:
+        return False
+    return _times_overlap(pub_ev, geo_ev)
+
+
+def enrich_alerts(alerts: dict | None, geomet: dict | None, now: int) -> dict | None:
+    """Add optional full text fields ("text", "impact", "confidence", "area")
+    from a matching GeoMet event in the same run to each published city-page
+    event. Only adds fields when exactly one GeoMet event matches (same type,
+    same name_key(description), overlapping times). Never adds, removes or
+    reorders events and never changes safety or credit fields."""
+    if not isinstance(alerts, dict) or not isinstance(geomet, dict):
+        return alerts
+    gt = citypage._unix(geomet.get("checked_at"))
+    if gt is None:
+        return alerts
+    if now - gt > citypage.ALERTS_STALE_AFTER_MIN * 60 or gt - now > citypage.FUTURE_SKEW_S:
+        return alerts
+    ct = citypage._unix(alerts.get("checked_at"))
+    if ct is not None and abs(gt - ct) > SAME_RUN_S:
+        return alerts
+    geo_events = [g for g in (geomet.get("events") or []) if isinstance(g, dict)]
+    pub_events = alerts.get("events")
+    if not geo_events or not isinstance(pub_events, list) or not pub_events:
+        return alerts
+    out_events = []
+    for ev in pub_events:
+        if not isinstance(ev, dict):
+            out_events.append(ev)
+            continue
+        matches = [g for g in geo_events if _same_event(ev, g)]
+        if len(matches) == 1:
+            g = matches[0]
+            extra = {}
+            for field in ENRICH_FIELDS:
+                val = g.get(field)
+                if isinstance(val, str):
+                    cleaned = val.rstrip()
+                    if cleaned:
+                        extra[field] = cleaned
+            out_events.append({**ev, **extra})
+        else:
+            out_events.append(dict(ev))
+    return {**alerts, "events": out_events}
+
+
+def enrich(alerts: dict | None, store: Path, place: dict, now: int) -> dict | None:
+    """Enrich a citypage alerts block from the place's latest saved GeoMet run."""
+    return enrich_alerts(alerts, load_latest(store, place), now)
+
+
 def shadow_run(places: list[dict], store: Path, get=None, echo=print, clock=time.time) -> dict:
     """The run's shadow step (obs.py): one request, a block per place, one
     shadow line per place when needed. One place failing never stops the
@@ -486,6 +593,7 @@ def shadow_run(places: list[dict], store: Path, get=None, echo=print, clock=time
     for place in ours:
         try:
             new = block(place, result)
+            _write_json(store / place["id"] / LATEST, new)
             try:
                 old = citypage.load_alerts(store, place, result["now"])
             except Exception:

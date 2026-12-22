@@ -240,7 +240,7 @@ test("sky asset name rule and dawn/dusk mapping (blue-<time>-<weather>-<shape>)"
   assert.match(pageSkyHtml, /page-sky-fade/);
 });
 
-test("Weighted consensus label and info button exist on Weather hero without side number or ring", () => {
+test("Weighted consensus waves show three-circle mark, Tomorrow high, Certainty ring and info button", () => {
   const forecast = decodeForecast(makeLookHForecast());
   const now = new Date("2026-12-20T18:55:00Z");
   const sky = buildSkyStyle("day", "cloudy", "wide");
@@ -267,10 +267,14 @@ test("Weighted consensus label and info button exist on Weather hero without sid
     units: unitsFromSettings(DEFAULT_SETTINGS),
     infoDay: 1,
   });
+  assert.match(heroWaves, /source-wave-brand-mark/);
+  assert.match(heroWaves, /Tomorrow/);
+  assert.match(heroWaves, /weighted-consensus-high">−3°/);
+  assert.match(heroWaves, /cert-ring-svg cert-ring-high/);
+  assert.match(heroWaves, /87%/);
+  assert.match(heroWaves, /Certainty/);
   assert.match(heroWaves, /Weighted consensus/);
   assert.match(heroWaves, /data-action="open-forecast-high-info"/);
-  assert.doesNotMatch(heroWaves, /cert-ring-svg/);
-  assert.doesNotMatch(heroWaves, /forecast-high-temp/);
 
   const weatherHtml = renderWeatherPage(state, sky);
   assert.match(weatherHtml, /Weighted consensus/);

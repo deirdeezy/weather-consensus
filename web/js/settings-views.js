@@ -5,7 +5,7 @@
 
 import { brandCirclesSvg, uiIcon } from "../icons/weather-icons.js";
 import { normalizeSettings, unitsFromSettings } from "./settings.js";
-import { NBSP, MISSING, certaintyBand } from "./format.js";
+import { NBSP, MISSING, certaintyBand, formatAlertTime } from "./format.js";
 import { renderSkyLayerSvg } from "./sky.js";
 import { esc, renderFeedbackButton, safeCreditUrl } from "./render.js";
 
@@ -320,6 +320,19 @@ function renderAppMarkSvg(size) {
   </svg>`;
 }
 
+function renderLastErrorNote(state) {
+  const err = state?.lastError;
+  if (!err) return "";
+  const msg = typeof err === "string" ? err : err.message;
+  if (!msg) return "";
+  const tz = state.forecast?.place?.timeZone || "UTC";
+  const now = state.now instanceof Date ? state.now : new Date();
+  const at = err?.at instanceof Date && Number.isFinite(err.at.getTime())
+    ? ` (${formatAlertTime(err.at, now, tz)})`
+    : "";
+  return `<div class="set-error-note">Last error: ${esc(msg)}${esc(at)}</div>`;
+}
+
 // MARK: Settings Root
 
 function renderSettingsRoot(state) {
@@ -330,7 +343,7 @@ function renderSettingsRoot(state) {
   return `<div class="set-columns">
     <div class="set-col">
       <button type="button" class="set-brand-card" data-action="nav-settings" data-page="about">
-        ${brandCirclesSvg(36)}
+        <img src="./brand/app-icon.svg" width="36" height="36" alt="" class="header-mark set-brand-mark">
         <div class="set-brand-copy">
           <div class="set-brand-name">Cedar Sky</div>
           <div class="set-brand-tag">The forecast that keeps score.</div>
@@ -460,6 +473,7 @@ function renderSettingsRoot(state) {
 
       ${renderFeedbackButton()}
       <div class="set-sky-note">Cedar Sky · Web</div>
+      ${renderLastErrorNote(state)}
     </div>
   </div>`;
 }
@@ -551,6 +565,7 @@ function renderAboutScreen(state) {
       </section>
 
       <div class="brand-signoff">${uiIcon("mountain", 40)} <span>Made in Kitimat, BC</span></div>
+      ${renderLastErrorNote(state)}
     </div>
   </div>`;
 }

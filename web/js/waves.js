@@ -182,7 +182,7 @@ export function renderCertaintyRingSvg(certainty, tier, size = 34, strokeWidth =
   </svg>`;
 }
 
-/** Glowing coloured source waves converging on one glowing white point. */
+/** Glowing coloured source waves converging on one glowing white point or the three-circle mark. */
 export function renderSourceWavesSvg(
   day,
   {
@@ -192,15 +192,17 @@ export function renderSourceWavesSvg(
     tempUnit = "celsius",
     noStation = false,
     large = false,
+    brandMark = false,
   } = {}
 ) {
   const layout = waveLayout(day);
   if (!layout) return "";
 
-  const W = 380;
-  const H = large ? 156 : 96;
-  const w = Math.max(0, W - 26);
-  const endX = w + 10;
+  const W = brandMark ? 300 : 380;
+  const H = brandMark ? 128 : large ? 156 : 96;
+  const rightPad = brandMark ? 22 : 26;
+  const w = Math.max(0, W - rightPad);
+  const endX = brandMark ? W - 22 : w + 10;
   const endY = H * layout.meeting;
   const low = (day.certainty ?? 100) < 50;
 
@@ -229,11 +231,23 @@ export function renderSourceWavesSvg(
     })
     .join("");
 
-  const meetingDot = `<g class="source-wave-meeting-group">
-    <circle cx="${endX.toFixed(2)}" cy="${endY.toFixed(2)}" r="13" fill="#FFFFFF" opacity="0.18" class="source-wave-halo"/>
-    <circle cx="${endX.toFixed(2)}" cy="${endY.toFixed(2)}" r="7.5" fill="#E6F4FF" opacity="0.45" class="source-wave-halo"/>
-    <circle cx="${endX.toFixed(2)}" cy="${endY.toFixed(2)}" r="4.2" fill="#FFFFFF" class="source-wave-meeting"/>
-  </g>`;
+  const meetingMark = brandMark
+    ? `<g class="source-wave-meeting-group source-wave-brand-group" transform="translate(${endX.toFixed(2)} ${endY.toFixed(2)})">
+        <circle cx="0" cy="0" r="20" fill="#FFFFFF" opacity="0.16" class="source-wave-halo"/>
+        <circle cx="0" cy="0" r="14" fill="#BFE6FF" opacity="0.24" class="source-wave-halo"/>
+        <svg x="-14" y="-14" width="28" height="28" viewBox="210 208 604 604" class="source-wave-brand-mark" aria-hidden="true">
+          <g style="isolation: isolate">
+            <circle cx="406" cy="418" r="196" fill="#FFC531" style="mix-blend-mode: screen"/>
+            <circle cx="618" cy="418" r="196" fill="#FF6B6B" style="mix-blend-mode: screen"/>
+            <circle cx="512" cy="602" r="196" fill="#3FC8F0" style="mix-blend-mode: screen"/>
+          </g>
+        </svg>
+      </g>`
+    : `<g class="source-wave-meeting-group">
+        <circle cx="${endX.toFixed(2)}" cy="${endY.toFixed(2)}" r="13" fill="#FFFFFF" opacity="0.18" class="source-wave-halo"/>
+        <circle cx="${endX.toFixed(2)}" cy="${endY.toFixed(2)}" r="7.5" fill="#E6F4FF" opacity="0.45" class="source-wave-halo"/>
+        <circle cx="${endX.toFixed(2)}" cy="${endY.toFixed(2)}" r="4.2" fill="#FFFFFF" class="source-wave-meeting"/>
+      </g>`;
 
   const label = waveAccessibleLabel(title, day, layout, {
     sources,
@@ -242,14 +256,15 @@ export function renderSourceWavesSvg(
     noStation,
   });
 
-  return `<svg class="source-waves-svg${large ? " is-large" : ""}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escHtml(label)}">
+  return `<svg class="source-waves-svg${large ? " is-large" : ""}${brandMark ? " has-brand-mark" : ""}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escHtml(label)}">
     ${bandHtml}
     ${curvesHtml}
-    ${meetingDot}
+    ${meetingMark}
   </svg>`;
 }
 
-/** Weather page hero waves: glowing converging lines + "Weighted consensus" + i button. */
+/** Weather page hero waves: converging lines meeting at the three-circle mark,
+ * beside Tomorrow's high and Certainty ring, with a small "Weighted consensus" caption + i button. */
 export function renderWeightedConsensusWaves(
   day,
   {
@@ -265,22 +280,40 @@ export function renderWeightedConsensusWaves(
   if (!layout) return "";
   const tempUnit = units?.temperature ?? "celsius";
   const dayAttr = infoDay ?? day.day;
+  const emptyRing = noStation || day.certainty == null || day.highScored === false;
+  const ringText = emptyRing ? MISSING : formatPercent(day.certainty);
 
   return `<div class="weighted-consensus-band">
-    <div class="weighted-consensus-plot">
-      ${renderSourceWavesSvg(day, {
-        title,
-        sources: forecast?.sources ?? [],
-        placeName: forecast?.place?.name ?? "",
-        tempUnit,
-        noStation,
-        large: true,
-      })}
+    <div class="weighted-consensus-main">
+      <div class="weighted-consensus-plot">
+        ${renderSourceWavesSvg(day, {
+          title,
+          sources: forecast?.sources ?? [],
+          placeName: forecast?.place?.name ?? "",
+          tempUnit,
+          noStation,
+          large: true,
+          brandMark: true,
+        })}
+      </div>
+      <div class="weighted-consensus-summary">
+        <div class="weighted-consensus-day">Tomorrow</div>
+        <div class="weighted-consensus-values">
+          <span class="weighted-consensus-high">${escHtml(formatShortTemp(day.high, tempUnit))}</span>
+          <div class="weighted-consensus-cert">
+            <div class="weighted-consensus-ring">
+              ${renderCertaintyRingSvg(day.certainty, day.certaintyTier, 44, 4, emptyRing)}
+              <span class="weighted-consensus-ring-text${emptyRing ? " is-empty" : ""}">${escHtml(ringText)}</span>
+            </div>
+            <span class="weighted-consensus-cert-label">Certainty</span>
+          </div>
+        </div>
+      </div>
     </div>
-    <div class="weighted-consensus-tag">
+    <div class="weighted-consensus-caption">
       <span class="weighted-consensus-label">Weighted consensus</span>
       <button type="button" class="info-icon-btn weighted-consensus-info" data-action="open-forecast-high-info" data-day="${escHtml(dayAttr)}" data-title="${escHtml(title)}" aria-label="About weighted consensus">
-        ${uiIcon("info", 16)}
+        ${uiIcon("info", 14)}
       </button>
     </div>
   </div>`;

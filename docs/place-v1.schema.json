@@ -570,7 +570,11 @@
         "description": {"type": ["string", "null"], "description": "Exactly as sent, e.g. 'YELLOW ADVISORY - FOG'."},
         "issued_at": {"oneOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}]},
         "expires_at": {"oneOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}]},
-        "url": {"type": ["string", "null"], "description": "ECCC's page for the alert."}
+        "url": {"type": ["string", "null"], "description": "ECCC's page for the alert."},
+        "text": {"type": ["string", "null"], "description": "Optional (added 22 Dec 2026). Full alert bulletin text from MSC GeoMet weather-alerts when exactly one event matches in the same run, copied as ECCC sent it with only trailing whitespace stripped."},
+        "impact": {"type": ["string", "null"], "description": "Optional (added 22 Dec 2026). Impact level from MSC GeoMet weather-alerts as ECCC sent it (trailing whitespace stripped)."},
+        "confidence": {"type": ["string", "null"], "description": "Optional (added 22 Dec 2026). Confidence level from MSC GeoMet weather-alerts as ECCC sent it (trailing whitespace stripped)."},
+        "area": {"type": ["string", "null"], "description": "Optional (added 22 Dec 2026). Alert area name from MSC GeoMet weather-alerts as ECCC sent it (trailing whitespace stripped)."}
       }
     },
     "utc": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"},

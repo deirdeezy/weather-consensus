@@ -281,6 +281,7 @@ function decodeAlerts(raw) {
       if (badTime || !description?.trim() || !type?.trim()) {
         unreadableEvents += 1;
       }
+      const rawText = asStr(item.text);
       const ev = {
         type,
         priority: asStr(item.priority),
@@ -289,6 +290,10 @@ function decodeAlerts(raw) {
         issuedAt,
         expiresAt,
         url: asStr(item.url),
+        text: rawText && rawText.trim() ? rawText : null,
+        impact: asStr(item.impact)?.trim() || null,
+        confidence: asStr(item.confidence)?.trim() || null,
+        area: asStr(item.area)?.trim() || null,
       };
       ev.id = `${ev.description ?? ""}-${ev.issuedAt ? ev.issuedAt.getTime() : 0}-${ev.url ?? ""}`;
       events.push(ev);
