@@ -68,7 +68,7 @@ from . import eccc
 from . import horizon as hz
 from . import hourly as hr
 from . import noaa
-from . import bcair, citypage, nowblend, nowcast, obs, sky
+from . import bcair, citypage, geomet_alerts, nowblend, nowcast, obs, sky
 from . import sky_habit as sh
 from . import sky_store
 from . import townblend as tb
@@ -838,7 +838,7 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
             except Exception:
                 existing = None
             if isinstance(existing, dict) and (existing.get("place") or {}).get("id") == pid:
-                alerts = citypage.load_alerts(store, place, now)
+                alerts = geomet_alerts.enrich(citypage.load_alerts(store, place, now), store, place, now)
                 if alerts is not None:
                     existing["alerts"] = alerts
                 _write_json(existing_path, existing)
@@ -874,7 +874,7 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
                 hourly_inputs={"sources": sources, "hourly_scores": hscores, "store": store, "sky_habit": sky_in,
                                "wind_bias_kmh": hr.wind_bias(hourly_wind_fit, place, now)},
                 station_block=now_station, fog=fog,
-                alerts=citypage.load_alerts(store, place, now))
+                alerts=geomet_alerts.enrich(citypage.load_alerts(store, place, now), store, place, now))
     if backtest:  # written first, so the pointer never names a file that is not there yet
         path = out_dir / BACKTEST_DIR / f"{pid}.json"
         path.parent.mkdir(parents=True, exist_ok=True)

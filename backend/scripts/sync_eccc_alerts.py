@@ -89,6 +89,14 @@ def resolve_conflict(store: Path, relpath: str) -> bool:
         tmp.write_text(merged)
         tmp.replace(store / relpath)
         return True
+    if len(parts) == 2 and parts[1] == geomet_alerts.LATEST:
+        ours = _git_show_json(store, f":2:{relpath}")
+        theirs = _git_show_json(store, f":3:{relpath}")
+        winner = geomet_alerts.prefer_latest(ours, theirs)
+        if winner is None:
+            return False
+        _write_json(store / relpath, winner)
+        return True
     if not is_eccc_alert_path(relpath):
         return False
     ours = _git_show_json(store, f":2:{relpath}")

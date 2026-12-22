@@ -33,6 +33,7 @@ import {
   formatShortTemp,
   formatBigTemp,
   formatPrecip,
+  formatSnowDepth,
   formatPercent,
   formatShare,
   formatWind,
@@ -92,6 +93,7 @@ import {
   FOG_HINT_EXPLAINER,
   fogHintReadingLine,
 } from "./format.js";
+import { offlineStatusLine } from "./refresh.js";
 
 export function esc(str) {
   if (str == null) return "";
@@ -126,10 +128,12 @@ export function renderCertaintyBadge(day, empty) {
   </span>`;
 }
 
-export function renderAgreementBadge(percent, buttonAttrs = "") {
+export function renderAgreementBadge(percent, buttonAttrs = "", { compact = false } = {}) {
   const tier = agreementTier(percent);
-  const inner = `<span class="agree-badge">
-    ${renderCertaintyRing(percent, tier, 34, 2.8, false)}
+  const size = compact ? 26 : 34;
+  const strokeWidth = compact ? 2.4 : 2.8;
+  const inner = `<span class="agree-badge${compact ? " is-compact" : ""}">
+    ${renderCertaintyRing(percent, tier, size, strokeWidth, false)}
     <span class="agree-badge-text">${esc(percent)}</span>
   </span>`;
   if (!buttonAttrs) return inner;
@@ -845,19 +849,41 @@ function renderHourlyCard(forecast, now, agreementStore, units) {
 
   const itemsHtml = entries
     .map((hour) => {
+      const night = isNight(hour.time, forecast.place);
+      const showChance = hour.precipChance != null && hour.precipChance >= 30;
+      const showAmount = hour.precipMM != null && hour.precipMM >= 0.1;
+      const isDry = !showChance && !showAmount && hour.precipMM != null && hour.precipMM < 0.1;
+      let precipHtml = "";
+      if (showChance || showAmount) {
+        const chanceHtml = showChance
+          ? `<span class="hourly-h-chance">${esc(formatPercent(hour.precipChance))}</span>`
+          : "";
+        const amountText = showAmount
+          ? hour.condition === "snow"
+            ? formatSnowDepth(hour.precipMM, units.rain)
+            : formatPrecip(hour.precipMM, units.rain)
+          : null;
+        const amountHtml = amountText ? `<span class="hourly-h-amount">${esc(amountText)}</span>` : "";
+        precipHtml = `${chanceHtml}${amountHtml}`;
+      } else if (isDry) {
+        precipHtml = `<span class="hourly-h-dry">Dry</span>`;
+      }
+
       const detail = agreementForHour(hour, tz, forecast.sources);
-      let ringHtml = "";
+      let ringHtml = `<span class="hourly-h-ring-empty" aria-hidden="true"></span>`;
       if (detail) {
         const key = `ag-${agreementStore.length}`;
         agreementStore.push(detail);
-        ringHtml = renderAgreementBadge(detail.percent, `data-action="open-agreement" data-ag-key="${key}"`);
+        ringHtml = renderAgreementBadge(detail.percent, `data-action="open-agreement" data-ag-key="${key}"`, {
+          compact: true,
+        });
       }
       return `<div class="hourly-h-item">
-        <div class="hourly-h-meta">
-          <span class="hourly-h-time">${esc(formatHour(hour.time, tz))}</span>
-          <span class="hourly-h-temp">${esc(formatShortTemp(hour.temp, units.temperature))}</span>
-        </div>
-        ${ringHtml}
+        <span class="hourly-h-time">${esc(formatHour(hour.time, tz))}</span>
+        <span class="hourly-h-icon">${conditionIconSvg(hour.condition, { night, size: 20, cloudPct: hour.cloudPct, rate: hourlyRate(hour) })}</span>
+        <span class="hourly-h-temp">${esc(formatShortTemp(hour.temp, units.temperature))}</span>
+        <span class="hourly-h-precip">${precipHtml}</span>
+        <span class="hourly-h-ring">${ringHtml}</span>
       </div>`;
     })
     .join("");
@@ -1024,7 +1050,7 @@ function renderDayRow(day, idx, forecast, now, expandedDay, units, sky) {
     <button type="button" class="day-row" data-action="toggle-day" data-day="${day.day}" aria-expanded="${isExpanded ? "true" : "false"}" aria-label="${esc(`${formatSpokenDate(day.date)}, ${day.condition ? conditionWord(day.condition, day.hasSunnyBreaks) + ", " : ""}${lowStr} to ${highStr}, Certainty ${certLabel}`)}">
       <span class="day-date">
         <span class="day-wd">${esc(formatWeekday(day.date))}</span>
-        ${idx >= 7 ? `<span class="day-dm">${esc(formatDayMonth(day.date))}</span>` : ""}
+        <span class="day-dm">${esc(formatDayMonth(day.date))}</span>
       </span>
       <span class="day-icon">${conditionIconSvg(day.condition, { size: 22, cloudPct: avgCloud, rate: maxRate, sunnyBreaks: day.hasSunnyBreaks })}</span>
       <span class="day-cond-wrap">
@@ -1149,6 +1175,11 @@ export function renderWeatherPage(state, sky) {
   const forecastHtml = renderForecastCard(forecast, now, state, units, sky);
   const threeColItems = [nextDayHtml, hourlyHtml, forecastHtml].filter(Boolean);
 
+  const offlineText = offlineStatusLine(forecast, now, Boolean(state.refreshFailed), place.timeZone);
+  const offlineHtml = offlineText
+    ? `<div class="offline-status" role="status">${esc(offlineText)}</div>`
+    : "";
+
   return `<div class="weather-page">
     <div class="weather-top-grid${tomorrowHtml ? " has-tomorrow" : ""}">
       <div class="weather-hero-reading">
@@ -1164,7 +1195,7 @@ export function renderWeatherPage(state, sky) {
         </div>
       </div>
       ${tomorrowHtml}
-      ${state.showingSaved ? '<div class="saved-forecast-status" role="status">Showing the last saved forecast. <button type="button" class="retry-btn" data-action="retry-load">Try again</button></div>' : ""}
+      ${offlineHtml}
       ${alertsHtml}
       ${readingsStripHtml}
     </div>
@@ -1385,6 +1416,7 @@ export function renderModal(state) {
     const tz = forecast.place.timeZone;
     const style = alertLevelStyle(ev.colour);
     const link = safeEcccUrl(ev.url) ?? safeEcccUrl(forecast.alerts.pageURL);
+    const hasText = Boolean(ev.text);
     title = "Alert";
     body = `<div class="alert-detail-head">
         <span class="alert-detail-bar" style="background:${style.fill}"></span>
@@ -1394,12 +1426,24 @@ export function renderModal(state) {
         ${ev.type ? `<div><span class="modal-muted">Type</span><span>${esc(ev.type)}</span></div>` : ""}
         ${ev.issuedAt ? `<div><span class="modal-muted">Issued</span><span>${esc(formatAlertTime(ev.issuedAt, now, tz))}</span></div>` : ""}
         ${ev.expiresAt ? `<div><span class="modal-muted">Expires</span><span>${esc(formatAlertTime(ev.expiresAt, now, tz))}</span></div>` : ""}
+        ${hasText && ev.impact ? `<div><span class="modal-muted">Impact</span><span>${esc(ev.impact)}</span></div>` : ""}
+        ${hasText && ev.confidence ? `<div><span class="modal-muted">Confidence</span><span>${esc(ev.confidence)}</span></div>` : ""}
+        ${hasText && ev.area ? `<div><span class="modal-muted">Area</span><span>${esc(ev.area)}</span></div>` : ""}
       </div>
-      <p>Environment Canada's city page gives this headline. The full alert is on its page.</p>
       ${
-        link
-          ? `<p><a class="inline-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${uiIcon("external", 14)} Read the full alert on weather.gc.ca</a></p>`
-          : ""
+        hasText
+          ? `<div class="alert-detail-text">${esc(ev.text)}</div>
+             ${
+               link
+                 ? `<p class="alert-detail-link-secondary"><a class="inline-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${uiIcon("external", 13)} Read on weather.gc.ca</a></p>`
+                 : ""
+             }`
+          : `<p>Environment Canada's city page gives this headline. The full alert is on its page.</p>
+             ${
+               link
+                 ? `<p><a class="inline-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${uiIcon("external", 14)} Read the full alert on weather.gc.ca</a></p>`
+                 : ""
+             }`
       }
       <hr class="modal-hr">
       <p class="modal-muted">Shown exactly as Environment Canada sent it. Cedar Sky is an independent app, not Environment Canada.<br>${esc(forecast.alerts.credit)}</p>`;

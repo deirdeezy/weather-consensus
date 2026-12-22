@@ -110,8 +110,8 @@ test("search, select, save, reload offline, and choose a published place by loca
       {id, name: "Smithers, Canada", lat: 54.78, lon: -127.18, timeZone: "America/Vancouver"}]);
     offline = true;
     await import("../../web/js/app.js?reload");
-    await until(/Showing the last saved forecast/);
-    assert.match(app.innerHTML, /<h1>Smithers, Canada<\/h1>/);
+    await until(/<h1>Smithers, Canada<\/h1>/);
+    assert.doesNotMatch(app.innerHTML, /Showing the last saved forecast|Could not refresh/);
     assert.equal(fixCount, 0);
     const before = calls.length;
     click("current-location");
