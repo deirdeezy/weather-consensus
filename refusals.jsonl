@@ -3273,3 +3273,7 @@
 {"time": "2026-12-22T12:11:05Z", "place": "tsawwassen", "source": "eccc_swob_archive", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T00:00:00Z", "runner": "AWS us-east-1 (runner setup record)"}
 {"time": "2026-12-22T12:55:42Z", "place": "tsawwassen", "source": "eccc_swob", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-21T23:55Z", "runner": "AWS us-west-2 (runner setup record)"}
 {"time": "2026-12-22T12:55:42Z", "place": "tsawwassen", "source": "eccc_swob_archive", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T00:00:00Z", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-22T13:10:56Z", "place": "kitimat", "source": "ukmo_seamless", "kind": "extra", "detail": "network: try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus (runner setup record)"}
+{"time": "2026-12-22T13:12:38Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus (runner setup record)"}
+{"time": "2026-12-22T13:13:20Z", "place": "tsawwassen", "source": "eccc_swob", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T00:13Z", "runner": "Azure westus (runner setup record)"}
+{"time": "2026-12-22T13:13:21Z", "place": "tsawwassen", "source": "eccc_swob_archive", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T00:00:00Z", "runner": "Azure westus (runner setup record)"}
