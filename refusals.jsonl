@@ -3307,3 +3307,5 @@
 {"time": "2026-12-22T16:12:36Z", "place": "tsawwassen", "source": "eccc_swob_archive", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T00:00:00Z", "runner": "Azure northcentralus (runner setup record)"}
 {"time": "2026-12-22T16:50:52Z", "place": "tsawwassen", "source": "eccc_swob", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T03:50Z", "runner": "Azure westus2 (runner setup record)"}
 {"time": "2026-12-22T16:50:52Z", "place": "tsawwassen", "source": "eccc_swob_archive", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T00:00:00Z", "runner": "Azure westus2 (runner setup record)"}
+{"time": "2026-12-22T16:55:54Z", "place": "tsawwassen", "source": "eccc_swob", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T03:55Z", "runner": "Azure eastus3 (runner setup record)"}
+{"time": "2026-12-22T16:55:55Z", "place": "tsawwassen", "source": "eccc_swob_archive", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T00:00:00Z", "runner": "Azure eastus3 (runner setup record)"}
