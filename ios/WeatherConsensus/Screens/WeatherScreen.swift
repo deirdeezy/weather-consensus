@@ -75,7 +75,8 @@ struct WeatherScreen: View {
                 if model.forecast != nil { BlueSky(style: style).padding(.top, -topInset) }
             }
             if let forecast = model.forecast {
-                WeatherOutlook(forecast: forecast, now: now, desktop: desktop, problemNote: model.problemNote,
+                WeatherOutlook(forecast: forecast, now: now, desktop: desktop, problemNote: model.problem == nil ? nil :
+                    RefreshRecovery.note(forecast.issuedAt, now: now, zone: forecast.place.timeZone),
                                expandedDay: $expandedDay, openConsensus: openConsensus, openCredits: openCredits)
                     .frame(maxWidth: wideLayout ? 1540 : 640)
                     .padding(.horizontal, margin)
@@ -217,7 +218,7 @@ private struct WeatherOutlook: View {
                 StatusCard(forecast: forecast, now: now, problemNote: problemNote)
             }
             let freshness = Freshness(forecast: forecast, now: now)
-            if freshness.isStale {
+            if freshness.isStale && problemNote == nil {
                 Label { Text(verbatim: freshness.headerText) } icon: { Image(systemName: "clock") }
                     .font(.inter(13, .medium, relativeTo: .footnote))
                     .foregroundStyle(CedarSkyTheme.secondary)
@@ -401,29 +402,12 @@ struct NoForecastView: View {
 }
 
 extension ForecastScreenModel {
-    /// Why the screen is showing an older file, if it is.
     var problemNote: String? {
-        guard let problem else { return nil }
-        let hasForecast = forecast != nil
+        guard let problem, forecast == nil else { return nil }
         switch problem {
-        case .unsupportedSchemaVersion:
-            return hasForecast
-                ? String(localized: "A newer forecast needs an app update. Showing the last saved forecast.")
-                : String(localized: "This forecast needs an app update.")
-        case .offline:
-            return hasForecast
-                ? String(localized: "Offline. Showing the last saved forecast.")
-                : String(localized: "Offline.")
-        case .storage:
-            #if os(macOS)
-            return String(localized: "Could not save the forecast on this Mac.")
-            #else
-            return String(localized: "Could not save the forecast on this phone.")
-            #endif
-        case .httpStatus, .network, .unreadable:
-            return hasForecast
-                ? String(localized: "Could not refresh. Showing the last saved forecast.")
-                : String(localized: "Could not load the forecast.")
+        case .unsupportedSchemaVersion: return String(localized: "This forecast needs an app update.")
+        case .offline: return String(localized: "Offline.")
+        default: return String(localized: "Could not load the forecast.")
         }
     }
 }
@@ -443,19 +427,11 @@ struct StatusCard: View {
 
     var body: some View {
         if let problemNote {
-            note(icon: "wifi.slash", tint: Palette.textSecondary, text: problemNote)
+            Text(verbatim: problemNote)
+                .font(.inter(13, .medium, relativeTo: .footnote))
+                .foregroundStyle(CedarSkyTheme.secondary)
                 .padding(.vertical, 8)
         }
-    }
-
-    private func note(icon: String, tint: RGB, text: String) -> some View {
-        Label {
-            Text(verbatim: text).foregroundStyle(ForecastInk())
-        } icon: {
-            Image(systemName: icon).foregroundStyle(Color(tint))
-        }
-        .font(.inter(13.5, .medium, relativeTo: .footnote))
-        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

@@ -184,3 +184,26 @@ struct CertaintyNeedsAHighTests {
         #expect(forecast.days[0].certainty != nil && forecast.days[0].high != nil)
     }
 }
+
+extension RefreshModelTests {
+    @Test func quietFailureAndRecovery() async throws {
+        let server = FakeServer()
+        let clock = TestClock(try Fixture.forecast().issuedAt)
+        let model = model(server, clock: clock)
+        await model.load()
+        await server.set(offline: true)
+        await model.load()
+        #expect(model.problemNote == nil)
+        await server.set(offline: false)
+        await model.recover()
+        #expect(model.problem == nil)
+        #expect(await server.calls == 3)
+    }
+
+    @Test func retryTimingAndCutoff() {
+        #expect(RefreshRecovery.delays == [.seconds(2), .seconds(5), .seconds(15)])
+        let issue = Date.now
+        #expect(RefreshRecovery.note(issue, now: issue + 10799, zone: .gmt) == nil)
+        #expect(RefreshRecovery.note(issue, now: issue + 10801, zone: .gmt) != nil)
+    }
+}

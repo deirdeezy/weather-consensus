@@ -116,6 +116,7 @@ struct ContentView: View {
         .environment(\.unitChoice, settings.units)
         .environment(\.livingSky, settings.livingSky)
         // On launch and whenever the app comes back to the foreground, on whichever tab is open.
+        .task { await RefreshRecovery.watch { if model.problem != nil { await model.recover() } } }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
                 #if DEBUG
@@ -123,7 +124,7 @@ struct ContentView: View {
                 #endif
                 if expandedPlaces && needsForegroundFix { places.enteredForeground() }
                 needsForegroundFix = false
-                Task { await model.refreshIfDue() }
+                Task { await model.recover() }
             } else if phase == .background {
                 needsForegroundFix = true
                 places.cancelFix()

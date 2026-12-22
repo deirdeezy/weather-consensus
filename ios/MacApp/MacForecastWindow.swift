@@ -21,13 +21,14 @@ struct MacForecastWindow: View {
             .task(id: visible ? ObjectIdentifier(session.model) : nil) {
                 if visible { await session.model.recheckWhileVisible(atPublishTime: true) }
             }
+            .task { await RefreshRecovery.watch { if session.model.problem != nil { await session.model.recover() } } }
             .onChange(of: phase, initial: true) { _, phase in
                 if phase == .active {
                     #if DEBUG
                     Task { await WarningSubscriptions.shared.refresh() }
                     #endif
                     places.enteredForeground()
-                    Task { await session.model.refreshIfDue() }
+                    Task { await session.model.recover() }
                 } else if phase == .background { places.cancelFix() }
             }
             // Choosing a place loads it at once, even before the window counts as visible (lead, 10 Dec 2026):

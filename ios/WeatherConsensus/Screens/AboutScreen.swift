@@ -3,6 +3,7 @@ import SwiftUI
 /// About, pushed from Settings. Brand hero, How it works strip, Why it exists, Promise tiles,
 /// Questions and answers, More links and footer, laid out in one or two columns via `SkyPage`.
 struct AboutScreen: View {
+    @AppStorage("lastRefreshProblem") private var lastProblem = ""
     let model: ForecastScreenModel
     var openConsensus: () -> Void = {}
 
@@ -56,6 +57,11 @@ struct AboutScreen: View {
             }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
+            if !lastProblem.isEmpty {
+                Text("Last refresh problem: \(lastProblem)")
+                    .font(.inter(12, .regular, relativeTo: .caption))
+                    .foregroundStyle(CedarSkyTheme.secondary)
+            }
         }
         .navigationTitle(Text("About"))
         .modifier(SettingsBar())

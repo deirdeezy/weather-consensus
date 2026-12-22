@@ -1,6 +1,12 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Last refresh problem: %@" : {
+      "comment" : "About diagnostic and time"
+    },
+    "Offline. Forecast from %@." : {
+      "comment" : "Issue time of a saved forecast older than three hours"
+    },
     "Area" : {
       "comment" : "Official alert detail"
     },

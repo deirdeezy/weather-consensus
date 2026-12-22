@@ -372,10 +372,10 @@ actor MarineStore {
     let directory: URL
     let fetch: ForecastLoader.Fetch
 
-    /// Wait before the one retry of a failed download or unreadable answer (to-do #84).
-    let retryPause: Duration
+    /// Tests can remove the wait without changing the attempt count.
+    let retryPause: Duration?
 
-    init(directory: URL, retryPause: Duration = .seconds(3),
+    init(directory: URL, retryPause: Duration? = nil,
          fetch: @escaping ForecastLoader.Fetch = ForecastLoader.liveFetch()) {
         self.directory = directory
         self.retryPause = retryPause
@@ -391,17 +391,22 @@ actor MarineStore {
         let filename = area.rawValue + ".json"
         let url = ForecastEndpoint.base.appending(path: "marine/" + filename)
         func download() async throws -> (Data, MarineForecast) {
-            let bytes = try await fetch(url)
-            return (bytes, try MarineForecast.decode(bytes, for: area))
+            var remaining = RefreshRecovery.delays[...]
+            while true {
+                try Task.checkCancellation()
+                do {
+                    let bytes = try await fetch(url)
+                    return (bytes, try MarineForecast.decode(bytes, for: area))
+                } catch {
+                    try Task.checkCancellation()
+                    RefreshRecovery.record(ForecastLoader.problem(from: error), marine: true)
+                    guard let delay = remaining.popFirst() else { throw error }
+                    try await Task.sleep(for: retryPause ?? delay)
+                }
+            }
         }
         do {
-            let (bytes, fresh): (Data, MarineForecast)
-            do {
-                (bytes, fresh) = try await download()
-            } catch {
-                try await Task.sleep(for: retryPause)
-                (bytes, fresh) = try await download()
-            }
+            let (bytes, fresh) = try await download()
             if let old = saved(area), old.published > fresh.published { return (old, true) }
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

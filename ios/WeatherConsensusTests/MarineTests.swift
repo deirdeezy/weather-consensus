@@ -465,3 +465,16 @@ struct MarineTabTests {
     }
 }
 #endif
+
+extension MarineTests {
+    @Test func exhaustMarineRetries() async {
+        actor Counter {
+            var count = 0
+            func fail() throws -> Data { count += 1; throw URLError(.timedOut) }
+        }
+        let counter = Counter()
+        let store = MarineStore(directory: .temporaryDirectory, retryPause: .zero) { _ in try await counter.fail() }
+        _ = await store.load(.douglasChannel)
+        #expect(await counter.count == 4)
+    }
+}

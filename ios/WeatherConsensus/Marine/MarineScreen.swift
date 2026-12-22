@@ -12,6 +12,8 @@ struct MarineScreen: View {
     var skyForecast: PlaceForecast? = nil
     @SceneStorage("marineArea") private var areaID = CoastalArea.douglasChannel.rawValue
     @State private var doc: MarineForecast?
+    @Environment(\.scenePhase) private var phase
+    @State private var recovery = 0
     @State private var cached = false
     @State private var loading = true
     @State private var launch: Date?
@@ -72,9 +74,13 @@ struct MarineScreen: View {
                 .environment(\.forecastSky, sky(now: fixedNow ?? .now))
         }
         // Loads on appear and for a new area, then rechecks every 10 minutes while the tab is on screen.
-        .task(id: area) {
+        .task { await RefreshRecovery.watch { recovery += 1 } }
+        .onChange(of: phase) { _, phase in
+            if phase == .active { recovery += 1 }
+        }
+        .task(id: "\(areaID)-\(recovery)") {
             if doc?.area != area.rawValue { doc = await store.saved(area) }
-            cached = doc != nil
+            if doc == nil { cached = false }
             await refresh()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(600))
@@ -97,7 +103,7 @@ struct MarineScreen: View {
         let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 20)) : AnyLayout(VStackLayout(spacing: 14))
         VStack(spacing: 14) {
             header(style: style)
-            banners
+            banners(now: now)
             MarineWarningSection(area: area, bulletin: doc?.official, now: now)
             layout {
                 VStack(spacing: 14) {
@@ -153,7 +159,7 @@ struct MarineScreen: View {
     }
 
     @ViewBuilder
-    private var banners: some View {
+    private func banners(now: Date) -> some View {
         if loading && doc == nil {
             BrandLoader(
                 caption: String(localized: "Loading marine data"),
@@ -170,8 +176,10 @@ struct MarineScreen: View {
                     message: String(localized: "Marine data unavailable. The official links below still work.")
                 )
             }
-        } else if cached {
-            Label("Showing saved marine data. Could not refresh.", systemImage: "icloud.slash").marineBanner()
+        } else if cached, let doc, let note = RefreshRecovery.note(doc.published, now: now, zone: area.zone) {
+            Text(verbatim: note)
+                .font(.inter(13, .medium, relativeTo: .footnote))
+                .foregroundStyle(CedarSkyTheme.secondary)
         }
     }
 

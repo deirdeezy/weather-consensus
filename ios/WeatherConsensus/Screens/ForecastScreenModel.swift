@@ -1,5 +1,42 @@
 import Foundation
 import Observation
+import Network
+
+enum RefreshRecovery {
+    nonisolated static let delays: [Duration] = [.seconds(2), .seconds(5), .seconds(15)]
+
+    static func note(_ issue: Date, now: Date, zone: TimeZone) -> String? {
+        guard now.timeIntervalSince(issue) > 3 * 3600 else { return nil }
+        let time = issue.formatted(Date.FormatStyle(timeZone: zone).month(.abbreviated).day().hour().minute())
+        return String(localized: "Offline. Forecast from \(time).")
+    }
+
+    // Save only the error category and code. Raw errors can contain URLs or local paths.
+    nonisolated static func record(_ problem: LoadProblem, marine: Bool = false) {
+        let detail: String
+        switch problem {
+        case .offline: detail = "offline"
+        case .httpStatus(let status): detail = "HTTP \(status)"
+        case .network(let code): detail = Int(code).map { "network \($0)" } ?? "network"
+        case .unsupportedSchemaVersion(let version): detail = "schema \(version)"
+        case .storage: detail = "storage"
+        case .unreadable: detail = "unreadable data"
+        }
+        let source = marine ? "Marine" : "Weather"
+        UserDefaults.standard.set("\(source) · \(detail) · \(Date.now.formatted(.iso8601))", forKey: "lastRefreshProblem")
+    }
+
+    static func watch(_ restored: () async -> Void) async {
+        var disconnected = false
+        let monitor = NWPathMonitor()
+        defer { monitor.cancel() }
+        for await path in monitor {
+            if Task.isCancelled { break }
+            if disconnected && path.status == .satisfied { await restored() }
+            disconnected = path.status != .satisfied
+        }
+    }
+}
 
 /// State for one place's forecast screen. Shows the saved file at once, then refreshes from the network.
 /// If a refresh fails or the new file cannot be read, the last good forecast stays on screen.
@@ -101,14 +138,36 @@ final class ForecastScreenModel {
     /// Loads now (pull to refresh). If a load is already running, waits for that one instead of starting
     /// a second request.
     func load() async {
+        await attempt(0)
+    }
+
+    func recover() async {
+        if problem != nil { await load() }
+        else { await refreshIfDue() }
+    }
+
+    private var retry: Task<Void, Never>?
+
+    private func attempt(_ index: Int) async {
         if let inFlight {
             await inFlight.value
             return
         }
+        retry?.cancel()
+        retry = nil
         let task = Task { await performLoad() }
         inFlight = task
         await task.value
         inFlight = nil
+        guard let problem else { return }
+        RefreshRecovery.record(problem)
+        guard index < RefreshRecovery.delays.count else { return }
+        retry = Task { [weak self] in
+            do { try await Task.sleep(for: RefreshRecovery.delays[index]) } catch { return }
+            guard !Task.isCancelled else { return }
+            self?.retry = nil
+            await self?.attempt(index + 1)
+        }
     }
 
     /// Loads only if `RefreshPolicy` says a newer file is due (launch, back to the foreground, a tab appears).
@@ -190,7 +249,7 @@ final class ForecastScreenModel {
             forecast = newForecast
             origin = result.origin
         }
-        if let backtests {
+        if problem == nil, let backtests {
             // Separate from the forecast: a missing or broken backtest file only hides the tested card.
             backtest = await backtests.load(placeID: placeID, ref: forecast?.backtestFile)
         }
