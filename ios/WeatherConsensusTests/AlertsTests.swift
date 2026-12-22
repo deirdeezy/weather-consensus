@@ -146,3 +146,31 @@ struct AlertsTests {
         #expect(alerts.events.allSatisfy { ($0.description ?? "").hasPrefix("SAMPLE") })
     }
 }
+
+@MainActor
+struct PublishedFileTests {
+    private final class Token {}
+
+    @Test func placeFiles() throws {
+        let bundle = Bundle(for: Token.self)
+        let files = [nil, "Fixtures"].flatMap { bundle.urls(forResourcesWithExtension: "json", subdirectory: $0) ?? [] }
+        let places = Set(files.filter {
+            let name = $0.lastPathComponent
+            return name.hasPrefix("fixture-") && !name.contains("marine") && !name.contains("backtest")
+        })
+        #expect(places.count >= 10)
+        for file in places {
+            let forecast = try ForecastDecoder.decode(Data(contentsOf: file))
+            if file.lastPathComponent.contains("current-sample") {
+                let events = try #require(forecast.alerts?.events)
+                let data = try JSONEncoder().encode(events)
+                let rows = try #require(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+                #expect(rows[0]["text"] as? String == "Sample snowfall warning.\n\nHeavy snow is expected overnight.\nVisibility may drop suddenly.")
+                #expect(rows[0]["area"] as? String == "Kitimat")
+                #expect(rows[0]["confidence"] as? String == "High")
+                #expect(rows[0]["impact"] as? String == "Moderate")
+                #expect(rows[1]["text"] == nil)
+            }
+        }
+    }
+}

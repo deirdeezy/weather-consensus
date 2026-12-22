@@ -187,9 +187,19 @@ struct AlertDetailSheet: View {
                                 AlertText.issued(expires, now: now, timeZone: timeZone))
                         }
                     }
-                    Text(verbatim: AlertText.fullText)
-                        .font(.inter(14, .regular, relativeTo: .callout))
-                        .fixedSize(horizontal: false, vertical: true)
+                    if let text = event.text, !text.isEmpty {
+                        if let impact = event.impact { row(String(localized: "Impact"), impact) }
+                        if let confidence = event.confidence { row(String(localized: "Confidence"), confidence) }
+                        if let area = event.area { row(String(localized: "Area"), area) }
+                        Text(verbatim: text)
+                            .font(.inter(15, .regular, relativeTo: .body))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                    } else {
+                        Text(verbatim: AlertText.fullText)
+                            .font(.inter(14, .regular, relativeTo: .callout))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if let link = EcccLink.page(event.url) ?? EcccLink.page(alerts.pageURL) {
                         Link(destination: link) {
                             Label {
@@ -197,7 +207,7 @@ struct AlertDetailSheet: View {
                             } icon: {
                                 Image(systemName: "arrow.up.right.square")
                             }
-                            .font(.inter(15, .bold, relativeTo: .body))
+                            .font(.inter(event.text == nil ? 15 : 13, event.text == nil ? .bold : .medium, relativeTo: .body))
                             .frame(minHeight: 44, alignment: .leading)
                         }
                     }

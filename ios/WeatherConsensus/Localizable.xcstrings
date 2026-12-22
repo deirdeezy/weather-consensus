@@ -1,6 +1,15 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Area" : {
+      "comment" : "Official alert detail"
+    },
+    "Confidence" : {
+      "comment" : "Official alert detail"
+    },
+    "Impact" : {
+      "comment" : "Official alert detail"
+    },
     "Shows tomorrow’s high and how the sources contribute." : {
       "comment" : "VoiceOver hint for the wave information sheet."
     },

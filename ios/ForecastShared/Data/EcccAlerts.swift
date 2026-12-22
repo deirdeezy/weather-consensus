@@ -51,11 +51,16 @@ nonisolated struct EcccAlerts: Codable, Equatable, Sendable {
         let expiresAt: Date?
         /// ECCC's page for the alert, with the full text.
         let url: String?
+        let text: String?
+        let impact: String?
+        let confidence: String?
+        let area: String?
+
 
         var id: String { "\(description ?? "")-\(issuedAt?.timeIntervalSince1970 ?? 0)-\(url ?? "")" }
 
         enum CodingKeys: String, CodingKey {
-            case type, priority, colour, description, url
+            case type, priority, colour, description, url, text, impact, confidence, area
             case issuedAt = "issued_at"
             case expiresAt = "expires_at"
         }
@@ -73,7 +78,8 @@ nonisolated struct EcccAlerts: Codable, Equatable, Sendable {
         }
 
         init(type: String?, priority: String?, colour: String?, description: String?,
-             issuedAt: Date?, expiresAt: Date?, url: String?) {
+             issuedAt: Date?, expiresAt: Date?, url: String?,
+             text: String? = nil, impact: String? = nil, confidence: String? = nil, area: String? = nil) {
             self.type = type
             self.priority = priority
             self.colour = colour
@@ -81,6 +87,10 @@ nonisolated struct EcccAlerts: Codable, Equatable, Sendable {
             self.issuedAt = issuedAt
             self.expiresAt = expiresAt
             self.url = url
+            self.text = text
+            self.impact = impact
+            self.confidence = confidence
+            self.area = area
         }
 
         init(from decoder: any Decoder) throws {
@@ -96,6 +106,10 @@ nonisolated struct EcccAlerts: Codable, Equatable, Sendable {
             try c.encodeIfPresent(issuedAt, forKey: .issuedAt)
             try c.encodeIfPresent(expiresAt, forKey: .expiresAt)
             try c.encodeIfPresent(url, forKey: .url)
+            try c.encodeIfPresent(text, forKey: .text)
+            try c.encodeIfPresent(impact, forKey: .impact)
+            try c.encodeIfPresent(confidence, forKey: .confidence)
+            try c.encodeIfPresent(area, forKey: .area)
         }
     }
 
@@ -230,11 +244,16 @@ nonisolated struct EcccAlerts: Codable, Equatable, Sendable {
             let issuedAt = read(Date.self, .issuedAt)
             let expiresAt = read(Date.self, .expiresAt)
             let url = read(String.self, .url)
+            let text = read(String.self, .text)
+            let impact = read(String.self, .impact)
+            let confidence = read(String.self, .confidence)
+            let area = read(String.self, .area)
             event = Event(type: type.value, priority: priority.value, colour: colour.value,
                           description: description.value, issuedAt: issuedAt.value,
-                          expiresAt: expiresAt.value, url: url.value)
+                          expiresAt: expiresAt.value, url: url.value, text: text.value,
+                          impact: impact.value, confidence: confidence.value, area: area.value)
             let allFieldsOK = type.ok && priority.ok && colour.ok && description.ok
-                && issuedAt.ok && expiresAt.ok && url.ok
+                && issuedAt.ok && expiresAt.ok && url.ok && text.ok && impact.ok && confidence.ok && area.ok
             malformed = !allFieldsOK || !event.hasReadableText
         }
     }
