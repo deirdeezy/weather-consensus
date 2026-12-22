@@ -1005,3 +1005,6 @@ Compare all issues against reconstructed NOWX on the NOWREPLAY snapshot
 and the newest local data snapshot. Score the weighing gauge as in NOWREPLAY.
 Require fewer misses and at most 1.10 times baseline false alarms on each.
 Report by place and saved wet bulb. Stop on failure without tuning.
+
+**Rejected.** False alarms exceeded the limit in both snapshots. Keep NOWX.
+See [the replay commands and results](research/NOW_REPLAY.md#nowmiss).

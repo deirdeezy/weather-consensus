@@ -212,3 +212,83 @@ New misses: 1
 | miss | victoria | 2026-12-13T23:35:56Z | cloudy | ? | False | False | 1.4 | 1.4 | 0.0 | 0.0 | 6.1 | 6.2 | True | 100 |
 | miss | victoria | 2026-12-18T22:11:26Z | cloudy | ? | False | False | 1.4 | 1.4 | ? | 0.0 | 5.1 | 6.3 | True | 100 |
 | miss | ottawa | 2026-12-14T06:16:49Z | cloudy | ? | False | False | 1.3 | 1.4 | 0.0 | 0.0 | 5.2 | 6.8 | True | 100 |
+
+## NOWMISS
+
+**Rejected.** The [registered rule](../ALGORITHM.md#nowmiss-pre-registration-21-dec-2026)
+removed 36 misses but added 23 false alarms on each snapshot. That is a
+30.7% increase on the original and 29.5% on the extended archive. Both
+exceed 10%. Kitimat above freezing went from 25 to 44 false alarms while
+agreements stayed flat. Keep NOWX and the existing expected failures.
+
+On the original snapshot, the 269 published misses split 96, 41, 14 and
+118 by successive quarter of the issue hour. Both ten-minute gauges read
+zero on 248. The latest published station total reached 0.2 mm (0.008 in)
+on 164 and the containing-hour vote was 100% on 66. These groups overlap.
+In the same place and hour, 66 misses had an earlier measured falling call
+and 81 had a later one. These are publication times. The windows can cross
+an hour boundary and neither onset nor cessation can be timed precisely.
+
+The published 96 false alarms and 269 misses precede NOWX. Reconstruct
+NOWX using the logged minute flags with the cold-tip veto applied at saved
+precision, and nearest-hour model amounts from the strip or matching
+as-of pulls. The original audit's totals-only rerun omits model confirmation.
+For the candidate, use the logged `precip_1h_mm` from `pcpn_amt_pst1hr`
+and the forward strip. The completed station hour serves only as truth.
+The extended snapshot overlaps the original. Do not add their counts.
+
+Run from the project root with DATA_REPO as above. The offline test
+reproduces falling decisions only. Its rows give false alarms, misses,
+agreements, trace and unknown for NOWX then NOWMISS.
+
+```sh
+for rev in fc4a062911bbc743644a0c29d8f699dabf6669dc 75b1922dee9943aa87f7d8f259dc0400d186ade6
+do
+  snapshot=$(mktemp -d)
+  git -C "$DATA_REPO" archive "$rev" '*/now_log.jsonl' '*/swob/*' \
+    '*/2026-*/[0-9]*Z_*.json' | tar -xf - -C "$snapshot"
+  uv run python backend/scripts/now_replay.py --store "$snapshot" --details |
+    uv run python tests/test_nowmiss.py "$snapshot"
+done
+uv run python backend/scripts/backtest.py
+uv run pytest -q
+```
+
+The daily backtest output was identical before and during the trial.
+
+### Original snapshot
+
+| Place and WB | False | Miss | Agree | Trace | Unknown |
+|---|---|---|---|---|---|
+| all | 75 to 98 | 284 to 248 | 2773 to 2786 | 182 | 454 |
+| kitimat <=0 | 1 | 12 to 8 | 241 to 245 | 11 | 4 |
+| kitimat >0 | 25 to 44 | 86 to 67 | 742 | 58 | 0 |
+| kitimat ? | 0 | 2 | 35 | 4 | 0 |
+| ottawa <=0 | 0 | 29 | 240 | 12 | 7 |
+| ottawa >0 | 0 | 12 to 11 | 119 to 120 | 5 | 0 |
+| powell-river <=0 | 0 | 0 | 33 | 2 | 3 |
+| powell-river >0 | 1 | 38 to 32 | 307 to 313 | 39 | 1 |
+| squamish <=0 | 0 | 1 | 53 | 1 | 4 |
+| squamish >0 | 1 to 3 | 36 to 32 | 297 to 299 | 31 | 0 |
+| tsawwassen ? | 0 | 0 | 0 | 0 | 427 |
+| vancouver ? | 46 | 12 | 343 | 19 | 4 |
+| victoria >0 | 1 to 3 | 56 to 54 | 363 | 0 | 4 |
+
+### Extended snapshot
+
+| Place and WB | False | Miss | Agree | Trace | Unknown |
+|---|---|---|---|---|---|
+| all | 78 to 101 | 291 to 255 | 3149 to 3162 | 183 | 501 |
+| kitimat <=0 | 1 | 13 to 9 | 304 to 308 | 11 | 2 |
+| kitimat >0 | 25 to 44 | 86 to 67 | 742 | 58 | 0 |
+| kitimat ? | 0 | 2 | 35 | 4 | 0 |
+| ottawa <=0 | 3 | 35 | 289 | 13 | 2 |
+| ottawa >0 | 0 | 12 to 11 | 127 to 128 | 5 | 0 |
+| powell-river <=0 | 0 | 0 | 78 | 2 | 2 |
+| powell-river >0 | 1 | 38 to 32 | 326 to 332 | 39 | 0 |
+| squamish <=0 | 0 | 1 | 106 | 1 | 2 |
+| squamish >0 | 1 to 3 | 36 to 32 | 308 to 310 | 31 | 0 |
+| tsawwassen ? | 0 | 0 | 0 | 0 | 489 |
+| vancouver ? | 46 | 12 | 407 | 19 | 2 |
+| victoria <=0 | 0 | 0 | 17 | 0 | 2 |
+| victoria >0 | 1 to 3 | 56 to 54 | 410 | 0 | 0 |
