@@ -984,3 +984,24 @@ Rule:
 - Places other than Kitimat.
 - Wind, gusts, hourly values and conditions beyond the daily phase test above remain in beta (docs/BUILD_PLAN.md).
 - The current condition's rules (gauge thresholds, wet-bulb phase) and the provisional median strip (`median_v0`): logged on every publish and scored nightly against the station from 28 Nov 2026 (`backend/wxc/nowcast.py`); not shown in the app until verified.
+
+## NOWMISS pre-registration (21 Dec 2026)
+
+Test one continuation rule after NOWX. Only reconsider a dry call with both
+ten-minute gauges exactly zero and a reading no more than 15 minutes old
+at issue. Require both of these signals:
+
+* The station's latest logged `precip_1h_mm` is at least 0.2 mm (0.008 in).
+* At least three models report precipitation amounts for the hour containing
+  publication and all reach 0.2 mm (100% chance). Require unanimity because
+  both short windows are dry and the hourly reading can predate a stop.
+
+Treat this as forecast falling. Keep nearest-hour NOWX, lone-signal logging,
+cold-tip handling, heavy gauge and forecast fallback otherwise unchanged.
+Never use the eventual verifying hour as input. The log lacks the separate
+hourly observation timestamp, so freshness of that total is uncertain.
+
+Compare all issues against reconstructed NOWX on the NOWREPLAY snapshot
+and the newest local data snapshot. Score the weighing gauge as in NOWREPLAY.
+Require fewer misses and at most 1.10 times baseline false alarms on each.
+Report by place and saved wet bulb. Stop on failure without tuning.
