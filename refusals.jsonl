@@ -3277,3 +3277,5 @@
 {"time": "2026-12-22T13:12:38Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus (runner setup record)"}
 {"time": "2026-12-22T13:13:20Z", "place": "tsawwassen", "source": "eccc_swob", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T00:13Z", "runner": "Azure westus (runner setup record)"}
 {"time": "2026-12-22T13:13:21Z", "place": "tsawwassen", "source": "eccc_swob_archive", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T00:00:00Z", "runner": "Azure westus (runner setup record)"}
+{"time": "2026-12-22T13:55:52Z", "place": "tsawwassen", "source": "eccc_swob", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T00:55Z", "runner": "Azure eastus (runner setup record)"}
+{"time": "2026-12-22T13:55:52Z", "place": "tsawwassen", "source": "eccc_swob_archive", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T00:00:00Z", "runner": "Azure eastus (runner setup record)"}
