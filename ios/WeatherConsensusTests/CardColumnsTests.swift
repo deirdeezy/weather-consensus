@@ -37,3 +37,17 @@ struct CardColumnsTests {
         #expect(DayRowText.showsAmount(mm: 1.5, snowShare: 0.8))
     }
 }
+
+extension CardColumnsTests {
+    @Test func hourlyThresholdsAreIndependent() {
+        func values(_ chance: Int, _ mm: Double, _ condition: WeatherCondition) -> [String] {
+            HourlyText.precipitation(ForecastHour(time: .now, hours: 1, condition: condition, temp: 2,
+                feelsLike: nil, precipChance: chance, precipMM: mm, windKMH: nil), unit: .millimetres)
+        }
+        #expect(values(29, 0.099, .rain).isEmpty)
+        #expect(values(30, 0, .cloudy).count == 1)
+        #expect(values(0, 0.1, .cloudy).first?.hasSuffix("mm") == true)
+        #expect(values(30, 0.1, .snow).count == 2)
+        #expect(values(30, 0.1, .snow).last?.hasSuffix("cm") == true)
+    }
+}

@@ -210,9 +210,17 @@ struct DayRow: View {
                          : AnyLayout(HStackLayout(spacing: 6))
         return axis {
             HStack(spacing: 6) {
-                Text(verbatim: ValueText.weekday(day.date))
-                    .font(.inter(14, .medium, relativeTo: .body))
-                    .frame(minWidth: 34, alignment: .leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: ValueText.weekday(day.date))
+                        .font(.inter(14, .medium, relativeTo: .body))
+                    if let date = day.date.utcMidnight {
+                        Text(verbatim: date.formatted(Date.FormatStyle(timeZone: .gmt).month(.abbreviated).day()))
+                            .font(.inter(11, .medium, relativeTo: .caption2))
+                            .foregroundStyle(CedarSkyTheme.secondary)
+                    }
+                }
+                .frame(minWidth: 42, alignment: .leading)
+                .fixedSize()
                 ConditionIcon(condition: day.condition, size: 25, cloudPct: detail.cloud, rate: detail.rate,
                               sunnyBreaks: day.hasSunnyBreaks)
             }

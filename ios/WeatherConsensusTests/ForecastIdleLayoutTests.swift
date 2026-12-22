@@ -47,7 +47,9 @@ final class ForecastIdleLayoutTests: XCTestCase {
             )
             TabView {
                 Tab("Weather", systemImage: "cloud") { WeatherScreen(model: model, placeMenu: menu) }
-                Tab("Consensus", systemImage: "point.3.connected.trianglepath.dotted") { ConsensusScreen(model: model) }
+                Tab { ConsensusScreen(model: model) } label: {
+                    Label { Text("Consensus") } icon: { BrandCircles.tabImage }
+                }
             }
             .tabViewStyle(.sidebarAdaptable)
             .modifier(ForecastTabAppearance())

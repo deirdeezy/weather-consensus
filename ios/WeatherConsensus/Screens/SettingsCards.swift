@@ -198,7 +198,7 @@ struct SettingsBrandHeader: View {
         NavigationLink(value: SettingsPage.about) {
             Card(padding: EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16)) {
                 HStack(spacing: 12) {
-                    BrandCircles()
+                    AppMark()
                         .frame(width: 36, height: 36)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: "Cedar Sky")

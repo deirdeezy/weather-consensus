@@ -23,6 +23,18 @@ struct BrandCircles: View {
     /// Reference offset scale used to size the circles so their radii stay fixed while `offsetScale` changes.
     var referenceScale: Double? = nil
 
+    var monochrome = false
+
+    @MainActor static let tabImage: Image = {
+        let renderer = ImageRenderer(content: BrandCircles(monochrome: true).frame(width: 24, height: 24))
+        renderer.scale = 3
+        #if os(iOS)
+        return Image(uiImage: renderer.uiImage ?? UIImage()).renderingMode(.template)
+        #else
+        return Image(nsImage: renderer.nsImage ?? NSImage()).renderingMode(.template)
+        #endif
+    }()
+
     var body: some View {
         Canvas { context, size in
             let ref = max(referenceScale ?? offsetScale, offsetScale, 0)
@@ -39,7 +51,12 @@ struct BrandCircles: View {
                     let x = cx + circle.dx * offsetScale * s
                     let y = cy + circle.dy * offsetScale * s
                     let rect = CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)
-                    layer.fill(Path(ellipseIn: rect), with: .color(Color(circle.colour)))
+                    if monochrome {
+                        layer.stroke(Path(ellipseIn: rect.insetBy(dx: 22 * s, dy: 22 * s)),
+                                     with: .color(.white), lineWidth: 44 * s)
+                    } else {
+                        layer.fill(Path(ellipseIn: rect), with: .color(Color(circle.colour)))
+                    }
                 }
             }
         }

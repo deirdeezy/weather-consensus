@@ -206,6 +206,14 @@ private struct WeatherOutlook: View {
     let openConsensus: () -> Void
     let openCredits: () -> Void
 
+    private var hourlyRows: Bool {
+        #if os(macOS)
+        true
+        #else
+        false
+        #endif
+    }
+
     var body: some View {
         let hours = HourlyText.nextTwelve(forecast.hourlyStrip, now: now)
         let upcoming = HourlyText.upcoming(forecast.hourlyStrip, now: now)
@@ -231,7 +239,7 @@ private struct WeatherOutlook: View {
                         .outlookColumn(desktop)
                 }
                 if !hours.isEmpty {
-                    HourlyCard(forecast: forecast, now: now, showUnverifiedNote: noteSection == .hourly, desktop: desktop)
+                    HourlyCard(forecast: forecast, now: now, showUnverifiedNote: noteSection == .hourly, desktop: hourlyRows)
                         .padding(.leading, desktop && parts ? 12 : 0)
                         .outlookColumn(desktop)
                 }

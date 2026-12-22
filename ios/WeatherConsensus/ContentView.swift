@@ -86,7 +86,7 @@ struct ContentView: View {
                 })
                 .forecastTabBar()
             } label: {
-                Label("Consensus", systemImage: "point.3.connected.trianglepath.dotted")
+                Label { Text("Consensus") } icon: { BrandCircles.tabImage }
             }
             Tab(value: TabID.marine) {
                 MarineScreen(store: ContentView.marineStore, skyForecast: model.forecast)

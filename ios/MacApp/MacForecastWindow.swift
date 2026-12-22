@@ -352,7 +352,7 @@ struct MacPageSwitcher: View {
     private func icon(_ item: MacForecastPage) -> some View {
         switch item {
         case .weather: Image(systemName: "cloud")
-        case .consensus: Image(systemName: "point.3.connected.trianglepath.dotted")
+        case .consensus: BrandCircles.tabImage.resizable().scaledToFit()
         case .marine: Image(systemName: "water.waves")
         }
     }

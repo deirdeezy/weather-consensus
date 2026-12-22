@@ -28,9 +28,8 @@ private struct SourceWaves: View {
                 Circle().fill(.white).overlay(Circle().stroke(color, lineWidth: 1.5))
                     .frame(width: 5, height: 5).shadow(color: color, radius: 4).position(x: 8, y: y)
             }
-            Circle().fill(.white).frame(width: 8, height: 8)
-                .shadow(color: .white, radius: 3).shadow(color: .white, radius: 6)
-                .shadow(color: Color(RGB(0xFFE197)), radius: 9)
+            BrandCircles().frame(width: 28, height: 28)
+                .shadow(color: .white.opacity(0.6), radius: 6)
                 .position(end).opacity(drawn ? 1 : 0)
         }
         .accessibilityHidden(true)
@@ -133,19 +132,36 @@ struct ForecastHigh: View {
         }
     }
 
+    private var stripResult: some View {
+        VStack(spacing: 3) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Tomorrow").font(.inter(12, .medium, relativeTo: .caption))
+                    Text(verbatim: ValueText.shortTemperature(day.high, in: units.temperature))
+                        .font(.inter(large ? 38 : 29, .extraBold, relativeTo: .title))
+                        .foregroundStyle(.white)
+                }
+                VStack(spacing: 2) {
+                    BigCertaintyRing(day: day, size: large ? 42 : 34, fontSize: 11,
+                                     noStation: noStation || day.certainty == nil)
+                    Text("Certainty").font(.inter(10, .medium, relativeTo: .caption2))
+                }
+            }
+            HStack(spacing: 5) {
+                Text("Weighted consensus").font(.inter(large ? 13 : 11, .medium, relativeTo: .caption))
+                Image(systemName: "info.circle").font(.footnote)
+            }
+            .foregroundStyle(CedarSkyTheme.secondary)
+        }
+    }
+
     private func weatherStrip(_ chart: WaveLayout?) -> some View {
         let layout = type >= .xxLarge ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 6))
         return layout {
             if let chart { plot(chart) }
             Button { showsDetails = true } label: {
-                HStack(spacing: 6) {
-                    Text("Weighted consensus")
-                        .font(.inter(large ? 17 : 14, .medium, relativeTo: .subheadline))
-                        .frame(maxWidth: type >= .xxLarge ? nil : large ? 104 : 86, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Image(systemName: "info.circle").font(large ? .title2 : .body)
-                }
-                .frame(minHeight: 44)
+                stripResult
+                    .fixedSize()
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

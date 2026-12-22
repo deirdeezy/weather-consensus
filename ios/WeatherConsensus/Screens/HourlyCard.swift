@@ -50,31 +50,84 @@ private struct HourReading: View {
     let desktop: Bool
     @Environment(\.unitChoice) private var units
 
+    private var night: Bool { Daylight.isNight(entry.time, place: place) }
+
     var body: some View {
-        let layout = desktop ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(spacing: 2))
-        HStack(spacing: 4) {
-            layout {
-                Text(verbatim: HourlyText.time(entry, timeZone: place.timeZone))
-                    .font(.inter(desktop ? 15 : 14, .medium, relativeTo: .subheadline))
-                if desktop { Spacer(minLength: 0) }
-                Text(verbatim: ValueText.shortTemperature(entry.temp, in: units.temperature))
-                    .font(.inter(16, .semibold))
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: spoken))
-            if !place.consensusOnly, let detail = Agreement.detail(entry,
-                title: HourlyText.agreementTitle(entry, timeZone: place.timeZone), sources: sources) {
-                AgreementButton(detail: detail)
+        Group {
+            if desktop {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 4) {
+                        time
+                        icon
+                        condition
+                        Spacer(minLength: 0)
+                        temperature
+                        precipitation
+                        ring
+                    }
+                    HStack(spacing: 2) {
+                        VStack { time; icon }
+                        VStack { condition; temperature }
+                        Spacer(minLength: 0)
+                        precipitation
+                        ring
+                    }
+                }
+                .frame(minHeight: 60)
             } else {
-                EmptyRing(lineWidth: 3).frame(width: 34, height: 34)
-                    .overlay { NoStationDash(fontSize: 13) }
-                    .frame(width: 44, height: 44)
-                    .accessibilityLabel(Text("Certainty not available"))
+                VStack(spacing: 3) {
+                    time
+                    icon
+                    HStack(spacing: 1) { temperature; ring }
+                    precipitation.frame(minHeight: 18)
+                }
+                .padding(.horizontal, 10)
             }
         }
         .monospacedDigit()
-        .padding(.horizontal, desktop ? 0 : 10)
-        .frame(minWidth: desktop ? nil : 110, minHeight: desktop ? 56 : 44)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(verbatim: spoken))
+    }
+
+    private var time: some View {
+        Text(verbatim: HourlyText.time(entry, timeZone: place.timeZone))
+            .font(.inter(desktop ? 12 : 14, .medium, relativeTo: .subheadline)).fixedSize()
+    }
+
+    private var icon: some View {
+        ConditionIcon(condition: entry.condition, night: night, size: desktop ? 22 : 28,
+                      cloudPct: entry.cloudPct, rate: HourlyText.rate(entry))
+    }
+
+    private var condition: some View {
+        Text(verbatim: entry.condition.map { ConditionText.moment($0, night: night) } ?? "")
+            .font(.inter(12, .medium, relativeTo: .caption))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var temperature: some View {
+        Text(verbatim: ValueText.shortTemperature(entry.temp, in: units.temperature))
+            .font(.inter(16, .semibold)).fixedSize()
+    }
+
+    private var precipitation: some View {
+        let values = HourlyText.precipitation(entry, unit: units.rain)
+        return Text(verbatim: values.joined(separator: desktop ? "\n" : " · "))
+            .font(.inter(12, .medium, relativeTo: .caption))
+            .foregroundStyle(CedarSkyTheme.secondary)
+            .multilineTextAlignment(.center).fixedSize()
+    }
+
+    @ViewBuilder private var ring: some View {
+        if !place.consensusOnly, let detail = Agreement.detail(entry,
+            title: HourlyText.agreementTitle(entry, timeZone: place.timeZone), sources: sources) {
+            AgreementButton(detail: detail)
+        } else {
+            EmptyRing(lineWidth: 3).frame(width: 28, height: 28)
+                .overlay { NoStationDash(fontSize: 11) }
+                .frame(width: 44, height: 44)
+                .accessibilityLabel(Text("Certainty not available"))
+        }
     }
 
     private var spoken: String {
@@ -288,7 +341,16 @@ nonisolated enum HourlyText {
         }
     }
 
-    /// Every tile shows its chance (owner, 29 Nov 2026); blank only when the file has none.
+    /// Weather uses independent thresholds for probability and amount.
+    static func precipitation(_ entry: ForecastHour, unit: RainUnit) -> [String] {
+        var parts = chanceStands(entry) ? [chance(entry)] : []
+        if let mm = entry.precipMM, mm >= 0.1 {
+            parts.append(entry.condition == .snow ? DayRowText.snowDepth(waterMM: mm, unit: unit)
+                                                   : ValueText.precipitation(mm, in: unit))
+        }
+        return parts
+    }
+
     static func chance(_ entry: ForecastHour) -> String {
         entry.precipChance.map { ValueText.percent($0) } ?? ""
     }

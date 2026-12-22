@@ -4,11 +4,11 @@ import SwiftUI
 struct AgreementBadge: View {
     let percent: Int
 
-    @ScaledMetric(relativeTo: .caption2) private var size: CGFloat = 34
+    @ScaledMetric(relativeTo: .caption2) private var size: CGFloat = 28
 
     var body: some View {
         Text(verbatim: "\(percent)")
-            .font(.inter(12, .extraBold, relativeTo: .caption2))
+            .font(.inter(11, .extraBold, relativeTo: .caption2))
             .foregroundStyle(ForecastInk())
             .monospacedDigit()
             .frame(width: size, height: size)

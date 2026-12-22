@@ -23,6 +23,8 @@ struct ForecastSample: Hashable {
         }
         var sample = fixture("preview-beta-kitimat-2026-11-28T0557Z")
         let timestamp = ISO8601DateFormatter().string(from: clock)
+        sample["issued_at"] = timestamp
+        sample["fresh_data_at"] = timestamp
         var now = sample["now"] as! Object
         now["observed_at"] = timestamp
         now["values_from"] = nil
@@ -35,6 +37,7 @@ struct ForecastSample: Hashable {
         hours["condition"] = Array(repeating: rain ? "rain" : "cloudy", count: count)
         hours["precip_mm"] = Array(repeating: rain ? 8.0 : 0.0, count: count)
         hours["precip_chance"] = Array(repeating: rain ? 95 : 0, count: count)
+        hours["agreement"] = (0..<count).map { [87, 65, 42, 83][$0 % 4] }
         sample["hourly"] = hours
         var days = sample["days"] as! [Object]
         for index in days.indices {
