@@ -3300,3 +3300,5 @@
 {"time": "2026-12-22T15:56:06Z", "place": "burnaby", "source": "jma_seamless", "kind": "single_run", "detail": "2026-12-20: open-meteo error: No data is available for this location", "runner": "Azure westus (runner setup record)"}
 {"time": "2026-12-22T15:56:41Z", "place": "vancouver", "source": "gem_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus (runner setup record)"}
 {"time": "2026-12-22T15:56:49Z", "place": "vancouver", "source": "jma_seamless", "kind": "single_run", "detail": "2026-12-20: open-meteo error: No data is available for this location", "runner": "Azure westus (runner setup record)"}
+{"time": "2026-12-22T16:01:05Z", "place": "tsawwassen", "source": "eccc_swob", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T03:00Z", "runner": "Azure southcentralus (runner setup record)"}
+{"time": "2026-12-22T16:01:05Z", "place": "tsawwassen", "source": "eccc_swob_archive", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T00:00:00Z", "runner": "Azure southcentralus (runner setup record)"}
