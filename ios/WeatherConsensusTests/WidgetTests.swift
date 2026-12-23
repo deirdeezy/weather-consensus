@@ -155,7 +155,7 @@ struct WidgetTests {
     @Test func noStationPlacesSuppressEvenAccidentalCertainty() throws {
         var object = try #require(JSONSerialization.jsonObject(with: BlendFixture.data()) as? [String: Any])
         var place = try #require(object["place"] as? [String: Any])
-        for id in ["lakelse-lake", "mk-bay-marina"] {  // Terrace has stations since to-do #71
+        for id in ["lakelse-lake"] {  // Terrace has stations since to-do #71, MK Bay Marina since 23 Dec 2026
             place["id"] = id
             object["place"] = place
             let f = try ForecastDecoder.decode(Fixture.encode(object))

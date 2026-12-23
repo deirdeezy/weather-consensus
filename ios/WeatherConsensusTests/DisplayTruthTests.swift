@@ -199,7 +199,7 @@ struct DisplayTruthTests {
         #expect(kitimat.days.contains { $0.certainty != nil })
         #expect(!kitimat.place.consensusOnly)
         var cases: [[String: Any]] = []
-        for id in ["lakelse-lake", "mk-bay-marina"] {  // Terrace has stations since to-do #71
+        for id in ["lakelse-lake"] {  // Terrace has stations since to-do #71, MK Bay Marina since 23 Dec 2026
             var object = try Fixture.jsonObject()
             var p = object["place"] as! [String: Any]
             p["id"] = id
@@ -239,6 +239,7 @@ struct DisplayTruthTests {
         #expect(DayRowText.lastScoredDay(f) == 7)
         #expect(CertaintyText.ringLabel(f.days[9], noStation: false) == CertaintyText.notScoredSpoken)
         #expect(!PlaceForecast.Place.noStationIDs.contains("terrace"))
+        #expect(!PlaceForecast.Place.noStationIDs.contains("mk-bay-marina") && PlaceForecast.Place.noStationIDs.contains("lakelse-lake"))
         #expect(f.place.nearestStationPlace() == nil)
         // Kitimat's file has no scored field: every day as before.
         let kitimat = try Fixture.forecast()
