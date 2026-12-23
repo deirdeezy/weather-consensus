@@ -3486,3 +3486,5 @@
 {"time": "2026-12-22T23:56:51Z", "place": "tsawwassen", "source": "eccc_swob", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T06:00Z", "runner": "Azure centralus (runner setup record)"}
 {"time": "2026-12-22T23:56:52Z", "place": "tsawwassen", "source": "eccc_swob_archive", "kind": "obs", "detail": "no hourly record for 1108291 since 2026-12-22T00:00:00Z", "runner": "Azure centralus (runner setup record)"}
 {"time": "2026-12-23T01:12:03Z", "place": "squamish", "source": "ecmwf_ifs", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus3 (runner setup record)"}
+{"time": "2026-12-23T04:11:47Z", "place": "burnaby", "source": "gem_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus (runner setup record)"}
+{"time": "2026-12-23T04:12:21Z", "place": "kitimat", "source": "eccc_swob", "kind": "limit", "detail": "minute record: try 1/4: HTTP 503", "runner": "Azure westus (runner setup record)"}
