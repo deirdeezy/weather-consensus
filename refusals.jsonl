@@ -3610,3 +3610,4 @@
 {"time": "2026-12-23T18:33:51Z", "place": "tsawwassen", "source": "eccc_swob_minutes", "kind": "budget", "detail": "minute archive time budget reached; skipped", "runner": "Azure eastus2 (runner setup record)"}
 {"time": "2026-12-23T18:33:52Z", "place": "ottawa", "source": "eccc_swob_minutes", "kind": "budget", "detail": "minute archive time budget reached; skipped", "runner": "Azure eastus2 (runner setup record)"}
 {"time": "2026-12-23T18:33:59Z", "place": "mk-bay-marina", "source": "publish", "kind": "publish", "detail": "no scores.json yet: published as a plain average until scoring runs", "runner": "Azure eastus2 (runner setup record)"}
+{"time": "2026-12-23T18:56:31Z", "place": "mk-bay-marina", "source": "publish", "kind": "publish", "detail": "no scores.json yet: published as a plain average until scoring runs", "runner": "Azure westus3 (runner setup record)"}
