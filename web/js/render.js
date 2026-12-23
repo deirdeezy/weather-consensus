@@ -166,10 +166,10 @@ const PAGE_TABS = [
 ];
 
 const MOBILE_TABS = [
-  { id: "weather", label: "Weather", icon: () => uiIcon("nav-weather", 20) },
-  { id: "consensus", label: "Consensus", icon: () => uiIcon("nav-consensus", 20) },
-  { id: "marine", label: "Marine", icon: () => uiIcon("nav-marine", 20) },
-  { id: "places", label: "Places", icon: () => uiIcon("nav-places", 20) },
+  { id: "weather", label: "Weather", icon: () => uiIcon("nav-weather", 24) },
+  { id: "consensus", label: "Consensus", icon: () => uiIcon("nav-consensus", 24) },
+  { id: "marine", label: "Marine", icon: () => uiIcon("nav-marine", 24) },
+  { id: "places", label: "Places", icon: () => uiIcon("nav-places", 24) },
 ];
 
 function renderSidebarPageSwitcher(page) {
@@ -366,7 +366,7 @@ function renderAlertsSection(forecast, now) {
       .map((ev, idx) => {
         const style = alertLevelStyle(ev.colour);
         const until = ev.expiresAt ? `Until ${formatAlertTime(ev.expiresAt, now, tz)}` : null;
-        return `<button type="button" class="alert-banner" style="background:${style.fill};color:${style.text}" data-action="open-alert" data-alert-index="${idx}">
+        return `<button type="button" class="alert-banner" style="--alert-level:${style.fill}" data-action="open-alert" data-alert-index="${idx}">
           <span class="alert-icon">${uiIcon("alert-triangle", 20)}</span>
           <span class="alert-body">
             <span class="alert-desc">${esc(ev.description)}</span>
@@ -582,7 +582,7 @@ function renderNowHero(forecast, now, units) {
     ${staleHtml}
     <div class="now-hero-top-row">
       <div class="now-big-temp sky-scrim-label" aria-label="Temperature ${esc(formatShortTemp(obs.temp, units.temperature))}${units.temperature === "fahrenheit" ? "F" : "C"}">
-        <span class="now-temp-num">${esc(formatBigTemp(obs.temp, units.temperature))}</span>
+        <span class="now-temp-num is-optical">${esc(formatBigTemp(obs.temp, units.temperature))}</span>
         <span class="now-temp-unit">${tempUnitSym}</span>
       </div>
       ${infoBtn}
@@ -703,7 +703,7 @@ function renderModelNowHero(forecast, now, state, units) {
     return `<div class="now-hero-block">
       <div class="now-hero-top-row">
         <div class="now-big-temp sky-scrim-label">
-          <span class="now-temp-num">${esc(formatBigTemp(current.temp, units.temperature))}</span>
+          <span class="now-temp-num is-optical">${esc(formatBigTemp(current.temp, units.temperature))}</span>
           <span class="now-temp-unit">${tempUnitSym}</span>
         </div>
         <button type="button" class="info-icon-btn now-info-btn sky-scrim-label" data-action="open-model-now-info" aria-label="About this estimate">
@@ -750,7 +750,7 @@ function renderModelNowHero(forecast, now, state, units) {
     <div class="now-outlook-label sky-scrim-label">${esc(title)}</div>
     <div class="now-hero-top-row">
       <div class="now-big-temp sky-scrim-label">
-        <span class="now-temp-num">${esc(formatBigTemp(day.high, units.temperature))}</span>
+        <span class="now-temp-num is-optical">${esc(formatBigTemp(day.high, units.temperature))}</span>
         <span class="now-temp-unit">${tempUnitSym}</span>
       </div>
     </div>
@@ -1167,6 +1167,7 @@ export function renderWeatherPage(state, sky) {
           forecast,
           units,
           infoDay: tomorrow.day,
+          compact: state.compact === true,
         })
       : "";
 

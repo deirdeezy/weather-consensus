@@ -314,7 +314,7 @@ function renderMarineWarnings(area, bulletin, now) {
 
   const eventsHtml = events
     .map(
-      (e) => `<div class="alert-banner" style="background:#F08A3C;color:#1A1A1A">
+      (e) => `<div class="alert-banner is-stacked" style="--alert-level:#F08A3C">
         <div class="alert-banner-head">${uiIcon("alert-triangle", 17)} <span class="alert-banner-title">${esc(e.name)}</span></div>
         <div class="alert-banner-meta">${esc([e.location, e.status].filter(Boolean).join(" · "))}</div>
         <div class="alert-banner-meta">ECCC, checked ${esc(formatAlertTime(bulletin.checked, now, area.timeZone))}</div>
@@ -341,7 +341,7 @@ function renderMarineWarnings(area, bulletin, now) {
         line = `Marine warnings not checked since ${since}`;
       }
     }
-    notCheckedHtml = `<div class="alert-banner is-not-checked" style="background:#3D4F6B;color:#FFFFFF">
+    notCheckedHtml = `<div class="alert-banner is-stacked is-not-checked" style="--alert-level:rgba(255,255,255,0.5)">
       <div class="alert-banner-head">${uiIcon("alert-circle", 17)} <span class="alert-banner-title">${esc(line)}</span></div>
       <div class="alert-banner-meta">Warnings may be in effect. Check ECCC before you go out.</div>
       <a class="alert-banner-link" href="${esc(area.warningsURL)}" target="_blank" rel="noopener noreferrer">Check marine warnings on weather.gc.ca</a>

@@ -135,6 +135,10 @@ const appRoot = document.getElementById("app");
 const skyBackdrop = document.getElementById("sky-backdrop");
 const modalRoot = document.getElementById("modal-root");
 
+// Paintings already shown once: a redraw puts them straight back instead of fading in again.
+const loadedSkies = new Set();
+let drawnWaves = null;
+
 // Handle sky painting load/fallback silently without broken-image icons or console errors on screen.
 appRoot?.addEventListener?.(
   "load",
@@ -142,6 +146,7 @@ appRoot?.addEventListener?.(
     const target = event.target;
     if (target?.classList?.contains("page-sky-img")) {
       target.classList.add("is-loaded");
+      loadedSkies.add(target.currentSrc);
       target.closest?.(".page-sky")?.classList?.add("has-painting");
     }
   },
@@ -153,6 +158,7 @@ appRoot?.addEventListener?.(
     const target = event.target;
     if (target?.classList?.contains("page-sky-img")) {
       target.style.display = "none";
+      target.closest?.(".page-sky")?.classList?.add("no-painting");
     }
   },
   true
@@ -206,6 +212,7 @@ let lastView;
 function render() {
   state.pointChoices = controls.choices();
   const width = window.innerWidth || 1024;
+  state.compact = width < 768;
   const skyShape = width < 768 ? "tall" : "wide";
   const theme = cedarSkyTheme(state.forecast?.place, state.now);
   const sky = skyStyleFor(state.forecast, state.now, state.settings.livingSky, skyShape);
@@ -277,6 +284,16 @@ function render() {
     </main>
     ${renderMobileTabBar(state.page)}
   </div>`;
+
+  // A redraw of the same page keeps its painting and waves in place, with no flash or replay.
+  const skyImage = document.querySelector?.(".page-sky-img");
+  if (skyImage && loadedSkies.has(skyImage.currentSrc)) {
+    skyImage.style.transition = "none";
+    skyImage.classList.add("is-loaded");
+  }
+  const waves = state.forecast ? view : null;
+  document.body?.classList?.toggle("waves-drawn", waves !== null && waves === drawnWaves);
+  drawnWaves = waves;
 
   sizeMarineCharts();
   // Leave the active fields, focus and scroll intact during background refreshes.

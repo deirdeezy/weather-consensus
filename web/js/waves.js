@@ -138,7 +138,7 @@ export function renderPageSky(sky, width = 1024) {
     ? `<div class="page-sky-night-svg">${renderNightSkyFallbackSvg(width, "page-sky")}</div>`
     : "";
 
-  return `<div class="page-sky${isNight ? " is-night" : " is-day"}" style="background:${fallbackBg}" data-sky-asset="${escHtml(assetAttr)}" aria-hidden="true">
+  return `<div class="page-sky${isNight ? " is-night" : " is-day"}${pictureHtml ? "" : " no-painting"}" style="background:${fallbackBg}" data-sky-asset="${escHtml(assetAttr)}" aria-hidden="true">
     ${nightSvg}
     ${pictureHtml}
     <div class="page-sky-fade"></div>
@@ -182,6 +182,8 @@ export function renderCertaintyRingSvg(certainty, tier, size = 34, strokeWidth =
   </svg>`;
 }
 
+let wavePaintCount = 0; // gradient ids stay unique when a page draws several charts
+
 /** Glowing coloured source waves converging on one glowing white point or the three-circle mark. */
 export function renderSourceWavesSvg(
   day,
@@ -193,13 +195,15 @@ export function renderSourceWavesSvg(
     noStation = false,
     large = false,
     brandMark = false,
+    compact = false,
   } = {}
 ) {
   const layout = waveLayout(day);
   if (!layout) return "";
 
-  const W = brandMark ? 300 : 380;
-  const H = brandMark ? 128 : large ? 156 : 96;
+  // Drawn close to its on-screen size, so strokes, dots and the mark keep the app's weight on a phone.
+  const W = brandMark ? (compact ? 210 : 330) : 380;
+  const H = brandMark ? (compact ? 82 : 140) : large ? 156 : 96;
   const rightPad = brandMark ? 22 : 26;
   const w = Math.max(0, W - rightPad);
   const endX = brandMark ? W - 22 : w + 10;
@@ -213,6 +217,8 @@ export function renderSourceWavesSvg(
     bandHtml = `<rect x="${(endX - 8).toFixed(2)}" y="${by.toFixed(2)}" width="16" height="${bh.toFixed(2)}" rx="8" class="source-wave-band"/>`;
   }
 
+  const paintId = `wave-${++wavePaintCount}`;
+  const paints = [];
   const curvesHtml = layout.sources
     .map((row, i) => {
       const color = sourceColor(row.id);
@@ -224,27 +230,23 @@ export function renderSourceWavesSvg(
       const c2y = endY - lift * 0.7;
       const sw = waveWidth(row.weight);
       const d = `M 8 ${y.toFixed(2)} C ${c1x.toFixed(2)} ${c1y.toFixed(2)}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${endX.toFixed(2)} ${endY.toFixed(2)}`;
+      // Source colour running to white where the lines meet, as in the app.
+      paints.push(`<linearGradient id="${paintId}-${i}" gradientUnits="userSpaceOnUse" x1="8" y1="0" x2="${endX.toFixed(2)}" y2="0"><stop offset="0" stop-color="${color}"/><stop offset="0.5" stop-color="${color}" stop-opacity="0.92"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>`);
       return `<g class="source-wave-item" style="--wave-color:${color}">
-        <path d="${d}" pathLength="1" fill="none" stroke="${color}" stroke-width="${(sw * 0.85).toFixed(2)}" stroke-linecap="round" class="source-wave-path"/>
-        <circle cx="8" cy="${y.toFixed(2)}" r="2.2" fill="#FFFFFF" stroke="${color}" stroke-width="1.3" class="source-wave-dot"/>
+        <path d="${d}" pathLength="1" fill="none" stroke="url(#${paintId}-${i})" stroke-width="${(sw * 0.8).toFixed(2)}" stroke-linecap="round" class="source-wave-path"/>
+        <circle cx="8" cy="${y.toFixed(2)}" r="2.7" fill="#FFFFFF" stroke="${color}" stroke-width="1.5" class="source-wave-dot"/>
       </g>`;
     })
     .join("");
 
-  const meetingMark = brandMark
-    ? `<g class="source-wave-meeting-group source-wave-brand-group" transform="translate(${endX.toFixed(2)} ${endY.toFixed(2)})">
-        <circle cx="0" cy="0" r="20" fill="#FFFFFF" opacity="0.16" class="source-wave-halo"/>
-        <circle cx="0" cy="0" r="14" fill="#BFE6FF" opacity="0.24" class="source-wave-halo"/>
+  // The lines always end in the consensus mark, on every page, as in the app.
+  const meetingMark = `<g class="source-wave-meeting-group source-wave-brand-group" transform="translate(${endX.toFixed(2)} ${endY.toFixed(2)})">
+        <circle cx="0" cy="0" r="24" fill="url(#${paintId}-glow)" class="source-wave-halo"/>
         <g class="source-wave-brand-mark" transform="scale(0.0464) translate(-512 -510)" style="isolation: isolate" aria-hidden="true">
           <circle cx="406" cy="418" r="196" fill="#FFC531" style="mix-blend-mode: screen"/>
           <circle cx="618" cy="418" r="196" fill="#FF6B6B" style="mix-blend-mode: screen"/>
           <circle cx="512" cy="602" r="196" fill="#3FC8F0" style="mix-blend-mode: screen"/>
         </g>
-      </g>`
-    : `<g class="source-wave-meeting-group">
-        <circle cx="${endX.toFixed(2)}" cy="${endY.toFixed(2)}" r="13" fill="#FFFFFF" opacity="0.18" class="source-wave-halo"/>
-        <circle cx="${endX.toFixed(2)}" cy="${endY.toFixed(2)}" r="7.5" fill="#E6F4FF" opacity="0.45" class="source-wave-halo"/>
-        <circle cx="${endX.toFixed(2)}" cy="${endY.toFixed(2)}" r="4.2" fill="#FFFFFF" class="source-wave-meeting"/>
       </g>`;
 
   const label = waveAccessibleLabel(title, day, layout, {
@@ -254,7 +256,8 @@ export function renderSourceWavesSvg(
     noStation,
   });
 
-  return `<svg class="source-waves-svg${large ? " is-large" : ""}${brandMark ? " has-brand-mark" : ""}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escHtml(label)}">
+  return `<svg class="source-waves-svg${large ? " is-large" : ""}${brandMark ? " has-brand-mark" : ""}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="${brandMark ? "xMaxYMid" : "xMidYMid"} meet" role="img" aria-label="${escHtml(label)}">
+    <defs>${paints.join("")}<radialGradient id="${paintId}-glow"><stop offset="0.35" stop-color="#FFFFFF" stop-opacity="0.55"/><stop offset="0.65" stop-color="#DCEBFF" stop-opacity="0.2"/><stop offset="1" stop-color="#DCEBFF" stop-opacity="0"/></radialGradient></defs>
     ${bandHtml}
     ${curvesHtml}
     ${meetingMark}
@@ -271,6 +274,7 @@ export function renderWeightedConsensusWaves(
     forecast = null,
     units,
     infoDay = null,
+    compact = false,
   } = {}
 ) {
   if (!day || day.high == null) return "";
@@ -292,6 +296,7 @@ export function renderWeightedConsensusWaves(
           noStation,
           large: true,
           brandMark: true,
+          compact,
         })}
       </div>
       <div class="weighted-consensus-summary">
@@ -302,13 +307,13 @@ export function renderWeightedConsensusWaves(
           </div>
           <span class="weighted-consensus-cert-label">Certainty</span>
         </div>
+        <div class="weighted-consensus-caption">
+          <span class="weighted-consensus-label">Adaptive consensus</span>
+          <button type="button" class="info-icon-btn weighted-consensus-info" data-action="open-forecast-high-info" data-day="${escHtml(dayAttr)}" data-title="${escHtml(title)}" aria-label="About adaptive consensus">
+            ${uiIcon("info", 14)}
+          </button>
+        </div>
       </div>
-    </div>
-    <div class="weighted-consensus-caption">
-      <span class="weighted-consensus-label">Adaptive consensus</span>
-      <button type="button" class="info-icon-btn weighted-consensus-info" data-action="open-forecast-high-info" data-day="${escHtml(dayAttr)}" data-title="${escHtml(title)}" aria-label="About adaptive consensus">
-        ${uiIcon("info", 14)}
-      </button>
     </div>
   </div>`;
 }
