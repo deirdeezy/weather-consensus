@@ -308,16 +308,17 @@ def temp_weights(scores: dict, L: int, present: list[str]) -> pd.Series:
 def _temp_weights(scores: dict, L: int, present: list[str]) -> pd.Series:
     if is_plain(scores):
         return _equal(present)
-    hi, lo = _day_stats(scores, L, "tmax"), _day_stats(scores, L, "tmin")
-    mse = {}
-    for m in present:
-        xs = [x for x in (hi.get(m, {}).get("mse"), lo.get(m, {}).get("mse"))
-              if isinstance(x, (int, float)) and math.isfinite(x) and x > 0]
-        if xs:
-            mse[m] = sum(xs) / len(xs)
+    mse = {m: e for m in present if (e := daily_error(scores, L, m)) is not None}
     if not mse:
         return pd.Series(dtype=float)
     return cs.weights_from_error(pd.Series(mse, dtype=float), None)
+
+
+def daily_error(scores: dict, L: int, m: str):
+    """Mean of the source's 60-day squared errors for the high and the low."""
+    xs = [x for var in ("tmax", "tmin") if isinstance(x := _day_stats(scores, L, var).get(m, {}).get("mse"), (int, float))
+          and math.isfinite(x) and x > 0]
+    return sum(xs) / len(xs) if xs else None
 
 
 def daily_fix(scores: dict, L: int, m: str):
@@ -328,10 +329,11 @@ def daily_fix(scores: dict, L: int, m: str):
 
 
 def phase_fixes(sources, scores, lead):
-    """Today uses lead 1, as in daily_fix. A zero fix counts."""
+    """{source: (habit fix, squared error)} for phase.forecast_hour. Today uses lead 1, as in
+    daily_fix. A zero fix counts."""
     if is_plain(scores):
         return {}
-    return {m: b for m in sources if (b := daily_fix(scores, lead, m)) is not None}
+    return {m: (b, daily_error(scores, lead, m)) for m in sources if (b := daily_fix(scores, lead, m)) is not None}
 
 
 def _period_share(hours, fallback):
@@ -496,6 +498,16 @@ def by_source(entries: list[dict]) -> dict:
 
 # --- the published blocks ------------------------------------------------------------------
 
+def _snow(vs: list[dict]) -> dict:
+    """snow_share (of the water) and snow_cm (after melting) over these hours; null when any hour is unknown."""
+    if any(v["precip_mm"] is None or (v["precip_mm"] > 0 and v["snow_share"] is None) for v in vs):
+        return {"snow_share": None, "snow_cm": None}
+    wet = [(v["snow_share"], v["precip_mm"], v["p1"][2]) for v in vs if v["precip_mm"] > 0]
+    total = sum(mm for _, mm, _ in wet)
+    return {"snow_share": round(sum(s * mm for s, mm, _ in wet) / total, 2) if total else None,
+            "snow_cm": _r(sum(phase.snow_water(*h) for h in wet))}
+
+
 def _hour_entry(v: dict, t, offset, obs_t, wind_bias_kmh=None):
     temp = nudged(v["temp"], t, offset, obs_t)
     # Each model gets the same nudge as the blend, so the nudge never changes Agreement.
@@ -511,6 +523,7 @@ def _hour_entry(v: dict, t, offset, obs_t, wind_bias_kmh=None):
         "cloud_pct": None if v["cloud"] is None else int(round(v["cloud"])),
         "wind_kmh": _r(v["wind"], 0) if v["wind"] is not None else None,
         "wind_dir_deg": v["wind_dir"],
+        **_snow([v]),
         "agreement": agreement(_r(temp), src_temps),
         "by_source": {m: {"temp": src_temps.get(m), "precip_mm": src_precip.get(m)}
                       for m in sorted(set(src_temps) | set(src_precip))},
@@ -518,7 +531,7 @@ def _hour_entry(v: dict, t, offset, obs_t, wind_bias_kmh=None):
 
 
 FIELDS = ("time", "condition", "temp", "feels_like", "precip_chance", "precip_mm",
-          "cloud_pct", "wind_kmh", "wind_dir_deg", "agreement")
+          "cloud_pct", "wind_kmh", "wind_dir_deg", "snow_share", "snow_cm", "agreement")
 
 
 def _columns(entries: list[dict]) -> dict:
@@ -584,6 +597,7 @@ def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
             "cloud_pct": None if cloud is None else int(round(cloud)),
             "wind_kmh": _r(mid["wind"], 0) if mid["wind"] is not None else None,
             "wind_dir_deg": mid["wind_dir"],
+            **_snow(vs),
             "agreement": agreement(_r(temp), src_temps),
             "by_source": {m: {"temp": src_temps.get(m), "precip_mm": src_precip.get(m)}
                           for m in sorted(set(src_temps) | set(src_precip))},
@@ -647,7 +661,7 @@ def today_block(sources, scores, hscores, now, issue, now_block, offset, obs_t, 
     }
 
 
-def day_condition(sources: dict, date: dt.date, chance_pct, high, low, fixes=None) -> dict:
+def day_condition(sources: dict, date: dt.date, chance_pct, high, low, fixes=None, precip_mm=None) -> dict:
     """The day's general weather over its climate day (module docstring)."""
     start = dt.datetime.combine(date, dt.time(0)) - dt.timedelta(hours=CLIMATE_DAY_OFFSET_H)
     keys = [hour_key(start + dt.timedelta(hours=k)) for k in range(24)]
@@ -661,12 +675,15 @@ def day_condition(sources: dict, date: dt.date, chance_pct, high, low, fixes=Non
         if len(pr) >= 20 and len(sn) >= 20 and sum(pr) >= WET_DAY_MM:
             shares.append(min(1.0, sum(sn) / 0.7 / sum(pr)))
     cloud = _median(clouds)
-    share = None
+    share = snow = None
     if chance_pct is not None and chance_pct >= 50:
         hours = [phase.forecast_hour(sources, k, fixes) for k in keys] if fixes else []
         share = _period_share(hours, shares)
         if share is not None:
             cls = phase_from_share(share)
+            snow = phase.day_snow_water(hours, precip_mm)
+            if snow is None and precip_mm is not None:
+                snow = share * precip_mm
         elif high is not None and low is not None:  # no snowfall data: the day's mean temperature
             cls = phase_from_share(None, (high + low) / 2)
         else:
@@ -675,4 +692,5 @@ def day_condition(sources: dict, date: dt.date, chance_pct, high, low, fixes=Non
         cls = sky_class(cloud)
     # Classify before rounding the wet day's share for publication.
     return {"class": cls, "cloud_pct": None if cloud is None else int(round(cloud)),
-            "sources": len(clouds), "snow_share": None if share is None else round(share, 2)}
+            "sources": len(clouds), "snow_share": None if share is None else round(share, 2),
+            "snow_cm": _r(snow)}

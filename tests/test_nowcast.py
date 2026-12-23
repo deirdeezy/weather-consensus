@@ -412,7 +412,7 @@ def test_p1_now_falling_and_phase_have_independent_bases(falling, values, word, 
     if falling is True:
         pn.update({"gauge_10min_mm": 0.2, "rain_gauge_10min_mm": 0.2})
     station = {**values, "precip_now": pn}
-    out = nc.with_condition(station, {"a": s}, NOW, fixes={"a": 3.})
+    out = nc.with_condition(station, {"a": s}, NOW, fixes={"a": (3., None)})
     assert out["condition"]["class"] == out["condition"]["phase"] == word
     assert out["basis"]["condition"] == out["basis"]["phase"] == basis
     assert out["basis"]["falling"] == ("forecast" if falling is None else "measured")

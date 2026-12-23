@@ -452,7 +452,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
 
 VERIFICATION_NOTE = ("Beta. Not yet checked against station history. No accuracy claim is made "
                      "for these values (docs/BUILD_PLAN.md).")
-BETA_BLOCKS = ["days.condition", "days.snow_share", "days.sky_breaks", "today", "hourly", "blocks", "now.condition"]
+BETA_BLOCKS = ["days.condition", "days.snow_share", "days.snow_cm", "days.sky_breaks", "today", "hourly", "blocks", "now.condition"]
 
 
 def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, now_block,
@@ -474,10 +474,13 @@ def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, no
     for d in doc["days"]:
         day = dt.date.fromisoformat(d["date"])
         fixes = hr.phase_fixes(srcs, phase_scores, d["day"])
-        dc = hr.day_condition(srcs, day, d["precip_chance"], d["high"], d["low"], fixes=fixes)
+        dc = hr.day_condition(srcs, day, d["precip_chance"], d["high"], d["low"], fixes=fixes,
+                              precip_mm=d.get("precip_mm"))
         d["condition"] = dc["class"]
         if dc.get("snow_share") is not None:
             d["snow_share"] = dc["snow_share"]
+        if dc.get("snow_cm") is not None:
+            d["snow_cm"] = dc["snow_cm"]
         k = k_by_lead.get(str(d["day"]))
         if 1 <= d["day"] <= 3 and k is not None and models:
             n_brk, used = sky.breaks_count(srcs, day, lat, lon, models)

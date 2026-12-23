@@ -112,6 +112,10 @@
             "description": "Optional (added 29 Nov 2026, beta, unverified: see verification). The share of precip_mm falling as snow sets the wet day's condition before rounding. P1 uses precipitation-weighted hourly phases with daily habit fixes. The fallback uses the median snow share of wet sources. Absent on dry days or without a usable share.",
             "type": "number", "minimum": 0, "maximum": 1
           },
+          "snow_cm": {
+            "description": "Optional (added 22 Dec 2026, beta, unverified: see verification). New snow expected, in cm: the snow water at 10 to 1 less melting near freezing. Present with snow_share.",
+            "type": "number", "minimum": 0
+          },
           "sky_breaks": {
             "description": "Optional (added 11 Dec 2026, beta, unverified: see verification). Only true, only when condition is cloudy on leads 1 to 3 and at least k of the 9 deterministic models show a sunny spell in daylight. Absent otherwise.",
             "type": "boolean", "const": true
@@ -542,6 +546,8 @@
         "cloud_pct": {"type": "array", "items": {"type": ["integer", "null"], "minimum": 0, "maximum": 100}},
         "wind_kmh": {"type": "array", "items": {"type": ["number", "null"], "minimum": 0}},
         "wind_dir_deg": {"type": "array", "items": {"type": ["integer", "null"], "minimum": 0, "maximum": 359}},
+        "snow_share": {"type": "array", "items": {"type": ["number", "null"], "minimum": 0, "maximum": 1}},
+        "snow_cm": {"type": "array", "items": {"type": ["number", "null"], "minimum": 0}},
         "agreement": {
           "description": "Optional (added 5 Dec 2026, to-do #93; widened to 2 deg C in to-do #94; capped at 99% in to-do #100). Model agreement for each hour or block: the share (whole percent, at most 99) of the models present whose temperature is within 2 deg C of the published temp. Null with fewer than 3 models. Measures how closely the models match each other, not accuracy; never call it Certainty.",
           "type": "array", "items": {"$ref": "#/$defs/percent99"}

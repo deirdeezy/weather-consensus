@@ -724,6 +724,20 @@ Pass (all, pooled over the test stations and both winters):
 
 P4 is judged by the same five marks against P1. If one candidate passes, it replaces P1 everywhere P1 is used; if both pass, the one with the lower (a). If neither passes, nothing ships. Script: `backend/scripts/snow_melt.py`, output `docs/research/snow_melt/`.
 
+**Result (23 Dec 2026): P3 and P4 both pass all five marks; P4 ships** (the lower all-day miss, by a hair: the two are the same to 0.01 cm). Eleven stations, two winters, leads 1 to 3, 9,918 station-days:
+
+| Measure | P1 (before) | P4 (after) |
+|---|---:|---:|
+| Snow amount, all days, average miss | 0.33 cm (0.13 in) | 0.29 cm (0.11 in) |
+| Days with 1 cm or more | 2.08 cm (0.82 in) | 2.14 cm (0.84 in) |
+| Days with 10 cm or more (66) | 6.52 cm (2.57 in) | 6.72 cm (2.65 in) |
+| Snow days shown as snow | 96.6% | 96.6% |
+| Rain days shown as snow | 1.4% | 1.5% |
+
+What it does not fix: on big snow days the forecast is still about 6.7 cm (2.6 in) too low on average, slightly worse than before. The miss there is mostly water, not rain against snow: the averaged water amount runs low in storms. That is the next question to register. On the development places, already seen and so not evidence, snow days shown as snow rose from 61.5% to 73.1% at Kitimat and from 88.0% to 94.4% at Terrace A.
+
+Other sources looked at the same evening for the same job (temperature on wet days near freezing, Kitimat, leads 1 and 2, same days): GraphCast 1.76 deg C typical miss against 1.80 for the equal average of the nine (42 days, ends early 2026), the Korean model 1.73 against 1.50 (81 days), NOAA AI-GFS and HGEFS too few days to judge (4 and 7). None is added. ECMWF AIFS, an AI model, is already one of the nine (1.65, better than ECMWF IFS at 2.01). A look only, not a registered test.
+
 ## "Now" when the gauge misses light snow (pre-registered 12 Dec 2026, before any result)
 
 Why: on 12 Dec 2026 light snow fell in Kitimat for hours while "now" said cloudy. Forest Ave's weighing gauge read 0.0 mm (light snow at +0.3 deg C (32.5 deg F) does not reach the 0.1 mm in 10 minutes the falling rule needs), and a measured "not falling" overrides the forecast, even a forecast hour where every model had precipitation.

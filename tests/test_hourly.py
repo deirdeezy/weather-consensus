@@ -357,9 +357,9 @@ def test_p1_published_day_uses_median_amount_and_only_that_leads_fixes():
 def test_p1_equal_hours_and_missing_humidity():
     srcs = {"a": source(temp=lambda t: .3 if t.hour < 12 else 4., rh=98, precip=.08)}
     day = ISSUE + dt.timedelta(days=1)
-    assert hr.day_condition(srcs, day, 60, 4., .3, fixes={"a": 0.})["snow_share"] == .5
+    assert hr.day_condition(srcs, day, 60, 4., .3, fixes={"a": (0., None)})["snow_share"] == .5
     srcs["a"]["rh"].clear()
-    assert hr.day_condition(srcs, day, 60, 4., .3, fixes={"a": 0.})["snow_share"] == 0.
+    assert hr.day_condition(srcs, day, 60, 4., .3, fixes={"a": (0., None)})["snow_share"] == 0.
 
 
 def test_p1_partial_scoring_keeps_plain_temperatures_and_catalogue_keeps_p0(tmp_path):
@@ -384,3 +384,35 @@ def test_p1_partial_scoring_keeps_plain_temperatures_and_catalogue_keeps_p0(tmp_
         assert doc["hourly"]["temp"] == [3.] * 48
         assert doc["hourly"]["condition"][0] == doc["today"]["condition"] == word
         assert doc["days"][0]["condition"] == word and doc["days"][0]["snow_share"] == share
+
+
+def test_a_poor_track_record_counts_less_in_rain_or_snow():
+    # Two warm sources with a bad record against three good ones just above freezing.
+    from wxc import phase
+    srcs = {m: source(temp=t, precip=2., rh=98) for m, t in
+            [("a", .2), ("b", .3), ("c", .4), ("warm1", 5.), ("warm2", 5.)]}
+    key = next(iter(srcs["a"]["temp"]))
+    record = {m: (0., 9. if m.startswith("warm") else 1.) for m in srcs}
+    assert phase.forecast_hour(srcs, key, record)[0] == 1.
+    assert phase.forecast_hour(srcs, key, {m: (0., None) for m in srcs})[0] == 0.  # no record: equal
+
+
+@pytest.mark.parametrize("share,mm,tw,want", [
+    (1., 3., -2., 3.), (1., 3., .25, 2.75), (1., 3., 1., 2.5), (.5, .4, 1., 0.), (1., 2., None, 2.), (None, 2., 0., None)])
+def test_snow_water_after_melting(share, mm, tw, want):
+    from wxc import phase
+    assert phase.snow_water(share, mm, tw) == (None if want is None else pytest.approx(want))
+
+
+def test_day_snow_spreads_the_published_amount():
+    from wxc import phase
+    # 8 mm published over model hours of 1 and 3 mm: 2 mm cold snow and 6 mm at half share.
+    assert phase.day_snow_water([(1., 1., -3.), (.5, 3., 1.), (0., .05, 4.)], 8.) == pytest.approx(2. + 2.5)
+    assert phase.day_snow_water([(None, 1., None)], 8.) is None
+
+
+def test_a_source_far_worse_than_the_rest_is_left_out():
+    from wxc import phase
+    temps = {"a": 0., "b": 0., "c": 0., "warm": 6.}
+    assert phase.weighted_temp(temps, {"a": 1., "b": 1., "c": 1., "warm": 2.1}) == pytest.approx(0.)
+    assert phase.weighted_temp(temps, {"a": 1., "b": 1., "c": 1., "warm": 1.9}) > .5

@@ -431,7 +431,7 @@ def now_forecast(sources: dict, now: int, fixes=None) -> dict:
     fc = forecast_hour(sources, hour_key(t))
     if fixes:
         # A gauge can report precipitation even when the forecast hour is dry.
-        fc["p1"], _ = p1.forecast_hour(sources, hour_key(t), fixes)
+        fc["p1"], *_ = p1.forecast_hour(sources, hour_key(t), fixes)
     fc["hour"] = t.strftime("%Y-%m-%dT%H:00:00Z")
     return fc
 
