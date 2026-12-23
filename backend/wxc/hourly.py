@@ -499,8 +499,9 @@ def by_source(entries: list[dict]) -> dict:
 # --- the published blocks ------------------------------------------------------------------
 
 def _snow(vs: list[dict]) -> dict:
-    """snow_share (of the water) and snow_cm (after melting) over these hours; null when any hour is unknown."""
-    if any(v["precip_mm"] is None or (v["precip_mm"] > 0 and v["snow_share"] is None) for v in vs):
+    """snow_share (of the water) and snow_cm (after melting) over these hours; null when any hour is unknown
+    or without the wet-bulb (searched places, which keep the simpler rule)."""
+    if any(v["p1"][2] is None or v["precip_mm"] is None or (v["precip_mm"] > 0 and v["snow_share"] is None) for v in vs):
         return {"snow_share": None, "snow_cm": None}
     wet = [(v["snow_share"], v["precip_mm"], v["p1"][2]) for v in vs if v["precip_mm"] > 0]
     total = sum(mm for _, mm, _ in wet)
@@ -535,7 +536,8 @@ FIELDS = ("time", "condition", "temp", "feels_like", "precip_chance", "precip_mm
 
 
 def _columns(entries: list[dict]) -> dict:
-    return {**{f: [e[f] for e in entries] for f in FIELDS}, "by_source": by_source(entries)}
+    fields = [f for f in FIELDS if not f.startswith("snow_") or any(e["snow_cm"] is not None for e in entries)]
+    return {**{f: [e[f] for e in entries] for f in fields}, "by_source": by_source(entries)}
 
 
 def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
@@ -682,7 +684,7 @@ def day_condition(sources: dict, date: dt.date, chance_pct, high, low, fixes=Non
         if share is not None:
             cls = phase_from_share(share)
             snow = phase.day_snow_water(hours, precip_mm)
-            if snow is None and precip_mm is not None:
+            if fixes and snow is None and precip_mm is not None:
                 snow = share * precip_mm
         elif high is not None and low is not None:  # no snowfall data: the day's mean temperature
             cls = phase_from_share(None, (high + low) / 2)

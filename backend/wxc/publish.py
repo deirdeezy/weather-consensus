@@ -452,7 +452,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
 
 VERIFICATION_NOTE = ("Beta. Not yet checked against station history. No accuracy claim is made "
                      "for these values (docs/BUILD_PLAN.md).")
-BETA_BLOCKS = ["days.condition", "days.snow_share", "days.snow_cm", "days.sky_breaks", "today", "hourly", "blocks", "now.condition"]
+BETA_BLOCKS = ["days.condition", "days.snow_share", "days.sky_breaks", "today", "hourly", "blocks", "now.condition"]
 
 
 def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, now_block,
@@ -499,6 +499,8 @@ def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, no
         "day_condition_hours": "the climate day, 06 UTC to 06 UTC, the same 24 hours as the day's high, low and precipitation",
         "note": VERIFICATION_NOTE,
     }
+    if any("snow_cm" in d for d in doc["days"]):
+        doc["verification"]["unverified"].append("days.snow_cm")
     if sky_in:  # a place published from the store (publish()); searched-place documents are unchanged
         doc["verification"]["sky_method"] = sky_method
 

@@ -270,7 +270,7 @@ def test_published_file_has_the_beta_blocks_marked_unverified(tmp_path):
     store = tp.make_store(tmp_path)
     doc = pb.publish(tp.PLACE, tp.CFG, store, tmp_path / "public", now=tp.NOW, echo=lambda *a: None)
     assert doc["hourly"]["verified"] is False and len(doc["hourly"]["time"]) == 48
-    assert all(len(doc["hourly"][f]) == 48 for f in hr.FIELDS)
+    assert all(len(doc["hourly"][f]) == 48 for f in hr.FIELDS if not f.startswith("snow_"))  # no humidity here, so no snow depth
     assert len(doc["blocks"]["time"]) == 16 and doc["blocks"]["step_h"] == 3
     assert doc["today"]["verified"] is False
     assert doc["verification"]["verified"] == [] and doc["verification"]["conditions_verified"] == []

@@ -100,9 +100,14 @@ def test_off_and_old_scores():
     # Captured from the unchanged publisher and ledger before adding the switch.
     original = forecast({}, old=True)
     baseline = json.dumps(original).encode()
-    # Keep the original fingerprint, excluding only the new display field.
+    # Keep the original fingerprint, excluding only the display fields added since.
     for day in original[0]["days"]:
         day.pop("high_by_source", None)
+        day.pop("snow_cm", None)
+    for block in ("hourly", "blocks"):
+        for field in ("snow_share", "snow_cm"):
+            original[0][block].pop(field, None)
+    original[0]["verification"]["unverified"].remove("days.snow_cm")
     assert hashlib.sha256(json.dumps(original).encode()).hexdigest() == "d4d976d53af68ff4b91acadff6ca9dd2dc1de8e304d3430495da86102c5cf034"
     for result in (forecast({}), forecast({"rain_trim": False}), forecast(ON, old=True)):
         assert json.dumps(result).encode() == baseline

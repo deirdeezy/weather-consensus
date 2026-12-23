@@ -47,7 +47,8 @@ def test_hourly_and_block_counts_and_metadata():
         assert hourly["step_h"] == 1
         assert hourly["method"] == hr.PLAIN_METHOD
         assert hourly["verified"] is False
-        for field in hr.FIELDS:
+        assert "snow_cm" not in hourly  # searched places keep the simpler rule
+        for field in (f for f in hr.FIELDS if not f.startswith("snow_")):
             assert len(hourly[field]) == hr.HOURS
         for cols in hourly["by_source"].values():
             assert len(cols["temp"]) == hr.HOURS
@@ -58,7 +59,8 @@ def test_hourly_and_block_counts_and_metadata():
         assert blocks["step_h"] == hr.BLOCK_H
         assert blocks["method"] == hr.PLAIN_METHOD
         assert blocks["verified"] is False
-        for field in hr.FIELDS:
+        assert "snow_cm" not in hourly  # searched places keep the simpler rule
+        for field in (f for f in hr.FIELDS if not f.startswith("snow_")):
             assert len(blocks[field]) == expected_blocks
         for cols in blocks["by_source"].values():
             assert len(cols["temp"]) == expected_blocks
