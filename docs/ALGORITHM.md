@@ -886,6 +886,20 @@ Script `backend/scripts/nearby_record.py`; day-ahead archives of 29 Nov 2026 at 
 - **MK Bay Marina passed and is live.** Highs 1.56 to 1.44 deg C (2.8 to 2.6 deg F), lows 1.24 to 1.10 (2.2 to 2.0), every day ahead better, both intervals below zero. Days 1 to 7 now carry a Certainty. Rain is not scored there (no gauge), wind and humidity keep the plain average (not tested there).
 - **Lakelse Lake failed.** Borrowed corrections made both left-out towns worse (1.40 to 1.88 and 1.85 to 1.99 deg C). The lake stays a plain average with no Certainty.
 
+## Lakelse Lake's rain from the government rain maps (pre-registered 23 Dec 2026, before any map was compared with a gauge here)
+
+Nothing measures rain at Lakelse Lake, so its amounts and chance are a plain average of the sources. ECCC's Regional Deterministic Precipitation Analysis (RDPA, 10 km (6 mi) cells, gauges and radar on top of a short forecast, layer `RDPA.24F_PR` on GeoMet) gives a daily total everywhere. Question: is the map good enough to stand in for a gauge when each source's record is kept?
+
+Map day D = the 24 hours ending 06 UTC on D+1, the same as ECCC's climate day. Maps saved 2 May 2025 to 22 Dec 2026.
+
+**Rules.** P0: live at the lake, plain average and one vote per source. M1: the shipped weights (amount B2, chance C1) with the map at the place's own cell as the record. M2: M1 with rule W, also from the map. The place's own gauge is never shown to M1 or M2.
+
+- **Part A, map against gauge.** Five BC Ministry of Environment gauges (Williams Lake, Grand Forks, Elkford, Endako, Attachie), days with 23 or more hourly readings. Pass: same side of 1 mm (0.04 in) on at least 85% of days over the five, and map total over gauge total between 0.8 and 1.25 at four or more of the five.
+- **Part B, forecasts at places with an ECCC gauge.** Kitimat, Terrace airport, Squamish, Powell River, Victoria, Vancouver, from 1 Sep 2025, scored against the real gauge. Amount on days 1 to 5, chance on days 1 to 7. Pass, amount, against P0: average miss lower with the 95% interval (7-day blocks) below zero; no place more than 2% worse; days with 10 mm (0.4 in) or more no more than 0.1 mm worse. Pass, chance: Brier score lower with the interval below zero; no place more than 0.005 worse. M2 ships over M1 only if its average miss is no higher and its total is no further from the gauge's.
+- **Part C, the deciding one.** The marks of part B at the five gauges of part A, with forecasts downloaded for those points after this was written.
+
+Honest limits, stated before the run: ECCC's maps use its own gauges, so part B flatters the map. Whether they also use the Ministry's gauges could not be confirmed. The lake itself can never be checked, so a pass allows learned weights there, not a claim about the lake's own accuracy. Report only: the same rules at the lake against the map, and with Terrace airport's gauge (9 km, 5.5 mi away) as the record. Script `backend/scripts/rainmap_record.py`, output `docs/research/rainmap_record/`.
+
 ## Recent days for Yuma (23 Dec 2026)
 
 NOAA's official daily record (GHCN-Daily) runs about two weeks late, so the 60-day record at Yuma was always old. The days it lacks now come from the Applied Climate Information System of NOAA's Regional Climate Centers (https://www.rcc-acis.org/docs_webservices.html), which has them the next day. An official day always wins once it is published, and if that service fails the official record stands alone. Checked on 1 Sep 2024 to 6 Dec 2026: the two agreed on all 2,432 values.
