@@ -13,7 +13,7 @@ struct ThinkingMindMotionTests {
         defer { window.isHidden = true }
         let waves = (0..<9).map { i in
             ThinkingMind.Wave(points: [CGPoint(x: 8, y: 8 * i), CGPoint(x: 60, y: 8 * i), CGPoint(x: 90, y: 40),
-                                       CGPoint(x: 130, y: 40)], color: .red, weight: 1.0 / 9)
+                                       CGPoint(x: 130, y: 40)], color: RGB(0xFF5A5F), weight: 1.0 / 9)
         }
         let mind = ThinkingMind(waves: waves, center: CGPoint(x: 160, y: 40), radius: 26).frame(width: 190, height: 80)
         window.rootViewController = UIHostingController(rootView: ZStack {

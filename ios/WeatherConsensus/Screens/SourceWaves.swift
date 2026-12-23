@@ -38,7 +38,7 @@ private struct SourceWaves: View {
             Group {
                 if mind {
                     ThinkingMind(waves: zip(layout.sources, paths).map {
-                        .init(points: $1, color: Palette.source($0.id).color, weight: $0.weight)
+                        .init(points: $1, color: Palette.source($0.id), weight: $0.weight)
                     }, center: end, radius: mark / 2)
                 } else {
                     BrandCircles().frame(width: mark, height: mark).shadow(color: .white.opacity(0.6), radius: 6)
