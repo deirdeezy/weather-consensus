@@ -216,6 +216,6 @@ def test_workflows_queueing_and_timeouts():
 
     assert "timeout-minutes: 12" in refresh_yml
     assert "timeout-minutes: 8" in now_yml
-    assert "timeout-minutes: 25" in nightly_yml
+    assert "timeout-minutes: 35" in nightly_yml
     for text in (refresh_yml, now_yml, nightly_yml):
         assert "group: pages-deploy" in text
