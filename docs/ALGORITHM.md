@@ -794,6 +794,14 @@ Tuned on Terrace A; test: the eleven other stations, two winters, leads 1 to 3. 
 
 Pass, against H0: (a) lower Brier score, 95% week-block interval below zero; (b) no station more than 0.003 worse; (c) right side of 50% no more than half a point less often. H1 ships if it passes, unless H2 passes and is at least 0.002 better, because H2 needs a new nightly score. Script `backend/scripts/adaptive_hour_rain.py`, output `docs/research/adaptive_rain/hourly.md`.
 
+### Hourly temperature where only the days were scored (pre-registered 23 Dec 2026, before scoring)
+
+Kitimat's hourly temperature has the full method. Terrace and the test places have scored days but plain-average hours. Test: Terrace A and the eleven other stations (nothing is tuned here: the rule is Kitimat's, unchanged), two winters, leads 1 to 3, truth ECCC hourly temperature.
+
+- **T0**: plain average of the sources. **T1**: each source less its 30-day average miss at that UTC hour, weights from its 60-day squared daily errors (2% floor, 35% cap).
+
+Pass: (a) lower average miss, 95% week-block interval below zero; (b) no station more than 0.05 deg C worse; (c) hours at 0 deg C or below no worse. Script `backend/scripts/adaptive_hour_temp.py`, output `docs/research/adaptive_air/temperature.md`.
+
 ## "Now" when the gauge misses light snow (pre-registered 12 Dec 2026, before any result)
 
 Why: on 12 Dec 2026 light snow fell in Kitimat for hours while "now" said cloudy. Forest Ave's weighing gauge read 0.0 mm (light snow at +0.3 deg C (32.5 deg F) does not reach the 0.1 mm in 10 minutes the falling rule needs), and a measured "not falling" overrides the forecast, even a forecast hour where every model had precipitation.
