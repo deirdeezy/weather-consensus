@@ -48,7 +48,9 @@ def test_each_source_is_moved_to_the_stations_wind():
     assert stretch == pytest.approx(4, abs=0.05) and mean_o == pytest.approx(12, abs=0.6) and error < 1.5
     wind, w = a.value({"good": 5.0, "poor": 10.0, "wild": 3.0}, air, "wind", 1)
     assert 15 < wind < 20.5  # 5 at the best source is 20 at the station
-    assert "wild" not in w and w["good"] == pytest.approx(0.5)  # two left: the cap makes them even
+    assert w["good"] == pytest.approx(0.35) and w["wild"] < w["good"]
+    air["wind"]["poor"]["1"][3] = 1.0
+    assert "wild" not in a.value({"good": 5.0, "poor": 10.0, "wild": 3.0}, air, "wind", 1)[1]  # far worse than the rest
 
 
 def test_votes_count_by_hourly_record():
