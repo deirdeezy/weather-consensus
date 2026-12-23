@@ -784,6 +784,16 @@ Tuned on Terrace A only (Sep 2024 to Aug 2026, hourly). Test: the eleven other B
 
 Pass, against now: (a) lower average miss, 95% week-block interval below zero; (b) lower root mean square miss; (c) no station more than 3% worse; (d) the top band (wind 30 km/h or more, humidity 80% or more) no worse. If several pass, the lowest (a). Script `backend/scripts/adaptive_air.py`, output `docs/research/adaptive_air/`.
 
+### Hourly chance of rain (pre-registered 23 Dec 2026, before the eleven test stations were scored)
+
+Tuned on Terrace A; test: the eleven other stations, two winters, leads 1 to 3. Truth: whether the airport's hourly report names rain, drizzle, snow or ice falling (hour of the report).
+
+- **H0**: live, share of sources with 0.2 mm or more in the hour, one vote each.
+- **H1**: the same votes, each weighted by that source's daily record of wet or dry (rule C1 above, already in the nightly scores).
+- **H2**: weighted by the source's own 60-day hourly record of wet or dry, same guardrails.
+
+Pass, against H0: (a) lower Brier score, 95% week-block interval below zero; (b) no station more than 0.003 worse; (c) right side of 50% no more than half a point less often. H1 ships if it passes, unless H2 passes and is at least 0.002 better, because H2 needs a new nightly score. Script `backend/scripts/adaptive_hour_rain.py`, output `docs/research/adaptive_rain/hourly.md`.
+
 ## "Now" when the gauge misses light snow (pre-registered 12 Dec 2026, before any result)
 
 Why: on 12 Dec 2026 light snow fell in Kitimat for hours while "now" said cloudy. Forest Ave's weighing gauge read 0.0 mm (light snow at +0.3 deg C (32.5 deg F) does not reach the 0.1 mm in 10 minutes the falling rule needs), and a measured "not falling" overrides the forecast, even a forecast hour where every model had precipitation.
