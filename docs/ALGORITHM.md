@@ -802,6 +802,16 @@ Kitimat's hourly temperature has the full method. Terrace and the test places ha
 
 Pass: (a) lower average miss, 95% week-block interval below zero; (b) no station more than 0.05 deg C worse; (c) hours at 0 deg C or below no worse. Script `backend/scripts/adaptive_hour_temp.py`, output `docs/research/adaptive_air/temperature.md`.
 
+### Hourly wind direction (pre-registered 23 Dec 2026, before any direction data was read)
+
+Test: the eleven BC stations of the wind test; Terrace A, Kitimat and Terrace town are reported apart. Only hours with 5 km/h or more at the station, where a direction means something. Miss = the angle between forecast and station, 0 to 180 degrees.
+
+- **D0**: live, the average of the sources' arrows, longer arrows (stronger wind) counting more.
+- **D1**: the same with every arrow one length, times its weight from the inverse 60-day average of 1 - cos(miss), plus 0.05, 2% floor, 35% cap.
+- **D2**: D1 after turning each source by its own 60-day average turn against the station.
+
+Pass, against D0: (a) lower average miss, 95% week-block interval below zero; (b) no station more than 1 degree worse; (c) hours of 20 km/h or more no worse. Script `backend/scripts/adaptive_direction.py`, output `docs/research/adaptive_air/direction.md`.
+
 ## "Now" when the gauge misses light snow (pre-registered 12 Dec 2026, before any result)
 
 Why: on 12 Dec 2026 light snow fell in Kitimat for hours while "now" said cloudy. Forest Ave's weighing gauge read 0.0 mm (light snow at +0.3 deg C (32.5 deg F) does not reach the 0.1 mm in 10 minutes the falling rule needs), and a measured "not falling" overrides the forecast, even a forecast hour where every model had precipitation.

@@ -53,12 +53,12 @@ def forecasts(cid, var):
             for L, x in parts.items()}
 
 
-def known(X, lead):
+def known(X, lead, least=LEAST * 20):
     """Mean over the 60 days known when a forecast this many days ahead is made."""
     day = X.index.floor("D")
     g = X.groupby(day)
     total, n = (t.asfreq("D").fillna(0).shift(lead + 1).rolling(DAYS, min_periods=1).sum() for t in (g.sum(), g.count()))
-    return (total / n).where(n >= LEAST * 20).reindex(day).set_axis(X.index)
+    return (total / n).where(n >= least).reindex(day).set_axis(X.index)
 
 
 def candidates(F, o, lead, top):
