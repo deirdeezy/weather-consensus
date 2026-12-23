@@ -59,6 +59,17 @@ def day_snow_water(hours, day_mm):
     return math.fsum(snow_water(s, mm * day_mm / total, tw) for s, mm, tw in wet)
 
 
+def fell_as_snow(hours):
+    """New snow in cm when every wet hour measured was cold enough for snow alone, else None.
+    hours: (gauge mm, air temperature, relative humidity) of each past hour. Same wet-bulb line,
+    10 to 1 and melting as the forecast snow."""
+    wet = [(mm, None if t is None or rh is None else float(wet_bulb(t, rh))) for mm, t, rh in hours
+           if mm is not None and mm >= MIN_MM]
+    if not wet or any(hour_share(tw) != 1. for _, tw in wet):
+        return None
+    return math.fsum(snow_water(1., mm, tw) for mm, tw in wet)
+
+
 def weighted_temp(temps, errors):
     """Corrected temperatures weighted by track record, as the published temperature is, leaving
     out a source that has missed far more than the rest here.

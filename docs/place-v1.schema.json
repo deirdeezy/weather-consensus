@@ -319,6 +319,8 @@
         "precip_1h_mm": {"type": ["number", "null"], "minimum": 0},
         "high_so_far": {"type": ["number", "null"]},
         "low_so_far": {"type": ["number", "null"]},
+        "snow_1h_cm": {"type": "number", "minimum": 0},
+        "snow_so_far_cm": {"type": "number", "minimum": 0},
         "precip_so_far_mm": {"type": ["number", "null"], "minimum": 0},
         "so_far_since": {"$ref": "#/$defs/utc"},
         "so_far_hours": {"type": "integer", "minimum": 0, "maximum": 24},

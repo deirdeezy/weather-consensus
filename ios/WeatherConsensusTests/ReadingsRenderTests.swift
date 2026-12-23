@@ -33,6 +33,12 @@ final class ReadingsRenderTests: XCTestCase {
         try render(obsA, now: nightDate, hour: hourA, units: .metric, night: true,
                    name: "readings-iphone-a-wind-missing-night")
 
+        // Snow alone in the last hour and today: cm and a drift instead of mm and water.
+        var snowing = obsA
+        snowing.snow1hCM = 2.8
+        snowing.snowSoFarCM = 14.5
+        try render(snowing, now: nightDate, hour: hourA, units: .metric, night: true, name: "readings-iphone-snow-only")
+
         // (b) Daytime with gusts -> sun on the curve, station wind with gusts, rising pressure.
         let dayDate = Self.date("2026-12-21T21:00:00Z") // Dec 21 1:00 PM PST
         let obsB = StationObservation(

@@ -338,7 +338,8 @@ def build_now(records: list[dict], geometry: dict | None, place: dict, station: 
     hours_due = int((window[-1][0] - start).total_seconds() // 3600) if window else 0
     complete = len({u for u, _ in window}) >= hours_due
     lon, lat = (geometry or {}).get("coordinates", [None, None])[:2]
-    return {
+    so_far = round(sum(rain), 1) if rain and complete and all(x is not None for x in rain) else None
+    block = {
         "observed_at": iso(int(observed.timestamp())),
         "fetched_at": iso(now),
         "source": SOURCE,
@@ -364,12 +365,23 @@ def build_now(records: list[dict], geometry: dict | None, place: dict, station: 
         "high_so_far": _r(max(highs), 1) if highs else None,
         "low_so_far": _r(min(lows), 1) if lows else None,
         # A missing hour would undercount the total: no total then.
-        "precip_so_far_mm": (round(sum(rain), 1)
-                             if rain and complete and all(x is not None for x in rain) else None),
+        "precip_so_far_mm": so_far,
         "so_far_since": iso(int(start.timestamp())),
         "so_far_hours": len(window),
         "precip_now": precip_now(minutes if minutes is not None else ([minute] if minute else []), p, now),
     }
+    # Only when snow alone fell: its depth, so the app can say cm instead of mm.
+    from .phase import fell_as_snow
+    hour = lambda q: tuple(_num(q, k) for k in ("pcpn_amt_pst1hr", "air_temp", "rel_hum"))
+    today = fell_as_snow([hour(q) for _, q in window]) if so_far else None
+    if today is not None:
+        block["snow_so_far_cm"] = round(today, 1)
+    last = fell_as_snow([hour(p)])
+    if last is None and today is not None and block["precip_1h_mm"] == 0:
+        last = 0.0
+    if last is not None:
+        block["snow_1h_cm"] = round(last, 1)
+    return block
 
 
 def fetch_now(place: dict, store: Path, now: int | None = None, get=get_json,

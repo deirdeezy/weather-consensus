@@ -255,4 +255,20 @@ struct ReadingsPanelTests {
         #expect(mac820.instruments >= 390)
         #expect(mac820.sunMoon >= 360)
     }
+
+    @Test func snowAloneIsInCentimetresAndAnyRainKeepsMillimetres() throws {
+        func hour(_ mm: Double, _ temp: Double, _ humidity: Double) -> [String: Any] {
+            ["pcpn_amt_pst1hr": mm, "air_temp": temp, "rel_hum": humidity]
+        }
+        // The same cases as tests/test_snow_fell.py.
+        let snow = try #require(PointNow.fellAsSnow([hour(2.8, -3.1, 97), hour(1.0, -2.0, 95), hour(0, 1.5, 80)]))
+        #expect(abs(snow - 3.8) < 0.0001)
+        let near = try #require(PointNow.fellAsSnow([hour(2.0, 0.3, 97)]))
+        #expect(near > 1.6 && near < 1.9)
+        #expect(PointNow.fellAsSnow([hour(2.8, -3.1, 97), hour(0.4, 3.0, 95)]) == nil)
+        #expect(PointNow.fellAsSnow([hour(2.8, 1.0, 97)]) == nil)
+        #expect(ReadingsText.amount(2.8, snowCM: 2.8, unit: .millimetres) == "≈3\u{00A0}cm")
+        #expect(ReadingsText.amount(0, snowCM: 0, unit: .millimetres) == "0\u{00A0}cm")
+        #expect(ReadingsText.amount(2.8, snowCM: nil, unit: .millimetres) == "2.8\u{00A0}mm")
+    }
 }

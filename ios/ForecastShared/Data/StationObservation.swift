@@ -36,6 +36,9 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
     let lowSoFar: Double?
     /// Precipitation since `soFarSince`, mm. Nil when an hour is missing.
     let precipSoFarMM: Double?
+    /// New snow in cm in the last hour and since `soFarSince`, only when snow alone fell.
+    var snow1hCM: Double? = nil
+    var snowSoFarCM: Double? = nil
     /// Start of the climate day (06 UTC).
     let soFarSince: Date?
     /// How many hourly records the so-far values cover.
@@ -274,6 +277,8 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
         case highSoFar = "high_so_far"
         case lowSoFar = "low_so_far"
         case precipSoFarMM = "precip_so_far_mm"
+        case snow1hCM = "snow_1h_cm"
+        case snowSoFarCM = "snow_so_far_cm"
         case soFarSince = "so_far_since"
         case soFarHours = "so_far_hours"
         case valuesFrom = "values_from"
@@ -333,6 +338,8 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
         highSoFar = c.lenient(Double.self, .highSoFar)
         lowSoFar = c.lenient(Double.self, .lowSoFar)
         precipSoFarMM = c.lenient(Double.self, .precipSoFarMM)
+        snow1hCM = c.lenient(Double.self, .snow1hCM)
+        snowSoFarCM = c.lenient(Double.self, .snowSoFarCM)
         soFarSince = c.lenient(Date.self, .soFarSince)
         soFarHours = c.lenient(Int.self, .soFarHours)
         valuesFrom = c.lenient(ValuesFrom.self, .valuesFrom)

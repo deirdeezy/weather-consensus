@@ -184,6 +184,8 @@ function decodeNow(raw) {
     pressureTendency: asStr(raw.pressure_tendency),
     pressureChange3hKPA: asNum(raw.pressure_change_3h_kpa),
     precip1hMM: asNum(raw.precip_1h_mm),
+    snow1hCM: asNum(raw.snow_1h_cm),
+    snowSoFarCM: asNum(raw.snow_so_far_cm),
     highSoFar: asNum(raw.high_so_far),
     lowSoFar: asNum(raw.low_so_far),
     precipSoFarMM: asNum(raw.precip_so_far_mm),

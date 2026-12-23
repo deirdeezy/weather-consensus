@@ -1022,12 +1022,12 @@ nonisolated enum NowText {
     static func precipSoFarNote(_ observation: StationObservation, unit: RainUnit, now: Date = .now,
                                 timeZone: TimeZone, locale: Locale = .autoupdatingCurrent) -> String? {
         guard let total = observation.precipSoFarMM, let since = observation.soFarSince else { return nil }
-        return String(localized: "\(ValueText.precipitation(total, in: unit)) since \(sinceTime(since, now: now, timeZone: timeZone, locale: locale))",
+        return String(localized: "\(ReadingsText.amount(total, snowCM: observation.snowSoFarCM, unit: unit)) since \(sinceTime(since, now: now, timeZone: timeZone, locale: locale))",
                       comment: "Now card: precipitation so far today. Values: amount, start of the climate day")
     }
 
     static func spokenPrecip(_ observation: StationObservation, unit: RainUnit, now: Date = .now, timeZone: TimeZone) -> String {
-        var text = String(localized: "Precipitation in the last hour: \(ValueText.precipitation(observation.precip1hMM, in: unit))",
+        var text = String(localized: "Precipitation in the last hour: \(ReadingsText.amount(observation.precip1hMM, snowCM: observation.snow1hCM, unit: unit))",
                           comment: "VoiceOver: precipitation in the last hour")
         if let note = precipSoFarNote(observation, unit: unit, now: now, timeZone: timeZone) { text += ", " + note }
         return text

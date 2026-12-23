@@ -96,6 +96,23 @@ function tendency(code, change) {
   return c >= 0 && c <= 3 ? "rising" : c >= 5 && c <= 8 ? "falling" : null;
 }
 
+/** Wet-bulb, Stull (2011), as wxc.phase.wet_bulb. */
+const wetBulb = (t, rh) => t * Math.atan(0.151977 * Math.sqrt(rh + 8.313659)) + Math.atan(t + rh)
+  - Math.atan(rh - 1.676331) + 0.00391838 * rh ** 1.5 * Math.atan(0.023101 * rh) - 4.686035;
+
+/** New snow in cm when every wet hour was cold enough for snow alone, else null (wxc.phase.fell_as_snow). */
+export function fellAsSnow(records) {
+  let cm = null;
+  for (const p of records) {
+    const mm = num(p, "pcpn_amt_pst1hr"), t = num(p, "air_temp"), rh = num(p, "rel_hum");
+    if (mm == null || mm < 0.1) continue;
+    const tw = t == null || rh == null ? null : wetBulb(t, rh);
+    if (tw == null || tw > 0.5) return null;
+    cm = (cm ?? 0) + Math.max(mm - 0.5 * Math.min(Math.max((tw + 0.5) / 1.5, 0), 1), 0);
+  }
+  return cm;
+}
+
 export function buildNow(hourly, minute, point, station, now, sources = []) {
   now = Math.floor(now / 1000) * 1000;
   const records = (raw, isMinute) => (raw?.features ?? []).filter(({properties: p}) =>
@@ -137,11 +154,14 @@ export function buildNow(hourly, minute, point, station, now, sources = []) {
     pressure_tendency: tendency(num(p, "pres_tend_char_pst3hrs"), change), precip_1h_mm: round(num(p, "pcpn_amt_pst1hr"), 1),
     high_so_far: highs.length ? round(Math.max(...highs), 1) : null, low_so_far: lows.length ? round(Math.min(...lows), 1) : null,
     precip_so_far_mm: complete ? round(sum(rain), 1) : null};
+  const snowToday = measurements.precip_so_far_mm ? fellAsSnow(window) : null;
+  const snowHour = fellAsSnow([p]) ?? (snowToday != null && measurements.precip_1h_mm === 0 ? 0 : null);
   const basis = Object.fromEntries(Object.keys(measurements).filter(k => measurements[k] != null).map(k => [k, "measured"]));
   const precip_now = precipNow(minutes, p, now);
   return {observed_at: iso(time(useMinute ? m : p)), fetched_at: iso(now), source: "ECCC SWOB real-time (MSC GeoMet swob-realtime)",
     station: {network: "ECCC", id: station.id, name: station.name, distance_km: Number.isFinite(lat) && Number.isFinite(lon) ? round(distanceKM(point, {lat, lon}), 1) : null},
     values_from, ...measurements, so_far_since: iso(start), so_far_hours: window.length, precip_now,
+    ...(snowToday != null ? {snow_so_far_cm: round(snowToday, 1)} : {}), ...(snowHour != null ? {snow_1h_cm: round(snowHour, 1)} : {}),
     condition: observationCondition(precip_now, sources, now, basis), basis};
 }
 

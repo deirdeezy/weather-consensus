@@ -79,3 +79,16 @@ test("a place with no reading shows this hour's forecast, and every dial says so
   assert.doesNotMatch(html, /Last hour|Humidity|Pressure/);
   assert.match(html, /Sunrise/);
 });
+
+test("snow alone shows cm and a drift, rain keeps mm and water", () => {
+  const raw = structuredClone(file);
+  Object.assign(raw.now, { precip_1h_mm: 2.8, precip_so_far_mm: 14.5, snow_1h_cm: 2.8, snow_so_far_cm: 14.5 });
+  const at = new Date(raw.now.observed_at);
+  const snow = renderReadingsPanel(decodeForecast(raw), at, units);
+  assert.match(snow, new RegExp(`aria-label="Last hour, Snow, ≈3${NBSP}cm, ≈15${NBSP}cm today"`));
+  assert.match(snow, /snow-drift/);
+  delete raw.now.snow_1h_cm;
+  const rain = renderReadingsPanel(decodeForecast(raw), at, units);
+  assert.match(rain, new RegExp(`aria-label="Last hour, 2.8${NBSP}mm, ≈15${NBSP}cm today"`));
+  assert.doesNotMatch(rain, /snow-drift/);
+});

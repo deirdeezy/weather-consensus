@@ -191,6 +191,8 @@ nonisolated enum PointNow {
         let precipSoFarMM: Double?
         let soFarSince: String
         let soFarHours: Int
+        var snow1hCM: Double? = nil
+        var snowSoFarCM: Double? = nil
         let precipNow: PrecipNowPayload?
         let condition: ConditionPayload?
         let basis: [String: String]?
@@ -221,6 +223,8 @@ nonisolated enum PointNow {
             case precipSoFarMM = "precip_so_far_mm"
             case soFarSince = "so_far_since"
             case soFarHours = "so_far_hours"
+            case snow1hCM = "snow_1h_cm"
+            case snowSoFarCM = "snow_so_far_cm"
             case precipNow = "precip_now"
             case condition, basis
         }
@@ -247,6 +251,8 @@ nonisolated enum PointNow {
             try c.encode(precipSoFarMM, forKey: .precipSoFarMM)
             try c.encode(soFarSince, forKey: .soFarSince)
             try c.encode(soFarHours, forKey: .soFarHours)
+            try c.encodeIfPresent(snow1hCM, forKey: .snow1hCM)
+            try c.encodeIfPresent(snowSoFarCM, forKey: .snowSoFarCM)
             try c.encode(precipNow, forKey: .precipNow)
             if let condition {
                 try c.encode(condition, forKey: .condition)
@@ -449,6 +455,8 @@ nonisolated enum PointNow {
             precipSoFarMM: base.precipSoFarMM,
             soFarSince: base.soFarSince,
             soFarHours: base.soFarHours,
+            snow1hCM: base.snow1hCM,
+            snowSoFarCM: base.snowSoFarCM,
             precipNow: base.precipNow,
             condition: cond,
             basis: basis
@@ -694,6 +702,11 @@ nonisolated enum PointNow {
 
         let precipNowVal = precipNow(minutes: minutes, hourly: p, nowUnix: nowUnix)
 
+        // Only when snow alone fell: its depth, so the app can say cm instead of mm.
+        let precipHour = PointDays.roundHalfToEven(num(p, "pcpn_amt_pst1hr"), decimals: 1)
+        let snowToday = (precipSoFar ?? 0) > 0 ? fellAsSnow(window.map(\.1)) : nil
+        let snowHour = fellAsSnow([p]) ?? (snowToday != nil && precipHour == 0 ? 0 : nil)
+
         return NowPayload(
             observedAt: formatISOUTC(Int(floor(observed.timeIntervalSince1970))),
             fetchedAt: formatISOUTC(nowUnix),
@@ -728,10 +741,32 @@ nonisolated enum PointNow {
             precipSoFarMM: precipSoFar,
             soFarSince: formatISOUTC(Int(floor(start.timeIntervalSince1970))),
             soFarHours: window.count,
+            snow1hCM: PointDays.roundHalfToEven(snowHour, decimals: 1),
+            snowSoFarCM: PointDays.roundHalfToEven(snowToday, decimals: 1),
             precipNow: precipNowVal,
             condition: nil,
             basis: nil
         )
+    }
+
+    /// Wet-bulb, Stull (2011), as `wxc.phase.wet_bulb`.
+    private static func wetBulb(_ t: Double, _ rh: Double) -> Double {
+        let first = t * atan(0.151977 * (rh + 8.313659).squareRoot()) + atan(t + rh) - atan(rh - 1.676331)
+        return first + 0.00391838 * pow(rh, 1.5) * atan(0.023101 * rh) - 4.686035
+    }
+
+    /// New snow in cm when every wet hour was cold enough for snow alone, else nil (`wxc.phase.fell_as_snow`).
+    static func fellAsSnow(_ records: [[String: Any]]) -> Double? {
+        var total: Double?
+        for p in records {
+            guard let mm = num(p, "pcpn_amt_pst1hr"), mm >= 0.1 else { continue }
+            guard let t = num(p, "air_temp"), let rh = num(p, "rel_hum") else { return nil }
+            let tw = wetBulb(t, rh)
+            guard tw <= 0.5 else { return nil }
+            let melt = 0.5 * min(max((tw + 0.5) / 1.5, 0), 1)
+            total = (total ?? 0) + max(mm - melt, 0)
+        }
+        return total
     }
 
     private static func precipNow(

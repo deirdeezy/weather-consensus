@@ -42,7 +42,7 @@ struct ReadingsPanel: View {
 
     private func stationPanel(_ observation: StationObservation) -> some View {
         let dialSize: CGFloat = isCompact ? 66 : 80
-        let rainValue = ReadingsText.split(ValueText.precipitation(observation.precip1hMM, in: units.rain))
+        let rainValue = ReadingsText.split(ReadingsText.amount(observation.precip1hMM, snowCM: observation.snow1hCM, unit: units.rain))
         let rainFact = ReadingsText.precipFact(observation, unit: units.rain, now: now, timeZone: place.timeZone)
         let rainSpoken = NowText.spokenPrecip(observation, unit: units.rain, now: now, timeZone: place.timeZone)
 
@@ -65,9 +65,10 @@ struct ReadingsPanel: View {
             spoken: rainSpoken
         ) {
             RainDial(
-                fraction: ReadingsText.waterFraction(observation.precip1hMM),
+                fraction: ReadingsText.waterFraction(observation.snow1hCM ?? observation.precip1hMM),
                 value: rainValue.value,
                 unit: rainValue.unit,
+                snow: observation.snow1hCM != nil,
                 size: dialSize
             )
         }
@@ -121,7 +122,9 @@ struct ReadingsPanel: View {
     private func forecastPanel(_ hour: ForecastHour) -> some View {
         let dialSize: CGFloat = isCompact ? 66 : 80
         let forecast = String(localized: "Forecast", comment: "Readings panel, under a dial that shows this hour's forecast")
-        let rain = ReadingsText.split(ValueText.precipitation(hour.precipMM, in: units.rain))
+        let snowCM = hour.condition == .snow ? hour.snowCM : nil
+        let rainText = ReadingsText.amount(hour.precipMM, snowCM: snowCM, unit: units.rain)
+        let rain = ReadingsText.split(rainText)
         let wind = ReadingsText.wind(nil, hour: hour, unit: units.wind)
         let chance = ValueText.percent(hour.precipChance)
         let cloud = ValueText.percent(hour.cloudPct)
@@ -129,8 +132,9 @@ struct ReadingsPanel: View {
         let cloudTitle = String(localized: "Cloud", comment: "Readings panel: cloud cover this hour")
         return instrumentGrid(
             InstrumentColumn(title: ModelNowText.thisHour, fact: forecast, compact: isCompact,
-                             spoken: "\(ModelNowText.thisHour), \(forecast), \(ValueText.precipitation(hour.precipMM, in: units.rain))") {
-                RainDial(fraction: ReadingsText.waterFraction(hour.precipMM), value: rain.value, unit: rain.unit, size: dialSize)
+                             spoken: "\(ModelNowText.thisHour), \(forecast), \(rainText)") {
+                RainDial(fraction: ReadingsText.waterFraction(snowCM ?? hour.precipMM), value: rain.value, unit: rain.unit,
+                         snow: snowCM != nil, size: dialSize)
             },
             InstrumentColumn(title: String(localized: "Wind"), fact: wind.fact, compact: isCompact, spoken: wind.spoken) {
                 WindDial(value: wind.value, unit: wind.unit, arrowDegrees: wind.arrowDegrees, size: dialSize)
@@ -251,6 +255,10 @@ private enum ReadingsPalette {
     static let unitInk = RGB(0xC9D6EA).color
     static let waterTop = RGB(0x4DA6FF).color
     static let waterBottom = RGB(0x1B62C9).color
+    static let snowTop = RGB(0x9DB8E8).color
+    static let snowMiddle = RGB(0x6485C6).color
+    static let snowBehind = RGB(0x6E8FCB).color
+    static let snowBottom = RGB(0x4668B0).color
     static let wind = RGB(0x5FE3D0).color
     static let humidity = RGB(0x8FB8FF).color
     static let pressure = RGB(0xC49BFF).color
@@ -304,7 +312,54 @@ private struct RainDial: View {
     let fraction: Double
     let value: String
     let unit: String?
+    /// Snow alone fell: a drift and flakes in place of the water (owner, 23 Dec 2026).
+    var snow = false
     let size: CGFloat
+
+    /// Flakes above the drift: x, share of the space above it, size.
+    private static let flakes: [(CGFloat, CGFloat, CGFloat)] = [(19, 0.62, 1.5), (29, 0.24, 1.2), (42, 0.1, 1.5), (54, 0.3, 1.2), (63, 0.58, 1.6)]
+
+    private func drawSnow(_ context: GraphicsContext, _ canvasSize: CGSize, scale: CGFloat) {
+        let top = 74 - 68 * CGFloat(fraction)
+        func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: canvasSize.width / 2 + (x - 40) * scale, y: canvasSize.height / 2 + (y - 40) * scale)
+        }
+        // Two drifts, one behind the other; their white crests fade behind the number.
+        var back = Path()
+        back.move(to: at(0, top + 5))
+        back.addCurve(to: at(54, top - 7), control1: at(20, top + 6), control2: at(34, top - 7))
+        back.addCurve(to: at(80, top + 1), control1: at(74, top - 7), control2: at(74, top - 1))
+        var front = Path()
+        front.move(to: at(0, top - 2))
+        front.addCurve(to: at(40, top + 6), control1: at(12, top - 4), control2: at(26, top + 3))
+        front.addCurve(to: at(80, top + 5), control1: at(54, top + 9), control2: at(68, top + 9))
+        func filled(_ crest: Path) -> Path {
+            var path = crest
+            path.addLine(to: at(80, 80))
+            path.addLine(to: at(0, 80))
+            path.closeSubpath()
+            return path
+        }
+        let snowFill = Gradient(stops: [.init(color: ReadingsPalette.snowTop, location: 0), .init(color: ReadingsPalette.snowMiddle, location: 0.45),
+                                        .init(color: ReadingsPalette.snowBottom, location: 1)])
+        let white = Gradient(stops: [.init(color: .white, location: 0), .init(color: .white.opacity(0.12), location: 0.3),
+                                     .init(color: .white.opacity(0.12), location: 0.7), .init(color: .white, location: 1)])
+        context.drawLayer { layer in
+            let from = at(6, 6), to = at(74, 74)
+            layer.clip(to: Path(ellipseIn: CGRect(x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y)))
+            layer.fill(filled(back), with: .color(ReadingsPalette.snowBehind))
+            layer.fill(filled(front), with: .linearGradient(snowFill, startPoint: at(40, top - 3), endPoint: at(40, 80)))
+            for crest in [back, front] {
+                layer.stroke(crest, with: .linearGradient(white, startPoint: at(6, 40), endPoint: at(74, 40)), lineWidth: 2.6 * scale)
+            }
+            guard fraction < 0.9 else { return }
+            for (x, share, r) in Self.flakes {
+                let c = at(x, 7 + (top - 9) * share)
+                layer.fill(Path(ellipseIn: CGRect(x: c.x - r * scale, y: c.y - r * scale, width: 2 * r * scale, height: 2 * r * scale)),
+                           with: .color(.white.opacity(0.85)))
+            }
+        }
+    }
 
     var body: some View {
         let scale = size / 80
@@ -316,7 +371,9 @@ private struct RainDial: View {
                                                        width: outerR * 2, height: outerR * 2))
                 context.fill(outerPath, with: .color(ReadingsPalette.dialFill))
 
-                if fraction > 0 {
+                if fraction > 0, snow {
+                    drawSnow(context, canvasSize, scale: scale)
+                } else if fraction > 0 {
                     let innerR = 34 * scale
                     let clipRect = CGRect(x: center.x - innerR, y: center.y - innerR,
                                           width: innerR * 2, height: innerR * 2)
@@ -362,7 +419,7 @@ private struct RainDial: View {
                 if let unit {
                     Text(verbatim: unit)
                         .font(fixedInter(11 * scale, .semibold))
-                        .foregroundStyle(ReadingsPalette.unitInk)
+                        .foregroundStyle(snow ? .white : ReadingsPalette.unitInk)
                         .lineLimit(1)
                         .shadow(color: .black.opacity(fraction > 0.25 ? 0.35 : 0), radius: 1.5)
                 }
@@ -865,6 +922,13 @@ nonisolated enum ReadingsText {
         return (value, unit.isEmpty ? nil : unit)
     }
 
+    /// Rain or mixed in mm; new snow in cm when snow alone fell.
+    static func amount(_ mm: Double?, snowCM: Double?, unit: RainUnit) -> String {
+        guard let snowCM else { return ValueText.precipitation(mm, in: unit) }
+        if snowCM == 0 { return unit == .inches ? "0\u{00A0}in" : "0\u{00A0}cm" }
+        return DayRowText.snowDepth(waterMM: snowCM, unit: unit)
+    }
+
     /// Water height fraction for the Last hour dial: `min(1, sqrt(mm / 10))`; 0 at 0 or missing.
     static func waterFraction(_ mm: Double?) -> Double {
         guard let mm, mm > 0 else { return 0 }
@@ -878,7 +942,7 @@ nonisolated enum ReadingsText {
     static func precipFact(_ observation: StationObservation, unit: RainUnit, now: Date,
                            timeZone: TimeZone, locale: Locale = .autoupdatingCurrent) -> String? {
         guard let total = observation.precipSoFarMM else { return nil }
-        let amount = ValueText.precipitation(total, in: unit)
+        let amount = Self.amount(total, snowCM: observation.snowSoFarCM, unit: unit)
         if let since = observation.soFarSince {
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = timeZone

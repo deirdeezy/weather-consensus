@@ -3,7 +3,7 @@
 
 import { solarTimes, sunProgress, moonPhase } from "./astronomy.js";
 import {
-  MISSING, compassPoint, currentHourEntry, formatClock, formatPrecip, formatPressure, formatShortTemp,
+  MISSING, compassPoint, currentHourEntry, formatClock, formatPrecip, formatPressure, formatShortTemp, formatSnowDepth,
   formatSinceTime, formatWindNumber, localHourOf, nowWindNote, windWhole,
 } from "./format.js";
 import { localDateOf } from "./decode.js";
@@ -22,6 +22,9 @@ const label = (text, y, size, weight = 700, fill = "#FFFFFF") =>
   `<text x="40" y="${y}" text-anchor="middle" font-size="${size}" font-weight="${weight}" fill="${fill}">${esc(text)}</text>`;
 const dial = (inner) => `<svg class="instrument-dial" viewBox="0 0 80 80" aria-hidden="true">${inner}</svg>`;
 
+/** New snow, for when snow alone fell. */
+const snowText = (cm, rainUnit) => (cm === 0 ? `0\u00A0${rainUnit === "inches" ? "in" : "cm"}` : formatSnowDepth(cm, rainUnit));
+
 /** How full the rain glass is: 10 mm or more in the hour fills it. */
 export function waterLevel(mm) {
   return mm > 0 ? Math.min(1, Math.sqrt(mm / 10)) : 0;
@@ -35,7 +38,7 @@ export function pressureShare(kPa) {
 /** "4.8 mm today", or "0.2 mm since 11 PM" in the evening once the station's day has just restarted. */
 export function rainFact(obs, now, timeZone, rainUnit) {
   if (obs.precipSoFarMM == null || !obs.soFarSince) return null;
-  const amount = formatPrecip(obs.precipSoFarMM, rainUnit);
+  const amount = obs.snowSoFarCM != null ? snowText(obs.snowSoFarCM, rainUnit) : formatPrecip(obs.precipSoFarMM, rainUnit);
   const restarted =
     localDateOf(obs.soFarSince, timeZone)?.raw === localDateOf(now, timeZone)?.raw && localHourOf(obs.soFarSince, timeZone) >= 12;
   return restarted ? `${amount} since ${formatSinceTime(obs.soFarSince, now, timeZone)}` : `${amount} today`;
@@ -54,6 +57,29 @@ export function windReading(obs, hour, windUnit) {
     ? nowWindNote(obs, windUnit)?.replace(/^From /, "") ?? null
     : point ? `Forecast, ${point}` : "Forecast";
   return { value: formatWindNumber(whole, windUnit), calm, to: from == null ? null : (from + 180) % 360, fact, forecast: !measured };
+}
+
+/** Flakes above the drift: x, share of the space above it, size. */
+const FLAKES = [[19, 0.62, 1.5], [29, 0.24, 1.2], [42, 0.1, 1.5], [54, 0.3, 1.2], [63, 0.58, 1.6]];
+
+/** Snow alone: cm, with a drift and flakes in place of the water. */
+function snowDial(cm, rainUnit) {
+  const { number, unit } = split(snowText(cm, rainUnit));
+  const level = waterLevel(cm);
+  const top = 74 - 68 * level;
+  const y = (offset) => (top + offset).toFixed(1);
+  const back = `M0 ${y(5)}C20 ${y(6)} 34 ${y(-7)} 54 ${y(-7)}S74 ${y(-1)} 80 ${y(1)}`; // two drifts, one behind the other
+  const front = `M0 ${y(-2)}C12 ${y(-4)} 26 ${y(3)} 40 ${y(6)}S68 ${y(9)} 80 ${y(5)}`;
+  const flakes = FLAKES.map(([x, f, r]) => `<circle cx="${x}" cy="${(7 + (top - 9) * f).toFixed(1)}" r="${r}"/>`).join("");
+  const snow = level
+    ? `<g clip-path="url(#rain-glass)"><path d="${back}V80H0z" fill="#6E8FCB"/><path d="${front}V80H0z" fill="url(#snow-drift)"/>
+      <g fill="none" stroke="url(#snow-crest)" stroke-width="2.6"><path d="${back}"/><path d="${front}"/></g>
+      ${level < 0.9 ? `<g fill="#fff" opacity=".85">${flakes}</g>` : ""}</g>` : "";
+  return dial(`<defs><clipPath id="rain-glass"><circle cx="40" cy="40" r="34"/></clipPath>
+    <linearGradient id="snow-drift" x2="0" y2="1"><stop stop-color="#9DB8E8"/><stop offset=".45" stop-color="#6485C6"/><stop offset="1" stop-color="#4668B0"/></linearGradient>
+    <linearGradient id="snow-crest" gradientUnits="userSpaceOnUse" x1="6" x2="74"><stop stop-color="#fff"/><stop offset=".3" stop-color="#fff" stop-opacity=".12"/><stop offset=".7" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>
+    <circle cx="40" cy="40" r="36.5" fill="${FACE}" stroke="rgba(255,255,255,.24)" stroke-width="2.5"/>${snow}
+    <g class="snow-amount">${label(number, unit ? 41 : 46, number.length > 4 ? 17 : 20)}${unit ? label(unit, 54, 11, 600, "#FFFFFF") : ""}</g>`);
 }
 
 function rainDial(mm, rainUnit) {
@@ -164,13 +190,18 @@ const instrument = (title, svg, value, fact) =>
     </div>`;
 const windInstrument = (wind) => instrument("Wind", windDial(wind), wind.calm ? "Calm" : (wind.value ?? MISSING), wind.fact);
 
+/** Rain or mixed in mm; snow alone in cm (owner, 23 Dec 2026). */
+const amountInstrument = (title, mm, snowCM, rainUnit, fact) => snowCM != null
+  ? instrument(title, snowDial(snowCM, rainUnit), `Snow, ${snowText(snowCM, rainUnit)}`, fact)
+  : instrument(title, rainDial(mm, rainUnit), formatPrecip(mm, rainUnit), fact);
+
 /** What the station measured. */
 function measuredInstruments(obs, hour, now, tz, units) {
   const humidity = obs.humidity == null ? null : Math.round(obs.humidity);
   const tendency = obs.pressureTendency?.toLowerCase() ?? null;
   const trend = tendency ? tendency.charAt(0).toUpperCase() + tendency.slice(1) : null;
   return [
-    instrument("Last hour", rainDial(obs.precip1hMM, units.rain), formatPrecip(obs.precip1hMM, units.rain), rainFact(obs, now, tz, units.rain)),
+    amountInstrument("Last hour", obs.precip1hMM, obs.snow1hCM, units.rain, rainFact(obs, now, tz, units.rain)),
     windInstrument(windReading(obs, hour, units.wind)),
     instrument("Humidity", percentDial(humidity), humidity == null ? MISSING : `${humidity}%`, obs.dewPoint == null ? null : `Dew point ${formatShortTemp(obs.dewPoint, units.temperature)}`),
     instrument("Pressure", pressureDial(obs.pressureKPA, tendency, units.pressure), formatPressure(obs.pressureKPA, units.pressure), trend),
@@ -181,7 +212,7 @@ function measuredInstruments(obs, hour, now, tz, units) {
 function forecastInstruments(hour, units) {
   const percent = (v) => (v == null ? MISSING : `${v}%`);
   return [
-    instrument("This hour", rainDial(hour.precipMM, units.rain), formatPrecip(hour.precipMM, units.rain), "Forecast"),
+    amountInstrument("This hour", hour.precipMM, hour.condition === "snow" ? hour.snowCM : null, units.rain, "Forecast"),
     windInstrument(windReading({ windKMH: null }, hour, units.wind)),
     instrument("Rain or snow", percentDial(hour.precipChance), percent(hour.precipChance), "Forecast chance"),
     instrument("Cloud", percentDial(hour.cloudPct), percent(hour.cloudPct), "Forecast"),
