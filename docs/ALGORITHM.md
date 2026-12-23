@@ -698,6 +698,8 @@ Pass (all five; leads 1 to 3 pooled decide):
 
 If it passes, P2 replaces P1 wherever P1 is used. If it fails, nothing ships. Script: `backend/scripts/snow_phase_weighted.py`, output `docs/research/snow_phase_weighted/`.
 
+Result (22 Dec 2026): **FAIL on (e), nothing ships.** Leads 1 to 3: Kitimat snow hits 61.54% to 70.51%, false snow 0.00% both; Terrace A hits 87.96% to 94.44%, false snow 0.89% to 0.44%. But Terrace A's snow amount miss rose from 0.73 to 0.92 cm a day (0.29 to 0.36 in). On its 18 trials with 10 cm (4 in) or more, both ran far too low (P1 by 6.6 cm, P2 by 5.8 cm; 2.6 and 2.3 in). [Full results](research/snow_phase_weighted/results.md)
+
 ## "Now" when the gauge misses light snow (pre-registered 12 Dec 2026, before any result)
 
 Why: on 12 Dec 2026 light snow fell in Kitimat for hours while "now" said cloudy. Forest Ave's weighing gauge read 0.0 mm (light snow at +0.3 deg C (32.5 deg F) does not reach the 0.1 mm in 10 minutes the falling rule needs), and a measured "not falling" overrides the forecast, even a forecast hour where every model had precipitation.
