@@ -426,14 +426,14 @@ struct AppMark: View {
             let full = CGRect(x: 0, y: 0, width: 1024, height: 1024)
             context.clip(to: Path(roundedRect: full, cornerRadius: 224))
             context.fill(Path(full), with: .linearGradient(
-                Gradient(colors: [Color(RGB(0x17606A)), Color(RGB(0x06191F))]),
+                Gradient(colors: [Color(RGB(0x16479E)), Color(RGB(0x050E24))]),
                 startPoint: .zero, endPoint: CGPoint(x: 0, y: 1024)))
             context.drawLayer { layer in
                 layer.blendMode = .screen
                 let side = Self.sideCedar
-                layer.fill(side, with: .color(Color(RGB(0xE89A34))))
-                layer.fill(side.offsetBy(dx: 280, dy: 0), with: .color(Color(RGB(0x2F9FD0))))
-                layer.fill(Self.middleCedar, with: .color(Color(RGB(0x2E8F63))))
+                layer.fill(side, with: .color(Color(RGB(0x4C9BF5))))
+                layer.fill(side.offsetBy(dx: 280, dy: 0), with: .color(Color(RGB(0x38C6EE))))
+                layer.fill(Self.middleCedar, with: .color(Color(RGB(0x2F6DF0))))
             }
         }
         .aspectRatio(1, contentMode: .fit)

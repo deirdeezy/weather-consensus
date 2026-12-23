@@ -221,7 +221,7 @@ test("web/brand/app-icon.svg and web/manifest.webmanifest are valid", () => {
   const mark = renderMark();
   assert.notEqual(gradientId(mark), gradientId(renderMark()));
   for (const svg of [iconSvg, mark]) {
-    assert.match(svg, /#17606A[\s\S]*#06191F/);
+    assert.match(svg, /#16479E[\s\S]*#050E24/);
     assert.ok(svg.includes(`fill="url(#${gradientId(svg)})"`));
     assert.deepEqual(svg.match(/<path d="[^"]+" fill="#\w+"/g), trees);
     assert.match(svg, /isolation:\s*isolate/);

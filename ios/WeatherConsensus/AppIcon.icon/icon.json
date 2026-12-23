@@ -3,8 +3,8 @@
     {
       "value": {
         "linear-gradient": [
-          "extended-srgb:0.09020,0.37647,0.41569,1.00000",
-          "extended-srgb:0.02353,0.09804,0.12157,1.00000"
+          "extended-srgb:0.08627,0.27843,0.61961,1.00000",
+          "extended-srgb:0.01961,0.05490,0.14118,1.00000"
         ],
         "orientation": {
           "start": {
@@ -22,8 +22,8 @@
       "appearance": "dark",
       "value": {
         "linear-gradient": [
-          "extended-srgb:0.08627,0.15686,0.17255,1.00000",
-          "extended-srgb:0.01961,0.03529,0.04314,1.00000"
+          "extended-srgb:0.04706,0.10980,0.25098,1.00000",
+          "extended-srgb:0.01176,0.02745,0.05882,1.00000"
         ],
         "orientation": {
           "start": {
