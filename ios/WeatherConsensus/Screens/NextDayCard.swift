@@ -65,6 +65,7 @@ struct NextDayCard: View {
                     CardInfoButton(info: CardInfo(title: String(localized: "Next 24 hours"),
                         accessibilityLabel: String(localized: "About the next 24 hours"),
                         lines: [String(localized: "The next four parts of the day use local time."),
+                                String(localized: "The ring shows how closely the forecast sources agree on the temperature. Tap it for details."),
                                 UnverifiedInfoText.note]))
                 }.frame(minHeight: 44)
                 let stacked = desktop || dynamicTypeSize >= .xxLarge
@@ -91,12 +92,14 @@ struct NextDayCard: View {
     }
 
     @ViewBuilder private func partView(_ p: DayPart, stacked: Bool) -> some View {
+        let detail = agreement(p)
         let content = partLabel(p, stacked: stacked)
             .frame(maxWidth: .infinity, minHeight: 50)
             .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: spoken(p)))
-        if agreement(p) != nil {
+            .accessibilityLabel(Text(verbatim: [spoken(p), detail.map { Agreement.spoken($0.percent) }]
+                .compactMap { $0 }.joined(separator: " ")))
+        if detail != nil {
             Button { selected = p } label: { content }
                 .buttonStyle(.plain)
                 .accessibilityHint(Text("Shows how closely the sources agree"))
@@ -119,6 +122,7 @@ struct NextDayCard: View {
                     Text(verbatim: word).font(.inter(13, .regular, relativeTo: .footnote))
                         .frame(maxWidth: .infinity, alignment: row ? .leading : .center)
                 }
+                if let detail = agreement(p) { AgreementBadge(percent: detail.percent) }
             }
             ForEach(fog(p)) { mention in
                 Text(verbatim: FogText.sentence(mention)).font(.inter(12, .regular, relativeTo: .caption))

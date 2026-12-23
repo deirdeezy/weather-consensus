@@ -204,10 +204,16 @@ export function renderSourceWavesSvg(
   // Drawn close to its on-screen size, so strokes, dots and the mark keep the app's weight on a phone.
   const W = brandMark ? (compact ? 210 : 330) : 380;
   const H = brandMark ? (compact ? 82 : 140) : large ? 156 : 96;
-  const rightPad = brandMark ? 22 : 26;
+  const mark = brandMark ? (compact ? 34 : 46) : 36; // consensus logo, near the Certainty ring's own size
+  const markPad = mark / 2 + 8;
+  const rightPad = brandMark ? markPad : 26;
   const w = Math.max(0, W - rightPad);
-  const endX = brandMark ? W - 22 : w + 10;
+  const endX = brandMark ? W - markPad : w + 10;
   const endY = H * layout.meeting;
+  // Beside the Certainty tile the drawing is as tall above the logo as below it, so the two centres line up.
+  const reach = Math.max(endY, H - endY, markPad);
+  const top = brandMark ? endY - reach : 0;
+  const height = brandMark ? reach * 2 : H;
   const low = (day.certainty ?? 100) < 50;
 
   let bandHtml = "";
@@ -241,8 +247,8 @@ export function renderSourceWavesSvg(
 
   // The lines always end in the consensus mark, on every page, as in the app.
   const meetingMark = `<g class="source-wave-meeting-group source-wave-brand-group" transform="translate(${endX.toFixed(2)} ${endY.toFixed(2)})">
-        <circle cx="0" cy="0" r="24" fill="url(#${paintId}-glow)" class="source-wave-halo"/>
-        <g class="source-wave-brand-mark" transform="scale(0.0464) translate(-512 -510)" style="isolation: isolate" aria-hidden="true">
+        <circle cx="0" cy="0" r="${(mark * 0.8).toFixed(1)}" fill="url(#${paintId}-glow)" class="source-wave-halo"/>
+        <g class="source-wave-brand-mark" transform="scale(${(mark / 604).toFixed(4)}) translate(-512 -510)" style="isolation: isolate" aria-hidden="true">
           <circle cx="406" cy="418" r="196" fill="#FFC531" style="mix-blend-mode: screen"/>
           <circle cx="618" cy="418" r="196" fill="#FF6B6B" style="mix-blend-mode: screen"/>
           <circle cx="512" cy="602" r="196" fill="#3FC8F0" style="mix-blend-mode: screen"/>
@@ -256,7 +262,7 @@ export function renderSourceWavesSvg(
     noStation,
   });
 
-  return `<svg class="source-waves-svg${large ? " is-large" : ""}${brandMark ? " has-brand-mark" : ""}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="${brandMark ? "xMaxYMid" : "xMidYMid"} meet" role="img" aria-label="${escHtml(label)}">
+  return `<svg class="source-waves-svg${large ? " is-large" : ""}${brandMark ? " has-brand-mark" : ""}" viewBox="0 ${top.toFixed(2)} ${W} ${height.toFixed(2)}" preserveAspectRatio="${brandMark ? "xMaxYMid" : "xMidYMid"} meet" role="img" aria-label="${escHtml(label)}">
     <defs>${paints.join("")}<radialGradient id="${paintId}-glow"><stop offset="0.35" stop-color="#FFFFFF" stop-opacity="0.55"/><stop offset="0.65" stop-color="#DCEBFF" stop-opacity="0.2"/><stop offset="1" stop-color="#DCEBFF" stop-opacity="0"/></radialGradient></defs>
     ${bandHtml}
     ${curvesHtml}

@@ -1,10 +1,9 @@
 import SwiftUI
 
-#if os(macOS)
 extension EnvironmentValues {
+    /// Set by the Mac window; always false on iPhone and iPad.
     @Entry var wideForecastDetail = false
 }
-#endif
 
 @propertyWrapper
 struct ForecastColumns: DynamicProperty {

@@ -39,7 +39,7 @@ struct AlertsSection: View {
 
     var body: some View {
         let active = alerts.active(now: now)
-        VStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
             ForEach(active) { event in
                 Button { opened = OpenedAlert(id: event.id) } label: {
                     AlertBanner(event: event, area: AlertText.area(alerts, now: now), now: now, timeZone: timeZone)
@@ -74,10 +74,12 @@ struct AlertBanner: View {
     var area: String? = nil
     let now: Date
     let timeZone: TimeZone
+    /// On a wide window the banner is only as wide as its text; on a phone it fills the row.
+    @Environment(\.wideForecastDetail) private var wide
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color(event.level.accent))
                 .font(.system(size: 20, weight: .semibold))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
@@ -93,7 +95,7 @@ struct AlertBanner: View {
                         .font(.inter(13, .semibold, relativeTo: .footnote))
                 }
             }
-            Spacer(minLength: 0)
+            if !wide { Spacer(minLength: 0) }
             Image(systemName: "chevron.right")
                 .font(.system(size: 14, weight: .bold))
                 .accessibilityHidden(true)
@@ -102,7 +104,7 @@ struct AlertBanner: View {
         .tint(.white)
         .padding(.horizontal, 16)
         .padding(.vertical, 13)
-        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+        .frame(maxWidth: wide ? nil : .infinity, minHeight: 56, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(CedarSkyTheme.glass))
 
         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -114,6 +116,7 @@ struct NotCheckedBanner: View {
     let alerts: EcccAlerts
     let now: Date
     let timeZone: TimeZone
+    @Environment(\.wideForecastDetail) private var wide
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -145,7 +148,7 @@ struct NotCheckedBanner: View {
         .padding(.horizontal, 16)
         .padding(.top, 13)
         .padding(.bottom, EcccLink.page(alerts.pageURL) == nil ? 13 : 2)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: wide ? nil : .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(CedarSkyTheme.glass))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.35)))
         .accessibilityElement(children: .contain)

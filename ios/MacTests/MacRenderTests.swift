@@ -53,7 +53,7 @@ final class MacRenderTests: XCTestCase {
     }
 
     /// As `attachWindow`, after the page's own task has read its file.
-    private func attachLoadedWindow(_ content: some View, scheme: ColorScheme, name: String) async throws {
+    private func attachLoadedWindow(_ content: some View, scheme: ColorScheme, name: String, wait: Int = 700) async throws {
         let host = NSHostingView(rootView: content)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 740),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -66,7 +66,7 @@ final class MacRenderTests: XCTestCase {
         window.contentView = host
         window.orderFront(nil)
         defer { window.orderOut(nil) }
-        try await Task.sleep(for: .milliseconds(700))
+        try await Task.sleep(for: .milliseconds(wait))
         let frame = try XCTUnwrap(host.superview)
         frame.layoutSubtreeIfNeeded()
         frame.displayIfNeeded()
@@ -125,6 +125,22 @@ final class MacRenderTests: XCTestCase {
         let popup = AgreementPopup(detail: detail, units: .metric)
             .environment(\.colorScheme, .dark)
         try attach(popup.background(Color(Palette.card)), name: "agreement-popup-sample", scale: 2)
+    }
+
+    /// SAMPLE rain, warning and source values: the consensus lines and logo beside Certainty, and the warning at its text's width.
+    func testWarningAndConsensusLines() async throws {
+        let sample = ForecastSample(night: true, rain: true, wide: true)
+        let model = sample.model()
+        let place = try XCTUnwrap(model.forecast).place
+        let choice = ForecastChoice(name: place.name, placeID: place.id, latitude: place.lat, longitude: place.lon)
+        let defaults = UserDefaults.preview
+        let session = MacForecastSession(places: .preview(choice: choice), settings: .init(defaults: defaults),
+                                         model: model, defaults: defaults)
+        let content = MacWindowContent(session: session, page: .constant(.weather))
+            .frame(width: 1120, height: 740)
+            .environment(\.nowOverride, sample.clock)
+            .environment(\.colorScheme, .dark)
+        try await attachLoadedWindow(content, scheme: .dark, name: "warning-and-lines-sample", wait: 3500)
     }
 
     func testDesktopWidgets() throws {

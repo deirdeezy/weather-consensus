@@ -330,6 +330,15 @@ nonisolated enum AlertLevel: Equatable, Sendable {
         }
     }
 
+    /// The level's colour on the navy card: red and "other" are lighter than their fills so the icon stays visible.
+    var accent: RGB {
+        switch self {
+        case .yellow, .orange: fill
+        case .red: RGB(0xFF6259)
+        case .other: RGB(0xC9D6EA)
+        }
+    }
+
     var text: RGB {
         switch self {
         case .yellow, .orange: RGB(0x1A1A1A)

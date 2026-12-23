@@ -73,13 +73,7 @@ struct MacWindowContent: View {
 
     private var window: some View {
         HStack(spacing: 0) {
-            VStack(spacing: 0) {
-                ScrollView { sidebar }
-                Text(verbatim: AboutText.tagline)
-                    .font(.inter(13, .regular, relativeTo: .footnote)).italic()
-                    .foregroundStyle(CedarSkyTheme.secondary)
-                    .padding(.vertical, 16)
-            }
+            ScrollView { sidebar }
             .frame(width: Self.sidebarWidth)
             .padding(.top, Self.titleBarInset)
             .background(CedarSkyTheme.navy.color.opacity(0.94))
@@ -189,7 +183,13 @@ struct MacWindowContent: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 12) {
-            brandHeader
+            VStack(alignment: .leading, spacing: 2) {
+                brandHeader
+                Text(verbatim: AboutText.tagline)
+                    .font(.inter(13, .regular, relativeTo: .footnote)).italic()
+                    .foregroundStyle(CedarSkyTheme.secondary)
+                    .padding(.horizontal, 4)
+            }
             MacPageSwitcher(page: $page)
             ForecastRule()
             searchField

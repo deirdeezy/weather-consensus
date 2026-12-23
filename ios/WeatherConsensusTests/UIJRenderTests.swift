@@ -44,6 +44,14 @@ final class UIJRenderTests: XCTestCase {
             }
         }
 
+        // SAMPLE model values, so Next 24 hours shows its strength rings.
+        let rated = try XCTUnwrap(Bundle(for: Self.self)
+            .url(forResource: "fixture-sample-agreement-kitimat-2026-11-28T0557Z", withExtension: "json"))
+        let ratedForecast = try ForecastDecoder.decode(Data(contentsOf: rated))
+        try await capture(NextDayCard(forecast: ratedForecast, now: ratedForecast.issuedAt).padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity).background(CedarSkyTheme.navy.color).foregroundStyle(.white),
+                          window, "next24-rings")
+
         let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "fixture-kitimat-current-sample", withExtension: "json"))
         let forecast = try ForecastDecoder.decode(Data(contentsOf: file))
         let alerts = try XCTUnwrap(forecast.alerts)

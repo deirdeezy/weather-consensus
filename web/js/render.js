@@ -70,6 +70,7 @@ import {
   hourTileAmount,
   agreementTier,
   agreementForHour,
+  agreementForPart,
   agreementVerdictLine,
   shortSourceName,
   dayAmount,
@@ -269,13 +270,13 @@ export function renderSidebar(state) {
         ${uiIcon("menu", 17)}
       </button>
     </div>
+    <div class="sidebar-tagline">The forecast that keeps score.</div>
     ${renderSidebarPageSwitcher(state.page || "weather")}
     ${searchHtml}
     <h2 class="sidebar-title">Places</h2>
     ${listHtml}
     ${renderFeedbackButton()}
     ${footerHtml}
-    <div class="sidebar-tagline">The forecast that keeps score.</div>
   </aside>`;
 }
 
@@ -366,7 +367,7 @@ function renderAlertsSection(forecast, now) {
       .map((ev, idx) => {
         const style = alertLevelStyle(ev.colour);
         const until = ev.expiresAt ? `Until ${formatAlertTime(ev.expiresAt, now, tz)}` : null;
-        return `<button type="button" class="alert-banner" style="--alert-level:${style.fill}" data-action="open-alert" data-alert-index="${idx}">
+        return `<button type="button" class="alert-banner" style="--alert-level:${style.accent}" data-action="open-alert" data-alert-index="${idx}">
           <span class="alert-icon">${uiIcon("alert-triangle", 20)}</span>
           <span class="alert-body">
             <span class="alert-desc">${esc(ev.description)}</span>
@@ -771,9 +772,9 @@ function renderModelNowHero(forecast, now, state, units) {
   </div>`;
 }
 
-// MARK: Next 24 hours (Look H: 4 rows on Mac, 4 columns on iPhone, no rings)
+// MARK: Next 24 hours (Look H: 4 rows on Mac, 4 columns on iPhone, each with its Consensus strength ring)
 
-function renderNextDayCard(forecast, now, units) {
+function renderNextDayCard(forecast, now, agreementStore, units) {
   const upcoming = upcomingHours(forecast.hourlyStrip, now);
   const parts = splitDayParts(upcoming, forecast.place, units.rain);
   if (!parts.length) return "";
@@ -784,11 +785,19 @@ function renderNextDayCard(forecast, now, units) {
 
   const itemsHtml = parts
     .map((p) => {
+      const detail = agreementForPart(p, tz, forecast.sources);
+      let ringHtml = "";
+      if (detail) {
+        const key = `ag-${agreementStore.length}`;
+        agreementStore.push(detail);
+        ringHtml = renderAgreementBadge(detail.percent, `data-action="open-agreement" data-ag-key="${key}"`, { compact: true });
+      }
       return `<div class="next24-item">
         <span class="next24-icon">${conditionIconSvg(p.condition, { night: p.night, size: 24, cloudPct: p.peakCloudPct, rate: p.peakRate })}</span>
         <span class="next24-name">${esc(p.name)}</span>
         <span class="next24-temp">${esc(formatShortTemp(p.temp, units.temperature))}</span>
         ${p.word ? `<span class="next24-word">${esc(p.word)}</span>` : `<span class="next24-word"></span>`}
+        <span class="next24-ring">${ringHtml}</span>
       </div>`;
     })
     .join("");
@@ -1175,7 +1184,7 @@ export function renderWeatherPage(state, sky) {
   const readingsStripHtml = forecast.now ? renderNowReadingsStrip(forecast, now, state, units) : "";
   const alertsHtml = renderAlertsSection(forecast, now);
 
-  const nextDayHtml = renderNextDayCard(forecast, now, units);
+  const nextDayHtml = renderNextDayCard(forecast, now, agreementStore, units);
   const hourlyHtml = renderHourlyCard(forecast, now, agreementStore, units);
   const forecastHtml = renderForecastCard(forecast, now, state, units, sky);
   const threeColItems = [nextDayHtml, hourlyHtml, forecastHtml].filter(Boolean);
@@ -1268,7 +1277,7 @@ export function renderModal(state) {
   } else if (modal.type === "next-day-info") {
     title = "Next 24 hours";
     const note = noteModalType === "next-day-info" ? `<p>${UNVERIFIED_INFO_NOTE}</p>` : "";
-    body = `<p>The next four parts of the day use local time. Tap a number beside a temperature to see how closely the models agree.</p>${note}`;
+    body = `<p>The next four parts of the day use local time. The ring shows how closely the forecast sources agree on the temperature. Tap it for details.</p>${note}`;
   } else if (modal.type === "hourly-info") {
     title = "Hour by hour";
     const note = noteModalType === "hourly-info" ? `<p>${UNVERIFIED_INFO_NOTE}</p>` : "";

@@ -391,6 +391,7 @@ test("nav SVG icons, sidebar tagline, mobile tab bar and noindex/dark meta are p
 
   const sidebar = renderSidebar({ places: [], savedIds: [], searchQuery: "", page: "weather", settings: DEFAULT_SETTINGS });
   assert.match(sidebar, /class="sidebar-tagline">The forecast that keeps score\.<\/div>/);
+  assert.ok(sidebar.indexOf("sidebar-tagline") < sidebar.indexOf('data-page="weather"'), "tagline sits under the logo");
   assert.match(sidebar, /data-page="weather"/);
   assert.match(sidebar, /data-page="consensus"/);
   assert.match(sidebar, /data-page="marine"/);

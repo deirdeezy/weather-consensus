@@ -64,6 +64,9 @@
     "About the next 24 hours" : {
       "comment" : "VoiceOver label for the local timeline information button."
     },
+    "The ring shows how closely the forecast sources agree on the temperature. Tap it for details." : {
+      "comment" : "Info popup of Next 24 hours: what the ring beside each part of the day means."
+    },
     "The next four parts of the day use local time." : {
       "comment" : "Information about the next day timeline and source agreement."
     },

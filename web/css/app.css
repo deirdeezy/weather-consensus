@@ -5458,7 +5458,7 @@ a {
 
 .next24-item {
   display: grid;
-  grid-template-columns: 26px minmax(72px, auto) 34px minmax(0, 1fr);
+  grid-template-columns: 26px minmax(72px, auto) 34px minmax(0, 1fr) 26px;
   align-items: center;
   gap: 10px;
 }
@@ -6857,3 +6857,18 @@ html {
 .alert-banner-head svg { color: var(--alert-level); flex-shrink: 0; }
 .alert-banner-meta { font-size: 13.5px; font-weight: 500; line-height: 1.35; }
 .alert-banner-link { font-size: 13.5px; font-weight: 700; color: #FFFFFF; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Height follows the drawing, so the logo keeps its size and its centre meets the Certainty tile's. */
+.weighted-consensus-plot .source-waves-svg { height: auto; max-width: 350px; margin-left: auto; }
+
+.next24-ring { display: inline-flex; justify-content: center; }
+@media (max-width: 767px) { .next24-ring { margin-top: 4px; } }
+
+/* The tagline sits right under the Cedar Sky logo. */
+.sidebar-top-row + .sidebar-tagline { padding: 0 6px; margin-top: -4px; font-size: 12.5px; }
+
+/* On wide screens a warning is only as wide as its text needs. */
+@media (min-width: 768px) {
+  .alerts-section { align-items: flex-start; }
+  .alert-banner, .alert-not-checked { width: fit-content; max-width: 100%; }
+}

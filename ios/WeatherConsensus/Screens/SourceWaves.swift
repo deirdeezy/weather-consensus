@@ -4,10 +4,11 @@ import SwiftUI
 private struct SourceWaves: View {
     let layout: WaveLayout
     let drawn: Bool
+    var mark: CGFloat = 28
 
     var body: some View {
         GeometryReader { proxy in
-            let w = max(0, proxy.size.width - 22)
+            let w = max(0, proxy.size.width - 8 - mark / 2)
             let h = proxy.size.height
             let end = CGPoint(x: w + 8, y: h * layout.meeting)
             ForEach(Array(layout.sources.enumerated()), id: \.offset) { i, row in
@@ -28,7 +29,7 @@ private struct SourceWaves: View {
                 Circle().fill(.white).overlay(Circle().stroke(color, lineWidth: 1.5))
                     .frame(width: 5, height: 5).shadow(color: color, radius: 4).position(x: 8, y: y)
             }
-            BrandCircles().frame(width: 28, height: 28)
+            BrandCircles().frame(width: mark, height: mark)
                 .shadow(color: .white.opacity(0.6), radius: 6)
                 .position(end).opacity(drawn ? 1 : 0)
         }
@@ -96,7 +97,7 @@ struct ForecastHigh: View {
             .frame(height: large ? 166 : strip ? 70 : 106)
             .overlay {
                 SourceWaves(layout: chart,
-                            drawn: reduceMotion || drawnDay == day.date)
+                            drawn: reduceMotion || drawnDay == day.date, mark: large ? 44 : 28)
             }
     }
 
@@ -152,7 +153,10 @@ struct ForecastHigh: View {
     private func weatherStrip(_ chart: WaveLayout?) -> some View {
         let layout = type >= .xxLarge ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
         return layout {
-            if let chart { plot(chart) }
+            if let chart {
+                // The logo's centre lines up with the Certainty block's centre.
+                plot(chart).alignmentGuide(VerticalAlignment.center) { $0.height * chart.meeting }
+            }
             Button { showsDetails = true } label: {
                 stripResult
                     .fixedSize()
