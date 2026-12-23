@@ -700,6 +700,29 @@ If it passes, P2 replaces P1 wherever P1 is used. If it fails, nothing ships. Sc
 
 Result (22 Dec 2026): **FAIL on (e), nothing ships.** Leads 1 to 3: Kitimat snow hits 61.54% to 70.51%, false snow 0.00% both; Terrace A hits 87.96% to 94.44%, false snow 0.89% to 0.44%. But Terrace A's snow amount miss rose from 0.73 to 0.92 cm a day (0.29 to 0.36 in). On its 18 trials with 10 cm (4 in) or more, both ran far too low (P1 by 6.6 cm, P2 by 5.8 cm; 2.6 and 2.3 in). [Full results](research/snow_phase_weighted/results.md)
 
+## Track-record weights for rain or snow, with melting (pre-registered 22 Dec 2026, before the test stations were scored)
+
+Why: the owner asked for models that run warm to count less in the rain or snow call, as they do for temperature, and for better snow amounts. The test above showed weights name snow better but pile up too much near freezing.
+
+Development (Terrace A and Kitimat only, both winters, already seen, so not evidence): on wet days near freezing JMA and CMA stayed 0.9 to 1.7 deg C (1.6 to 3.1 deg F) too warm after their habit fix, and weights cut the group's warm error from +0.64 to +0.32 deg C at Terrace A and from +0.44 to +0.20 at Kitimat (lead 1). Several accumulation rules were tried at Terrace A; the one below was chosen.
+
+Methods (leads 1 to 3, 06 to 06 UTC days; the day's water is the shipped weighted amount without the rain trim, spread over the hours as the models' median hourly water):
+- **P1 (shipped):** phase from the equal mean of corrected models. Depth as the app shows it: 1 mm = 1 cm, all of it on a snow day, the share on a mixed day, none on a rain day or when the chance is under 50%.
+- **P3 (candidate):** phase from the weighted mean (P2 above). Depth: each hour's snow water minus melting, never below 0, 1 mm = 1 cm; none when the chance is under 50%. Melting is 0 mm an hour at a wet-bulb of -0.5 deg C (31.1 deg F) or colder, rising in a straight line to 0.5 mm (0.02 in) an hour at 1.0 deg C (33.8 deg F) or warmer.
+
+Test stations: the eleven kept stations of the snow depth test other than Terrace A (`docs/research/snow_depth/stations.csv`; Victoria, Comox, Port Hardy, Williams Lake, Abbotsford, Vancouver, Penticton, Cranbrook, Kamloops, Fort St. John, Fort Nelson, less any without humidity data). None was used in development.
+
+Truth: TOTAL_SNOW. Snow day: 1 cm or more, and at least 0.8 cm for each mm of station water. Rain day: 2 mm or more of water and no snow.
+
+Pass (all, pooled over the test stations and both winters):
+- (a) Mean absolute snow error over all days: P3 not above P1.
+- (b) The same on days with 10 cm (4 in) or more: P3 no more than 0.3 cm (0.12 in) above P1.
+- (c) No station's all-day error more than 0.2 cm (0.08 in) above P1.
+- (d) Snow days shown as snow: P3 not below P1.
+- (e) Rain days shown as snow: P3 no more than 2 points above P1.
+
+If it passes, P3 replaces P1 everywhere P1 is used. If it fails, nothing ships. Script: `backend/scripts/snow_melt.py`, output `docs/research/snow_melt/`.
+
 ## "Now" when the gauge misses light snow (pre-registered 12 Dec 2026, before any result)
 
 Why: on 12 Dec 2026 light snow fell in Kitimat for hours while "now" said cloudy. Forest Ave's weighing gauge read 0.0 mm (light snow at +0.3 deg C (32.5 deg F) does not reach the 0.1 mm in 10 minutes the falling rule needs), and a measured "not falling" overrides the forecast, even a forecast hour where every model had precipitation.
