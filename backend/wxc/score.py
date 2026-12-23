@@ -403,10 +403,12 @@ def build_scores(obs: pd.DataFrame, prev: dict, pool: list[str], issue: dt.date,
                 temperature = (cs.rain_temperature(raw["tmax"], raw["tmin"])
                                if rain_trim and lead in cs.RAIN_LEADS else None)
                 st = cs.precip_stats(F, obs[var], lead, issue, temperature)
-                w = cs.weights_from_error(st["mae"], guardrails=False)
+                w = (cs.rain_weights(st["mse"], st["mse"].notna()) if lead in cs.ADAPTIVE_RAIN_LEADS
+                     else cs.weights_from_error(st["mae"], guardrails=False))
                 out[var] = {"consensus_mae": _num(st["consensus_mae"]),
                             "consensus_days": _int(st["consensus_days"]),
-                            "sources": {m: {"mae": _num(st["mae"][m]), "weight": _num(w[m]),
+                            "sources": {m: {"mae": _num(st["mae"][m]), "mse": _num(st["mse"][m]),
+                                            "brier": _num(st["brier"][m]), "weight": _num(w[m]),
                                             "days": _int(st["days"][m])}
                                         for m in names}}
                 if "trim" in st:

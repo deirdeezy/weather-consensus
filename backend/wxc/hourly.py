@@ -384,6 +384,9 @@ def precip_weights(scores: dict, L: int, present: list[str]) -> pd.Series:
     if is_plain(scores):
         return _equal(present)
     st = _day_stats(scores, L, "pcp")
+    mse = pd.Series({m: st.get(m, {}).get("mse") for m in present}, dtype=float)
+    if L in cs.ADAPTIVE_RAIN_LEADS and mse.notna().any():
+        return cs.rain_weights(mse, mse.notna()).dropna()
     mae = pd.Series({m: st.get(m, {}).get("mae") for m in present}, dtype=float)
     w = (1.0 / mae).replace([np.inf, -np.inf], np.nan).dropna()
     return w / w.sum() if len(w) else w

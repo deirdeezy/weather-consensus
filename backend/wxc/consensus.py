@@ -79,6 +79,44 @@ def precip_consensus(F: pd.DataFrame, obs: pd.Series, lead: int) -> pd.DataFrame
     return pd.DataFrame({"consensus": amount, "pop": pop, "n_sources": F.notna().sum(axis=1)})
 
 
+ADAPTIVE_RAIN_LEADS = range(1, 6)    # amount: better on days 1 to 5, not on 6 and 7 (Kitimat, 2026)
+ADAPTIVE_CHANCE_LEADS = range(1, 8)  # chance: better on days 1 to 7; from day 8 the normal takes half
+CUT = 2.0            # a source is left out while its squared miss is over this many times the median source's
+VOTE_PRIOR = 0.02    # added to each source's Brier score, so a perfect short record cannot take over
+
+
+def rain_weights(mse: pd.Series, present: pd.Series) -> pd.Series:
+    """Amount weights: as the temperatures, leaving out a source far worse than the rest
+    (rule B2, docs/ALGORITHM.md, 23 Dec 2026)."""
+    known = mse.where(present & (mse > 0))
+    return weights_from_error(known.where(known <= CUT * known.median()))
+
+
+def vote_weights(brier: pd.Series, present: pd.Series) -> pd.Series:
+    """Chance weights from each source's own record of wet or dry (rule C1)."""
+    return weights_from_error((brier + VOTE_PRIOR).where(present))
+
+
+def rain_consensus(F: pd.DataFrame, obs: pd.Series, lead: int) -> pd.DataFrame:
+    """precip_consensus with the adaptive weights."""
+    mse, brier = _rain_errors(F, obs, lead)
+    known = mse.where(F.notna() & (mse > 0))
+    w = apply_guardrails(1 / known.where(known.le(CUT * known.median(axis=1), axis=0)))
+    v = apply_guardrails((1 / (brier + VOTE_PRIOR)).where(F.notna()))
+    vote = (F >= WET_MM).astype(float).where(F.notna())
+    plain = precip_consensus(F, obs, lead)
+    return pd.DataFrame({"consensus": (F * w).sum(axis=1).where(w.notna().any(axis=1)),
+                         "pop": (vote * v).sum(axis=1).where(v.notna().any(axis=1)).fillna(plain["pop"]),
+                         "n_sources": F.notna().sum(axis=1)})
+
+
+def _rain_errors(F: pd.DataFrame, obs: pd.Series, lead: int):
+    wet = (obs >= WET_MM).astype(float).where(obs.notna())
+    vote = (F >= WET_MM).astype(float).where(F.notna())
+    return (_trailing(F.sub(obs, axis=0).pow(2), lead, WEIGHT_DAYS, 20),
+            _trailing(vote.sub(wet, axis=0).pow(2), lead, WEIGHT_DAYS, 20))
+
+
 def consensus_trailing_mae(cons: pd.Series, obs: pd.Series, lead: int) -> pd.Series:
     """Recent average miss of the consensus itself at this lead (input to Certainty)."""
     return _trailing((cons - obs).abs(), lead, WEIGHT_DAYS, 20)
@@ -181,13 +219,16 @@ def rain_multiplier(amount, temperature, f):
 
 
 def precip_stats(F: pd.DataFrame, obs: pd.Series, lead: int, issue, temperature=None) -> dict:
-    """Mean absolute error per source as known on the issue date."""
+    """Mean absolute and squared error of the amount, and Brier score of wet or dry, per source
+    as known on the issue date."""
     F, obs, target = _as_of_frame(F, obs, issue, lead)
     E = F.sub(obs, axis=0)
     mae = _trailing(E.abs(), lead, WEIGHT_DAYS, 20)
-    amount = precip_consensus(F, obs, lead).consensus
+    method = rain_consensus if lead in ADAPTIVE_RAIN_LEADS else precip_consensus
+    amount = method(F, obs, lead).consensus
     ce = amount - obs
-    stats = {"mae": mae.loc[target], "days": _trailing_count(E, lead, WEIGHT_DAYS).loc[target],
+    mse, brier = _rain_errors(F, obs, lead)
+    stats = {"mae": mae.loc[target], "mse": mse.loc[target], "brier": brier.loc[target], "days": _trailing_count(E, lead, WEIGHT_DAYS).loc[target],
              "consensus_mae": _trailing(ce.abs(), lead, WEIGHT_DAYS, 20).loc[target],
              "consensus_days": _trailing_count(ce, lead, WEIGHT_DAYS).loc[target]}
     if temperature is not None:

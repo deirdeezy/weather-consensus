@@ -188,11 +188,31 @@ def _add_source_highs(day, values, stats):
         day["high_by_source"].append({**share, "high": _r(values[m] - fix, 1)})
 
 
-def _precip(F: pd.Series, st: dict):
-    """Inverse-MAE weighted amount among sources present (no guardrails),
-    as consensus.precip_consensus. Returns the amount and the shares used."""
-    mae = pd.Series({m: v.get("mae") for m, v in st.items()}, dtype=float)
+def _stat(st: dict, key: str, sources) -> pd.Series:
+    return pd.Series({m: (st.get(m) or {}).get(key) for m in sources}, dtype=float)
+
+
+def _chance(F: pd.Series, st: dict) -> float:
+    """Share of the sources with a wet day, each vote counted by its own record (consensus.vote_weights)
+    where the scores hold one, otherwise one vote each."""
+    F = F.dropna()
+    if F.empty:
+        return float("nan")
+    wet, brier = F >= cs.WET_MM, _stat(st, "brier", F.index)
+    if brier.notna().any():
+        return float(cs.vote_weights(brier, brier.notna())[wet].sum())
+    return float(wet.mean())
+
+
+def _precip(F: pd.Series, st: dict, adaptive: bool = False):
+    """The amount among sources present and the shares used: consensus.rain_weights where the
+    scores hold squared misses (days 1 to 5), otherwise inverse MAE as consensus.precip_consensus."""
     F = F[[m for m in F.index if m in st]].dropna()
+    mse = _stat(st, "mse", F.index)
+    if adaptive and mse.notna().any():
+        w = cs.rain_weights(mse, mse.notna()).dropna()
+        return float((F[w.index] * w).sum()), w
+    mae = pd.Series({m: v.get("mae") for m, v in st.items()}, dtype=float)
     w = (1.0 / mae.reindex(F.index)).replace([np.inf, -np.inf], np.nan).dropna()
     if w.empty:
         return float("nan"), w
@@ -271,7 +291,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             else:
                 lo, w_lo = _mean(row["tmin"])
             if tb.scored(place, L, "pcp"):
-                mm, w_pcp = _precip(row["pcp"], _stats(scores, L, "pcp"))
+                mm, w_pcp = _precip(row["pcp"], _stats(scores, L, "pcp"), L in cs.ADAPTIVE_RAIN_LEADS)
             else:
                 mm, w_pcp = _mean(row["pcp"])
         else:
@@ -280,7 +300,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             hi, spread, w = _temperature(highs, high_stats)
             lo, _, w_lo = _temperature(_with_normal(row["tmin"], N, T, "tmin", L), _stats(scores, L, "tmin"))
             mm, w_pcp = _precip(_with_normal(row["pcp"], N, T, "pcp", L, hz.PCP_NORMAL_FROM_LEAD),
-                                _stats(scores, L, "pcp"))
+                                _stats(scores, L, "pcp"), L in cs.ADAPTIVE_RAIN_LEADS)
         used_weights[L] = {"tmax": w, "tmin": w_lo, "pcp": w_pcp}
         low_scored = not partial or tb.scored(place, L, "tmin")
         halve = half_enabled and low_scored
@@ -302,8 +322,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
                 rain_factors[L] = g
                 used_weights[L]["precip_before_trim_mm"] = _r(mm, 1) if g < 1 else None
                 mm *= g
-        models_pcp = row["pcp"].dropna()
-        pop = float((models_pcp >= cs.WET_MM).mean()) if len(models_pcp) else float("nan")
+        pop = _chance(row["pcp"], _stats(scores, L, "pcp") if L in cs.ADAPTIVE_CHANCE_LEADS else {})
         if N is not None and L >= hz.POP_MIX_FROM_LEAD and not math.isnan(pop):
             wet_normal = float(N.at[T, "wet_share"])
             share = 0.5

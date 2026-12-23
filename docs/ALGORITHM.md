@@ -8,7 +8,7 @@ Per place, per lead day (1 to 14), per variable. Evidence labels: **backtest** =
 3. **Habit fix**: subtract each source's average error over the last 30 days. Only days already verified at issue time count (window ends lead + 1 days before the target).
 4. **Weights**: inverse of each source's mean squared error over the last 60 days, after the habit fix. Normalise to 100%. Guardrails: floor 2%, cap 35%. A late source's share is split among the rest. `wxc/consensus.py`
 5. **Consensus** = weighted sum of habit-fixed forecasts.
-6. **Precipitation**: amount weighted by inverse 60-day mean absolute error, then corrected for excess rain on eligible days (below). Chance of precipitation = share of sources forecasting 1 mm or more.
+6. **Precipitation** (adaptive from 23 Dec 2026): amount weighted by inverse 60-day squared error with the same guardrails, leaving out a source while it misses more than twice as badly (squared) as the median source, days 1 to 5; then corrected for excess rain on eligible days (below). Days 6 on: inverse 60-day mean absolute error. Chance of precipitation = share of sources forecasting 1 mm or more, each vote weighted by that source's own 60-day record of wet or dry, days 1 to 7.
 7. **Days 8 to 14**: the deterministic models' archived 16-day runs (Open-Meteo Single Runs, 00 UTC, from 2 Apr 2026) plus the 1991 to 2020 normal (Kitimat Townsite daily records, +/- 7 calendar days) as one more source with its own habit fix and weight. Same habit fix, weights and guardrails as days 1 to 7, so the normal's share grows by itself as the models lose skill. Set by the horizon test (below):
    - Highs and lows: the normal joins from day 8.
    - Precipitation amount: the normal joins from day 10.
@@ -761,6 +761,17 @@ Tuned on Terrace A and Kitimat only (winters 2024-25 and 2025-26, leads 1 to 3).
 - **C0**: live chance, one vote per source (1 mm or more). **C1**: votes weighted by the inverse 60-day Brier score of each source's own yes or no (plus 0.02), 2% floor, 35% cap. **C5**: half C0, half the weighted average of each source's own hit rate (how often it was wet here, last 120 days, when that source said wet, or dry; 5 days of the place's average added).
 
 Pass, amount, against A0: (a) lower average miss, 95% week-block interval below zero; (b) days of 10 mm or more no more than 0.1 mm worse; (c) no station more than 0.1 mm worse; (d) forecast total over gauge total no further from 1. Pass, chance, against C0: (a) lower Brier score, interval below zero; (b) no station more than 0.005 worse; (c) right side of 50% no more than half a point less often. If two pass, the lower (a). Script `backend/scripts/adaptive_rain.py`, output `docs/research/adaptive_rain/`.
+
+**Result (23 Dec 2026): B2 and C1 ship.** Eleven stations not used for tuning, 9,921 station-days ([table](research/adaptive_rain/results.md)):
+
+| | Before | After | Change, 95% interval |
+|---|---:|---:|---|
+| Rain amount, average miss | 1.670 mm (0.066 in) | 1.628 mm (0.064 in) | -0.042 (-0.061 to -0.024) |
+| Rain amount, 10 mm or more fell | 6.46 mm (0.25 in) | 6.31 mm (0.25 in) | |
+| Chance, Brier score | 0.1134 | 0.1101 | -0.0034 (-0.0044 to -0.0024) |
+| Chance on the right side of 50% | 83.6% | 84.6% | |
+
+C5 scored better on average (0.1022) but failed (b): Fort St. John got 0.0068 worse. It gets one more try on stations outside BC, registered first. Days 4 and 5, same stations: amount 2.314 to 2.278 mm, Brier 0.1533 to 0.1510. Full Kitimat year (Jan to Oct 2026, 301 days, already seen, without the rain correction): amount better on days 1 to 5 (day 1 2.478 to 2.381 mm) and worse on days 6 and 7 (4.475 to 4.562, 4.796 to 4.835), so the amount rule stops at day 5; chance better on all seven days (day 1 Brier 0.0922 to 0.0813).
 
 ## "Now" when the gauge misses light snow (pre-registered 12 Dec 2026, before any result)
 

@@ -53,7 +53,7 @@ The final forecast credit identifies the changes to Open-Meteo model data. Stati
 | `date` | date | The climate day forecast (local day, UTC minus 6 h boundaries, as ECCC reports it). |
 | `high`, `low` | number or null | Consensus high and low, deg C, 1 decimal. |
 | `precip_mm` | number or null | Consensus precipitation amount, mm, 1 decimal. Fully gauge-scored places can correct excess rain on days 1 to 5. Each hour uses its climate day's multiplier before rounding and three-hour totals. Source amounts and chances stay raw. |
-| `precip_chance` | integer or null | Chance of 1 mm or more, percent. |
+| `precip_chance` | integer or null | Chance of 1 mm or more, percent. Days 1 to 7: the sources' votes, each weighted by its own 60-day record (23 Dec 2026). |
 | `certainty` | integer or null | Chance the day's high lands within 2 deg C (3.6 deg F) of `high`, percent. Shown and published at most 99% (owner decision 6 Dec 2026, to-do #100): no forecast is certain. Always null when `high` is null (since 27 Nov 2026; the formal schema refuses a file that breaks this). |
 | `tier` | string or null | `High` (75+), `Medium` (50 to 74), `Low` (under 50), from the rounded `certainty`. Null when `certainty` is null. |
 | `high_by_source` | array, optional | Added 20 Dec 2026 without a version change. Display only for the waves. Each `{"id", "high", "weight"}` gives the high after the usual error correction (deg C, 1 decimal), in the same order and with the same shares as `weights` (3 decimals), including the 1991 to 2020 normal when weighted. Unscored highs use plain values and equal shares. Omitted when the high is null. |

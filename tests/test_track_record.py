@@ -60,10 +60,22 @@ def test_rain_stats_have_consensus_miss_and_counts():
     F, obs = F.clip(lower=0), obs.clip(lower=0)
     issue = F.index[220]
     st = cs.precip_stats(F, obs, 1, issue)
-    pc = cs.precip_consensus(*cs._as_of_frame(F, obs, issue, 1)[:2], 1)
+    pc = cs.rain_consensus(*cs._as_of_frame(F, obs, issue, 1)[:2], 1)
     window = [issue - dt.timedelta(days=k) for k in range(1, 61)]
     assert st["consensus_mae"] == pytest.approx((pc.consensus - obs).loc[window].abs().mean())
     assert st["consensus_days"] == 60 and st["days"]["a"] == 60
+
+
+def test_rain_and_chance_learn_from_each_source():
+    present = pd.Series(True, index=list("abcd"))
+    w = cs.rain_weights(pd.Series({"a": 4.0, "b": 4.0, "c": 5.0, "d": 30.0}), present)
+    assert pd.isna(w["d"]) and w["a"] > w["c"] and w.sum() == pytest.approx(1)  # d misses far more: left out
+    v = cs.vote_weights(pd.Series({"a": 0.05, "b": 0.05, "c": 0.4, "d": 0.4}), present)
+    assert v["a"] + v["b"] > 0.6 and v.sum() == pytest.approx(1)
+    import wxc.publish as pb
+    st = {m: {"brier": b} for m, b in zip("abcd", (0.05, 0.05, 0.4, 0.4))}
+    rain = pd.Series({"a": 0.0, "b": 0.0, "c": 3.0, "d": 3.0})
+    assert pb._chance(rain, st) < 0.4 and pb._chance(rain, {}) == 0.5
 
 
 def test_too_few_days_gives_no_miss_but_still_a_count():

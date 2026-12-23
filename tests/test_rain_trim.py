@@ -20,6 +20,12 @@ ON = {"rain_trim": True}
 KEY = "5/15 ordinary"
 
 
+@pytest.fixture(autouse=True)
+def adaptive_amounts(monkeypatch):
+    # The live correction sits on the adaptive amount since 23 Dec 2026.
+    monkeypatch.setattr(replay.v1, "precip_consensus", consensus.rain_consensus)
+
+
 def check_replay(obs, prev, issue):
     pool = list(prev)
     models = {m: score.previous_runs_daily(p) for m, p in prev.items()}

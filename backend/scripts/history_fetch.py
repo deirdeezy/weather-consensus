@@ -13,8 +13,11 @@ import gzip
 import json
 import os
 import sys
+import threading
 import time
 import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(os.environ.get("WXC_ROOT", Path(__file__).resolve().parents[2]))
@@ -34,6 +37,8 @@ CANADA = ["1077498", "2101303", "3012206", "3031094", "4016566", "5023227", "604
           "6106001", "7025251", "8202251", "8403505", "2204101"]
 DAY_SHARE, HOUR_SHARE = 8000.0, 4300.0
 USAGE = CACHE / "usage.json"
+WORKERS = 3  # the archive takes a minute or two to read an old span
+GATE = threading.Lock()
 
 
 def points():
@@ -87,21 +92,29 @@ def models():
     todo = [p for p in plan() if not p[-1].exists()]
     cost = {p: sd.weighted_cost(len(GROUPS[p[1]]) * len(LEADS), p[3], p[4]) for p in todo}
     print(f"{len(todo)} calls, {sum(cost.values()):.0f} weighted", flush=True)
-    for p in todo:
+
+    def one(p):
         c, g, m, a, b, path = p
-        wait_for(cost[p])
-        sd.throttle(recent, cost[p])
+        with GATE:
+            wait_for(cost[p])
+            sd.throttle(recent, cost[p])
         url = om.previous_runs_url(*where[c], sd.DOCS_IDS.get(m, m), str(a), str(b), leads=LEADS, variables=GROUPS[g])
         for wait in (60, 300, 900, 3600, None):
             try:
-                save(path, om.get_json(url))
+                with urllib.request.urlopen(url, timeout=240) as r:
+                    data = json.load(r)
                 break
-            except om.LimitRefused as e:  # refused or timed out: wait longer each time, then stop
-                print(f"refused: {e}; next try in {wait} s", flush=True)
+            except Exception as e:  # refused or timed out: wait longer each time, then stop
+                print(f"{path.name}: {e}; next try in {wait} s", flush=True)
                 if wait is None:
                     raise
                 time.sleep(wait)
+        save(path, data)
         print(dt.datetime.now().strftime("%H:%M"), path.parent.name, path.name, flush=True)
+
+    with ThreadPoolExecutor(WORKERS) as pool:
+        for _ in pool.map(one, todo):
+            pass
     print("done", flush=True)
 
 
