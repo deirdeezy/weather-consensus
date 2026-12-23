@@ -835,6 +835,22 @@ Test: the eleven BC stations of the wind test; Terrace A, Kitimat and Terrace to
 
 Pass, against D0: (a) lower average miss, 95% week-block interval below zero; (b) no station more than 1 degree worse; (c) hours of 20 km/h or more no worse. Script `backend/scripts/adaptive_direction.py`, output `docs/research/adaptive_air/direction.md`.
 
+## Rain and snow water by kind of day (pre-registered 23 Dec 2026, before the deciding places were scored)
+
+Why: at Kitimat, 28 Nov to 22 Dec 2026, day 1 amounts added to 389 mm (15.3 in) and the gauge caught 277 mm (10.9 in). The excess was on mild days, while cold days ran a little low. The 5/15 trim stops at 15 mm (0.59 in), so it leaves mild storms alone, and it never raises a cold day.
+
+**Rule W (one candidate).** A is the shipped weighted amount before the trim. T is the median source's middle of high and low. Two factors from the 120 days known at issue, same lead, at least 15 pairs, otherwise 1: mild, from days with T above 1 deg C (33.8 deg F); cold, from the rest. Factor = (gauge sum + 100 mm) / (A sum + 100 mm). The mild factor is held between 0.5 and 1, so it only lowers; the cold one between 1 and 1.5, so it only raises. They mix in a straight line from all cold at 0 deg C (32 deg F) to all mild at 2 deg C (35.6 deg F). It replaces the 5/15 trim on days 1 to 5. The chance of rain does not change.
+
+Chosen from nine forms on Kitimat and the twelve winter stations of the tests above, already seen, so not evidence.
+
+**Deciding places:** Squamish, Powell River, Victoria, Vancouver and Ottawa, 1 Oct 2025 to the end of the cache, all seasons, leads 1 to 5 (`backend/scripts/rain_regime.py`). Honest limit: a one-factor correction was scored there on 18 Dec; the two-factor form never was.
+
+**Pass (all), W against the live rule:** (1) average miss at least 2% lower and the 95% interval of the difference, in 7-day blocks, below zero; (2) root mean square miss not higher; (3) none of the five more than 2% worse; (4) on days we say 20 mm (0.8 in) or more, the average lean no further from zero; (5) days at or below 1 deg C no more than 2% worse; (6) hits over hits, misses and false alarms at 20 mm no more than 0.02 lower; (7) Kitimat and Terrace airport, same dates, each no worse.
+
+Days on which 20 mm or more *fell* are reported, not judged: scoring only those days rewards saying too much every day, which is the fault being fixed.
+
+**Snow.** If W passes, its amount goes through the live snow rule (P4) on the eleven stations of the melting test. It is used for snow only if the all-day miss is no higher and the miss on days of 10 cm (4 in) or more is lower. Otherwise snow keeps today's water.
+
 ## "Now" when the gauge misses light snow (pre-registered 12 Dec 2026, before any result)
 
 Why: on 12 Dec 2026 light snow fell in Kitimat for hours while "now" said cloudy. Forest Ave's weighing gauge read 0.0 mm (light snow at +0.3 deg C (32.5 deg F) does not reach the 0.1 mm in 10 minutes the falling rule needs), and a measured "not falling" overrides the forecast, even a forecast hour where every model had precipitation.
