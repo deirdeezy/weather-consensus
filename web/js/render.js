@@ -31,6 +31,7 @@ import {
   formatBigTemp,
   formatPrecip,
   formatSnowDepth,
+  snowDepthCM,
   formatPercent,
   formatShare,
   formatWind,
@@ -657,7 +658,7 @@ function renderHourlyCard(forecast, now, agreementStore, units) {
           : "";
         const amountText = showAmount
           ? hour.condition === "snow"
-            ? formatSnowDepth(hour.precipMM, units.rain)
+            ? formatSnowDepth(snowDepthCM(hour), units.rain)
             : formatPrecip(hour.precipMM, units.rain)
           : null;
         const amountHtml = amountText ? `<span class="hourly-h-amount">${esc(amountText)}</span>` : "";
@@ -712,7 +713,7 @@ function renderDayPanel(day, forecast, dayHours, dayFog, now, units, sky) {
     { label: "Precipitation", value: formatPrecip(day.precipMM, units.rain) },
   ];
   if (amt.snowText && day.precipMM != null && day.snowShare != null) {
-    facts.push({ label: "Rain", value: formatPrecip(day.precipMM * (1 - day.snowShare), units.rain) });
+    facts.push({ label: "Rain", value: formatPrecip(Math.max(0, day.precipMM - snowDepthCM(day, day.snowShare)), units.rain) });
     facts.push({ label: "Snow", value: amt.snowText });
   }
   facts.push({ label: chanceLabel(units.rain), value: formatPercent(day.precipChance) });

@@ -216,9 +216,10 @@ nonisolated enum DaySummary {
         let start = next[firstI].time.formatted(Date.FormatStyle(timeZone: timeZone).hour())
         let end = next[lastI].time.addingTimeInterval(3600).formatted(Date.FormatStyle(timeZone: timeZone).hour())
         let continuous = wetIndex.count == lastI - firstI + 1
-        let total = wet.compactMap(\.precipMM).reduce(0, +)
+        let allSnow = wet.allSatisfy { $0.condition == .snow }
+        let total = wet.compactMap { allSnow ? $0.snowCM ?? $0.precipMM : $0.precipMM }.reduce(0, +)
         let kind = kindWords(wet)
-        let amount = amountWords(total, snow: wet.allSatisfy { $0.condition == .snow }, unit: unit)
+        let amount = amountWords(total, snow: allSnow, unit: unit)
         var text = continuous
             ? String(localized: "\(kind) from \(start) to \(end), \(amount).",
                      comment: "Summary line. Values: kind ('Light rain'), start time, end time, amount words")

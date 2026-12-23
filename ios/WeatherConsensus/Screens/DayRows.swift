@@ -283,7 +283,7 @@ struct DayRow: View {
     }
 
     @ViewBuilder private var rowAmount: some View {
-        if DayRowText.showsAmount(mm: day.precipMM, snowShare: day.condition == .mixed ? day.snowShare : nil) {
+        if DayRowText.showsAmount(day) {
             let amount = DayRowText.amount(day, unit: units.rain)
             Text(verbatim: [amount.text, amount.snowText].compactMap { $0 }.joined(separator: " / "))
                 .font(.inter(12, .regular, relativeTo: .caption))
@@ -314,6 +314,13 @@ struct DayRow: View {
 
 nonisolated extension DayRowText {
     /// Use the same 1 mm water to 1 cm snow conversion as amount(), before unit formatting.
+    static func showsAmount(_ day: PlaceForecast.Day) -> Bool {
+        if day.condition == .snow { return (day.snowCM ?? day.precipMM ?? 0) >= 1 }
+        guard day.condition == .mixed, let share = day.snowShare, (0...1).contains(share),
+              let part = day.snowAndRain(share: share) else { return showsAmount(mm: day.precipMM) }
+        return part.snowCM >= 1 || part.rainMM >= 1
+    }
+
     static func showsAmount(mm: Double?, snowShare: Double? = nil) -> Bool {
         guard let mm else { return false }
         guard let share = snowShare, (0...1).contains(share) else { return mm >= 1 }
@@ -476,9 +483,10 @@ struct DayPanel: View {
             fact(String(localized: "High"), ValueText.temperature(day.high, in: units.temperature))
             fact(String(localized: "Low"), ValueText.temperature(day.low, in: units.temperature))
             fact(String(localized: "Precipitation"), ValueText.precipitation(day.precipMM, in: units.rain))
-            if let snow = DayRowText.amount(day, unit: units.rain).snowText, let mm = day.precipMM, let share = day.snowShare {
+            if let snow = DayRowText.amount(day, unit: units.rain).snowText, let share = day.snowShare,
+               let part = day.snowAndRain(share: share) {
                 fact(String(localized: "Rain", comment: "Opened day: the rain part of a rain and snow day"),
-                     ValueText.precipitation(mm * (1 - share), in: units.rain))
+                     ValueText.precipitation(part.rainMM, in: units.rain))
                 fact(String(localized: "Snow", comment: "Opened day: the snow part of a rain and snow day, as a rough depth"), snow)
             }
             fact(ValueText.chanceLabel(units.rain), ValueText.percent(day.precipChance))

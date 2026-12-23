@@ -134,6 +134,30 @@ struct NextDayTests {
         #expect(DayRowText.amount(mixed, unit: .millimetres) == .init(kind: .mixed, text: "10\u{00A0}mm"))
     }
 
+    @Test func publishedSnowDepthReplacesTheTenToOneGuess() throws {
+        var storm = try day(47.2, .snow)
+        storm.snowShare = 0.83
+        storm.snowCM = 34.6
+        #expect(DayRowText.amount(storm, unit: .millimetres) == .init(kind: .snow, text: "≈35\u{00A0}cm"))
+        var mixed = try day(10, .mixed)
+        mixed.snowShare = 0.78
+        mixed.snowCM = 2.7
+        #expect(DayRowText.amount(mixed, unit: .millimetres) == .init(kind: .mixed, text: "7\u{00A0}mm", snowText: "≈3\u{00A0}cm"))
+        #expect(DayRowText.showsAmount(mixed))
+        storm.snowCM = 0.4
+        #expect(!DayRowText.showsAmount(storm))
+    }
+
+    @Test func snowDepthDecodesAndIsOptional() throws {
+        var object = try Fixture.jsonObject()
+        var days = object["days"] as! [[String: Any]]
+        days[0]["snow_cm"] = 34.6
+        object["days"] = days
+        let forecast = try ForecastDecoder.decode(Fixture.encode(object))
+        #expect(forecast.days[0].snowCM == 34.6)
+        #expect(forecast.days[1].snowCM == nil)
+    }
+
     @Test func snowShareDecodesAndIsOptional() throws {
         var object = try Fixture.jsonObject()
         var days = object["days"] as! [[String: Any]]

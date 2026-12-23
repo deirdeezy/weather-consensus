@@ -96,6 +96,8 @@ nonisolated struct ForecastHour: Equatable, Sendable, Identifiable {
     var bySource: [String: SourceValue] = [:]
     /// Where the wind blows from, degrees; best effort, nil when the models do not give it.
     var windDirDeg: Double? = nil
+    /// New snow, cm, less melting near freezing (22 Dec 2026). Nil in older files.
+    var snowCM: Double? = nil
 
     var id: Date { time }
 }
@@ -142,6 +144,7 @@ nonisolated struct ForecastSeries: Codable, Equatable, Sendable {
     let windKMH: [Double?]
     let windDirDeg: [Double?]
     let cloudPct: [Double?]
+    let snowCM: [Double?]
     /// Added 5 Dec 2026 (to-do #93); empty in older files.
     let agreement: [Int?]
     let bySource: [String: SourceSeries]
@@ -156,11 +159,12 @@ nonisolated struct ForecastSeries: Codable, Equatable, Sendable {
         case windKMH = "wind_kmh"
         case windDirDeg = "wind_dir_deg"
         case cloudPct = "cloud_pct"
+        case snowCM = "snow_cm"
     }
 
     init(stepH: Int, time: [Date], condition: [String?], temp: [Double?], feelsLike: [Double?] = [],
          precipChance: [Int?] = [], precipMM: [Double?] = [], windKMH: [Double?] = [], cloudPct: [Double?] = [],
-         agreement: [Int?] = [], bySource: [String: SourceSeries] = [:], windDirDeg: [Double?] = []) {
+         agreement: [Int?] = [], bySource: [String: SourceSeries] = [:], windDirDeg: [Double?] = [], snowCM: [Double?] = []) {
         self.stepH = stepH
         self.method = nil
         self.verified = false
@@ -172,6 +176,7 @@ nonisolated struct ForecastSeries: Codable, Equatable, Sendable {
         self.precipMM = precipMM
         self.windKMH = windKMH
         self.windDirDeg = windDirDeg
+        self.snowCM = snowCM
         self.cloudPct = cloudPct
         self.agreement = agreement
         self.bySource = bySource
@@ -191,6 +196,7 @@ nonisolated struct ForecastSeries: Codable, Equatable, Sendable {
         windKMH = c.lenient([Double?].self, .windKMH) ?? []
         windDirDeg = c.lenient([Double?].self, .windDirDeg) ?? []
         cloudPct = c.lenient([Double?].self, .cloudPct) ?? []
+        snowCM = c.lenient([Double?].self, .snowCM) ?? []
         agreement = (c.lenient([Int?].self, .agreement) ?? []).map { value in
             value.flatMap { (0...100).contains($0) ? PercentCap.cap($0) : nil }
         }
@@ -209,7 +215,7 @@ nonisolated struct ForecastSeries: Codable, Equatable, Sendable {
                          cloudPct: at(cloudPct, i).map { Int($0.rounded()) },
                          agreement: at(agreement, i).flatMap { (0...100).contains($0) ? PercentCap.cap($0) : nil },
                          bySource: bySource.mapValues { SourceValue(temp: at($0.temp, i), precipMM: at($0.precipMM, i)) },
-                         windDirDeg: at(windDirDeg, i))
+                         windDirDeg: at(windDirDeg, i), snowCM: at(snowCM, i))
         }
     }
 }

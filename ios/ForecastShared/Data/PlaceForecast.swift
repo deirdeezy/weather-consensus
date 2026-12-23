@@ -239,6 +239,8 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         var normal: DayNormal? = nil
         /// Beta (29 Nov 2026), unverified: on a wet day, the share of `precipMM` falling as snow, 0 to 1.
         var snowShare: Double? = nil
+        /// Beta (22 Dec 2026), unverified: new snow expected, cm, less melting near freezing. Nil in older files.
+        var snowCM: Double? = nil
         /// A town blend's day (to-do #71): which values are scored. Nil everywhere else.
         var scored: DayScored? = nil
         /// Each deterministic source's raw numbers for the day (10 Dec 2026). Nil in older files.
@@ -270,6 +272,7 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
             case conditionRaw = "condition"
             case normal
             case snowShare = "snow_share"
+            case snowCM = "snow_cm"
             case scored
             case bySource = "by_source"
             case highBySource = "high_by_source"
@@ -468,11 +471,18 @@ extension PlaceForecast.Place {
 extension PlaceForecast.Day {
     nonisolated var hasDailyValues: Bool { high != nil || low != nil || precipMM != nil || condition != nil }
 
+    /// The snow and rain parts of a wet day: the published depth, or in older files the snow water at 10 to 1.
+    nonisolated func snowAndRain(share: Double) -> (snowCM: Double, rainMM: Double)? {
+        guard let mm = precipMM else { return nil }
+        let snow = snowCM ?? mm * share
+        return (snow, max(0, mm - snow))
+    }
+
     /// The same day with no Certainty and no tier.
     nonisolated var withoutCertainty: Self {
         Self(day: day, date: date, high: high, low: low, precipMM: precipMM, precipChance: precipChance,
              certainty: nil, tier: nil, weights: weights, conditionRaw: conditionRaw, normal: normal, snowShare: snowShare,
-             scored: scored, bySource: bySource, highBySource: highBySource, skyBreaks: skyBreaks)
+             snowCM: snowCM, scored: scored, bySource: bySource, highBySource: highBySource, skyBreaks: skyBreaks)
     }
 
     /// As the synthesized decoder, plus one rule: Certainty is about the high, so a day with no high
@@ -495,6 +505,7 @@ extension PlaceForecast.Day {
                   conditionRaw: c.lenient(String.self, .conditionRaw),
                   normal: c.lenient(DayNormal.self, .normal),
                   snowShare: c.lenient(Double.self, .snowShare),
+                  snowCM: c.lenient(Double.self, .snowCM),
                   scored: c.lenient(PlaceForecast.DayScored.self, .scored),
                   bySource: c.lenient([PlaceForecast.SourceValues].self, .bySource),
                   highBySource: high == nil ? nil : c.lenient([PlaceForecast.SourceHigh].self, .highBySource),

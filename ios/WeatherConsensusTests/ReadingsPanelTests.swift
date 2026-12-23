@@ -241,7 +241,7 @@ struct ReadingsPanelTests {
     @Test func wideWidthsRespectMaxSunWidthAndMinimumRoom() {
         let wide1140 = ReadingsText.wideWidths(totalWidth: 1140)
         #expect(wide1140.sunMoon == 500)
-        #expect(wide1140.instruments == 1140 - 14 - 500)
+        #expect(wide1140.instruments == CGFloat(626)) // 1140 - 14 - 500
 
         let mac852 = ReadingsText.wideWidths(totalWidth: 852)
         #expect(mac852.sunMoon <= 500)

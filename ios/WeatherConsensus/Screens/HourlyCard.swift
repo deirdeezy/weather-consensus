@@ -319,7 +319,7 @@ nonisolated enum HourlyText {
         guard wet else { return nil }
         switch entry.condition {
         case .snow:
-            let cm = mm   // 10 mm of snow per 1 mm of water is 1 cm per 1 mm
+            let cm = entry.snowCM ?? mm   // 10 mm of snow per 1 mm of water is 1 cm per 1 mm
             let text: String
             switch unit {
             case .millimetres:
@@ -345,7 +345,7 @@ nonisolated enum HourlyText {
     static func precipitation(_ entry: ForecastHour, unit: RainUnit) -> [String] {
         var parts = chanceStands(entry) ? [chance(entry)] : []
         if let mm = entry.precipMM, mm >= 0.1 {
-            parts.append(entry.condition == .snow ? DayRowText.snowDepth(waterMM: mm, unit: unit)
+            parts.append(entry.condition == .snow ? DayRowText.snowDepth(waterMM: entry.snowCM ?? mm, unit: unit)
                                                    : ValueText.precipitation(mm, in: unit))
         }
         return parts

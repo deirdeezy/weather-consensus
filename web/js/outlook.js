@@ -26,10 +26,17 @@ export function snowShareOf({ snowShare = null, condition = null, temp = null })
   return temp <= 0 ? 1 : temp >= 2 ? 0 : 0.5;
 }
 
-/** {rainMM, snowMM}: both in millimetres of water. */
-export function splitWater(mm, share) {
-  if (mm == null || !Number.isFinite(mm) || share == null) return { rainMM: 0, snowMM: 0 };
+/** {rainMM, snowMM}: both in millimetres of water. With a published snow depth (cm, 10 to 1,
+ *  less melting), that is the snow and the rest is rain. */
+export function splitWater(mm, share, snowCM = null) {
+  if (mm == null || !Number.isFinite(mm)) return { rainMM: 0, snowMM: 0 };
   const cut = (v) => (v < TRACE ? 0 : v);
+  if (snowCM != null) {
+    // On a snow hour or day a little melting is not worth calling rain.
+    const rain = mm - snowCM;
+    return { rainMM: share >= 0.8 && rain < 0.15 * mm ? 0 : cut(rain), snowMM: cut(snowCM) };
+  }
+  if (share == null) return { rainMM: 0, snowMM: 0 };
   return { rainMM: cut(mm * (1 - share)), snowMM: cut(mm * share) };
 }
 
@@ -129,7 +136,7 @@ function section({ kind, title, info, note, rings, columns, waters, top }) {
 
 export function renderHours(hours, { place, units, ring = () => "", info = "", note = "" }) {
   if (!hours.length) return "";
-  const waters = hours.map((h) => ({ ...splitWater(h.precipMM, snowShareOf(h)), ring: ring(h) }));
+  const waters = hours.map((h) => ({ ...splitWater(h.precipMM, snowShareOf(h), h.snowCM), ring: ring(h) }));
   const columns = hours.map((h, i) => `<div class="ol-col">
       <span class="ol-head">${formatHour(h.time, place.timeZone)}</span>
       <span class="ol-icon">${conditionIconSvg(h.condition, { night: isNight(h.time, place), size: 36, cloudPct: h.cloudPct, rate: h.precipMM })}</span>
@@ -146,7 +153,7 @@ export function renderParts(parts, { units, ring = () => "", info = "", note = "
   const waters = parts.map((p) => {
     const water = { rainMM: 0, snowMM: 0 };
     for (const h of p.hours) {
-      const s = splitWater(h.precipMM, snowShareOf(h));
+      const s = splitWater(h.precipMM, snowShareOf(h), h.snowCM);
       water.rainMM += s.rainMM;
       water.snowMM += s.snowMM;
     }
@@ -171,7 +178,7 @@ export function renderDays(days, { units, ring = () => "", info = "", note = "",
   if (!days.length) return "";
   const waters = days.map((d) => {
     const temp = d.high != null && d.low != null ? (d.high + d.low) / 2 : null;
-    return { ...splitWater(d.precipMM, snowShareOf({ ...d, temp })), ring: ring(d) };
+    return { ...splitWater(d.precipMM, snowShareOf({ ...d, temp }), d.snowCM), ring: ring(d) };
   });
   const columns = days.map((d, i) => `<button type="button" class="ol-col" data-action="toggle-day" data-day="${d.day}">
       <span class="ol-head">${d.date.raw === tomorrow ? "Tomorrow" : formatWeekday(d.date)}</span>

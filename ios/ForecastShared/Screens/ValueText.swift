@@ -332,11 +332,11 @@ nonisolated enum DayRowText {
         if mm == 0 { return Amount(kind: .dry, text: String(localized: "Dry", comment: "Day row: the forecast precipitation is exactly zero")) }
         switch day.condition {
         case .snow:
-            return Amount(kind: .snow, text: snowDepth(waterMM: mm, unit: unit))
+            return Amount(kind: .snow, text: snowDepth(waterMM: day.snowCM ?? mm, unit: unit))
         case .mixed:
-            if let share = day.snowShare, (0...1).contains(share) {
-                return Amount(kind: .mixed, text: ValueText.rowPrecipitation(mm * (1 - share), in: unit),
-                              snowText: snowDepth(waterMM: mm * share, unit: unit))
+            if let share = day.snowShare, (0...1).contains(share), let part = day.snowAndRain(share: share) {
+                return Amount(kind: .mixed, text: ValueText.rowPrecipitation(part.rainMM, in: unit),
+                              snowText: snowDepth(waterMM: part.snowCM, unit: unit))
             }
             return Amount(kind: .mixed, text: ValueText.rowPrecipitation(mm, in: unit))
         default:

@@ -455,9 +455,9 @@ export function daySummarySentence(upcoming, timeZone, rainUnit = "millimetres")
   const start = formatHour(next[firstI].time, timeZone);
   const end = formatHour(new Date(next[lastI].time.getTime() + 3600_000), timeZone);
   const continuous = wetIndices.length === lastI - firstI + 1;
-  const total = wet.reduce((sum, h) => sum + (h.precipMM ?? 0), 0);
-  const kind = summaryKindWords(wet);
   const isSnow = wet.every((h) => h.condition === "snow");
+  const total = wet.reduce((sum, h) => sum + ((isSnow ? snowDepthCM(h) : h.precipMM) ?? 0), 0);
+  const kind = summaryKindWords(wet);
   let amount;
   if (isSnow) {
     if (rainUnit === "inches") {
@@ -613,7 +613,7 @@ export function hourTileAmount(entry, rainUnit = "millimetres") {
   const wet = PRECIP_CONDITIONS.has(entry.condition) || (entry.precipChance ?? 0) >= 30;
   if (!wet) return null;
   if (entry.condition === "snow") {
-    return { kind: "snow", text: formatSnowDepth(mm, rainUnit) };
+    return { kind: "snow", text: formatSnowDepth(snowDepthCM(entry), rainUnit) };
   }
   if (entry.condition === "mixed") {
     return { kind: "mixed", text: formatPrecip(mm, rainUnit) };
@@ -801,20 +801,26 @@ export function agreementVerdictLine(detail, tempUnit = "celsius") {
 
 // MARK: Day row precipitation and Certainty copy
 
+/** Snow depth in cm for a day or hour: the published depth, which allows for melting, or in
+ *  older files the snow water at 10 to 1. */
+export function snowDepthCM(item, share = 1) {
+  return item.snowCM ?? item.precipMM * share;
+}
+
 export function dayAmount(day, rainUnit = "millimetres") {
   const mm = day.precipMM;
   if (mm == null) return { kind: "unknown", text: MISSING, snowText: null };
   if (mm === 0) return { kind: "dry", text: "Dry", snowText: null };
   if (day.condition === "snow") {
-    return { kind: "snow", text: formatSnowDepth(mm, rainUnit), snowText: null };
+    return { kind: "snow", text: formatSnowDepth(snowDepthCM(day), rainUnit), snowText: null };
   }
   if (day.condition === "mixed" && day.snowShare != null && day.snowShare >= 0 && day.snowShare <= 1) {
-    const rainMM = mm * (1 - day.snowShare);
-    const snowWaterMM = mm * day.snowShare;
+    const snowCM = snowDepthCM(day, day.snowShare);
+    const rainMM = Math.max(0, mm - snowCM);
     return {
       kind: "mixed",
       text: formatRowPrecip(rainMM, rainUnit),
-      snowText: formatSnowDepth(snowWaterMM, rainUnit),
+      snowText: formatSnowDepth(snowCM, rainUnit),
     };
   }
   if (day.condition === "mixed") {
@@ -831,12 +837,12 @@ export function dayRowAmountLabel(day, rainUnit = "millimetres") {
   const mm = day.precipMM;
   if (day.condition === "snow") {
     // 1 mm water equivalent = 1 cm snow depth (10:1 ratio used across Cedar Sky).
-    if (mm < 1) return null;
-    return formatSnowDepth(mm, rainUnit);
+    const snowCM = snowDepthCM(day);
+    return snowCM < 1 ? null : formatSnowDepth(snowCM, rainUnit);
   }
   if (day.condition === "mixed" && day.snowShare != null && day.snowShare >= 0 && day.snowShare <= 1) {
-    const rainMM = mm * (1 - day.snowShare);
-    const snowCM = mm * day.snowShare;
+    const snowCM = snowDepthCM(day, day.snowShare);
+    const rainMM = Math.max(0, mm - snowCM);
     const parts = [];
     if (rainMM >= 1) parts.push(formatRowPrecip(rainMM, rainUnit));
     if (snowCM >= 1) parts.push(formatSnowDepth(snowCM, rainUnit));
