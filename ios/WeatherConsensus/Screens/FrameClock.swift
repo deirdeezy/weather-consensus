@@ -14,16 +14,20 @@ class FrameClockView: PlatformView {
     var visible = true { didSet { if visible != oldValue { run() } } }
     private var link: CADisplayLink?
 
-    /// Frames a second.
+    /// Frames a second. 0 for a picture that Core Animation moves by itself.
     var pace: Float { 30 }
 
     /// Draw the next frame.
     @objc func redraw() {}
 
+    /// Told whenever the picture starts or stops moving.
+    func moves(_ moving: Bool) {}
+
     /// The clock runs only while the view is on screen and allowed to move; the link holds this view until then.
     private func run() {
         let moving = window != nil && visible && !still
-        if moving, link == nil {
+        moves(moving)
+        if moving, pace > 0, link == nil {
             #if os(iOS)
             let made = CADisplayLink(target: self, selector: #selector(redraw))
             #else

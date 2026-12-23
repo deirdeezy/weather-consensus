@@ -105,9 +105,13 @@ struct BlueSky: View {
                         painting.resizable().scaledToFill()
                             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
                             .clipped()
-                            .mask(LinearGradient(stops: [.init(color: .black, location: 0.53),
-                                                        .init(color: .clear, location: 1)],
-                                                 startPoint: .top, endPoint: .bottom))
+                    }
+                    // The page colour laid over the picture's foot. A mask looks the same but can be worked out again for
+                    // every frame of anything moving on the sky.
+                    .overlay {
+                        LinearGradient(stops: [.init(color: theme.surface.color.opacity(0), location: 0.53),
+                                               .init(color: theme.surface.color, location: 1)],
+                                       startPoint: .top, endPoint: .bottom)
                     }
                 }
             } else {

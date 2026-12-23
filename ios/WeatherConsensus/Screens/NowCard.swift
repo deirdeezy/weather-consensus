@@ -47,9 +47,9 @@ struct NowCard: View {
                 axis {
                     if age.state != .hidden {
                         bigTemperature.padding(.bottom, dynamicTypeSize >= .xxLarge ? 0 : -12)
-                        Spacer(minLength: 0)
+                        if !hero { Spacer(minLength: 0) } // on a wide Mac the i sits by the number, as on the website
                     }
-                    topControls(age: age).padding(.top, 8)
+                    topControls(age: age).padding(.top, hero ? 34 : 8)
                 }
                 if age.state != .hidden {
                     if let condition = observation.condition?.condition {
@@ -106,7 +106,7 @@ struct NowCard: View {
             Image(systemName: "info.circle")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(ForecastInk())
-                .skyShade(round: true)
+                .skyShade(round: true, on: !hero)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -381,8 +381,8 @@ struct ModelNowCard: View {
             axis {
                 bigNumber(hour.temp, spoken: ModelNowText.spokenEstimate(hour.temp, unit: units.temperature))
                     .padding(.bottom, dynamicTypeSize >= .xxLarge ? 0 : -12)
-                Spacer(minLength: 0)
-                estimateControls
+                if !hero { Spacer(minLength: 0) }
+                estimateControls.padding(.top, hero ? 26 : 0)
             }
             if let condition = hour.condition {
                 Text(verbatim: ConditionText.now(condition, night: Daylight.isNight(now, place: place)))
@@ -412,7 +412,7 @@ struct ModelNowCard: View {
                 Image(systemName: "info.circle")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(ForecastInk())
-                    .skyShade(round: true)
+                    .skyShade(round: true, on: !hero)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }

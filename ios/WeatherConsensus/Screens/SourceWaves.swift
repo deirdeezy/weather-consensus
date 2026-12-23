@@ -20,21 +20,25 @@ private struct SourceWaves: View {
                 return [CGPoint(x: 8, y: y), CGPoint(x: 8 + w * 0.36, y: y + lift),
                         CGPoint(x: 8 + w * 0.53, y: end.y - lift), tip]
             }
-            ForEach(Array(layout.sources.enumerated()), id: \.offset) { i, row in
-                let color = Palette.source(row.id).color
-                let p = paths[i]
-                Path { path in
-                    path.move(to: p[0])
-                    path.addCurve(to: p[3], control1: p[1], control2: p[2])
+            ZStack {
+                ForEach(Array(layout.sources.enumerated()), id: \.offset) { i, row in
+                    let color = Palette.source(row.id).color
+                    let p = paths[i]
+                    Path { path in
+                        path.move(to: p[0])
+                        path.addCurve(to: p[3], control1: p[1], control2: p[2])
+                    }
+                    .trim(from: 0, to: drawn ? 1 : 0)
+                    .stroke(LinearGradient(colors: [color, color.opacity(0.9), .white],
+                                           startPoint: .leading, endPoint: .trailing),
+                            style: StrokeStyle(lineWidth: WaveLayout.width(row.weight) * 0.72, lineCap: .round))
+                    .shadow(color: color, radius: 4)
+                    Circle().fill(.white).overlay(Circle().stroke(color, lineWidth: 1.5))
+                        .frame(width: 5, height: 5).shadow(color: color, radius: 4).position(p[0])
                 }
-                .trim(from: 0, to: drawn ? 1 : 0)
-                .stroke(LinearGradient(colors: [color, color.opacity(0.9), .white],
-                                       startPoint: .leading, endPoint: .trailing),
-                        style: StrokeStyle(lineWidth: WaveLayout.width(row.weight) * 0.72, lineCap: .round))
-                .shadow(color: color, radius: 4)
-                Circle().fill(.white).overlay(Circle().stroke(color, lineWidth: 1.5))
-                    .frame(width: 5, height: 5).shadow(color: color, radius: 4).position(p[0])
             }
+            // One flat picture: as separate layers, all 18 glows can be blurred again for every frame of the dots above them.
+            .padding(ThinkingMind.bleed).drawingGroup().padding(-ThinkingMind.bleed)
             Group {
                 if mind {
                     ThinkingMind(waves: zip(layout.sources, paths).map {
