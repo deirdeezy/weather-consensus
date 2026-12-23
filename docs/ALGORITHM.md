@@ -173,7 +173,7 @@ In the app as a beta first, verification after (owner decision, 27 Nov 2026). Ev
 - **Temperature**: the day's weights (inverse 60-day squared error of the high and the low, averaged; 2% floor, 35% cap) for the hour's lead day (today uses day 1). Habit fix by UTC hour of day: each source's mean error per lead day and hour over 30 verified days of Previous Runs against the station's saved hourly records (`hourly_scores.json`, nightly; at least 10 hours a cell), falling back to the mean of the day's high and low habit fixes. Reason: the research found a single all-day fix made hourly temperature worse (winter day 1, 1.49 to 1.62 deg C) while a fix by lead block (time of day for 00 UTC runs) helped (0.90 to 0.73 deg C in the first 6 h). The 30-day window starts with the station archive (29 Oct 2026).
 - **Nudge**: the first hours move toward the latest observation, offset fading as exp(-hours/6) (research: first hour 0.66 to 0.32 deg C, in-sample).
 - **Precipitation**: amount with the day's weights (step 6 above; from 23 Dec 2026 squared error with guardrails and the drop rule), then multiplied by the climate day's rain factor before grouping into blocks; chance = the sources' wet share at 0.2 mm or more in the hour, each vote by its own 60-day hourly record where the station has an hourly gauge (`wxc/airscore.py`), or one vote each; the rest of today uses the daily record at 1 mm or more; 3-hour blocks count one vote each.
-- **Cloud, humidity, wind**: median of the sources (no weights can be checked yet; the median beat the mean for cloud against GOES, small sample). Direction: the sources' vector average.
+- **Humidity, wind**: from 23 Dec 2026 by each source's record at the station where there is one ("The same method for every value"); otherwise the median of the sources. **Cloud**: median (weights by record failed their test on 11 Dec 2026). Direction: the sources' vector average (its own test is registered).
 - **Condition**: rain, snow or mixed when the chance is 50% or more; phase from the sources' snow share (snowfall cm / 0.7 = water mm, over precipitation; median of the wet sources: 0.8 or more snow, 0.2 or less rain, between mixed); without snowfall data, temperature 0 deg C or below snow, 2.0 or above rain. Otherwise cloud: under 30% clear, 30 to 70% partly cloudy, over 70% cloudy. Only these six classes (owner decision 4).
 - **Day condition**: over the climate day, the same 24 hours as the high, low and precipitation (06 to 06 UTC); wet when the day's chance of 1 mm or more is 50% or more (snow share of the day's totals; without snowfall data, the mean of the high and low); otherwise the median of the sources' mean cloud that day.
 - **Today**: high = the higher of the station's high so far (`now.high_so_far`, same climate day) and the nudged forecast for the rest of the day; low the same; precipitation = so far plus the rest.
@@ -784,6 +784,21 @@ Tuned on Terrace A only (Sep 2024 to Aug 2026, hourly). Test: the eleven other B
 
 Pass, against now: (a) lower average miss, 95% week-block interval below zero; (b) lower root mean square miss; (c) no station more than 3% worse; (d) the top band (wind 30 km/h or more, humidity 80% or more) no worse. If several pass, the lowest (a). Script `backend/scripts/adaptive_air.py`, output `docs/research/adaptive_air/`.
 
+**Result: half ships for wind, match for humidity.** Eleven stations, 866,100 station-hours ([table](research/adaptive_air/results.md)):
+
+| | Before | After | Change, 95% interval |
+|---|---:|---:|---|
+| Wind, average miss | 6.12 km/h (3.80 mph) | 4.49 km/h (2.79 mph) | -1.63 (-1.72 to -1.55) |
+| Wind, station at 30 km/h (19 mph) or more | 20.21 km/h (12.6 mph) | 11.76 km/h (7.3 mph) | |
+| Wind, station under 10 km/h (6 mph) | 2.71 km/h (1.7 mph) | 3.98 km/h (2.5 mph) | |
+| Humidity, average miss | 8.04 points | 7.19 points | -0.85 (-0.93 to -0.77) |
+
+Every station got better on both. The cost is calm hours: the old forecast was about 5 km/h too low on average, so it was right more often when the air was still. Match was better than half for strong wind (9.45) but slightly worse overall; the rule set beforehand picks the lowest average miss.
+
+A first run counted ten stations by mistake (Fort Nelson was still downloading); it was thrown away and the check now asks for all eleven. Its winners were the same.
+
+Reported apart: Kitimat Forest Ave wind 2.90 to 2.47 km/h with half, humidity 6.99 to 6.02 with match; Terrace town (its own station, since January 2025) 2.91 to 2.70 and 9.43 to 7.33. The airport at Terrace averages 14.7 km/h against 5.2 in town over the same hours, so the town never learns wind from the airport. Live from the next nightly run (`backend/wxc/airscore.py`), at places with their own ECCC station and at Terrace. Yuma, Lakelse Lake, MK Bay, Tsawwassen, and searched places keep the middle value: no hourly record there yet.
+
 ### Hourly chance of rain (pre-registered 23 Dec 2026, before the eleven test stations were scored)
 
 Tuned on Terrace A; test: the eleven other stations, two winters, leads 1 to 3. Truth: whether the airport's hourly report names rain, drizzle, snow or ice falling (hour of the report).
@@ -804,7 +819,7 @@ Kitimat's hourly temperature has the full method. Terrace and the test places ha
 
 Pass: (a) lower average miss, 95% week-block interval below zero; (b) no station more than 0.05 deg C worse; (c) hours at 0 deg C or below no worse. Script `backend/scripts/adaptive_hour_temp.py`, output `docs/research/adaptive_air/temperature.md`.
 
-**Result: T1 ships.** Twelve stations, 260,646 station-hours ([table](research/adaptive_air/temperature.md)): average miss 1.51 to 1.40 deg C (2.71 to 2.51 deg F), change -0.110 (-0.134 to -0.082); at 0 deg C or below 2.07 to 1.91; Terrace A 1.62 to 1.25. Worst station Victoria Intl A, 0.91 to 0.95. Used where highs and lows are scored on days 1 to 4 and the station's hours are known: Terrace against its town station, the test places against their own.
+**Result: T1 ships.** Twelve stations, 260,646 station-hours ([table](research/adaptive_air/temperature.md)): average miss 1.51 to 1.40 deg C (2.71 to 2.51 deg F), change -0.110 (-0.134 to -0.082); at 0 deg C or below 2.07 to 1.91; Terrace A 1.62 to 1.25. Worst station Victoria Intl A, 0.91 to 0.95. Checked at Terrace's town station too (8 Jul to 22 Dec 2026, leads 1 to 3, six of the nine sources, not registered): 1.32 to 1.14 deg C, and 2.64 to 1.59 in the cold week of 16 Dec, though on the night of 22 Dec it was about 3 deg C too warm. Used where highs and lows are scored on days 1 to 4 and the station's hours are known: Terrace against its town station, the test places against their own.
 
 ### Rain at Terrace
 

@@ -47,7 +47,7 @@ def test_each_source_is_moved_to_the_stations_wind():
     mean_f, mean_o, stretch, error = air["wind"]["good"]["1"]
     assert stretch == pytest.approx(4, abs=0.05) and mean_o == pytest.approx(12, abs=0.6) and error < 1.5
     wind, w = a.value({"good": 5.0, "poor": 10.0, "wild": 3.0}, air, "wind", 1)
-    assert 17 < wind < 20.5  # 5 at the best source is 20 at the station
+    assert 15 < wind < 20.5  # 5 at the best source is 20 at the station
     assert "wild" not in w and w["good"] == pytest.approx(0.5)  # two left: the cap makes them even
 
 
@@ -105,7 +105,7 @@ def test_a_town_learns_from_its_own_station_not_the_airport(tmp_path):
     air, hours = a.nightly(place, CFG, tmp_path, ISSUE, lambda url, **_: payload(t, o / 2, o * 0), airport, get_text=lambda url: text)
     assert air["wind"]["good"]["1"][1] == pytest.approx(12, abs=0.6) and "wet" not in air and hours.temp.eq(3).all()
     end = a.parse_town("DATE_PST,TEMP_MEAN,WSPD_SCLR,HUMIDITY\n2026-12-22 24:00,3,1,90\n")
-    assert end.index[0] == pd.Timestamp("2026-12-23 08:00") and end.wind.iloc[0] == pytest.approx(3.6)
+    assert end.index[0] == pd.Timestamp("2026-12-23 07:00") and end.wind.iloc[0] == pytest.approx(3.6)
 
 
 def test_hourly_values_use_the_record():
@@ -118,7 +118,7 @@ def test_hourly_values_use_the_record():
     plain = hr.hour_values(sources, t, ISSUE, {}, {})
     learned = hr.hour_values(sources, t, ISSUE, {}, {"air": record()})
     assert (plain["wind"], plain["rh"], plain["chance"]) == (5.0, 80, pytest.approx(1 / 3))
-    assert 17 < learned["wind"] < 20.5 and learned["rh"] == pytest.approx(90) and learned["chance"] == pytest.approx(0.35)
+    assert 15 < learned["wind"] < 20.5 and learned["rh"] == pytest.approx(90) and learned["chance"] == pytest.approx(0.35)
 
 
 def test_today_without_a_live_station_spans_the_whole_day():

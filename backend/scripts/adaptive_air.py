@@ -123,7 +123,7 @@ if __name__ == "__main__":
     ready = [c for c in [*hf.BC, hf.TOWN] if len(list((hf.CACHE / "om" / c).glob("air_*"))) >= sum(1 for p in hf.plan() if p[0] == c and p[1] == "air")]
     pick = [c for c in ready if (c in DEV) == ("--dev" in sys.argv)]
     print(f"{len(pick)} stations ready", file=sys.stderr)
-    if "--dev" not in sys.argv and len(pick) < len(hf.BC) - len(DEV):
+    if "--dev" not in sys.argv and len(pick) < 11:
         sys.exit("waiting for every test station")
     with ProcessPoolExecutor(4) as pool:
         rows = pd.concat(pool.map(station, pick))
