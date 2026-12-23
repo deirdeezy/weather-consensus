@@ -6813,3 +6813,33 @@ html {
   .sky-panel { padding: 10px 10px 10px 6px; gap: 4px; justify-content: space-between; }
   .moon-block { flex-basis: 94px; }
 }
+
+/* Outlook columns: Hour by hour, Next 24 hours, 14 days */
+.ol-card { min-width: 0; }
+.ol-note { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; margin: 9px 2px 0; font-size: 14px; color: var(--h-text-body); }
+.ol-ring-name { margin-left: auto; font-size: 12.5px; color: var(--h-text-secondary); }
+.ol-scroll { overflow-x: auto; border-radius: 14px; background: var(--h-glass-inner); border: 1px solid var(--h-hairline); scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
+.ol-track { min-width: calc(var(--n) * var(--ol-w)); }
+.ol-hours { --ol-w: 78px; }
+.ol-parts { --ol-w: 82px; }
+.ol-days { --ol-w: 78px; }
+.ol-cols, .ol-rings { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.ol-col { display: flex; flex-direction: column; align-items: center; padding: 12px 2px 8px; border: 0; background: none; color: var(--h-text-primary); font: inherit; font-variant-numeric: tabular-nums; }
+.ol-col + .ol-col, .ol-rings > span + span { border-left: 1px solid rgba(255, 255, 255, .09); }
+button.ol-col { cursor: pointer; }
+button.ol-col:hover { background: var(--h-hover); }
+.ol-head { font-size: 13.5px; font-weight: 600; }
+.ol-date { font-size: 12px; color: var(--h-text-secondary); }
+.ol-icon { height: 46px; margin-top: 6px; display: inline-flex; align-items: center; }
+.ol-temp { font-size: 23px; line-height: 28px; font-weight: 700; letter-spacing: -.4px; margin-top: 3px; }
+.ol-low { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--h-text-secondary); }
+.ol-sub { font-size: 12px; line-height: 17px; color: var(--h-text-secondary); }
+.ol-chance { display: inline-flex; align-items: center; gap: 4px; height: 18px; margin-top: 8px; font-size: 12.5px; color: var(--h-text-body); }
+.ol-chance svg { color: #9FC6F5; }
+.ol-amounts { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; height: 38px; margin-top: 5px; }
+.ol-amounts span { display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 13.5px; line-height: 18px; font-weight: 700; white-space: nowrap; }
+.ol-snow svg { color: #FFFFFF; }
+.ol-rain { color: #8CC4FF; }
+.ol-fill { display: block; width: 100%; height: 74px; }
+.ol-rings { background: rgba(5, 14, 36, .55); }
+.ol-rings > span { display: flex; justify-content: center; align-items: center; min-height: 50px; }
