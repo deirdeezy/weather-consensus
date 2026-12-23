@@ -191,7 +191,7 @@ const consensusLogo = (attributes = "") => `<g class="source-wave-brand-mark" ${
 
 let wavePaintCount = 0; // gradient ids stay unique when a page draws several charts
 
-/** Glowing coloured source waves converging on one glowing white point or the three-circle mark. */
+/** Glowing coloured source waves converging on the thinking mind (`brandMark`, js/mind.js) or the three-circle mark. */
 export function renderSourceWavesSvg(
   day,
   {
@@ -214,8 +214,8 @@ export function renderSourceWavesSvg(
   const wide = brandMark && !compact && width > 330;
   const W = wide ? width : brandMark ? (compact ? 210 : 330) : 380;
   const H = wide ? 166 : brandMark ? (compact ? 82 : 140) : large ? 156 : 96;
-  const mark = brandMark ? (compact ? 34 : wide ? 44 : 46) : 36; // consensus logo, near the Certainty ring's own size
-  const markPad = mark / 2 + 8;
+  const mark = brandMark ? (compact ? 52 : wide ? 80 : 60) : 36; // the mind, or the consensus logo
+  const markPad = mark / 2 + (brandMark ? 5 : 8);
   const rightPad = brandMark ? markPad : 26;
   const w = Math.max(0, W - rightPad);
   const endX = brandMark ? W - markPad : w + 10;
@@ -233,6 +233,8 @@ export function renderSourceWavesSvg(
     bandHtml = `<rect x="${(endX - 8).toFixed(2)}" y="${by.toFixed(2)}" width="16" height="${bh.toFixed(2)}" rx="8" class="source-wave-band"/>`;
   }
 
+  const tipX = brandMark ? endX - mark / 2 : endX; // lines stop at the globe's edge
+  const live = []; // each line's path, colour and weight, for the pulses
   const paintId = `wave-${++wavePaintCount}`;
   const paints = [];
   const curvesHtml = layout.sources
@@ -245,9 +247,10 @@ export function renderSourceWavesSvg(
       const c2x = 8 + w * 0.53;
       const c2y = endY - lift;
       const sw = waveWidth(row.weight);
-      const d = `M 8 ${y.toFixed(2)} C ${c1x.toFixed(2)} ${c1y.toFixed(2)}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${endX.toFixed(2)} ${endY.toFixed(2)}`;
+      const d = `M 8 ${y.toFixed(2)} C ${c1x.toFixed(2)} ${c1y.toFixed(2)}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${tipX.toFixed(2)} ${endY.toFixed(2)}`;
+      live.push({ p: [8, y, c1x, c1y, c2x, c2y, tipX, endY].map((v) => Number(v.toFixed(2))), c: color, w: row.weight });
       // Source colour running to white where the lines meet, as in the app.
-      paints.push(`<linearGradient id="${paintId}-${i}" gradientUnits="userSpaceOnUse" x1="8" y1="0" x2="${endX.toFixed(2)}" y2="0"><stop offset="0" stop-color="${color}"/><stop offset="0.5" stop-color="${color}" stop-opacity="0.92"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>`);
+      paints.push(`<linearGradient id="${paintId}-${i}" gradientUnits="userSpaceOnUse" x1="8" y1="0" x2="${tipX.toFixed(2)}" y2="0"><stop offset="0" stop-color="${color}"/><stop offset="0.5" stop-color="${color}" stop-opacity="0.92"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>`);
       return `<g class="source-wave-item" style="--wave-color:${color}">
         <path d="${d}" pathLength="1" fill="none" stroke="url(#${paintId}-${i})" stroke-width="${(sw * 0.72).toFixed(2)}" stroke-linecap="round" class="source-wave-path"/>
         <circle cx="8" cy="${y.toFixed(2)}" r="2.7" fill="#FFFFFF" stroke="${color}" stroke-width="1.5" class="source-wave-dot"/>
@@ -255,11 +258,13 @@ export function renderSourceWavesSvg(
     })
     .join("");
 
-  // Beside the Certainty tile the lines meet in a point of light (the logo is in the tile); elsewhere in the logo itself.
-  const meetingMark = `<g class="source-wave-meeting-group source-wave-brand-group" transform="translate(${endX.toFixed(2)} ${endY.toFixed(2)})">
+  // Beside the Certainty tile the lines feed the thinking mind (the logo is in the tile); elsewhere they meet in the logo.
+  const meetingMark = brandMark ? "" : `<g class="source-wave-meeting-group source-wave-brand-group" transform="translate(${endX.toFixed(2)} ${endY.toFixed(2)})">
         <circle cx="0" cy="0" r="${(mark * 0.8).toFixed(1)}" fill="url(#${paintId}-glow)" class="source-wave-halo"/>
-        ${brandMark ? `<circle cx="0" cy="0" r="${(mark * 0.13).toFixed(1)}" fill="#FFFFFF" class="source-wave-point"/>` : consensusLogo(`transform="scale(${(mark / 604).toFixed(4)}) translate(-512 -510)"`)}
+        ${consensusLogo(`transform="scale(${(mark / 604).toFixed(4)}) translate(-512 -510)"`)}
       </g>`;
+  const mind = { x: Number(endX.toFixed(2)), y: Number(endY.toFixed(2)), r: mark / 2, width: W, top: Number(top.toFixed(2)), waves: live };
+  const mindCanvas = brandMark ? `<canvas class="mind-canvas" data-mind="${escHtml(JSON.stringify(mind))}" aria-hidden="true"></canvas>` : "";
 
   const label = waveAccessibleLabel(title, day, layout, {
     sources,
@@ -273,7 +278,7 @@ export function renderSourceWavesSvg(
     ${bandHtml}
     ${curvesHtml}
     ${meetingMark}
-  </svg>`;
+  </svg>${mindCanvas}`;
 }
 
 /** Weather page hero waves: converging lines meeting at the three-circle mark,

@@ -6846,3 +6846,16 @@ button.ol-col:hover { background: var(--h-hover); }
 
 /* White numbers over a pale snow drift. */
 .snow-amount text { paint-order: stroke; stroke: rgba(12, 28, 66, .55); stroke-width: 2.5px; stroke-linejoin: round; }
+
+/* The thinking mind over the hero lines. The canvas reaches past them so its glow never shows an edge. */
+.weighted-consensus-plot { position: relative; }
+.mind-canvas {
+  position: absolute;
+  inset: -30px;
+  width: calc(100% + 60px);
+  height: calc(100% + 60px);
+  pointer-events: none;
+  animation: h-wave-appear 0.72s ease-out both;
+}
+.waves-drawn .mind-canvas { animation: none; }
+@media (prefers-reduced-motion: reduce) { .mind-canvas { animation: none; } }

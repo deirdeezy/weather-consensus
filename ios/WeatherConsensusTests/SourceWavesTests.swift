@@ -30,6 +30,16 @@ struct SourceWavesTests {
         #expect(abs(WaveLayout.width(0.185) - 3) < 0.001)
     }
 
+    @Test func mindColoursFollowTheWeights() {
+        let weights = [0.35, 0.3, 0.2, 0.1, 0.05]
+        var counts = [Int](repeating: 0, count: 5)
+        for i in 0..<1000 { counts[ThinkingMind.sourceShare(i, weights)] += 1 }
+        for (count, weight) in zip(counts, weights) { #expect(abs(Double(count) / 1000 - weight) < 0.01) }
+        // Shared with tests/web/mind.test.mjs, so both platforms colour the same links.
+        #expect((0..<12).map { ThinkingMind.sourceShare($0, weights) } == [0, 3, 1, 0, 2, 1, 0, 1, 0, 3, 1, 0])
+        #expect((0..<3).map { ThinkingMind.sourceShare($0, [0, 0]) } == [0, 1, 0])
+    }
+
     @Test func rangeUsesOriginalCelsiusBeforeRounding() {
         #expect(WaveText.range(day(), unit: .celsius) == "86% chance the high is −1° to 3°")
         #expect(WaveText.range(day(high: -0.5), unit: .celsius) == "86% chance the high is −3° to 2°")

@@ -5,23 +5,27 @@ private struct SourceWaves: View {
     let layout: WaveLayout
     let drawn: Bool
     var mark: CGFloat = 28
-    /// Beside the Certainty tile the lines meet in a point of light: the logo is in the tile (owner, 23 Dec 2026).
-    var point = false
+    /// Beside the Certainty tile the lines feed the thinking mind: the logo is in the tile (owner, 23 Dec 2026).
+    var mind = false
 
     var body: some View {
         GeometryReader { proxy in
-            let w = max(0, proxy.size.width - 8 - mark / 2)
+            let w = max(0, proxy.size.width - 8 - mark / 2 - (mind ? 5 : 0))
             let h = proxy.size.height
             let end = CGPoint(x: w + 8, y: h * layout.meeting)
+            let tip = CGPoint(x: mind ? end.x - mark / 2 : end.x, y: end.y) // lines stop at the globe's edge
+            let paths = layout.sources.enumerated().map { i, row in
+                let y = h * layout.curve(row).start.y
+                let lift = (i.isMultiple(of: 2) ? -1.0 : 1.0) * h * (0.06 + 0.018 * Double(i % 4))
+                return [CGPoint(x: 8, y: y), CGPoint(x: 8 + w * 0.36, y: y + lift),
+                        CGPoint(x: 8 + w * 0.53, y: end.y - lift), tip]
+            }
             ForEach(Array(layout.sources.enumerated()), id: \.offset) { i, row in
                 let color = Palette.source(row.id).color
-                let curve = layout.curve(row)
-                let y = h * curve.start.y
-                let lift = (i.isMultiple(of: 2) ? -1.0 : 1.0) * h * (0.06 + 0.018 * Double(i % 4))
+                let p = paths[i]
                 Path { path in
-                    path.move(to: CGPoint(x: 8, y: y))
-                    path.addCurve(to: end, control1: CGPoint(x: 8 + w * 0.36, y: y + lift),
-                                  control2: CGPoint(x: 8 + w * 0.53, y: end.y - lift))
+                    path.move(to: p[0])
+                    path.addCurve(to: p[3], control1: p[1], control2: p[2])
                 }
                 .trim(from: 0, to: drawn ? 1 : 0)
                 .stroke(LinearGradient(colors: [color, color.opacity(0.9), .white],
@@ -29,17 +33,19 @@ private struct SourceWaves: View {
                         style: StrokeStyle(lineWidth: WaveLayout.width(row.weight) * 0.72, lineCap: .round))
                 .shadow(color: color, radius: 4)
                 Circle().fill(.white).overlay(Circle().stroke(color, lineWidth: 1.5))
-                    .frame(width: 5, height: 5).shadow(color: color, radius: 4).position(x: 8, y: y)
+                    .frame(width: 5, height: 5).shadow(color: color, radius: 4).position(p[0])
             }
             Group {
-                if point {
-                    Circle().fill(.white).frame(width: mark * 0.26, height: mark * 0.26)
-                        .shadow(color: .white, radius: 5).shadow(color: .white.opacity(0.7), radius: 14)
+                if mind {
+                    ThinkingMind(waves: zip(layout.sources, paths).map {
+                        .init(points: $1, color: Palette.source($0.id).color, weight: $0.weight)
+                    }, center: end, radius: mark / 2)
                 } else {
                     BrandCircles().frame(width: mark, height: mark).shadow(color: .white.opacity(0.6), radius: 6)
+                        .position(end)
                 }
             }
-            .position(end).opacity(drawn ? 1 : 0)
+            .opacity(drawn ? 1 : 0)
         }
         .accessibilityHidden(true)
     }
@@ -105,7 +111,7 @@ struct ForecastHigh: View {
             .frame(height: large ? 166 : strip ? 70 : 106)
             .overlay {
                 SourceWaves(layout: chart,
-                            drawn: reduceMotion || drawnDay == day.date, mark: large ? 44 : 28, point: strip)
+                            drawn: reduceMotion || drawnDay == day.date, mark: strip ? (large ? 80 : 52) : large ? 44 : 28, mind: strip)
             }
     }
 

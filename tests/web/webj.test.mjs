@@ -344,7 +344,7 @@ test("4. Hour by hour shows time, weather icon, temp, precip (>=30% / >=0.1 mm /
   assert.match(items[4], new RegExp(`class="hourly-h-amount">&lt;1${NBSP}cm<\\/span>`));
 });
 
-test("5. End of waves is a point of light; the tile has the Certainty ring alone, then the logo, Adaptive consensus and its i", () => {
+test("5. The waves feed the thinking mind; the tile has the Certainty ring alone, then the logo, Adaptive consensus and its i", () => {
   const forecast = decodeForecast(makeSampleForecast());
   const html = renderWeightedConsensusWaves(forecast.days[0], {
     title: "Tomorrow’s high",
@@ -354,16 +354,16 @@ test("5. End of waves is a point of light; the tile has the Certainty ring alone
     infoDay: 1,
   });
 
-  // A point of light where the lines meet; the three-circle logo is in the tile (owner, 23 Dec)
+  // The thinking mind where the lines meet; the three-circle logo is in the tile (owner, 23 Dec)
   assert.match(html, /class="source-wave-brand-mark"/);
-  assert.match(html, /class="source-wave-point"/);
+  const mind = JSON.parse(html.match(/class="mind-canvas" data-mind="([^"]+)"/)[1].replaceAll("&quot;", '"'));
+  assert.equal(mind.waves.length, forecast.days[0].highBySource.length);
+  assert.deepEqual(mind.waves.map((w) => w.w), forecast.days[0].highBySource.map((h) => h.weight));
   assert.match(html, /weighted-consensus-logo[^>]*>.*source-wave-brand-mark[\s\S]*Adaptive consensus/);
   // The meeting point sits at the drawing's vertical centre, so it lines up with the Certainty tile.
   const [, top, height] = html.match(/viewBox="0 (-?[\d.]+) \d+ ([\d.]+)"/).map(Number);
-  const markY = Number(html.match(/source-wave-brand-group" transform="translate\([\d.]+ ([\d.]+)\)"/)[1]);
-  assert.ok(Math.abs(top + height / 2 - markY) < 0.02);
+  assert.ok(Math.abs(top + height / 2 - mind.y) < 0.02);
   assert.equal((html.match(/<svg/g) || []).length, 4); // waves, ring, logo, i button
-  assert.match(html, /source-wave-halo/);
   assert.match(html, /#FFC531/);
   assert.match(html, /#FF6B6B/);
   assert.match(html, /#3FC8F0/);
