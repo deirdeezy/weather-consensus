@@ -137,3 +137,12 @@ def test_today_without_a_live_station_spans_the_whole_day():
     today = hr.today_block(sources, scores, {}, now, issue, None, None, None)
     assert today["high"] == 9.0  # an hour already past still counts
     assert today["precip_chance_rest"] == 35  # the source with the best record, not one in four
+
+
+def test_downloads_stop_when_the_nights_time_is_used_up(tmp_path, monkeypatch):
+    monkeypatch.setattr(a, "_spent", [a.BUDGET_S + 1.0])
+
+    def never(*_, **__):
+        raise AssertionError("no time left")
+
+    assert a.forecasts(PLACE, CFG, tmp_path, ISSUE, never, log=lambda *_: None) == {}

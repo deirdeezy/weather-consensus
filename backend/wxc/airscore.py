@@ -18,6 +18,7 @@ import datetime as dt
 import io
 import json
 import math
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -36,6 +37,8 @@ TOP = {"wind": None, "rh": 100.0}
 LEADS = range(1, 8)
 DAYS, LEAST_HOURS, OVERLAP = cs.WEIGHT_DAYS, 400, 4
 WET_HOUR_MM = 0.2
+BUDGET_S = 240  # downloads here stop after this long in one run, for all places together: the job has a limit
+_spent = [0.0]
 MAX_STRETCH = 4.0
 HALF = {"wind"}  # rule "half": a source that follows the station poorly swings less; the others use "match"
 
@@ -82,6 +85,7 @@ def _merge(old: dict | None, new: dict, first: str) -> dict:
 def forecasts(place: dict, cfg: dict, store: Path, issue: dt.date, get=om.get_json, log=print) -> dict:
     """{source: Previous Runs payload} for wind and humidity; a refused source keeps its saved copy."""
     first = issue - dt.timedelta(days=DAYS + 2)
+    started, before = time.monotonic(), _spent[0]
 
     def one(m):
         path = store / place["id"] / "history" / f"prev_air_{m}.json"
@@ -93,6 +97,8 @@ def forecasts(place: dict, cfg: dict, store: Path, issue: dt.date, get=om.get_js
         except (OSError, ValueError, KeyError, IndexError, TypeError):
             old, begin = None, first
         try:
+            if before + time.monotonic() - started > BUDGET_S:
+                raise TimeoutError("tonight's time for this is used up; the next run carries on")
             new = get(om.previous_runs_url(place["lat"], place["lon"], place["elevation_m"],
                                            api_id(cfg, m), begin.isoformat(), issue.isoformat(),
                                            leads=LEADS, variables=tuple(VARIABLES.values())))
@@ -105,7 +111,9 @@ def forecasts(place: dict, cfg: dict, store: Path, issue: dt.date, get=om.get_js
             return m, old
 
     with ThreadPoolExecutor(2) as pool:  # Open-Meteo refuses more at once
-        return {m: p for m, p in pool.map(one, cfg["deterministic_pool"]) if p}
+        out = {m: p for m, p in pool.map(one, cfg["deterministic_pool"]) if p}
+    _spent[0] = before + time.monotonic() - started
+    return out
 
 
 def _column(payload: dict, name: str, index) -> pd.Series | None:
