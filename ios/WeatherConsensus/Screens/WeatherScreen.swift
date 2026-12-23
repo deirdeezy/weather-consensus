@@ -159,7 +159,7 @@ private struct WeatherHero: View {
                 NowCard(observation: observation, place: forecast.place, now: now,
                         today: forecast.localToday(at: now), fog: forecast.fog, summary: desktop ? nil : forecast)
                     .frame(maxWidth: desktop ? 282 : .infinity, alignment: .leading)
-            } else if forecast.place.consensusOnly || forecast.place.isTownBlend {
+            } else {
                 ModelNowCard(forecast: forecast, now: now, summary: desktop ? nil : forecast)
                     .frame(maxWidth: desktop ? 282 : .infinity, alignment: .leading)
             }
@@ -172,8 +172,7 @@ private struct WeatherHero: View {
         }
         if desktop, let observation = forecast.now, ObservationAge(observedAt: observation.cardAsOf, now: now).state != .hidden {
             DaySummaryLine(forecast: forecast, now: now)
-        } else if desktop, forecast.now == nil, ModelNowText.current(forecast.hourlyStrip, now: now) != nil,
-                  forecast.place.consensusOnly || forecast.place.isTownBlend {
+        } else if desktop, forecast.now == nil, ModelNowText.current(forecast.hourlyStrip, now: now) != nil {
             DaySummaryLine(forecast: forecast, now: now)
         }
     }
@@ -192,7 +191,10 @@ private struct WeatherReadings: View {
             FogAlertCard(fog: fog, now: now, timeZone: forecast.place.timeZone)
         }
         if let observation = forecast.now {
-            NowCard(observation: observation, place: forecast.place, now: now, readingsOnly: true)
+            NowCard(observation: observation, place: forecast.place, now: now,
+                    hour: ModelNowText.current(forecast.hourlyStrip, now: now), readingsOnly: true)
+        } else if let hour = ModelNowText.current(forecast.hourlyStrip, now: now) {
+            ReadingsPanel(place: forecast.place, now: now, hour: hour)
         }
     }
 }

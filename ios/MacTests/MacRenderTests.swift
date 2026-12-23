@@ -143,6 +143,158 @@ final class MacRenderTests: XCTestCase {
         try await attachLoadedWindow(content, scheme: .dark, name: "warning-and-lines-sample", wait: 3500)
     }
 
+    /// READBAR: Mac width 1120 window renders for (a) wind missing at night, (b) daytime with gusts,
+    /// (c) inHg, inches, mph and Fahrenheit, and (d) first quarter moon.
+    func testReadingsPanelMacScenarios() throws {
+        let iso = ISO8601DateFormatter()
+        let baseURL = try XCTUnwrap(Bundle.main.url(forResource: "preview-beta-kitimat-2026-11-28T0557Z", withExtension: "json"))
+        let baseData = try Data(contentsOf: baseURL)
+
+        func makeSession(nowISO: String, nowOverrides: [String: Any], hourWindKMH: Double?, hourWindDir: Double?,
+                         units: UnitChoice) throws -> (MacForecastSession, Date) {
+            var obj = try XCTUnwrap(JSONSerialization.jsonObject(with: baseData) as? [String: Any])
+            let nowDate = try XCTUnwrap(iso.date(from: nowISO))
+            obj["issued_at"] = nowISO
+            obj["fresh_data_at"] = nowISO
+            var nowBlock = (obj["now"] as? [String: Any]) ?? [:]
+            nowBlock["observed_at"] = iso.string(from: nowDate.addingTimeInterval(-10 * 60))
+            nowBlock["values_from"] = NSNull()
+            for (k, v) in nowOverrides { nowBlock[k] = v }
+            obj["now"] = nowBlock
+
+            // Provide a forecast hour covering `nowDate`.
+            let hourStart = Date(timeIntervalSince1970: floor(nowDate.timeIntervalSince1970 / 3600) * 3600)
+            var times: [String] = []
+            for i in 0..<24 { times.append(iso.string(from: hourStart.addingTimeInterval(Double(i) * 3600))) }
+            let winds: [Any] = Array(repeating: hourWindKMH.map { $0 as Any } ?? NSNull(), count: 24)
+            let windDirs: [Any] = Array(repeating: hourWindDir.map { $0 as Any } ?? NSNull(), count: 24)
+            let hourly: [String: Any] = [
+                "step_h": 1,
+                "time": times,
+                "condition": Array(repeating: "cloudy", count: 24),
+                "temp": Array(repeating: 2.0, count: 24),
+                "feels_like": Array(repeating: 2.0, count: 24),
+                "precip_chance": Array(repeating: 30, count: 24),
+                "precip_mm": Array(repeating: 0.2, count: 24),
+                "cloud_pct": Array(repeating: 80, count: 24),
+                "wind_kmh": winds,
+                "wind_dir_deg": windDirs,
+            ]
+            obj["hourly"] = hourly
+            let data = try JSONSerialization.data(withJSONObject: obj)
+            let f = try ForecastDecoder.decode(data)
+            let store = ForecastStore(directory: URL.temporaryDirectory.appending(path: "ReadingsMacPreview"))
+            let model = ForecastScreenModel(placeID: f.place.id, forecast: f,
+                                            loader: ForecastLoader(store: store) { _ in data }, backtest: nil)
+            let choice = ForecastChoice(name: f.place.name, placeID: f.place.id,
+                                        latitude: f.place.lat, longitude: f.place.lon)
+            let defaults = UserDefaults.preview
+            let settings = AppSettings(defaults: defaults)
+            settings.temperatureUnit = units.temperature
+            settings.rainUnit = units.rain
+            settings.windUnit = units.wind
+            settings.pressureUnit = units.pressure
+            let session = MacForecastSession(places: .preview(choice: choice), settings: settings,
+                                             model: model, defaults: defaults)
+            return (session, nowDate)
+        }
+
+        // (a) Wind missing at night -> Forecast, NE
+        let (sessionA, dateA) = try makeSession(
+            nowISO: "2026-12-22T04:00:00Z",
+            nowOverrides: [
+                "temp": 1.2, "dew_point": -4.0, "humidity": 96,
+                "wind_kmh": NSNull(), "wind_dir_deg": NSNull(), "gust_kmh": NSNull(),
+                "pressure_kpa": 101.3, "pressure_tendency": "falling",
+                "precip_1h_mm": 0.8, "precip_so_far_mm": 4.8,
+                "so_far_since": "2026-12-21T06:00:00Z",
+                "condition": ["class": "rain"],
+            ],
+            hourWindKMH: 3.0, hourWindDir: 45,
+            units: .metric
+        )
+        try attachWindow(
+            MacWindowContent(session: sessionA, page: .constant(.weather))
+                .frame(width: 1120, height: 740)
+                .environment(\.nowOverride, dateA)
+                .environment(\.locale, Locale(identifier: "en_US"))
+                .environment(\.colorScheme, .dark),
+            scheme: .dark, name: "readings-mac-a-wind-missing-night"
+        )
+
+        // (b) Daytime with gusts
+        let (sessionB, dateB) = try makeSession(
+            nowISO: "2026-12-21T21:00:00Z",
+            nowOverrides: [
+                "temp": 4.5, "dew_point": 1.5, "humidity": 82,
+                "wind_kmh": 22.0, "wind_dir_deg": 290, "gust_kmh": 38.0,
+                "pressure_kpa": 102.4, "pressure_tendency": "rising",
+                "precip_1h_mm": 2.4, "precip_so_far_mm": 11.2,
+                "so_far_since": "2026-12-21T06:00:00Z",
+                "condition": ["class": "partly"],
+            ],
+            hourWindKMH: 18.0, hourWindDir: 290,
+            units: .metric
+        )
+        try attachWindow(
+            MacWindowContent(session: sessionB, page: .constant(.weather))
+                .frame(width: 1120, height: 740)
+                .environment(\.nowOverride, dateB)
+                .environment(\.locale, Locale(identifier: "en_US"))
+                .environment(\.colorScheme, .dark),
+            scheme: .dark, name: "readings-mac-b-daytime-gusts"
+        )
+
+        // (c) inHg, inches, mph and Fahrenheit (before sunrise)
+        let imperial = UnitChoice(temperature: .fahrenheit, rain: .inches,
+                                  wind: .milesPerHour, pressure: .inchesOfMercury)
+        let (sessionC, dateC) = try makeSession(
+            nowISO: "2026-12-21T14:30:00Z",
+            nowOverrides: [
+                "temp": -1.0, "dew_point": -4.0, "humidity": 74,
+                "wind_kmh": 24.0, "wind_dir_deg": 135, "gust_kmh": 40.0,
+                "pressure_kpa": 101.325, "pressure_tendency": "steady",
+                "precip_1h_mm": 0.8, "precip_so_far_mm": 4.8,
+                "so_far_since": "2026-12-21T06:00:00Z",
+                "condition": ["class": "cloudy"],
+            ],
+            hourWindKMH: 20.0, hourWindDir: 135,
+            units: imperial
+        )
+        try attachWindow(
+            MacWindowContent(session: sessionC, page: .constant(.weather))
+                .frame(width: 1120, height: 740)
+                .environment(\.nowOverride, dateC)
+                .environment(\.locale, Locale(identifier: "en_US"))
+                .environment(\.colorScheme, .dark),
+            scheme: .dark, name: "readings-mac-c-imperial"
+        )
+
+        // (d) First quarter moon
+        let (sessionD, dateD) = try makeSession(
+            nowISO: "2024-04-16T06:30:00Z",
+            nowOverrides: [
+                "temp": 6.0, "dew_point": 2.0, "humidity": 76,
+                "wind_kmh": 0.0, "wind_dir_deg": 0, "gust_kmh": NSNull(),
+                "pressure_kpa": 101.8, "pressure_tendency": "steady",
+                "precip_1h_mm": 0.0, "precip_so_far_mm": 0.2,
+                "so_far_since": "2024-04-16T06:00:00Z",
+                "condition": ["class": "clear"],
+            ],
+            hourWindKMH: 0.0, hourWindDir: 0,
+            units: .metric
+        )
+        XCTAssertEqual(MoonPhase(date: dateD).phase, .firstQuarter)
+        try attachWindow(
+            MacWindowContent(session: sessionD, page: .constant(.weather))
+                .frame(width: 1120, height: 740)
+                .environment(\.nowOverride, dateD)
+                .environment(\.locale, Locale(identifier: "en_US"))
+                .environment(\.colorScheme, .dark),
+            scheme: .dark, name: "readings-mac-d-first-quarter"
+        )
+    }
+
     func testDesktopWidgets() throws {
         let f = try BlendFixture.forecast()
         // Representative point proposals. WidgetKit supplies the actual size in its host.

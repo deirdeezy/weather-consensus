@@ -366,14 +366,19 @@ struct NowCardTilesTests {
         #expect(state.visibleTiles(wide: true) == [.lastHour, .wind, .sun, .humidity, .pressure, .moon])
     }
 
-    @Test func headingRemovedAndTileHintsAreInStringCatalog() throws {
+    @Test func headingRemovedAndReadingsStringsAreInStringCatalog() throws {
         let url = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "WeatherConsensus/Localizable.xcstrings")
         let catalog = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let keys = Set(try #require(catalog["strings"] as? [String: Any]).keys)
         #expect(!keys.contains("LATEST OBSERVATION"))
-        #expect(keys.contains("Shows precipitation, wind, sun, humidity, pressure and the moon"))
-        #expect(keys.contains("Hides precipitation, wind, sun, humidity, pressure and the moon"))
+        #expect(!keys.contains("Shows precipitation, wind, sun, humidity, pressure and the moon"))
+        #expect(!keys.contains("Hides precipitation, wind, sun, humidity, pressure and the moon"))
+        for required in ["%@ today", "Forecast", "Forecast, %@", "Forecast wind, Calm",
+                         "Forecast wind, %@", "Forecast wind, %@, from the %@",
+                         "%lld\u{00A0}h %lld\u{00A0}min", "of daylight", "%@, %@, %@ of daylight"] {
+            #expect(keys.contains(required), "Missing String Catalog key: \(required)")
+        }
     }
 }
 

@@ -1244,9 +1244,6 @@
     "Heavy rain at times" : {
       "comment" : "Summary line: kind"
     },
-    "Hides precipitation, wind, sun, humidity, pressure and the moon" : {
-      "comment" : "VoiceOver hint, Now card Show less button"
-    },
     "High" : {
       "comment" : "Certainty tier, 75% and up"
     },
@@ -1916,9 +1913,6 @@
     },
     "Shows how the sources reached this day's forecast" : {
 
-    },
-    "Shows precipitation, wind, sun, humidity, pressure and the moon" : {
-      "comment" : "VoiceOver hint, Now card More button"
     },
     "Shows more about this day" : {
 
@@ -3194,6 +3188,42 @@
           }
         }
       }
+    },
+    "%@ today" : {
+      "comment" : "Readings panel, under Last hour: precipitation total today. Value: formatted amount with unit"
+    },
+    "Gusts %lld" : {
+      "comment" : "Readings panel, under Wind when direction is missing"
+    },
+    "Forecast" : {
+      "comment" : "Readings panel, under Wind when showing forecast wind without direction"
+    },
+    "Forecast, %@" : {
+      "comment" : "Readings panel, under Wind when showing forecast wind. Value: compass point, e.g. NE"
+    },
+    "Forecast wind, Calm" : {
+      "comment" : "VoiceOver, Readings panel: forecast wind is calm"
+    },
+    "Forecast wind, %@" : {
+      "comment" : "VoiceOver, Readings panel: forecast wind with speed only"
+    },
+    "Forecast wind, %@, from the %@" : {
+      "comment" : "VoiceOver, Readings panel: forecast wind with speed and direction"
+    },
+    "%lld\u00A0h %lld\u00A0min" : {
+      "comment" : "Sun panel: length of daylight in hours and minutes"
+    },
+    "%lld\u00A0h" : {
+      "comment" : "Sun panel: length of daylight in whole hours"
+    },
+    "%lld\u00A0min" : {
+      "comment" : "Sun panel: length of daylight under an hour"
+    },
+    "of daylight" : {
+      "comment" : "Sun panel: caption under the daylight length"
+    },
+    "%@, %@, %@ of daylight" : {
+      "comment" : "VoiceOver, Sun panel: sunrise time, sunset time and daylight length"
     }
   },
   "version" : "1.0"

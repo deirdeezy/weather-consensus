@@ -10,14 +10,13 @@ struct NowCard: View {
     var fog: FogForecast? = nil
     /// The file, for the plain-language summary under the reading (owner, 5 Dec 2026, to-do #91).
     var summary: PlaceForecast? = nil
+    /// The forecast hour covering `now`, used when station wind is missing.
+    var hour: ForecastHour? = nil
     var readingsOnly = false
 
     @Environment(\.unitChoice) private var units
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.scenePhase) private var scenePhase
-    /// Collapsed on cold start and after returning from the background (owner, 10 Dec 2026). Not persisted.
-    @State private var tilesState = NowTilesState()
     @ForecastColumns private var wide
     @State private var showsInfo = false
     @State private var showsFog = false
@@ -37,8 +36,8 @@ struct NowCard: View {
         let dim = age.state == .dimmed && contrast != .increased
         if readingsOnly {
             if age.state != .hidden {
-                readings.opacity(dim ? NowText.dimOpacity : 1)
-                    .onChange(of: scenePhase) { _, phase in tilesState.handle(phase) }
+                ReadingsPanel(observation: observation, place: place, now: now, hour: hour)
+                    .opacity(dim ? NowText.dimOpacity : 1)
             }
         } else {
             VStack(alignment: .leading, spacing: 5) {
@@ -203,97 +202,6 @@ struct NowCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: NowText.spokenTemperature(observation.temp, unit: units.temperature)))
     }
-
-    private var readings: some View {
-        let axis = dynamicTypeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                                              : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
-        return VStack(alignment: .leading, spacing: 8) {
-            Button { tilesState.toggle() } label: {
-                HStack {
-                    axis {
-                        reading(String(localized: "Last hour"), ValueText.precipitation(observation.precip1hMM, in: units.rain))
-                        ForecastRule(vertical: dynamicTypeSize < .xxLarge)
-                        reading(String(localized: "Wind"), NowText.windValue(observation, unit: units.wind))
-                        ForecastRule(vertical: dynamicTypeSize < .xxLarge)
-                        reading(String(localized: "Humidity"), ValueText.percent(observation.humidity.map { Int($0.rounded()) }))
-                        if hero {
-                            ForecastRule(vertical: dynamicTypeSize < .xxLarge)
-                            reading(String(localized: "Pressure"), ValueText.pressure(observation.pressureKPA, in: units.pressure))
-                            let sun = SolarTimes(date: now, latitude: place.lat, longitude: place.lon, timeZone: placeTimeZone)
-                            ForEach(NowText.sun(sun, timeZone: placeTimeZone), id: \.spoken) { line in
-                                ForecastRule(vertical: dynamicTypeSize < .xxLarge)
-                                let title = line.symbol == nil ? String(localized: "Sun")
-                                    : line.symbol == "sunrise.fill" ? String(localized: "Sunrise") : String(localized: "Sunset")
-                                reading(title, line.text)
-                            }
-                            ForecastRule(vertical: dynamicTypeSize < .xxLarge)
-                            reading(String(localized: "Moon"), MoonPhase(date: now).name)
-                                .frame(minWidth: 130)
-                        }
-                    }
-                    if !hero {
-                        Image(systemName: tilesState.expanded ? "chevron.up" : "chevron.right").accessibilityHidden(true)
-                    }
-                }.fixedSize(horizontal: false, vertical: true).frame(minHeight: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityValue(tilesState.expanded ? Text("Expanded") : Text("Collapsed"))
-            .accessibilityHint(Text("Shows precipitation, wind, sun, humidity, pressure and the moon"))
-            if tilesState.expanded { details }
-        }
-    }
-
-    private func reading(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: title).font(.inter(13, .regular, relativeTo: .caption))
-                .foregroundStyle(CedarSkyTheme.secondary)
-            Text(verbatim: value).font(.inter(hero ? 15 : 16, .semibold))
-        }.fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder private var details: some View {
-        let sun = SolarTimes(date: now, latitude: place.lat, longitude: place.lon, timeZone: placeTimeZone)
-        let rain = Tile(title: String(localized: "Last hour"), icon: "cloud.rain", tint: Palette.rain,
-                        value: ValueText.precipitation(observation.precip1hMM, in: units.rain),
-                        note: NowText.precipSoFarNote(observation, unit: units.rain, now: now, timeZone: placeTimeZone),
-                        spoken: NowText.spokenPrecip(observation, unit: units.rain, now: now, timeZone: placeTimeZone))
-        let wind = Tile(title: String(localized: "Wind"), icon: "wind", tint: Palette.windTint,
-                        value: NowText.windValue(observation, unit: units.wind),
-                        note: NowText.windNote(observation, unit: units.wind),
-                        spoken: NowText.spokenWind(observation, unit: units.wind),
-                        graphic: AnyView(WindCompass(degrees: NowText.arrowDegrees(observation, unit: units.wind))))
-        let humidity = Tile(title: String(localized: "Humidity"), icon: "drop.fill", tint: Palette.rain,
-                            value: ValueText.percent(observation.humidity.map { Int($0.rounded()) }),
-                            note: NowText.dewNote(observation.dewPoint, unit: units.temperature),
-                            graphic: observation.humidity.map { AnyView(HumidityBar(percent: $0)) })
-        // Rising or falling as a red arrow inside the dial (owner, 5 Dec 2026); "Steady" stays a word. VoiceOver
-        // still hears the tendency.
-        let trend = PressureTrend(observation.pressureTendency)
-        let pressureValue = ValueText.pressure(observation.pressureKPA, in: units.pressure)
-        let pressure = Tile(title: String(localized: "Pressure"), icon: "gauge.with.dots.needle.50percent", tint: Palette.textBody,
-                            value: pressureValue,
-                            note: trend?.clockwise == nil ? NowText.tendency(observation.pressureTendency) : nil,
-                            spoken: [String(localized: "Pressure"), pressureValue, NowText.tendency(observation.pressureTendency)]
-                                .compactMap { $0 }.joined(separator: ", "),
-                            graphic: observation.pressureKPA.map { AnyView(PressureDial(kPa: $0, trend: trend).padding(.top, 10)) })
-        let sunTile = SunTile(lines: NowText.sun(sun, timeZone: placeTimeZone), arc: SunArc.progress(sun, now: now))
-        let moonTile = MoonTile(moon: MoonPhase(date: now))
-        VStack(spacing: 0) {
-            pressure
-            ForecastRule()
-            sunTile
-            ForecastRule()
-            moonTile
-            ForecastRule()
-            rain
-            ForecastRule()
-            wind
-            ForecastRule()
-            humidity
-        }
-    }
 }
 
 /// Expand and collapse state for the Now card's detail tiles (owner, 10 Dec 2026).
@@ -371,7 +279,6 @@ struct ModelNowCard: View {
             if let current {
                 estimate(current)
                 modelSummary
-                collapsible { tiles(current: current) }
             } else if let day {
                 header(estimate: false, day: day)
                 outlook(day)
@@ -544,15 +451,6 @@ struct ModelNowCard: View {
     private var sunTile: SunTile {
         let sun = SolarTimes(date: now, latitude: place.lat, longitude: place.lon, timeZone: place.timeZone)
         return SunTile(lines: NowText.sun(sun, timeZone: place.timeZone), arc: SunArc.progress(sun, now: now))
-    }
-
-    private func tiles(current hour: ForecastHour) -> some View {
-        row(Tile(title: ModelNowText.thisHour, icon: "cloud.rain", tint: Palette.rain,
-                 value: ValueText.precipitation(hour.precipMM, in: units.rain),
-                 note: hour.precipChance.map { ModelNowText.chance($0) }),
-            Tile(title: String(localized: "Wind"), icon: "wind", tint: Palette.windTint,
-                 value: ValueText.wind(hour.windKMH, in: units.wind), note: nil),
-            sunTile)
     }
 
     private func tiles(day: PlaceForecast.Day) -> some View {
@@ -1225,11 +1123,11 @@ private struct HalfArc: Shape {
 }
 
 /// The sun's path from sunrise to sunset, filled up to where it is now, with the sun on it (grey after sunset).
-private struct SunArc: View {
+struct SunArc: View {
     let progress: Double
     let up: Bool
 
-    static func progress(_ sun: SolarTimes, now: Date) -> (progress: Double, up: Bool)? {
+    nonisolated static func progress(_ sun: SolarTimes, now: Date) -> (progress: Double, up: Bool)? {
         guard case let .normal(rise, set) = sun.kind else { return nil }
         let p = min(max(now.timeIntervalSince(rise) / set.timeIntervalSince(rise), 0), 1)
         return (p, now >= rise && now < set)
@@ -1254,35 +1152,9 @@ private struct SunArc: View {
     }
 }
 
-/// A small compass: upright N, E, S, W and an arrow showing where the wind is blowing.
-private struct WindCompass: View {
-    let degrees: Double?
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(ForecastInk().opacity(0.25), lineWidth: 1.5)
-            Group {
-                Text(verbatim: "N").offset(y: -16)
-                Text(verbatim: "E").offset(x: 16)
-                Text(verbatim: "S").offset(y: 16)
-                Text(verbatim: "W").offset(x: -16)
-            }
-            .font(.inter(7.5, .bold, relativeTo: .caption2))
-            .foregroundStyle(ForecastInk())
-            if let degrees {
-                Image(systemName: "location.north.fill").font(.system(size: 12))
-                    .foregroundStyle(ForecastInk())
-                    .rotationEffect(.degrees(degrees))
-            }
-        }
-        .frame(width: 42, height: 42)
-        .accessibilityHidden(true) // the tile's label says the direction
-    }
-}
-
 /// The 3-hour pressure tendency. Rising moves the needle clockwise (towards high, on the right), falling
 /// counter-clockwise; steady has no direction.
-enum PressureTrend: Equatable {
+nonisolated enum PressureTrend: Equatable, Sendable {
     case rising, falling, steady
 
     init?(_ value: String?) {
@@ -1301,86 +1173,5 @@ enum PressureTrend: Equatable {
         case .falling: false
         case .steady: nil
         }
-    }
-}
-
-/// A red arrow on a smaller arc inside the dial, pointing the way the pressure is moving.
-private struct TrendArrow: Shape {
-    let clockwise: Bool
-
-    func path(in rect: CGRect) -> Path {
-        let centre = CGPoint(x: rect.midX, y: rect.maxY)
-        let r = min(rect.width / 2, rect.height) - 11
-        // From 140 to 40 degrees (screen angles, the top of the half circle), drawn in the trend's direction.
-        let (start, end) = clockwise ? (220.0, 320.0) : (320.0, 220.0)
-        var p = Path()
-        p.addArc(center: centre, radius: r, startAngle: .degrees(start), endAngle: .degrees(end), clockwise: !clockwise)
-        // Arrowhead at the end, along the arc's tangent.
-        let a = end * .pi / 180
-        let tip = CGPoint(x: centre.x + r * cos(a), y: centre.y + r * sin(a))
-        let along = clockwise ? a + .pi / 2 : a - .pi / 2
-        for side in [-1.0, 1.0] {
-            let back = along + .pi + side * 0.55
-            p.move(to: tip)
-            p.addLine(to: CGPoint(x: tip.x + 5 * cos(back), y: tip.y + 5 * sin(back)))
-        }
-        return p
-    }
-}
-
-/// A half dial with a needle, low on the left to high on the right (98 to 104 kPa, the usual sea-level range).
-private struct PressureDial: View {
-    let kPa: Double
-    var trend: PressureTrend? = nil
-
-    var body: some View {
-        let frac = min(max((kPa - 98) / 6, 0), 1)
-        ZStack(alignment: .bottom) {
-            HalfArc().stroke(Color.white.opacity(0.18), style: StrokeStyle(lineWidth: 6, lineCap: .round))
-            HalfArc(to: frac).stroke(LinearGradient(colors: [Color.primary, Color.secondary], startPoint: .leading, endPoint: .trailing),
-                                     style: StrokeStyle(lineWidth: 6, lineCap: .round))
-            GeometryReader { g in
-                let r = min(g.size.width / 2, g.size.height) - 8
-                let a = Double.pi * (1 - frac)
-                Path { p in
-                    p.move(to: CGPoint(x: g.size.width / 2, y: g.size.height))
-                    p.addLine(to: CGPoint(x: g.size.width / 2 + r * cos(a), y: g.size.height - r * sin(a)))
-                }
-                .stroke(ForecastInk(), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                Circle().fill(.white).frame(width: 6, height: 6).position(x: g.size.width / 2, y: g.size.height)
-            }
-            if let clockwise = trend?.clockwise {
-                // A dark halo under the red keeps the arrow at 3:1 on glass over a bright sky.
-                TrendArrow(clockwise: clockwise)
-                    .stroke(Color(Palette.ink), style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
-                TrendArrow(clockwise: clockwise)
-                    .stroke(Color.primary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-            }
-        }
-        .frame(width: 60, height: 30)
-        .padding(.leading, 3)
-        .accessibilityHidden(true)
-    }
-}
-
-/// Relative humidity on a 0 to 100% bar, with a marker at the value. No comfort words: those would need a
-/// cited scale.
-private struct HumidityBar: View {
-    let percent: Double
-
-    var body: some View {
-        GeometryReader { g in
-            let f = CGFloat(min(max(percent / 100, 0), 1))
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.14))
-                Capsule().fill(LinearGradient(colors: [Color(Palette.rain).opacity(0.5), Color(Palette.rain)], startPoint: .leading, endPoint: .trailing))
-                    .frame(width: max(g.size.width * f, 6))
-                Circle().fill(.white).frame(width: 9, height: 9)
-                    .overlay(Circle().stroke(CedarSkyTheme.navy.color, lineWidth: 1.5))
-                    .offset(x: max(min(g.size.width * f - 4.5, g.size.width - 9), 0))
-            }
-        }
-        .frame(height: 9)
-        .accessibilityHidden(true)
     }
 }
