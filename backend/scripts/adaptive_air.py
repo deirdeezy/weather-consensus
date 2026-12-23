@@ -18,7 +18,8 @@ from adaptive_rain import interval  # noqa: E402
 from wxc import consensus as cs  # noqa: E402
 
 OUT = ROOT / "docs/research/adaptive_air"
-DEV = ("1068134", "1064324")  # Terrace A (tuned on) and Kitimat (reported apart)
+DEV = ("1068134", "1064324", hf.TOWN)  # Terrace A (tuned on); Kitimat and Terrace town (reported apart)
+TOWN_FIELDS = {"WIND_SPEED": ("WSPD_SCLR", 3.6), "RELATIVE_HUMIDITY": ("HUMIDITY", 1.0)}
 LEADS, DAYS, LEAST = (1, 2, 3, 5), 60, 20
 RULES = ("now", "match", "half", "shift")
 VALUES = {"wind": ("wind_speed_10m", "WIND_SPEED", None, "km/h", (0, 10, 20, 30, 999)),
@@ -30,6 +31,12 @@ def read(path):
 
 
 def truth(cid, field):
+    if cid == hf.TOWN:
+        name, scale = TOWN_FIELDS[field]
+        d = pd.read_csv(hf.CACHE / "bcenv" / f"{cid}.csv", usecols=["DATE_PST", name])
+        hours = d.DATE_PST.str[11:13].astype(int)  # hour ending, PST; 24:00 closes the day
+        s = pd.Series((d[name] * scale).to_numpy(), pd.to_datetime(d.DATE_PST.str[:10]) + pd.to_timedelta(hours + 8, unit="h"))
+        return s[~s.index.duplicated()].sort_index()
     rows = [f["properties"] for p in sorted((hf.CACHE / "eccc").glob(f"hourly_{cid}_*")) for f in read(p)["features"]]
     s = pd.Series([r[field] for r in rows], index=pd.to_datetime([r["UTC_DATE"][:16] for r in rows]), dtype=float)
     return s[~s.index.duplicated()].sort_index()
@@ -113,14 +120,14 @@ def section(x, value, names):
 
 
 if __name__ == "__main__":
-    ready = [c for c in hf.BC if len(list((hf.CACHE / "om" / c).glob("air_*"))) >= sum(1 for p in hf.plan() if p[0] == c and p[1] == "air")]
+    ready = [c for c in [*hf.BC, hf.TOWN] if len(list((hf.CACHE / "om" / c).glob("air_*"))) >= sum(1 for p in hf.plan() if p[0] == c and p[1] == "air")]
     pick = [c for c in ready if (c in DEV) == ("--dev" in sys.argv)]
     print(f"{len(pick)} stations ready", file=sys.stderr)
     if "--dev" not in sys.argv and len(pick) < len(hf.BC) - len(DEV):
         sys.exit("waiting for every test station")
     with ProcessPoolExecutor(4) as pool:
         rows = pd.concat(pool.map(station, pick))
-    meta = {f["properties"]["CLIMATE_IDENTIFIER"]: f["properties"]["STATION_NAME"].title()
+    meta = {hf.TOWN: "Terrace town"} | {f["properties"]["CLIMATE_IDENTIFIER"]: f["properties"]["STATION_NAME"].title()
             for f in json.loads((hf.CACHE / "stations.json").read_text())["features"]}
     text = "\n".join(["# Hourly wind and humidity by track record", "", "Pre-registered 23 Dec 2026 in `docs/ALGORITHM.md`. "
                       "Leads 1, 2, 3 and 5.", ""] + [s for v in VALUES for s in section(rows[rows.value == v], v, meta)]

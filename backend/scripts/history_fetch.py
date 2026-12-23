@@ -35,6 +35,8 @@ GROUPS = {"air": ("wind_speed_10m", "relative_humidity_2m"),
           "water": ("temperature_2m", "precipitation", "snowfall")}
 BC = ["1068134", "1064324", "1026271", "1021830", "1018621", "1108395", "1100031", "1098941",
       "1126146", "1152105", "1163781", "1183001", "1192946"]
+TOWN = "E300350"  # Terrace Skeena Middle School (BC Ministry of Environment), saved in bcenv/
+TOWN_POINT = (54.52167, -128.6075, 81)
 CANADA = ["1077498", "2101303", "3012206", "3031094", "4016566", "5023227", "6048262", "6158731",
           "6106001", "7025251", "8202251", "8403505", "2204101"]
 DAY_SHARE, HOUR_SHARE = 8000.0, 4300.0
@@ -49,7 +51,7 @@ def points():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(sd.eccc_get(f"{sd.ECCC}/climate-stations/items?f=json&limit=10000&skipGeometry=true")))
     meta = {f["properties"]["CLIMATE_IDENTIFIER"]: f["properties"] for f in json.loads(path.read_text())["features"]}
-    return {c: sd.KITIMAT_POINT if c == sd.KITIMAT else sd.point_of(c, meta) for c in BC + CANADA}
+    return {TOWN: TOWN_POINT} | {c: sd.KITIMAT_POINT if c == sd.KITIMAT else sd.point_of(c, meta) for c in BC + CANADA}
 
 
 def save(path, data):
@@ -78,7 +80,7 @@ def wait_for(cost):
 
 
 def plan():
-    for stations, groups in ((BC, ("air",)), (BC, ("dir",)), (BC, ("sky",)), (BC, ("water",)), (CANADA, ("air", "dir", "sky", "water"))):
+    for stations, groups in (([TOWN], ("air",)), (BC, ("air",)), ([TOWN], ("dir",)), (BC, ("dir",)), (BC, ("sky",)), (BC, ("water",)), (CANADA, ("air", "dir", "sky", "water"))):
         for c in stations:
             for g in groups:
                 for span in SPANS:

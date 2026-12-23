@@ -9,12 +9,13 @@ results go into hourly_scores.json under "air"; backend/wxc/hourly.py uses them.
 Forecasts: Open-Meteo Previous Runs (CC BY 4.0), two variables, kept beside the
 other nightly copies (history/prev_air_<source>.json) so a normal night asks for
 the last days only. Truth: ECCC climate-hourly for the place's truth station.
-A town blend learns from its airport, whose wind is not the town's, so it has
-no record here and keeps the plain middle value.
+A town blend's airport is not the town (Terrace: 14.7 against 5.2 km/h over two
+years), so it learns from its town station (BC Ministry of Environment, OGL-BC).
 """
 from __future__ import annotations
 
 import datetime as dt
+import io
 import json
 import math
 from concurrent.futures import ThreadPoolExecutor
@@ -49,6 +50,16 @@ def parse_truth(payload: dict) -> pd.DataFrame:
     T = pd.DataFrame(rows, columns=["UTC_DATE", *FIELDS.values()])
     T.index = pd.to_datetime(T["UTC_DATE"].str[:16])
     T = T[list(FIELDS.values())].apply(pd.to_numeric, errors="coerce").set_axis(list(FIELDS), axis=1)
+    return T[~T.index.duplicated()].sort_index()
+
+
+def parse_town(text: str) -> pd.DataFrame:
+    """The Province's one-station file: hourly means, hour ending, PST; wind in m/s. No hourly rain."""
+    d = pd.read_csv(io.StringIO(text), usecols=["DATE_PST", "WSPD_SCLR", "HUMIDITY"], low_memory=False)
+    hour = d["DATE_PST"].str[11:13].astype(int)  # 24:00 closes the day
+    T = pd.DataFrame({"wind": pd.to_numeric(d["WSPD_SCLR"], errors="coerce") * 3.6,
+                      "rh": pd.to_numeric(d["HUMIDITY"], errors="coerce"), "rain": np.nan})
+    T.index = pd.to_datetime(d["DATE_PST"].str[:10]) + pd.to_timedelta(hour + 8, unit="h")
     return T[~T.index.duplicated()].sort_index()
 
 
@@ -135,12 +146,17 @@ def build(air: dict, rain: dict, truth: pd.DataFrame, issue: dt.date) -> dict:
     return {k: v for k, v in out.items() if v}
 
 
-def nightly(place: dict, cfg: dict, store: Path, issue: dt.date, get=om.get_json, fetch_truth=eccc._get, log=print) -> dict | None:
+def nightly(place: dict, cfg: dict, store: Path, issue: dt.date, get=om.get_json, fetch_truth=eccc._get, log=print,
+            get_text=tb._get_text) -> dict | None:
     """The "air" block for hourly_scores.json, or None where the place has no hourly station of its own."""
     t = place.get("truth") or {}
-    if not t.get("climate_id") or (t.get("network") or "ECCC").upper() != "ECCC" or tb.is_town_blend(place):
+    if not t.get("climate_id") or (t.get("network") or "ECCC").upper() != "ECCC":
         return None
-    truth = parse_truth(fetch_truth(truth_url(t["climate_id"], (issue - dt.timedelta(days=DAYS + 1)).isoformat(), issue.isoformat())))
+    if tb.is_town_blend(place):
+        truth = parse_town(get_text(tb.YEAR_TO_DATE_URL.format(id=place["town_blend"]["town_station"]["id"])))
+    else:
+        truth = parse_truth(fetch_truth(truth_url(t["climate_id"], (issue - dt.timedelta(days=DAYS + 1)).isoformat(),
+                                                  issue.isoformat())))
     if truth.empty:
         return None
     rain = {}
