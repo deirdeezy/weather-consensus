@@ -228,6 +228,7 @@ function decodeSeries(raw) {
   const precipChance = Array.isArray(raw.precip_chance) ? raw.precip_chance : [];
   const precipMM = Array.isArray(raw.precip_mm) ? raw.precip_mm : [];
   const windKMH = Array.isArray(raw.wind_kmh) ? raw.wind_kmh : [];
+  const windDirDeg = Array.isArray(raw.wind_dir_deg) ? raw.wind_dir_deg : [];
   const cloudPct = Array.isArray(raw.cloud_pct) ? raw.cloud_pct : [];
   const agreement = Array.isArray(raw.agreement) ? raw.agreement : [];
   const bySourceRaw = raw.by_source && typeof raw.by_source === "object" ? raw.by_source : {};
@@ -250,6 +251,7 @@ function decodeSeries(raw) {
       precipChance: asInt(precipChance[i]),
       precipMM: asNum(precipMM[i]),
       windKMH: asNum(windKMH[i]),
+      windDirDeg: asNum(windDirDeg[i]),
       cloudPct: cloudVal == null ? null : Math.round(cloudVal),
       agreement: capPercent(agreement[i]),
       bySource,

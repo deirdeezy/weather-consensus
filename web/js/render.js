@@ -7,12 +7,11 @@ import {
   brandCirclesSvg,
   uiIcon,
   conditionIconSvg,
-  windCompassSvg,
   sunArcSvg,
-  pressureDialSvg,
   moonPhaseSvg,
 } from "../icons/weather-icons.js";
 import { localDateOf, localDateAddDays, localTodayFor, upcomingDaysFor } from "./decode.js";
+import { renderReadingsPanel } from "./readings.js";
 import { searchState } from "./search.js";
 import { stationLines } from "./point/stations.js";
 import { solarTimes, isNight, sunProgress, moonPhase } from "./astronomy.js";
@@ -37,7 +36,6 @@ import {
   formatPercent,
   formatShare,
   formatWind,
-  formatPressure,
   chanceLabel,
   certaintyBand,
   certaintyExplainer,
@@ -51,15 +49,11 @@ import {
   formatHour,
   formatPlaceDateTime,
   localHourOf,
-  formatSinceTime,
   freshnessInfo,
   observationAge,
   feelsLikeFrom,
   feelsLikeLine,
   nowLabelLines,
-  nowWindValue,
-  nowWindNote,
-  nowArrowDegrees,
   nowInfoLines,
   hourlyRate,
   upcomingHours,
@@ -448,88 +442,6 @@ function renderMoonDetailTile(moon) {
   </div>`;
 }
 
-function renderNowDetailsList(obs, forecast, now, units) {
-  const tz = forecast.place.timeZone;
-  const sun = solarTimes(now, forecast.place.lat, forecast.place.lon, tz);
-  const progress = sunProgress(sun, now);
-  const moon = moonPhase(now);
-
-  let precipNote = "";
-  if (obs.precipSoFarMM != null && obs.soFarSince) {
-    precipNote = `${formatPrecip(obs.precipSoFarMM, units.rain)} since ${formatSinceTime(obs.soFarSince, now, tz)}`;
-  }
-
-  const windVal = nowWindValue(obs, units.wind);
-  const windNote = nowWindNote(obs, units.wind);
-  const arrowDeg = nowArrowDegrees(obs);
-
-  const humPct = obs.humidity != null ? Math.round(obs.humidity) : null;
-  const dewNote = obs.dewPoint != null ? `Dew point ${formatShortTemp(obs.dewPoint, units.temperature)}` : null;
-
-  const pressureVal = formatPressure(obs.pressureKPA, units.pressure);
-  const tendency = obs.pressureTendency?.toLowerCase();
-  const pressureNote =
-    tendency === "steady"
-      ? "Steady"
-      : tendency === "rising" || tendency === "falling"
-        ? null
-        : obs.pressureTendency || null;
-
-  let sunLinesHtml = "";
-  if (sun.kind === "normal") {
-    sunLinesHtml = `<div class="sun-times">
-      <div class="sun-row"><span class="sun-ico">${uiIcon("sunrise", 13)}</span><span>${esc(formatClock(sun.sunrise, tz))}</span></div>
-      <div class="sun-row"><span class="sun-ico">${uiIcon("sunset", 13)}</span><span>${esc(formatClock(sun.sunset, tz))}</span></div>
-    </div>`;
-  } else if (sun.kind === "alwaysUp") {
-    sunLinesHtml = `<div class="tile-note">Sun stays up</div>`;
-  } else {
-    sunLinesHtml = `<div class="tile-note">Sun stays down</div>`;
-  }
-
-  return `<div class="now-details-list">
-    <div class="now-detail-row">
-      <div class="tile-head"><span class="tile-ico">${uiIcon("gauge", 14)}</span><span>Pressure</span></div>
-      <div class="tile-body-graphic">
-        ${obs.pressureKPA != null ? pressureDialSvg(obs.pressureKPA, tendency) : ""}
-        <div class="tile-value${units.pressure === "inchesOfMercury" ? " is-imperial-pressure" : ""}">${esc(pressureVal)}</div>
-        ${pressureNote ? `<div class="tile-note">${esc(pressureNote)}</div>` : ""}
-      </div>
-    </div>
-    <div class="now-detail-row">
-      <div class="tile-head"><span class="tile-ico">${uiIcon("sun-small", 14)}</span><span>Sunrise/Sunset</span></div>
-      <div class="tile-body-graphic">
-        ${sunArcSvg(progress, sun, now)}
-        ${sunLinesHtml}
-      </div>
-    </div>
-    ${renderMoonDetailTile(moon)}
-    <div class="now-detail-row">
-      <div class="tile-head"><span class="tile-ico">${uiIcon("rain-cloud", 14)}</span><span>Last hour</span></div>
-      <div class="tile-value">${esc(formatPrecip(obs.precip1hMM, units.rain))}</div>
-      ${precipNote ? `<div class="tile-note">${esc(precipNote)}</div>` : ""}
-    </div>
-    <div class="now-detail-row">
-      <div class="tile-head"><span class="tile-ico">${uiIcon("wind", 14)}</span><span>Wind</span></div>
-      <div class="tile-body-graphic">
-        ${windCompassSvg(arrowDeg)}
-        <div class="tile-value">${esc(windVal)}</div>
-        ${windNote ? `<div class="tile-note">${esc(windNote)}</div>` : ""}
-      </div>
-    </div>
-    <div class="now-detail-row">
-      <div class="tile-head"><span class="tile-ico">${uiIcon("drop", 13)}</span><span>Humidity</span></div>
-      ${
-        humPct != null
-          ? `<div class="humidity-bar" aria-hidden="true"><div class="humidity-bar-fill" style="--humidity:${Math.max(0, Math.min(100, humPct))}%"></div></div>`
-          : ""
-      }
-      <div class="tile-value">${esc(formatPercent(humPct))}</div>
-      ${dewNote ? `<div class="tile-note">${esc(dewNote)}</div>` : ""}
-    </div>
-  </div>`;
-}
-
 function renderSummaryLine(forecast, now, units) {
   const upcoming = upcomingHours(forecast.hourlyStrip, now);
   const sentence = daySummarySentence(upcoming, forecast.place.timeZone, units.rain);
@@ -610,55 +522,9 @@ function renderNowHero(forecast, now, units) {
   </div>`;
 }
 
-function renderNowReadingsStrip(forecast, now, state, units) {
-  const obs = forecast.now;
-  if (!obs) return "";
-  const age = observationAge(obs.cardAsOf, now);
-  if (age.state === "hidden") return "";
-  const dimmed = age.state === "dimmed";
-  const tz = forecast.place.timeZone;
-  const sun = solarTimes(now, forecast.place.lat, forecast.place.lon, tz);
-  const moon = moonPhase(now);
-  const humPct = obs.humidity != null ? Math.round(obs.humidity) : null;
-  const expanded = state.nowTilesExpanded;
-
-  const cell = (title, value, desktopOnly = false) =>
-    `<span class="reading-cell${desktopOnly ? " is-desktop-reading" : ""}">
-      <span class="reading-title">${esc(title)}</span>
-      <span class="reading-val">${esc(value)}</span>
-    </span>`;
-
-  let sunCells = "";
-  if (sun.kind === "normal") {
-    sunCells =
-      `<span class="reading-sep is-desktop-reading" aria-hidden="true"></span>` +
-      cell("Sunrise", formatClock(sun.sunrise, tz), true) +
-      `<span class="reading-sep is-desktop-reading" aria-hidden="true"></span>` +
-      cell("Sunset", formatClock(sun.sunset, tz), true);
-  } else {
-    sunCells =
-      `<span class="reading-sep is-desktop-reading" aria-hidden="true"></span>` +
-      cell("Sun", sun.kind === "alwaysUp" ? "Stays up" : "Stays down", true);
-  }
-
-  return `<section class="now-readings-strip${dimmed ? " is-dimmed" : ""}" aria-label="Current station readings">
-    <button type="button" class="now-readings-btn" data-action="toggle-now-tiles" aria-expanded="${expanded ? "true" : "false"}">
-      <span class="now-readings-row">
-        ${cell("Last hour", formatPrecip(obs.precip1hMM, units.rain))}
-        <span class="reading-sep" aria-hidden="true"></span>
-        ${cell("Wind", nowWindValue(obs, units.wind))}
-        <span class="reading-sep" aria-hidden="true"></span>
-        ${cell("Humidity", formatPercent(humPct))}
-        <span class="reading-sep is-desktop-reading" aria-hidden="true"></span>
-        ${cell("Pressure", formatPressure(obs.pressureKPA, units.pressure), true)}
-        ${sunCells}
-        <span class="reading-sep is-desktop-reading" aria-hidden="true"></span>
-        ${cell("Moon", moon.name, true)}
-      </span>
-      <span class="now-readings-chev" aria-hidden="true">${uiIcon(expanded ? "chevron-up" : "chevron-right", 14)}</span>
-    </button>
-    ${expanded ? renderNowDetailsList(obs, forecast, now, units) : ""}
-  </section>`;
+function renderNowReadingsStrip(forecast, now, units) {
+  const age = observationAge(forecast.now.cardAsOf, now);
+  return age.state === "hidden" ? "" : renderReadingsPanel(forecast, now, units, { dimmed: age.state === "dimmed" });
 }
 
 function renderModelNowHero(forecast, now, state, units) {
@@ -1181,7 +1047,7 @@ export function renderWeatherPage(state, sky) {
       : "";
 
   const tomorrowHtml = wavesHtml ? `<div class="weather-hero-waves">${wavesHtml}</div>` : "";
-  const readingsStripHtml = forecast.now ? renderNowReadingsStrip(forecast, now, state, units) : "";
+  const readingsStripHtml = forecast.now ? renderNowReadingsStrip(forecast, now, units) : "";
   const alertsHtml = renderAlertsSection(forecast, now);
 
   const nextDayHtml = renderNextDayCard(forecast, now, agreementStore, units);
