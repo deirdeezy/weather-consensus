@@ -3652,3 +3652,8 @@
 {"time": "2026-12-23T22:11:11Z", "place": "mk-bay-marina", "source": "jma_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus (runner setup record)"}
 {"time": "2026-12-23T22:12:16Z", "place": "ottawa", "source": "gem_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus (runner setup record)"}
 {"time": "2026-12-23T22:13:17Z", "place": "all", "source": "geomet_alerts", "kind": "network", "detail": "try 1: no answer in 20 s", "runner": "Azure eastus (runner setup record)"}
+{"time": "2026-12-23T22:38:12Z", "place": "kitimat", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus3 (runner setup record)"}
+{"time": "2026-12-23T22:38:28Z", "place": "terrace", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus3 (runner setup record)"}
+{"time": "2026-12-23T22:38:30Z", "place": "lakelse-lake", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus3 (runner setup record)"}
+{"time": "2026-12-23T22:38:33Z", "place": "mk-bay-marina", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus3 (runner setup record)"}
+{"time": "2026-12-23T22:40:33Z", "place": "ottawa", "source": "eccc_swob_minutes", "kind": "budget", "detail": "minute archive time budget reached; skipped", "runner": "Azure westus3 (runner setup record)"}
