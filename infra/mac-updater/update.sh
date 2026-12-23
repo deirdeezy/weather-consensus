@@ -29,7 +29,7 @@ git -C src reset -q --hard FETCH_HEAD
 cp "$SIGNING" src/ios/Config/Signing.local.xcconfig
 say "building $(git -C src rev-parse --short HEAD)"
 if ! nice -n 10 xcodebuild -project src/ios/WeatherConsensus.xcodeproj -scheme WeatherConsensusMac -configuration Release \
-    -destination "platform=macOS" -derivedDataPath build -skipMacroValidation build > build.log 2>&1; then
+    -destination "platform=macOS" -derivedDataPath build -skipMacroValidation ${CEDAR_BUILD_ARGS:-} build > build.log 2>&1; then
   echo "$new" > failed; say "build failed, the installed app is unchanged"; grep "error:" build.log | sort -u | head -5; exit 1
 fi
 built=$(ls -d build/Build/Products/Release/*.app | head -1)

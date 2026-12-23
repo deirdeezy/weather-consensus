@@ -42,7 +42,7 @@ The final forecast credit identifies the changes to Open-Meteo model data. Stati
 | `lat`, `lon` | number | Forecast point (the truth station's location). |
 | `elevation_m` | number or null | Metres (1 m = 3.28 ft). |
 | `timezone` | string or null | IANA name, for local display. |
-| `truth_station` | object or null | `{"network", "id", "name"}`: the station each source is scored against (ECCC climate id in Canada). |
+| `truth_station` | object or null | `{"network", "id", "name"}`: the station each source is scored against (ECCC climate id in Canada; `BC-ENV-AQ` and the Province's station id at MK Bay Marina, 0.8 km from its station, since 23 Dec 2026). |
 | `truth_station.town_correction` | object, optional | `{"network", "id", "name"}`. Added 4 Dec 2026 (to-do #71) without a version change. Present only at a town blend place (Terrace: Terrace A (airport), ECCC 1068134, with the town correction from Terrace Skeena Middle School, BC-ENV-AQ E300350). Each source's weight comes from its record at the airport; its habit fix and Certainty from the town station's daily highs and lows, corrected to true extremes. The forecast point stays in town. Only the values `days[].scored` marks true are scored. |
 | `consensus_only` | boolean | True when the place has no station of its own: weights are borrowed, so its numbers are not checked locally. Show the "Consensus only" label. |
 

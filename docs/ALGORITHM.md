@@ -19,6 +19,8 @@ Per place, per lead day (1 to 14), per variable. Evidence labels: **backtest** =
 
 ## Rain amount correction (5/15 ordinary, 18 Dec 2026)
 
+**Replaced on 23 Dec 2026** by rule W, "Rain and snow water by kind of day" below. Kept here as the record; `rain_trim` still switches the correction on and off.
+
 With `rain_trim` on, fully gauge-scored places can reduce excess rain on days 1 to 5. Version one cut average error by 14% but failed because it reduced heavy and cold forecasts too much.
 
 For each lead, use the 120 calendar days before issue. Pair the gauge with the uncorrected Previous Runs consensus A below 15 mm (0.59 in) when the median raw source midpoint T exceeds 1 °C (33.8 °F). Divide the gauge sum plus 30 mm (1.18 in) by the forecast sum plus the same amount. Limit this factor f to 0.5 through 1, using 1 below 20 pairs. The archive miss still measures A.
@@ -182,7 +184,7 @@ In the app as a beta first, verification after (owner decision, 27 Nov 2026). Ev
 - **Agreement** (to-do #93, owner decision 5 Dec 2026; code `agreement()` in `backend/wxc/hourly.py`): for each hour, the share of the models present whose temperature is within 2 deg C of the published temperature, as a whole percent (halves round up). Shown and published at most 99% (owner decision 6 Dec 2026, to-do #100): no forecast is certain. Window widened from 1 to 2 deg C (to-do #94, owner decision 5 Dec 2026) to match Certainty; live check 5 Dec at Kitimat, next 24 hours: 56% average within 1 deg C, about 84% within 2 deg C. Blocks: the same, with each model's mean over the block's 3 hours against the block's published temperature (a model counts only if it has all 3 hours). The models are those that went into the blend that hour, each as the blend used it (after its habit fix where the place has one). The first-hours nudge toward the station is applied to every model as to the blend, so it never changes Agreement. Both sides are compared as the published 1-decimal values, so the app can recount it. Fewer than 3 models present: null, no badge. Tiers reuse Certainty's thresholds and colours: High 75% and up, Medium 50 to 74%, Low under 50%. The Next 24 hours parts (Night, Morning, Afternoon, Evening, 6 hours each) are not in the file; the app counts them by the same rule from the hourly `by_source` values: each model's mean over the part's hours (it needs a value in every hour) against the part's published temperature.
   - **What it is not**: it measures how closely the models match each other, not how right they are. It is never called Certainty, is not scored against any station and carries no accuracy claim; like every hourly value it is beta and unverified. A day's Certainty (chance the high lands within 2 deg C) is a different, earned number.
   - **Published**: `hourly.agreement` and `blocks.agreement` (arrays aligned with `time`) and `by_source` (per source id: `temp` and `precip_mm` arrays, 1 decimal) so the app can list each model in a small popup. See `docs/JSON_SCHEMA.md`.
-- **Places without hourly station scores** (to-do #75, 4 Dec 2026; from 23 Dec 2026 Terrace and the test places have hourly records and use the full method, see "The same method for every value"): Lakelse Lake and MK Bay (no station) and Terrace (a town blend, scored on days only) get the same hours, blocks, today and day conditions as a plain average of the sources: equal weights, no habit fix, no nudge (no station reading). Today's high and low span the whole climate day from the forecast (no station "so far"); a main pull starts at 00 UTC, so the day's earlier hours come from each source's newest saved pull of the day before (`nowcast.fill_earlier_hours`). Method `plain_average_beta_v1` in the file (`hourly.method`, `blocks.method`); unverified like every block here, and untested against any station: these places have no hourly truth yet (Terrace's town station hours, `history/town_E300350.json`, could become one). The daily consensus is untouched: `backend/scripts/backtest.py` gives identical output before and after (day 1 high 1.004 deg C, 4 Dec 2026).
+- **Places without hourly station scores** (to-do #75, 4 Dec 2026; from 23 Dec 2026 Terrace and the test places have hourly records and use the full method, see "The same method for every value", and MK Bay Marina has highs, lows and hourly temperature from the station beside it): Lakelse Lake and MK Bay (no station) and Terrace (a town blend, scored on days only) get the same hours, blocks, today and day conditions as a plain average of the sources: equal weights, no habit fix, no nudge (no station reading). Today's high and low span the whole climate day from the forecast (no station "so far"); a main pull starts at 00 UTC, so the day's earlier hours come from each source's newest saved pull of the day before (`nowcast.fill_earlier_hours`). Method `plain_average_beta_v1` in the file (`hourly.method`, `blocks.method`); unverified like every block here, and untested against any station: these places have no hourly truth yet (Terrace's town station hours, `history/town_E300350.json`, could become one). The daily consensus is untouched: `backend/scripts/backtest.py` gives identical output before and after (day 1 high 1.004 deg C, 4 Dec 2026).
 - **Logged**: the now log records the first 6 published hours with each source's values (`published_beta_v1`), scored nightly against the station.
 
 ## Now from several stations (live from 28 Nov 2026; no accuracy claim in the app)
@@ -797,7 +799,11 @@ Every station got better on both. The cost is calm hours: the old forecast was a
 
 A first run counted ten stations by mistake (Fort Nelson was still downloading); it was thrown away and the check now asks for all eleven. Its winners were the same.
 
-Reported apart: Kitimat Forest Ave wind 2.90 to 2.47 km/h with half, humidity 6.99 to 6.02 with match; Terrace town (its own station, since January 2025) 2.91 to 2.70 and 9.43 to 7.33. The airport at Terrace averages 14.7 km/h against 5.2 in town over the same hours, so the town never learns wind from the airport. Live from the next nightly run (`backend/wxc/airscore.py`), at places with their own ECCC station and at Terrace. Yuma, Lakelse Lake, MK Bay, Tsawwassen, and searched places keep the middle value: no hourly record there yet.
+Reported apart: Kitimat Forest Ave wind 2.90 to 2.47 km/h with half, humidity 6.99 to 6.02 with match; Terrace town (its own station, since January 2025) 2.91 to 2.70 and 9.43 to 7.33. The airport at Terrace averages 14.7 km/h against 5.2 in town over the same hours, so the town never learns wind from the airport.
+
+**Changed to match for wind later the same day.** The rule above picked half on average miss. The owner then asked for strong wind to be fixed, and there match misses by 9.45 km/h (5.9 mph) against 11.76 (7.3 mph); all hours give up 0.03 km/h (4.49 to 4.52). Both beat the old forecast (6.12). This is a choice between two forms that had both passed, not a new test.
+
+Live from the next nightly run (`backend/wxc/airscore.py`), at places with their own ECCC station and at Terrace. Yuma, Lakelse Lake, MK Bay, Tsawwassen, and searched places keep the middle value: no hourly record there yet.
 
 ### Hourly chance of rain (pre-registered 23 Dec 2026, before the eleven test stations were scored)
 
@@ -851,6 +857,22 @@ Days on which 20 mm or more *fell* are reported, not judged: scoring only those 
 
 **Snow.** If W passes, its amount goes through the live snow rule (P4) on the eleven stations of the melting test. It is used for snow only if the all-day miss is no higher and the miss on days of 10 cm (4 in) or more is lower. Otherwise snow keeps today's water.
 
+**Result: W passed all seven marks and is live** (10,755 forecasts at the five deciding places, [table](research/rain_regime/results.md)):
+
+| | 5/15 trim | Rule W |
+|---|---:|---:|
+| Average miss | 2.416 mm (0.095 in) | 2.325 mm (0.092 in) |
+| Forecast total over gauge total | 1.107 | 1.013 |
+| Average lean on days we say 20 mm (0.8 in) or more | +2.84 mm | -1.39 mm |
+| Kitimat, average miss | 3.239 mm | 3.148 mm |
+| Kitimat, forecast over gauge | 1.18 | 1.09 |
+| Terrace airport, average miss | 2.698 mm | 2.479 mm |
+| Terrace airport, forecast over gauge | 1.21 | 1.03 |
+
+The cost, reported and not judged: on days when 20 mm or more fell, the average miss rises from 13.65 to 14.37 mm.
+
+**Snow uses W's water too** (11 stations, 9,918 days, [table](research/rain_regime/snow.md)), a small gain: all days 0.287 to 0.283 cm, days of 5 cm (2 in) or more 4.26 to 4.13 cm, days of 10 cm (4 in) or more 6.77 to 6.52 cm. Big snow days are still under-called.
+
 ## A track record for places with no station of their own (pre-registered 23 Dec 2026, before scoring)
 
 Script `backend/scripts/nearby_record.py`; day-ahead archives of 29 Nov 2026 at each place's own point, nine sources, days 1 to 7, March 2025 to October 2026.
@@ -858,6 +880,15 @@ Script `backend/scripts/nearby_record.py`; day-ahead archives of 29 Nov 2026 at 
 **MK Bay Marina.** Kitimat Haisla Village (BC Ministry of Environment, E282711) stands 0.8 km (0.5 mi) away at the same height, with hourly temperature under the Open Government Licence. Daily truth is made as at Terrace town (`townblend.town_series`). Rule O: the shipped temperature method (30-day habit fix, 60-day weights) with the marina's own forecasts against that station. Live: the plain average. Pass: highs and lows each at least 5% closer over days 1 to 7, no single day ahead worse, and the 95% interval of the change (7-day blocks) below zero for each.
 
 **Lakelse Lake.** Nothing measures there; the nearest open station is Terrace town, 15 km (9 mi) away. Rule N borrows: each source's habit is the average of its habits at the scored neighbours, each against its own station, and its weight comes from its average squared error there. It cannot be checked at the lake, so it is checked by leaving out each of the two town stations in turn (Terrace town from Haisla Village, Haisla Village from Terrace town), 60 km (37 mi) apart, four times the real distance and so a hard version. Pass: at both, highs and lows together no worse than the plain average, and at least 3% closer over the two. Passing allows weights and habits, never a claim that the lake's own temperature was checked.
+
+**Result** ([tables](research/nearby_record/results.md)):
+
+- **MK Bay Marina passed and is live.** Highs 1.56 to 1.44 deg C (2.8 to 2.6 deg F), lows 1.24 to 1.10 (2.2 to 2.0), every day ahead better, both intervals below zero. Days 1 to 7 now carry a Certainty. Rain is not scored there (no gauge), wind and humidity keep the plain average (not tested there).
+- **Lakelse Lake failed.** Borrowed corrections made both left-out towns worse (1.40 to 1.88 and 1.85 to 1.99 deg C). The lake stays a plain average with no Certainty.
+
+## Recent days for Yuma (23 Dec 2026)
+
+NOAA's official daily record (GHCN-Daily) runs about two weeks late, so the 60-day record at Yuma was always old. The days it lacks now come from the Applied Climate Information System of NOAA's Regional Climate Centers (https://www.rcc-acis.org/docs_webservices.html), which has them the next day. An official day always wins once it is published, and if that service fails the official record stands alone. Checked on 1 Sep 2024 to 6 Dec 2026: the two agreed on all 2,432 values.
 
 ## "Now" when the gauge misses light snow (pre-registered 12 Dec 2026, before any result)
 
