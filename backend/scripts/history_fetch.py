@@ -29,7 +29,9 @@ CACHE = Path(os.environ.get("WXC_HISTORY", ROOT / "data/cache/history"))
 LEADS = (1, 2, 3, 5)
 SPANS = [(dt.date(2025, 9, 1), dt.date(2026, 4, 30)), (dt.date(2024, 9, 1), dt.date(2025, 4, 30)),
          (dt.date(2026, 5, 1), dt.date(2026, 12, 20)), (dt.date(2025, 5, 1), dt.date(2025, 8, 31))]
-GROUPS = {"air": ("wind_speed_10m", "wind_gusts_10m", "cloud_cover", "relative_humidity_2m"),
+GROUPS = {"air": ("wind_speed_10m", "relative_humidity_2m"),
+          "sky": ("wind_gusts_10m", "cloud_cover"),
+          "dir": ("wind_direction_10m",),
           "water": ("temperature_2m", "precipitation", "snowfall")}
 BC = ["1068134", "1064324", "1026271", "1021830", "1018621", "1108395", "1100031", "1098941",
       "1126146", "1152105", "1163781", "1183001", "1192946"]
@@ -37,7 +39,7 @@ CANADA = ["1077498", "2101303", "3012206", "3031094", "4016566", "5023227", "604
           "6106001", "7025251", "8202251", "8403505", "2204101"]
 DAY_SHARE, HOUR_SHARE = 8000.0, 4300.0
 USAGE = CACHE / "usage.json"
-WORKERS = 3  # the archive takes a minute or two to read an old span
+WORKERS = 5  # the archive takes a minute or two to read an old span
 GATE = threading.Lock()
 
 
@@ -76,12 +78,12 @@ def wait_for(cost):
 
 
 def plan():
-    for stations, groups in ((BC, ("air",)), (BC, ("water",)), (CANADA, ("air", "water"))):
+    for stations, groups in ((BC, ("air",)), (BC, ("dir",)), (BC, ("sky",)), (BC, ("water",)), (CANADA, ("air", "dir", "sky", "water"))):
         for c in stations:
             for g in groups:
                 for span in SPANS:
                     for m in sd.POOL:
-                        if g == "air" and m == "cma_grapes_global":
+                        if g != "water" and m == "cma_grapes_global":
                             continue  # the archive has none of these for CMA
                         if fit := sd.model_span(m, span):
                             yield c, g, m, *fit, CACHE / "om" / c / f"{g}_{m}_{fit[0]}.json.gz"

@@ -773,6 +773,17 @@ Pass, amount, against A0: (a) lower average miss, 95% week-block interval below 
 
 C5 scored better on average (0.1022) but failed (b): Fort St. John got 0.0068 worse. It gets one more try on stations outside BC, registered first. Days 4 and 5, same stations: amount 2.314 to 2.278 mm, Brier 0.1533 to 0.1510. Full Kitimat year (Jan to Oct 2026, 301 days, already seen, without the rain correction): amount better on days 1 to 5 (day 1 2.478 to 2.381 mm) and worse on days 6 and 7 (4.475 to 4.562, 4.796 to 4.835), so the amount rule stops at day 5; chance better on all seven days (day 1 Brier 0.0922 to 0.0813).
 
+### Hourly wind speed and humidity (pre-registered 23 Dec 2026, before any station but Terrace A was scored)
+
+Tuned on Terrace A only (Sep 2024 to Aug 2026, hourly). Test: the eleven other BC stations of the rain test; Kitimat is reported apart. Truth: ECCC hourly wind speed and relative humidity. Leads 1, 2, 3 and 5.
+
+- **now**: live, the median of the sources.
+- **match**: each source moved to the station's own average and spread, using the 60 days known when the forecast is made (20 at least): `station mean + (station spread / source spread) x (source - source mean)`, stretch capped at 4. Weights from the inverse squared error left after that, 2% floor, 35% cap, leaving out a source over twice the median source's.
+- **half**: as match, with the stretch multiplied by the square root of the source's correlation, so a source that follows the station poorly swings less.
+- **shift**: the average only, no stretch.
+
+Pass, against now: (a) lower average miss, 95% week-block interval below zero; (b) lower root mean square miss; (c) no station more than 3% worse; (d) the top band (wind 30 km/h or more, humidity 80% or more) no worse. If several pass, the lowest (a). Script `backend/scripts/adaptive_air.py`, output `docs/research/adaptive_air/`.
+
 ## "Now" when the gauge misses light snow (pre-registered 12 Dec 2026, before any result)
 
 Why: on 12 Dec 2026 light snow fell in Kitimat for hours while "now" said cloudy. Forest Ave's weighing gauge read 0.0 mm (light snow at +0.3 deg C (32.5 deg F) does not reach the 0.1 mm in 10 minutes the falling rule needs), and a measured "not falling" overrides the forecast, even a forecast hour where every model had precipitation.
