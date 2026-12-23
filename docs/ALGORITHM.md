@@ -738,6 +738,30 @@ What it does not fix: on big snow days the forecast is still about 6.7 cm (2.6 i
 
 Other sources looked at the same evening for the same job (temperature on wet days near freezing, Kitimat, leads 1 and 2, same days): GraphCast 1.76 deg C typical miss against 1.80 for the equal average of the nine (42 days, ends early 2026), the Korean model 1.73 against 1.50 (81 days), NOAA AI-GFS and HGEFS too few days to judge (4 and 7). None is added. ECMWF AIFS, an AI model, is already one of the nine (1.65, better than ECMWF IFS at 2.01). A look only, not a registered test.
 
+## The same method for every value (owner, 23 Dec 2026)
+
+Highs, lows and hourly temperatures have learned from each source's misses since the start: a habit fix, then weights from inverse squared error with a 2% floor and 35% cap. Other values did not. Before this work:
+
+| Value | How it was combined | Learns from misses? |
+|---|---|---|
+| High, low, hourly temperature | habit fix, inverse 60-day squared error | yes |
+| Rain amount | inverse 60-day average miss, no floor or cap, then the rain correction | partly |
+| Rain or snow | plain average of corrected temperatures (P4 since 23 Dec 2026) | partly, now yes |
+| Chance of rain | share of sources, one vote each | no |
+| Sky word (days 1 to 3) | cloud habit fix, then equal weights | partly |
+| Wind, gusts, humidity, hourly cloud | median of the sources | no |
+
+Rule for every value: the adaptive version replaces the old one only where it is better on past weather it was not tuned on.
+
+### Rain amount and chance of rain (pre-registered 23 Dec 2026, before the test stations were scored with these rules)
+
+Tuned on Terrace A and Kitimat only (winters 2024-25 and 2025-26, leads 1 to 3). Test: the eleven other kept snow-depth stations, same winters and leads. The rain correction (`rain_trim`) is applied after every amount rule, as live.
+
+- **A0**: live. Inverse 60-day average miss. **B1**: inverse 60-day squared miss, 2% floor, 35% cap, as temperatures. **B2**: B1, leaving out a source while its squared miss is over twice the median source's.
+- **C0**: live chance, one vote per source (1 mm or more). **C1**: votes weighted by the inverse 60-day Brier score of each source's own yes or no (plus 0.02), 2% floor, 35% cap. **C5**: half C0, half the weighted average of each source's own hit rate (how often it was wet here, last 120 days, when that source said wet, or dry; 5 days of the place's average added).
+
+Pass, amount, against A0: (a) lower average miss, 95% week-block interval below zero; (b) days of 10 mm or more no more than 0.1 mm worse; (c) no station more than 0.1 mm worse; (d) forecast total over gauge total no further from 1. Pass, chance, against C0: (a) lower Brier score, interval below zero; (b) no station more than 0.005 worse; (c) right side of 50% no more than half a point less often. If two pass, the lower (a). Script `backend/scripts/adaptive_rain.py`, output `docs/research/adaptive_rain/`.
+
 ## "Now" when the gauge misses light snow (pre-registered 12 Dec 2026, before any result)
 
 Why: on 12 Dec 2026 light snow fell in Kitimat for hours while "now" said cloudy. Forest Ave's weighing gauge read 0.0 mm (light snow at +0.3 deg C (32.5 deg F) does not reach the 0.1 mm in 10 minutes the falling rule needs), and a measured "not falling" overrides the forecast, even a forecast hour where every model had precipitation.
