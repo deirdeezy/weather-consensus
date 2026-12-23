@@ -124,6 +124,15 @@ struct BetaDisplayTests {
             .contains("Cloudy with sunny breaks"))
     }
 
+    /// The readings panel shows the forecast's wind, with its direction, when the station sends none.
+    @Test func hourKeepsTheForecastWindDirection() throws {
+        let json = #"{"step_h":1,"time":["2026-12-23T06:00:00Z","2026-12-23T07:00:00Z"],"temp":[1,2],"wind_kmh":[3,4],"wind_dir_deg":[45,null]}"#
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let hours = try decoder.decode(ForecastSeries.self, from: Data(json.utf8)).entries
+        #expect(hours.map(\.windDirDeg) == [45, nil])
+    }
+
     @Test func hourTileReadsTimeConditionTemperatureAndChance() throws {
         let entry = ForecastHour(time: Date(timeIntervalSince1970: 1_800_000_000), hours: 1, condition: .rain,
                                  temp: 4.6, feelsLike: 4.6, precipChance: 60, precipMM: 0.4, windKMH: 10)

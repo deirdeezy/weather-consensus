@@ -68,3 +68,14 @@ test("the moon is lit on the right while growing and on the left while shrinking
   assert.doesNotMatch(moonDiscSvg({ illuminated: 0.3, elongation: 66 }), /scale\(-1 1\)/);
   assert.match(moonDiscSvg({ illuminated: 0.3, elongation: 294 }), /scale\(-1 1\)/);
 });
+
+test("a place with no reading shows this hour's forecast, and every dial says so", () => {
+  const raw = structuredClone(file);
+  delete raw.now;
+  const html = renderReadingsPanel(decodeForecast(raw), new Date(file.hourly.time[0]), units);
+  const labels = [...html.matchAll(/class="instrument" role="img" aria-label="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(labels.length, 4);
+  for (const label of labels) assert.match(label, /Forecast/);
+  assert.doesNotMatch(html, /Last hour|Humidity|Pressure/);
+  assert.match(html, /Sunrise/);
+});

@@ -7,14 +7,12 @@ import {
   brandCirclesSvg,
   uiIcon,
   conditionIconSvg,
-  sunArcSvg,
-  moonPhaseSvg,
 } from "../icons/weather-icons.js";
 import { localDateOf, localDateAddDays, localTodayFor, upcomingDaysFor } from "./decode.js";
 import { renderReadingsPanel } from "./readings.js";
 import { searchState } from "./search.js";
 import { stationLines } from "./point/stations.js";
-import { solarTimes, isNight, sunProgress, moonPhase } from "./astronomy.js";
+import { isNight } from "./astronomy.js";
 import { sourceColor, tierColor, tierPillColors, PALETTE } from "./sky.js";
 import { unitsFromSettings } from "./settings.js";
 import {
@@ -421,27 +419,6 @@ function renderAlertsSection(forecast, now) {
 
 // MARK: Now Reading & Readings Strip (G2 NowCard)
 
-function moonSymbolFraction(moon) {
-  const n = String(moon.name || "").toLowerCase();
-  if (n.includes("new")) return 0;
-  if (n.includes("full")) return 1;
-  if (n.includes("crescent")) return 0.28;
-  if (n.includes("quarter")) return 0.5;
-  if (n.includes("gibbous")) return 0.72;
-  return moon.illuminated;
-}
-
-function renderMoonDetailTile(moon) {
-  return `<div class="now-detail-row">
-    <div class="tile-head"><span class="tile-ico">${uiIcon("sun-small", 13)}</span><span>Moon</span></div>
-    <div class="tile-body-graphic moon-body">
-      ${moonPhaseSvg(moonSymbolFraction(moon), moon.elongation < 180)}
-      <div class="tile-value tile-value-sm">${esc(moon.name)}</div>
-      <div class="tile-note">${esc(moon.litText)}</div>
-    </div>
-  </div>`;
-}
-
 function renderSummaryLine(forecast, now, units) {
   const upcoming = upcomingHours(forecast.hourlyStrip, now);
   const sentence = daySummarySentence(upcoming, forecast.place.timeZone, units.rain);
@@ -523,50 +500,19 @@ function renderNowHero(forecast, now, units) {
 }
 
 function renderNowReadingsStrip(forecast, now, units) {
+  if (!forecast.now) return renderReadingsPanel(forecast, now, units);
   const age = observationAge(forecast.now.cardAsOf, now);
   return age.state === "hidden" ? "" : renderReadingsPanel(forecast, now, units, { dimmed: age.state === "dimmed" });
 }
 
-function renderModelNowHero(forecast, now, state, units) {
+function renderModelNowHero(forecast, now, units) {
   const tz = forecast.place.timeZone;
   const current = currentHourEntry(forecast.hourlyStrip, now);
   const today = localTodayFor(forecast, now);
-  const sun = solarTimes(now, forecast.place.lat, forecast.place.lon, tz);
-  const progress = sunProgress(sun, now);
-  const moon = moonPhase(now);
-  const expanded = state.nowTilesExpanded;
   const tempUnitSym = units.temperature === "fahrenheit" ? "°F" : "°C";
-
-  const sunBlock = `<div class="now-tile">
-    <div class="tile-head"><span class="tile-ico">${uiIcon("sun-small", 14)}</span><span>Sun</span></div>
-    <div class="tile-body-graphic">
-      ${sunArcSvg(progress, sun, now)}
-      ${
-        sun.kind === "normal"
-          ? `<div class="sun-times">
-              <div class="sun-row"><span class="sun-ico">${uiIcon("sunrise", 13)}</span><span>${esc(formatClock(sun.sunrise, tz))}</span></div>
-              <div class="sun-row"><span class="sun-ico">${uiIcon("sunset", 13)}</span><span>${esc(formatClock(sun.sunset, tz))}</span></div>
-            </div>`
-          : `<div class="tile-note">${sun.kind === "alwaysUp" ? "Sun stays up" : "Sun stays down"}</div>`
-      }
-    </div>
-  </div>`;
 
   if (current) {
     const cond = current.condition;
-    const tilesHtml = `<div class="now-tiles-grid now-tiles-3">
-      <div class="now-tile">
-        <div class="tile-head"><span class="tile-ico">${uiIcon("rain-cloud", 14)}</span><span>This hour</span></div>
-        <div class="tile-value">${esc(formatPrecip(current.precipMM, units.rain))}</div>
-        ${current.precipChance != null ? `<div class="tile-note">${esc(formatPercent(current.precipChance))} chance</div>` : ""}
-      </div>
-      <div class="now-tile">
-        <div class="tile-head"><span class="tile-ico">${uiIcon("wind", 14)}</span><span>Wind</span></div>
-        <div class="tile-value">${esc(formatWind(current.windKMH, units.wind))}</div>
-      </div>
-      ${sunBlock}
-    </div>`;
-
     return `<div class="now-hero-block">
       <div class="now-hero-top-row">
         <div class="now-big-temp sky-scrim-label">
@@ -590,29 +536,12 @@ function renderModelNowHero(forecast, now, state, units) {
         }
       </div>
       ${renderSummaryLine(forecast, now, units)}
-      <div class="model-now-collapsible sky-scrim-label">
-        ${expanded ? tilesHtml : ""}
-        <button type="button" class="model-more-btn" data-action="toggle-now-tiles" aria-expanded="${expanded ? "true" : "false"}">
-          <span>${expanded ? "Show less" : "More"}</span>
-          ${uiIcon(expanded ? "chevron-up" : "chevron-down", 13)}
-        </button>
-      </div>
     </div>`;
   }
 
   const day = upcomingDaysFor(forecast, now)[0];
   if (!day) return "";
   const title = `${formatWeekday(day.date).toUpperCase()}, MODEL AVERAGE`;
-  const tilesHtml = `<div class="now-tiles-grid now-tiles-3">
-    <div class="now-tile">
-      <div class="tile-head"><span class="tile-ico">${uiIcon("rain-cloud", 14)}</span><span>Precipitation</span></div>
-      <div class="tile-value">${esc(formatPrecip(day.precipMM, units.rain))}</div>
-      ${day.precipChance != null ? `<div class="tile-note">${esc(formatPercent(day.precipChance))} chance</div>` : ""}
-    </div>
-    ${sunBlock}
-    ${renderMoonDetailTile(moon)}
-  </div>`;
-
   return `<div class="now-hero-block">
     <div class="now-outlook-label sky-scrim-label">${esc(title)}</div>
     <div class="now-hero-top-row">
@@ -627,13 +556,6 @@ function renderModelNowHero(forecast, now, state, units) {
         <span>High ${esc(formatShortTemp(day.high, units.temperature))}</span>
         <span>Low ${esc(formatShortTemp(day.low, units.temperature))}</span>
       </span>
-    </div>
-    <div class="model-now-collapsible sky-scrim-label">
-      ${expanded ? tilesHtml : ""}
-      <button type="button" class="model-more-btn" data-action="toggle-now-tiles" aria-expanded="${expanded ? "true" : "false"}">
-        <span>${expanded ? "Show less" : "More"}</span>
-        ${uiIcon(expanded ? "chevron-up" : "chevron-down", 13)}
-      </button>
     </div>
   </div>`;
 }
@@ -1026,7 +948,7 @@ export function renderWeatherPage(state, sky) {
 
   const heroBody = forecast.now
     ? renderNowHero(forecast, now, units)
-    : renderModelNowHero(forecast, now, state, units);
+    : renderModelNowHero(forecast, now, units);
 
   const localNow = localDateOf(now, place.timeZone);
   const tomorrowDate = localNow ? localDateAddDays(localNow, 1) : null;
@@ -1047,7 +969,7 @@ export function renderWeatherPage(state, sky) {
       : "";
 
   const tomorrowHtml = wavesHtml ? `<div class="weather-hero-waves">${wavesHtml}</div>` : "";
-  const readingsStripHtml = forecast.now ? renderNowReadingsStrip(forecast, now, units) : "";
+  const readingsStripHtml = renderNowReadingsStrip(forecast, now, units);
   const alertsHtml = renderAlertsSection(forecast, now);
 
   const nextDayHtml = renderNextDayCard(forecast, now, agreementStore, units);

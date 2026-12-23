@@ -47,7 +47,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from wxc import places as catalogue_places
-from wxc import bcair, citypage, swob_minutes  # noqa: E402
+from wxc import bcair, citypage, noaa_obs, swob_minutes  # noqa: E402
 from wxc.obs import fetch_now  # noqa: E402
 from wxc.swob_archive import archive  # noqa: E402
 
@@ -73,6 +73,13 @@ def main() -> int:
                      + (", new issue logged" if c.get("logged") else "")
                      if c else "not received (logged)"))
         if args.alerts_only:
+            continue
+        if place.get("noaa_station"):
+            b = noaa_obs.fetch_now(place, STORE)
+            print(f"{place['name']}: {place['noaa_station']['name']} (NOAA): "
+                  + (f"observed {b['observed_at']}: {b['temp']} deg C, wind {b['wind_kmh']} km/h" if b
+                     else "nothing new saved (logged)"))
+            ok = ok and b is not None
             continue
         st = place.get("obs_station")
         if not st:

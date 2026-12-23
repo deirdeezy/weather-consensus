@@ -169,6 +169,7 @@
       "elevation_m": 63,
       "timezone": "America/Phoenix",
       "truth": {"network": "NOAA", "station_id": "USW00003145", "station": "Yuma MCAS", "icao": "KNYL", "lat": 32.65, "lon": -114.6167, "elevation_m": 65},
+      "noaa_station": {"network": "NOAA", "icao": "KNYL", "id": "USW00003145", "name": "Yuma MCAS"},
       "sky_breaks_k": {"1": 2, "2": 2, "3": 2},
       "status": "catalogue"
     }

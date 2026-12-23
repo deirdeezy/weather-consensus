@@ -464,7 +464,9 @@ def fetch_minutes(station: dict, since: dt.datetime, get, log) -> list[dict]:
 
 def load_now(store: Path, place: dict) -> dict | None:
     """The saved block, only for a place that still approves its station."""
-    if not place.get("obs_station"):
+    # A US place approves a `noaa_station` instead (backend/wxc/noaa_obs.py).
+    approved = (place.get("obs_station") or {}).get("climate_id") or (place.get("noaa_station") or {}).get("id")
+    if not approved:
         return None
     path = store / place["id"] / "now.json"
     if not path.exists():
@@ -473,6 +475,6 @@ def load_now(store: Path, place: dict) -> dict | None:
         block = json.loads(path.read_text())
     except Exception:
         return None
-    if (block.get("station") or {}).get("id") != place["obs_station"]["climate_id"]:
+    if (block.get("station") or {}).get("id") != approved:
         return None
     return block

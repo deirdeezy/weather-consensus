@@ -81,7 +81,7 @@ function windDial(wind) {
   return dial(`<circle cx="40" cy="40" r="37" fill="${FACE}" stroke="rgba(255,255,255,.2)" stroke-width="1.5"/>${TICKS}${arrow}${text}`);
 }
 
-function humidityDial(percent) {
+function percentDial(percent) {
   const share = percent == null ? 0 : Math.min(100, Math.max(0, percent)) / 100;
   const fill = share
     ? `<circle cx="40" cy="40" r="35" fill="none" stroke="#8FB8FF" stroke-width="6" stroke-linecap="${share === 1 ? "butt" : "round"}" pathLength="100" stroke-dasharray="${(share * 100).toFixed(1)} 101" transform="rotate(-90 40 40)"/>`
@@ -156,28 +156,46 @@ export function moonDiscSvg(moon) {
   </svg>`;
 }
 
-export function renderReadingsPanel(forecast, now, units, { dimmed = false } = {}) {
-  const obs = forecast.now;
-  const tz = forecast.place.timeZone;
-  const sun = solarTimes(now, forecast.place.lat, forecast.place.lon, tz);
-  const moon = moonPhase(now);
-  const wind = windReading(obs, currentHourEntry(forecast.hourlyStrip, now), units.wind);
+const instrument = (title, svg, value, fact) =>
+  `<div class="instrument" role="img" aria-label="${esc([title, value, fact].filter(Boolean).join(", "))}">
+      ${svg}<span class="instrument-title">${esc(title)}</span>${fact ? `<span class="instrument-fact">${esc(fact)}</span>` : ""}
+    </div>`;
+const windInstrument = (wind) => instrument("Wind", windDial(wind), wind.calm ? "Calm" : (wind.value ?? MISSING), wind.fact);
+
+/** What the station measured. */
+function measuredInstruments(obs, hour, now, tz, units) {
   const humidity = obs.humidity == null ? null : Math.round(obs.humidity);
   const tendency = obs.pressureTendency?.toLowerCase() ?? null;
   const trend = tendency ? tendency.charAt(0).toUpperCase() + tendency.slice(1) : null;
+  return [
+    instrument("Last hour", rainDial(obs.precip1hMM, units.rain), formatPrecip(obs.precip1hMM, units.rain), rainFact(obs, now, tz, units.rain)),
+    windInstrument(windReading(obs, hour, units.wind)),
+    instrument("Humidity", percentDial(humidity), humidity == null ? MISSING : `${humidity}%`, obs.dewPoint == null ? null : `Dew point ${formatShortTemp(obs.dewPoint, units.temperature)}`),
+    instrument("Pressure", pressureDial(obs.pressureKPA, tendency, units.pressure), formatPressure(obs.pressureKPA, units.pressure), trend),
+  ];
+}
 
-  const instrument = (title, svg, value, fact) =>
-    `<div class="instrument" role="img" aria-label="${esc([title, value, fact].filter(Boolean).join(", "))}">
-      ${svg}<span class="instrument-title">${esc(title)}</span>${fact ? `<span class="instrument-fact">${esc(fact)}</span>` : ""}
-    </div>`;
+/** No station reading: this hour's forecast on the same dials, each one marked as a forecast. */
+function forecastInstruments(hour, units) {
+  const percent = (v) => (v == null ? MISSING : `${v}%`);
+  return [
+    instrument("This hour", rainDial(hour.precipMM, units.rain), formatPrecip(hour.precipMM, units.rain), "Forecast"),
+    windInstrument(windReading({ windKMH: null }, hour, units.wind)),
+    instrument("Rain or snow", percentDial(hour.precipChance), percent(hour.precipChance), "Forecast chance"),
+    instrument("Cloud", percentDial(hour.cloudPct), percent(hour.cloudPct), "Forecast"),
+  ];
+}
 
-  return `<section class="now-readings-strip${dimmed ? " is-dimmed" : ""}" aria-label="Current readings">
-    <div class="readings-panel instruments">
-      ${instrument("Last hour", rainDial(obs.precip1hMM, units.rain), formatPrecip(obs.precip1hMM, units.rain), rainFact(obs, now, tz, units.rain))}
-      ${instrument("Wind", windDial(wind), wind.calm ? "Calm" : (wind.value ?? MISSING), wind.fact)}
-      ${instrument("Humidity", humidityDial(humidity), humidity == null ? MISSING : `${humidity}%`, obs.dewPoint == null ? null : `Dew point ${formatShortTemp(obs.dewPoint, units.temperature)}`)}
-      ${instrument("Pressure", pressureDial(obs.pressureKPA, tendency, units.pressure), formatPressure(obs.pressureKPA, units.pressure), trend)}
-    </div>
+export function renderReadingsPanel(forecast, now, units, { dimmed = false } = {}) {
+  const tz = forecast.place.timeZone;
+  const sun = solarTimes(now, forecast.place.lat, forecast.place.lon, tz);
+  const moon = moonPhase(now);
+  const hour = currentHourEntry(forecast.hourlyStrip, now);
+  const measured = forecast.now != null;
+  const instruments = measured ? measuredInstruments(forecast.now, hour, now, tz, units) : hour ? forecastInstruments(hour, units) : [];
+
+  return `<section class="now-readings-strip${dimmed ? " is-dimmed" : ""}" aria-label="${measured ? "Current readings" : "This hour’s forecast"}">
+    ${instruments.length ? `<div class="readings-panel instruments">${instruments.join("")}</div>` : ""}
     <div class="readings-panel sky-panel">
       ${sunPath(sun, now, tz)}
       <div class="moon-block" role="img" aria-label="Moon: ${esc(moon.name)}, ${esc(moon.litText)}">

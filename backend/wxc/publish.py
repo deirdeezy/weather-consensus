@@ -67,7 +67,7 @@ from . import consensus as cs
 from . import eccc
 from . import horizon as hz
 from . import hourly as hr
-from . import noaa
+from . import noaa, noaa_obs
 from . import bcair, citypage, geomet_alerts, nowblend, nowcast, obs, sky
 from . import sky_habit as sh
 from . import sky_store
@@ -402,7 +402,9 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         doc["credits"] = [OPEN_METEO, ECCC_ARCHIVE, bcair.CREDIT]  # town station: same OGL-BC dataset
     elif ((truth or {}).get("network") or "").upper() == "NOAA":
         doc["credits"] = ([OPEN_METEO, NOAA]
-                          + ([ECCC] if now_block or N is not None else [])
+                          + ([noaa_obs.CREDIT] if ((now_block or {}).get("station") or {}).get("network") == "NOAA" else [])
+                          + ([ECCC] if N is not None
+                             or ((now_block or {}).get("station") or {}).get("network") == "ECCC" else [])
                           + ([bcair.CREDIT] if (now_block or {}).get("blend") else []))
     doc["credits"].append({
         "text": ("Forecasts are a consensus of Open-Meteo model data. "

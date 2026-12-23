@@ -1,0 +1,940 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.62,
+     32.65
+    ]
+   },
+   "properties": {
+    "station": "https://api.weather.gov/stations/KNYL",
+    "timestamp": "2026-12-23T04:57:00+00:00",
+    "rawMessage": "KNYL 230457Z 33007KT 10SM CLR 13/M13 A3011 RMK AO2 SLP194 T01281133",
+    "temperature": {
+     "unitCode": "wmoUnit:degC",
+     "value": 12.8,
+     "qualityControl": "V"
+    },
+    "dewpoint": {
+     "unitCode": "wmoUnit:degC",
+     "value": -13.3,
+     "qualityControl": "V"
+    },
+    "windDirection": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 330,
+     "qualityControl": "V"
+    },
+    "windSpeed": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": 12.96,
+     "qualityControl": "V"
+    },
+    "windGust": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "seaLevelPressure": {
+     "unitCode": "wmoUnit:Pa",
+     "value": 101940,
+     "qualityControl": "V"
+    },
+    "relativeHumidity": {
+     "unitCode": "wmoUnit:percent",
+     "value": 14.924898399846,
+     "qualityControl": "V"
+    },
+    "precipitationLastHour": {
+     "unitCode": "wmoUnit:mm",
+     "value": null,
+     "qualityControl": "Z"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.62,
+     32.65
+    ]
+   },
+   "properties": {
+    "station": "https://api.weather.gov/stations/KNYL",
+    "timestamp": "2026-12-23T03:57:00+00:00",
+    "rawMessage": "KNYL 230357Z 34011KT 10SM CLR 13/M13 A3008 RMK AO2 SLP185 T01281128",
+    "temperature": {
+     "unitCode": "wmoUnit:degC",
+     "value": 12.8,
+     "qualityControl": "V"
+    },
+    "dewpoint": {
+     "unitCode": "wmoUnit:degC",
+     "value": -12.8,
+     "qualityControl": "V"
+    },
+    "windDirection": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 340,
+     "qualityControl": "V"
+    },
+    "windSpeed": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": 20.52,
+     "qualityControl": "V"
+    },
+    "windGust": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "seaLevelPressure": {
+     "unitCode": "wmoUnit:Pa",
+     "value": 101850,
+     "qualityControl": "V"
+    },
+    "relativeHumidity": {
+     "unitCode": "wmoUnit:percent",
+     "value": 15.541625558016,
+     "qualityControl": "V"
+    },
+    "precipitationLastHour": {
+     "unitCode": "wmoUnit:mm",
+     "value": null,
+     "qualityControl": "Z"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.62,
+     32.65
+    ]
+   },
+   "properties": {
+    "station": "https://api.weather.gov/stations/KNYL",
+    "timestamp": "2026-12-23T02:57:00+00:00",
+    "rawMessage": "KNYL 230257Z 35016G27KT 10SM CLR 14/M13 A3004 RMK AO2 PK WND 34027/0250 SLP173 T01391133 51022",
+    "temperature": {
+     "unitCode": "wmoUnit:degC",
+     "value": 13.9,
+     "qualityControl": "V"
+    },
+    "dewpoint": {
+     "unitCode": "wmoUnit:degC",
+     "value": -13.3,
+     "qualityControl": "V"
+    },
+    "windDirection": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 350,
+     "qualityControl": "V"
+    },
+    "windSpeed": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": 29.52,
+     "qualityControl": "V"
+    },
+    "windGust": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": 50.04,
+     "qualityControl": "C"
+    },
+    "seaLevelPressure": {
+     "unitCode": "wmoUnit:Pa",
+     "value": 101730,
+     "qualityControl": "V"
+    },
+    "relativeHumidity": {
+     "unitCode": "wmoUnit:percent",
+     "value": 13.8925207539,
+     "qualityControl": "V"
+    },
+    "precipitationLastHour": {
+     "unitCode": "wmoUnit:mm",
+     "value": null,
+     "qualityControl": "Z"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.62,
+     32.65
+    ]
+   },
+   "properties": {
+    "station": "https://api.weather.gov/stations/KNYL",
+    "timestamp": "2026-12-23T01:57:00+00:00",
+    "rawMessage": "KNYL 230157Z 35009KT 10SM CLR 13/M11 A3002 RMK AO2 SLP166 T01331111",
+    "temperature": {
+     "unitCode": "wmoUnit:degC",
+     "value": 13.3,
+     "qualityControl": "V"
+    },
+    "dewpoint": {
+     "unitCode": "wmoUnit:degC",
+     "value": -11.1,
+     "qualityControl": "V"
+    },
+    "windDirection": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 350,
+     "qualityControl": "V"
+    },
+    "windSpeed": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": 16.56,
+     "qualityControl": "V"
+    },
+    "windGust": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "seaLevelPressure": {
+     "unitCode": "wmoUnit:Pa",
+     "value": 101660,
+     "qualityControl": "V"
+    },
+    "relativeHumidity": {
+     "unitCode": "wmoUnit:percent",
+     "value": 17.239920359658,
+     "qualityControl": "V"
+    },
+    "precipitationLastHour": {
+     "unitCode": "wmoUnit:mm",
+     "value": null,
+     "qualityControl": "Z"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.62,
+     32.65
+    ]
+   },
+   "properties": {
+    "station": "https://api.weather.gov/stations/KNYL",
+    "timestamp": "2026-12-23T00:57:00+00:00",
+    "rawMessage": "KNYL 230057Z 35010KT 10SM CLR 14/M12 A3000 RMK AO2 PK WND 35027/0019 SLP158 T01441122",
+    "temperature": {
+     "unitCode": "wmoUnit:degC",
+     "value": 14.4,
+     "qualityControl": "V"
+    },
+    "dewpoint": {
+     "unitCode": "wmoUnit:degC",
+     "value": -12.2,
+     "qualityControl": "V"
+    },
+    "windDirection": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 350,
+     "qualityControl": "V"
+    },
+    "windSpeed": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": 18.36,
+     "qualityControl": "V"
+    },
+    "windGust": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "seaLevelPressure": {
+     "unitCode": "wmoUnit:Pa",
+     "value": 101580,
+     "qualityControl": "V"
+    },
+    "relativeHumidity": {
+     "unitCode": "wmoUnit:percent",
+     "value": 14.699596723383,
+     "qualityControl": "V"
+    },
+    "precipitationLastHour": {
+     "unitCode": "wmoUnit:mm",
+     "value": null,
+     "qualityControl": "Z"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.62,
+     32.65
+    ]
+   },
+   "properties": {
+    "station": "https://api.weather.gov/stations/KNYL",
+    "timestamp": "2026-12-22T23:57:00+00:00",
+    "rawMessage": "KNYL 222357Z 34017G24KT 10SM CLR 16/M13 A2998 RMK AO2 SLP150 T01611133 10183 20150 53013",
+    "temperature": {
+     "unitCode": "wmoUnit:degC",
+     "value": 16.1,
+     "qualityControl": "V"
+    },
+    "dewpoint": {
+     "unitCode": "wmoUnit:degC",
+     "value": -13.3,
+     "qualityControl": "V"
+    },
+    "windDirection": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 340,
+     "qualityControl": "V"
+    },
+    "windSpeed": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": 31.68,
+     "qualityControl": "V"
+    },
+    "windGust": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": 44.64,
+     "qualityControl": "S"
+    },
+    "seaLevelPressure": {
+     "unitCode": "wmoUnit:Pa",
+     "value": 101500,
+     "qualityControl": "V"
+    },
+    "relativeHumidity": {
+     "unitCode": "wmoUnit:percent",
+     "value": 12.059054277702,
+     "qualityControl": "V"
+    },
+    "precipitationLastHour": {
+     "unitCode": "wmoUnit:mm",
+     "value": null,
+     "qualityControl": "Z"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.62,
+     32.65
+    ]
+   },
+   "properties": {
+    "station": "https://api.weather.gov/stations/KNYL",
+    "timestamp": "2026-12-22T22:57:00+00:00",
+    "rawMessage": "KNYL 222257Z A{ L015G26KT 10SM CLR 17/M13 A2996 RMK AO2 PK WND 34026/2252 SLP144 T01721128",
+    "temperature": {
+     "unitCode": "wmoUnit:degC",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "dewpoint": {
+     "unitCode": "wmoUnit:degC",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "windDirection": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "windSpeed": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "windGust": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "seaLevelPressure": {
+     "unitCode": "wmoUnit:Pa",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "relativeHumidity": {
+     "unitCode": "wmoUnit:percent",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "precipitationLastHour": {
+     "unitCode": "wmoUnit:mm",
+     "value": null,
+     "qualityControl": "Z"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.62,
+     32.65
+    ]
+   },
+   "properties": {
+    "station": "https://api.weather.gov/stations/KNYL",
+    "timestamp": "2026-12-22T20:57:00+00:00",
+    "rawMessage": "KNYL 222057Z 35017G24KT 10SM CLR 18/M13 A2994 RMK AO2 SLP137 T01781133 58014",
+    "temperature": {
+     "unitCode": "wmoUnit:degC",
+     "value": 17.8,
+     "qualityControl": "V"
+    },
+    "dewpoint": {
+     "unitCode": "wmoUnit:degC",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "windDirection": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "windSpeed": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "windGust": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": 44.64,
+     "qualityControl": "S"
+    },
+    "seaLevelPressure": {
+     "unitCode": "wmoUnit:Pa",
+     "value": 101370,
+     "qualityControl": "V"
+    },
+    "relativeHumidity": {
+     "unitCode": "wmoUnit:percent",
+     "value": null,
+     "qualityControl": "V"
+    },
+    "precipitationLastHour": {
+     "unitCode": "wmoUnit:mm",
+     "value": null,
+     "qualityControl": "Z"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.62,
+     32.65
+    ]
+   },
+   "properties": {
+    "station": "https://api.weather.gov/stations/KNYL",
+    "timestamp": "2026-12-22T19:57:00+00:00",
+    "rawMessage": "KNYL 221957Z 33017G22KT 10SM CLR 17/M09 A2995 RMK AO2 SLP142 T01721094",
+    "temperature": {
+     "unitCode": "wmoUnit:degC",
+     "value": 17.2,
+     "qualityControl": "V"
+    },
+    "dewpoint": {
+     "unitCode": "wmoUnit:degC",
+     "value": -9.4,
+     "qualityControl": "V"
+    },
+    "windDirection": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "windSpeed": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "windGust": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": 40.68,
+     "qualityControl": "C"
+    },
+    "seaLevelPressure": {
+     "unitCode": "wmoUnit:Pa",
+     "value": 101420,
+     "qualityControl": "V"
+    },
+    "relativeHumidity": {
+     "unitCode": "wmoUnit:percent",
+     "value": 15.350993234832,
+     "qualityControl": "V"
+    },
+    "precipitationLastHour": {
+     "unitCode": "wmoUnit:mm",
+     "value": null,
+     "qualityControl": "Z"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.62,
+     32.65
+    ]
+   },
+   "properties": {
+    "station": "https://api.weather.gov/stations/KNYL",
+    "timestamp": "2026-12-22T16:57:00+00:00",
+    "rawMessage": "KNYL 221657Z 31008KT 10SM CLR 13/M01 A2998 RMK AO2 SLP152 T01281011",
+    "temperature": {
+     "unitCode": "wmoUnit:degC",
+     "value": 12.8,
+     "qualityControl": "V"
+    },
+    "dewpoint": {
+     "unitCode": "wmoUnit:degC",
+     "value": -1.1,
+     "qualityControl": "V"
+    },
+    "windDirection": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 310,
+     "qualityControl": "V"
+    },
+    "windSpeed": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": 14.76,
+     "qualityControl": "V"
+    },
+    "windGust": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "seaLevelPressure": {
+     "unitCode": "wmoUnit:Pa",
+     "value": 101520,
+     "qualityControl": "V"
+    },
+    "relativeHumidity": {
+     "unitCode": "wmoUnit:percent",
+     "value": 38.215284604027,
+     "qualityControl": "V"
+    },
+    "precipitationLastHour": {
+     "unitCode": "wmoUnit:mm",
+     "value": null,
+     "qualityControl": "Z"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.62,
+     32.65
+    ]
+   },
+   "properties": {
+    "station": "https://api.weather.gov/stations/KNYL",
+    "timestamp": "2026-12-22T15:57:00+00:00",
+    "rawMessage": "KNYL 221557Z 32006KT 10SM CLR 11/M01 A2996 RMK AO2 SLP143 T01061006",
+    "temperature": {
+     "unitCode": "wmoUnit:degC",
+     "value": 10.6,
+     "qualityControl": "V"
+    },
+    "dewpoint": {
+     "unitCode": "wmoUnit:degC",
+     "value": -0.6,
+     "qualityControl": "V"
+    },
+    "windDirection": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 320,
+     "qualityControl": "V"
+    },
+    "windSpeed": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": 11.16,
+     "qualityControl": "V"
+    },
+    "windGust": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "seaLevelPressure": {
+     "unitCode": "wmoUnit:Pa",
+     "value": 101430,
+     "qualityControl": "V"
+    },
+    "relativeHumidity": {
+     "unitCode": "wmoUnit:percent",
+     "value": 45.831685952681,
+     "qualityControl": "V"
+    },
+    "precipitationLastHour": {
+     "unitCode": "wmoUnit:mm",
+     "value": null,
+     "qualityControl": "Z"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.62,
+     32.65
+    ]
+   },
+   "properties": {
+    "station": "https://api.weather.gov/stations/KNYL",
+    "timestamp": "2026-12-22T14:57:00+00:00",
+    "rawMessage": "KNYL 221457Z 00000KT 10SM CLR 08/M01 A2993 RMK AO2 SLP135 T00781006 53021",
+    "temperature": {
+     "unitCode": "wmoUnit:degC",
+     "value": 7.8,
+     "qualityControl": "V"
+    },
+    "dewpoint": {
+     "unitCode": "wmoUnit:degC",
+     "value": -0.6,
+     "qualityControl": "V"
+    },
+    "windDirection": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 0,
+     "qualityControl": "V"
+    },
+    "windSpeed": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": 0,
+     "qualityControl": "V"
+    },
+    "windGust": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "seaLevelPressure": {
+     "unitCode": "wmoUnit:Pa",
+     "value": 101350,
+     "qualityControl": "V"
+    },
+    "relativeHumidity": {
+     "unitCode": "wmoUnit:percent",
+     "value": 55.339814528599,
+     "qualityControl": "V"
+    },
+    "precipitationLastHour": {
+     "unitCode": "wmoUnit:mm",
+     "value": null,
+     "qualityControl": "Z"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.62,
+     32.65
+    ]
+   },
+   "properties": {
+    "station": "https://api.weather.gov/stations/KNYL",
+    "timestamp": "2026-12-22T13:57:00+00:00",
+    "rawMessage": "KNYL 221357Z 30007KT 10SM CLR 09/M01 A2989 RMK AO2 SLP122 T00891011",
+    "temperature": {
+     "unitCode": "wmoUnit:degC",
+     "value": 8.9,
+     "qualityControl": "V"
+    },
+    "dewpoint": {
+     "unitCode": "wmoUnit:degC",
+     "value": -1.1,
+     "qualityControl": "V"
+    },
+    "windDirection": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 300,
+     "qualityControl": "V"
+    },
+    "windSpeed": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": 12.96,
+     "qualityControl": "V"
+    },
+    "windGust": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "seaLevelPressure": {
+     "unitCode": "wmoUnit:Pa",
+     "value": 101220,
+     "qualityControl": "V"
+    },
+    "relativeHumidity": {
+     "unitCode": "wmoUnit:percent",
+     "value": 49.522058730154,
+     "qualityControl": "V"
+    },
+    "precipitationLastHour": {
+     "unitCode": "wmoUnit:mm",
+     "value": null,
+     "qualityControl": "Z"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.62,
+     32.65
+    ]
+   },
+   "properties": {
+    "station": "https://api.weather.gov/stations/KNYL",
+    "timestamp": "2026-12-22T12:57:00+00:00",
+    "rawMessage": "KNYL 221257Z AUTO 28006KT 10SM CLR 08/01 A2988 RMK AO2 SLP119 T00830006",
+    "temperature": {
+     "unitCode": "wmoUnit:degC",
+     "value": 8.3,
+     "qualityControl": "V"
+    },
+    "dewpoint": {
+     "unitCode": "wmoUnit:degC",
+     "value": 0.6,
+     "qualityControl": "V"
+    },
+    "windDirection": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 280,
+     "qualityControl": "V"
+    },
+    "windSpeed": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": 11.16,
+     "qualityControl": "V"
+    },
+    "windGust": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "seaLevelPressure": {
+     "unitCode": "wmoUnit:Pa",
+     "value": 101190,
+     "qualityControl": "V"
+    },
+    "relativeHumidity": {
+     "unitCode": "wmoUnit:percent",
+     "value": 58.354943194231,
+     "qualityControl": "V"
+    },
+    "precipitationLastHour": {
+     "unitCode": "wmoUnit:mm",
+     "value": null,
+     "qualityControl": "Z"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.62,
+     32.65
+    ]
+   },
+   "properties": {
+    "station": "https://api.weather.gov/stations/KNYL",
+    "timestamp": "2026-12-22T11:57:00+00:00",
+    "rawMessage": "KNYL 221157Z AUTO 29008KT 10SM CLR 09/01 A2987 RMK AO2 SLP113 T00940011 10133 20094 53012",
+    "temperature": {
+     "unitCode": "wmoUnit:degC",
+     "value": 9.4,
+     "qualityControl": "V"
+    },
+    "dewpoint": {
+     "unitCode": "wmoUnit:degC",
+     "value": 1.1,
+     "qualityControl": "V"
+    },
+    "windDirection": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 290,
+     "qualityControl": "V"
+    },
+    "windSpeed": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": 14.76,
+     "qualityControl": "V"
+    },
+    "windGust": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "seaLevelPressure": {
+     "unitCode": "wmoUnit:Pa",
+     "value": 101130,
+     "qualityControl": "V"
+    },
+    "relativeHumidity": {
+     "unitCode": "wmoUnit:percent",
+     "value": 56.164620165398,
+     "qualityControl": "V"
+    },
+    "precipitationLastHour": {
+     "unitCode": "wmoUnit:mm",
+     "value": null,
+     "qualityControl": "Z"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.62,
+     32.65
+    ]
+   },
+   "properties": {
+    "station": "https://api.weather.gov/stations/KNYL",
+    "timestamp": "2026-12-22T08:57:00+00:00",
+    "rawMessage": "KNYL 220857Z AUTO 24006KT 10SM BKN100 11/03 A2983 RMK AO2 SLP101 T01110028 50005",
+    "temperature": {
+     "unitCode": "wmoUnit:degC",
+     "value": 11.1,
+     "qualityControl": "V"
+    },
+    "dewpoint": {
+     "unitCode": "wmoUnit:degC",
+     "value": 2.8,
+     "qualityControl": "V"
+    },
+    "windDirection": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 240,
+     "qualityControl": "V"
+    },
+    "windSpeed": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": 11.16,
+     "qualityControl": "V"
+    },
+    "windGust": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "seaLevelPressure": {
+     "unitCode": "wmoUnit:Pa",
+     "value": 101010,
+     "qualityControl": "V"
+    },
+    "relativeHumidity": {
+     "unitCode": "wmoUnit:percent",
+     "value": 56.605628702185,
+     "qualityControl": "V"
+    },
+    "precipitationLastHour": {
+     "unitCode": "wmoUnit:mm",
+     "value": null,
+     "qualityControl": "Z"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.62,
+     32.65
+    ]
+   },
+   "properties": {
+    "station": "https://api.weather.gov/stations/KNYL",
+    "timestamp": "2026-12-22T05:57:00+00:00",
+    "rawMessage": "KNYL 220557Z 33005KT 9SM HZ FEW080 13/03 A2982 RMK AO2 SLP096 LAST T01330028 10200 20133 51023",
+    "temperature": {
+     "unitCode": "wmoUnit:degC",
+     "value": 13.3,
+     "qualityControl": "V"
+    },
+    "dewpoint": {
+     "unitCode": "wmoUnit:degC",
+     "value": 2.8,
+     "qualityControl": "V"
+    },
+    "windDirection": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 330,
+     "qualityControl": "V"
+    },
+    "windSpeed": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": 9.36,
+     "qualityControl": "V"
+    },
+    "windGust": {
+     "unitCode": "wmoUnit:km_h-1",
+     "value": null,
+     "qualityControl": "Z"
+    },
+    "seaLevelPressure": {
+     "unitCode": "wmoUnit:Pa",
+     "value": 100960,
+     "qualityControl": "V"
+    },
+    "relativeHumidity": {
+     "unitCode": "wmoUnit:percent",
+     "value": 48.981917189132,
+     "qualityControl": "V"
+    },
+    "precipitationLastHour": {
+     "unitCode": "wmoUnit:mm",
+     "value": null,
+     "qualityControl": "Z"
+    }
+   }
+  }
+ ]
+}
