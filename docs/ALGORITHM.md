@@ -681,6 +681,23 @@ If it passes, the app and website use P1 for the hourly and daily rain or snow w
 
 Published hours, three-hour blocks, today and daily words and snow shares use P1 where a model has a daily fix. Only corrected models contribute temperature. Humidity and precipitation use all available models. Today and now use lead 1. When precipitation is falling, now uses the final station temperature and humidity or dew point, then the nearest forecast hour's P1 phase. Where P1 is unavailable, P0 remains. Searched places keep P0. The test measured daily phase only.
 
+## Snow or rain from the weighted temperature (pre-registered 22 Dec 2026, before any replay result)
+
+Why: on 22 Dec 2026 ECCC warned of 25 to 50 cm (10 to 20 in) of snow, "near 50 cm" at Kitimat, by Wednesday evening. The app had 47 mm (1.9 in) of water for Wednesday but called only 56% of it snow (about 26 cm, 10 in). P1 averages every corrected model equally, so two coarse models at +4 to +5 deg C (39 to 41 deg F) pulled the phase temperature about 1 deg C (1.8 deg F) above the temperature the app itself publishes, which stayed near 0 deg C. Honest note: that day's numbers were seen before this was written (P2 gives about 44 cm, 17 in); it is the reason for the test and is not part of it.
+
+Methods (everything as in the P1 test above: days, leads, truth, replay data, wet-bulb cutoffs, day classes):
+- **P1 (shipped):** Tc = the equal-weight mean of the corrected models.
+- **P2 (candidate):** Tc = the weighted mean, with the temperature weights the hourly forecast already uses (inverse of the mean of the 60-day high and low squared errors, 2% floor and 35% cap, `wxc.hourly.temp_weights`), known on the issue date. Models without a weight or a fix are left out; with no weights at all, P1.
+
+Pass (all five; leads 1 to 3 pooled decide):
+- (a) Kitimat hit: P2 at least 5 points above P1.
+- (b) Kitimat false snow: P2 no more than 5 points above P1.
+- (c) Kitimat hit: P2 not below P1 in either winter.
+- (d) Terrace A: false snow no more than 5 points above P1, and hit not lower.
+- (e) Terrace A snow amount (the models' median hourly water x the hour's snow share, 1 mm = 1 cm, against TOTAL_SNOW, every day with both): P2's mean absolute error no more than 0.10 cm (0.04 in) above P1's.
+
+If it passes, P2 replaces P1 wherever P1 is used. If it fails, nothing ships. Script: `backend/scripts/snow_phase_weighted.py`, output `docs/research/snow_phase_weighted/`.
+
 ## "Now" when the gauge misses light snow (pre-registered 12 Dec 2026, before any result)
 
 Why: on 12 Dec 2026 light snow fell in Kitimat for hours while "now" said cloudy. Forest Ave's weighing gauge read 0.0 mm (light snow at +0.3 deg C (32.5 deg F) does not reach the 0.1 mm in 10 minutes the falling rule needs), and a measured "not falling" overrides the forecast, even a forecast hour where every model had precipitation.
