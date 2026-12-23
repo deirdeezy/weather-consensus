@@ -1,4 +1,3 @@
-import Combine
 import SwiftUI
 
 /// The thinking mind (owner, 23 Dec 2026): a small turning globe where the source lines meet. Pulses run in along
@@ -17,13 +16,9 @@ struct ThinkingMind: View {
     let waves: [Wave]
     let center: CGPoint
     let radius: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var visible = true
-    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     var body: some View {
-        MindSurface(scene: MindScene(waves: waves, center: center, radius: radius),
-                    still: reduceMotion || lowPower, visible: visible)
+        FrameClock(make: { MindView() }) { $0.scene = MindScene(waves: waves, center: center, radius: radius) }
             .padding(-Self.bleed)
             .background {
                 // The glow, then deep blue behind the globe so it reads over bright cloud. Neither moves, so they are drawn once.
@@ -32,11 +27,6 @@ struct ThinkingMind: View {
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-            .onScrollVisibilityChange(threshold: 0.05) { visible = $0 }
-            .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)
-                .receive(on: RunLoop.main)) { _ in
-                lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
-            }
     }
 
     private func disc(_ color: RGB, _ size: CGFloat, _ stops: [(Double, CGFloat)]) -> some View {
@@ -171,19 +161,8 @@ private enum MindSprites {
     }
 }
 
-/// A plain drawing view with its own frame clock. A SwiftUI timeline here made the whole Weather page lay itself out
-/// again on every frame (`ForecastIdleLayoutTests`); this redraws the globe alone.
-#if os(iOS)
-private typealias PlatformView = UIView
-#else
-private typealias PlatformView = NSView
-#endif
-
-private final class MindView: PlatformView {
+private final class MindView: FrameClockView {
     var scene: MindScene? { didSet { if scene != oldValue { redraw() } } }
-    var still = false { didSet { if still != oldValue { redraw(); run() } } }
-    var visible = true { didSet { if visible != oldValue { run() } } }
-    private var link: CADisplayLink?
 
     private func paint(_ g: CGContext) {
         g.translateBy(x: ThinkingMind.bleed, y: ThinkingMind.bleed)
@@ -191,75 +170,19 @@ private final class MindView: PlatformView {
         scene?.draw(g, at: still ? MindScene.still : clock)
     }
 
-    /// The clock runs only while the globe is on screen and allowed to move; the link holds this view until then.
-    private func run() {
-        let moving = window != nil && visible && !still
-        if moving, link == nil {
-            #if os(iOS)
-            let made = CADisplayLink(target: self, selector: #selector(tick))
-            #else
-            let made = displayLink(target: self, selector: #selector(tick))
-            #endif
-            made.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
-            made.add(to: .main, forMode: .common)
-            link = made
-        } else if !moving {
-            link?.invalidate()
-            link = nil
-        }
-    }
-
-    @objc private func tick() { redraw() }
-
     #if os(iOS)
     override init(frame: CGRect) {
         super.init(frame: frame)
-        isOpaque = false
-        backgroundColor = .clear
-        isUserInteractionEnabled = false
         contentMode = .redraw
         contentScaleFactor = 2 // soft light needs no more, and 3 costs twice the work
     }
 
     required init?(coder: NSCoder) { nil }
-    private func redraw() { setNeedsDisplay() }
-    override func didMoveToWindow() { super.didMoveToWindow(); contentScaleFactor = 2; run() }
+    override func redraw() { setNeedsDisplay() }
+    override func didMoveToWindow() { super.didMoveToWindow(); contentScaleFactor = 2 }
     override func draw(_ rect: CGRect) { if let g = UIGraphicsGetCurrentContext() { paint(g) } }
     #else
-    override var isFlipped: Bool { true }
-    private func redraw() { needsDisplay = true }
-    override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); run() }
+    override func redraw() { needsDisplay = true }
     override func draw(_ dirtyRect: NSRect) { if let g = NSGraphicsContext.current?.cgContext { paint(g) } }
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
     #endif
 }
-
-private struct MindSurface {
-    let scene: MindScene
-    let still: Bool
-    let visible: Bool
-
-    func update(_ view: MindView) {
-        view.scene = scene
-        view.still = still
-        view.visible = visible
-    }
-}
-
-#if os(iOS)
-extension MindSurface: UIViewRepresentable {
-    func makeUIView(context: Context) -> MindView { MindView() }
-    func updateUIView(_ view: MindView, context: Context) { update(view) }
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: MindView, context: Context) -> CGSize? {
-        proposal.replacingUnspecifiedDimensions()
-    }
-}
-#else
-extension MindSurface: NSViewRepresentable {
-    func makeNSView(context: Context) -> MindView { MindView() }
-    func updateNSView(_ view: MindView, context: Context) { update(view) }
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: MindView, context: Context) -> CGSize? {
-        proposal.replacingUnspecifiedDimensions()
-    }
-}
-#endif

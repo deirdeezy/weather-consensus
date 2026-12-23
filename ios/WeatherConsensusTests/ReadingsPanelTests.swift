@@ -192,16 +192,19 @@ struct ReadingsPanelTests {
     }
 
     @Test func moonLitSideForWaxingAndWaning() {
+        func light(_ moon: MoonPhase, _ x: Double) -> Double {
+            TurningMoon.sunlight(x: x, z: (1 - x * x).squareRoot(), elongation: moon.elongation)
+        }
         let newMoon = Self.date("2024-04-08T18:17:00Z")
         // Waxing phases (days 3, 7.4 first quarter, 11): lit on the right in northern hemisphere.
         for days in [3.0, 7.4, 11.0] {
             let moon = MoonPhase(date: newMoon.addingTimeInterval(days * 86_400))
-            #expect(ReadingsText.moonLitSide(moon) == .right, "Expected right at +\(days)d (\(moon.phase))")
+            #expect(light(moon, 0.95) == 1 && light(moon, -0.95) == 0, "Expected right at +\(days)d (\(moon.phase))")
         }
         // Waning phases (days 18, 22.1 last quarter, 26): lit on the left in northern hemisphere.
         for days in [18.0, 22.1, 26.0] {
             let moon = MoonPhase(date: newMoon.addingTimeInterval(days * 86_400))
-            #expect(ReadingsText.moonLitSide(moon) == .left, "Expected left at +\(days)d (\(moon.phase))")
+            #expect(light(moon, -0.95) == 1 && light(moon, 0.95) == 0, "Expected left at +\(days)d (\(moon.phase))")
         }
     }
 

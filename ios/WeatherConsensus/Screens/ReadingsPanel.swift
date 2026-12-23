@@ -264,7 +264,6 @@ private enum ReadingsPalette {
     static let pressure = RGB(0xC49BFF).color
     static let sunrise = RGB(0xFFC247).color
     static let sunset = RGB(0xFF8A5C).color
-    static let moonUnlit = RGB(0x121C38).color
     static let hollowSunFill = RGB(0x0C1838).color
 }
 
@@ -825,7 +824,7 @@ private struct MoonSection: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            MoonDisc(moon: moon)
+            TurningMoon(elongation: moon.elongation)
                 .frame(width: 72, height: 72)
                 .accessibilityHidden(true)
             Text(verbatim: moon.name)
@@ -842,70 +841,6 @@ private struct MoonSection: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: ReadingsText.spokenMoon(moon)))
-    }
-}
-
-/// 72 pt Moon disc with the real lit shape from `MoonPhase` (northern hemisphere: waxing right, waning left).
-private struct MoonDisc: View {
-    let moon: MoonPhase
-
-    var body: some View {
-        Canvas { context, size in
-            let s = min(size.width, size.height)
-            let scale = s / 40
-            let center = CGPoint(x: size.width / 2, y: size.height / 2)
-            let r = 18 * scale
-            let discRect = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
-            let fullDisc = Path(ellipseIn: discRect)
-
-            // The painting (backend/scripts/draw_moon.py), faint where the sun does not reach.
-            let face = context.resolve(Image("moon"))
-            context.fill(fullDisc, with: .color(ReadingsPalette.moonUnlit))
-            context.drawLayer { layer in
-                layer.opacity = 0.16
-                layer.draw(face, in: discRect)
-            }
-            let f = min(max(moon.illuminated, 0), 1)
-            if f > 0.005 {
-                let lit = Self.litShapePath(center: center, radius: r, illuminated: f, side: ReadingsText.moonLitSide(moon))
-                context.drawLayer { layer in
-                    if f < 0.995 {  // a soft edge to the shadow
-                        layer.clipToLayer { shade in
-                            shade.addFilter(.blur(radius: 0.55 * scale))
-                            shade.fill(lit, with: .color(.white))
-                        }
-                    }
-                    layer.draw(face, in: discRect)
-                }
-            }
-        }
-        .shadow(color: Color(red: 0.84, green: 0.89, blue: 1).opacity(0.28), radius: 7)
-    }
-
-    private static func litShapePath(center: CGPoint, radius r: CGFloat, illuminated f: Double,
-                                     side: ReadingsText.MoonLitSide) -> Path {
-        if f >= 0.995 {
-            return Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2))
-        }
-        let sign: CGFloat = side == .right ? 1 : -1
-        let k = CGFloat(1 - 2 * f) // +1 at new, 0 at quarter, -1 at full
-        let steps = 48
-        var path = Path()
-
-        // Outer lit semicircle from top (-pi/2) to bottom (+pi/2)
-        for i in 0...steps {
-            let theta = -CGFloat.pi / 2 + CGFloat(i) * CGFloat.pi / CGFloat(steps)
-            let pt = CGPoint(x: center.x + sign * r * cos(theta), y: center.y + r * sin(theta))
-            if i == 0 { path.move(to: pt) } else { path.addLine(to: pt) }
-        }
-        // Terminator semi-ellipse from bottom (+pi/2) back to top (-pi/2)
-        for i in 0...steps {
-            let phi = CGFloat.pi / 2 - CGFloat(i) * CGFloat.pi / CGFloat(steps)
-            let pt = CGPoint(x: center.x + sign * r * k * cos(phi), y: center.y + r * sin(phi))
-            path.addLine(to: pt)
-        }
-        path.closeSubpath()
-        return path
     }
 }
 
@@ -1120,16 +1055,6 @@ nonisolated enum ReadingsText {
         }
         return String(localized: "\(lines[0].spoken), \(lines[1].spoken), \(length) of daylight",
                       comment: "VoiceOver, Sun panel: sunrise time, sunset time and daylight length")
-    }
-
-    enum MoonLitSide: Equatable, Sendable {
-        case right
-        case left
-    }
-
-    /// Lit side of the Moon disc in the northern hemisphere: waxing on the right, waning on the left.
-    static func moonLitSide(_ moon: MoonPhase) -> MoonLitSide {
-        moon.elongation < 180 ? .right : .left
     }
 
     static func spokenHumidity(_ observation: StationObservation, unit: TemperatureUnit) -> String {

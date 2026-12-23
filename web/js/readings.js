@@ -168,21 +168,8 @@ function sunPath(sun, now, timeZone) {
     ${text("Sunset", 262, 98, 12.5, 500, dim)}${text(set, 262, 117, 16, 700, "#FFFFFF")}</svg>`;
 }
 
-/** The moon as it looks tonight: lit on the right while it grows, on the left while it shrinks. */
-export function moonDiscSvg(moon) {
-  const f = moon.illuminated;
-  const waxing = moon.elongation < 180;
-  const lit = f < 0.005 ? ""
-    : f > 0.995 ? '<circle cx="20" cy="20" r="18"/>'
-    : `<path d="M20 2A18 18 0 0 1 20 38A${(18 * Math.abs(1 - 2 * f)).toFixed(2)} 18 0 0 ${f > 0.5 ? 1 : 0} 20 2Z"${waxing ? "" : ' transform="translate(40 0) scale(-1 1)"'}/>`;
-  // The painting (backend/scripts/draw_moon.py), faint where the sun does not reach, with a soft edge to the shadow.
-  const face = (more) => `<image href="img/moon.webp" x="2" y="2" width="36" height="36" ${more}/>`;
-  return `<svg class="moon-disc" viewBox="0 0 40 40" aria-hidden="true">
-    <defs><filter id="moon-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".55"/></filter><mask id="moon-lit" maskUnits="userSpaceOnUse" x="0" y="0" width="40" height="40"><g fill="#fff" filter="url(#moon-soft)">${lit.replace('r="18"', 'r="20"')}</g></mask></defs>
-    <circle cx="20" cy="20" r="17.900" fill="#121C38"/>${face('opacity=".16"')}
-    ${lit ? face('mask="url(#moon-lit)"') : ""}
-  </svg>`;
-}
+/** The turning moon with tonight's phase; drawn by moon.js. */
+export const moonDisc = (moon) => `<canvas class="moon-disc" data-moon="${moon.elongation.toFixed(1)}" aria-hidden="true"></canvas>`;
 
 const instrument = (title, svg, value, fact) =>
   `<div class="instrument" role="img" aria-label="${esc([title, value, fact].filter(Boolean).join(", "))}">
@@ -232,7 +219,7 @@ export function renderReadingsPanel(forecast, now, units, { dimmed = false } = {
     <div class="readings-panel sky-panel">
       ${sunPath(sun, now, tz)}
       <div class="moon-block" role="img" aria-label="Moon: ${esc(moon.name)}, ${esc(moon.litText)}">
-        ${moonDiscSvg(moon)}<span class="instrument-title">${esc(moon.name)}</span><span class="instrument-fact">${esc(moon.litText)}</span>
+        ${moonDisc(moon)}<span class="instrument-title">${esc(moon.name)}</span><span class="instrument-fact">${esc(moon.litText)}</span>
       </div>
     </div>
   </section>`;

@@ -13,6 +13,7 @@ import {
 import { skyStyleFor, cedarSkyTheme } from "./sky.js";
 import { renderPageSky } from "./waves.js";
 import { startMind } from "./mind.js";
+import { startMoon } from "./moon.js";
 import { feedbackProgress, feedbackSteps, renderFeedback, sendFeedback } from "./feedback.js";
 import { loadSettings, saveSettings, unitsFromSettings } from "./settings.js";
 import { uiIcon } from "../icons/weather-icons.js";
@@ -218,6 +219,7 @@ function sizeWaves() {
     plot.innerHTML = state.drawWaves(width);
   }
   startMind(appRoot);
+  startMoon(appRoot);
 }
 
 let lastView;

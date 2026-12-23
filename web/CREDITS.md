@@ -8,7 +8,7 @@
 
 ## Sky paintings
 - **Sky paintings** (`web/img/sky/`): Sky paintings made for Cedar Sky.
-- **Moon** (`web/img/moon.webp`): original art made for Cedar Sky (`backend/scripts/draw_moon.py`); no photo is used.
+- **Moon** (`web/img/moon-map.webp`): original art made for Cedar Sky (`backend/scripts/draw_moon.py`); no photo is used.
 
 ## Weather data
 - **Open-Meteo**: Weather data by Open-Meteo.com (https://open-meteo.com/), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Forecasts are adaptively weighted and bias-corrected from the original model data where station history supports it.

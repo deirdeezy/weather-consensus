@@ -6800,7 +6800,7 @@ html {
 .sun-path { flex: 1 1 auto; min-width: 0; max-width: 335px; height: auto; }
 .sun-all-day { flex: 1; text-align: center; font-size: 16px; font-weight: 600; }
 .moon-block { flex: 0 0 100px; }
-.moon-disc { width: 72px; height: 72px; filter: drop-shadow(0 0 7px rgba(214, 226, 255, .28)); }
+.moon-disc { width: 72px; height: 72px; border-radius: 50%; background: #121C38; box-shadow: 0 0 9px 1px rgba(214, 226, 255, .28); }
 @media (max-width: 1179px) {
   .now-readings-strip { flex-direction: column; gap: 10px; }
   .sky-panel { flex: none; justify-content: space-evenly; }
@@ -6859,3 +6859,20 @@ button.ol-col:hover { background: var(--h-hover); }
 }
 .waves-drawn .mind-canvas { animation: none; }
 @media (prefers-reduced-motion: reduce) { .mind-canvas { animation: none; } }
+
+/* A soft deep-blue shade behind words and buttons that sit on the sky, so they read over bright cloud (23 Dec 2026).
+   Same shade as skyShade() in ios/WeatherConsensus/Screens/WeatherScreen.swift. */
+.weather-hero-copy, .menu-icon-btn { position: relative; isolation: isolate; } /* the shades go behind all of the words */
+.day-summary-line, .now-meta-line, .now-info-btn { position: relative; }
+.day-summary-line, .now-meta-line { width: fit-content; max-width: 100%; }
+.day-summary-line::before, .now-meta-line::before, .now-info-btn::before, .menu-icon-btn::before {
+  content: "";
+  position: absolute;
+  inset: -14px -16px;
+  z-index: -1;
+  border-radius: 18px;
+  background: rgba(8, 28, 80, 0.66);
+  filter: blur(11px);
+  pointer-events: none;
+}
+.now-info-btn::before, .menu-icon-btn::before { inset: -2px; border-radius: 50%; background: rgba(8, 28, 80, 0.8); }

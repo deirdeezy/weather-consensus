@@ -171,9 +171,11 @@ private struct WeatherHero: View {
             }
         }
         if desktop, let observation = forecast.now, ObservationAge(observedAt: observation.cardAsOf, now: now).state != .hidden {
-            DaySummaryLine(forecast: forecast, now: now)
+            DaySummaryLine(forecast: forecast, now: now, onSky: true).skyShade()
+                .frame(maxWidth: .infinity, alignment: .leading).zIndex(-1)
         } else if desktop, forecast.now == nil, ModelNowText.current(forecast.hourlyStrip, now: now) != nil {
-            DaySummaryLine(forecast: forecast, now: now)
+            DaySummaryLine(forecast: forecast, now: now, onSky: true).skyShade()
+                .frame(maxWidth: .infinity, alignment: .leading).zIndex(-1)
         }
     }
 }
@@ -266,6 +268,27 @@ private extension View {
 
 // MARK: - Cards
 
+extension View {
+    /// A soft deep-blue shade behind words that sit on the sky, so they read over bright cloud (owner, 23 Dec 2026).
+    /// It melts into a dark sky. Same shade as `.sky-shade` in web/css/app.css.
+    func skyShade(round: Bool = false, on: Bool = true) -> some View {
+        background {
+            if on {
+                // The blur is drawn into the picture, once; as a layer effect the Mac could show the box's hard edges.
+                Canvas { context, size in
+                    let box = CGRect(origin: .zero, size: size).insetBy(dx: 26, dy: 26)
+                    context.addFilter(.blur(radius: 11))
+                    context.fill(Path(roundedRect: box, cornerRadius: round ? box.height / 2 : 18, style: .continuous),
+                                 with: .color(RGB(0x081C50).color.opacity(round ? 0.8 : 0.66)))
+                }
+                .padding(round ? -38 : -41)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
 struct ForecastMasthead: View {
     var openSettings: () -> Void
 
@@ -276,7 +299,7 @@ struct ForecastMasthead: View {
             Text("Cedar Sky").font(.inter(21, .bold, relativeTo: .title2))
             Spacer(minLength: 4)
             Button(action: openSettings) {
-                Image(systemName: "line.3.horizontal").font(.title2.bold()).frame(width: 44, height: 44)
+                Image(systemName: "line.3.horizontal").font(.title2.bold()).skyShade(round: true).frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Menu"))

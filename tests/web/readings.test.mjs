@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 import { decodeForecast } from "../../web/js/decode.js";
 import { DEFAULT_SETTINGS, unitsFromSettings } from "../../web/js/settings.js";
 import { NBSP } from "../../web/js/format.js";
-import { moonDiscSvg, pressureShare, rainFact, renderReadingsPanel, waterLevel, windReading } from "../../web/js/readings.js";
+import { pressureShare, rainFact, renderReadingsPanel, waterLevel, windReading } from "../../web/js/readings.js";
+import { drawMoon, moonPixels, sunlight } from "../../web/js/moon.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const file = JSON.parse(fs.readFileSync(path.join(ROOT, "ios/WeatherConsensusTests/Fixtures/fixture-sample-agreement-kitimat-2026-11-28T0557Z.json"), "utf8"));
@@ -65,8 +66,24 @@ test("the sun is on its path by day, below the line after sunset and before sunr
 });
 
 test("the moon is lit on the right while growing and on the left while shrinking", () => {
-  assert.doesNotMatch(moonDiscSvg({ illuminated: 0.3, elongation: 66 }), /scale\(-1 1\)/);
-  assert.match(moonDiscSvg({ illuminated: 0.3, elongation: 294 }), /scale\(-1 1\)/);
+  const edge = Math.sqrt(1 - 0.95 ** 2);
+  assert.deepEqual([sunlight(0.95, edge, 66), sunlight(-0.95, edge, 66)], [1, 0]);
+  assert.deepEqual([sunlight(0.95, edge, 294), sunlight(-0.95, edge, 294)], [0, 1]);
+  assert.equal(sunlight(0, 1, 180), 1);
+  assert.equal(sunlight(0, 1, 0), 0);
+});
+
+test("the moon turns: the ground moves right, comes back after one turn, and the phase stays put", () => {
+  const width = 360, height = 180, map = new Uint8Array(width * height).fill(200);
+  for (let row = 0; row < height; row++) map.fill(0, row * width + 175, row * width + 186); // one dark stripe, facing us
+  const pixels = moonPixels(100, 90, width, height);
+  const frame = (turn) => { const out = new Uint8ClampedArray(100 * 100 * 4); drawMoon(out, pixels, map, width, turn); return out; };
+  const red = (out, x) => out[(50 * 100 + x) * 4];
+  const [start, eighth, whole] = [frame(0), frame(1 / 8), frame(1)];
+  assert.deepEqual(whole, start);
+  assert.ok(red(start, 53) < red(start, 85) - 60, "the stripe starts in the middle");
+  assert.ok(red(eighth, 85) < red(eighth, 60) - 60, "an eighth of a turn later it is on the right");
+  assert.ok(red(eighth, 20) < 70 && red(start, 20) < 70, "the dark half stays dark");
 });
 
 test("a place with no reading shows this hour's forecast, and every dial says so", () => {

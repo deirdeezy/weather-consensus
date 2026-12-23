@@ -58,22 +58,26 @@ struct NowCard: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     let feels = FeelsLike.from(temp: observation.temp, windKMH: observation.windKMH, dewPoint: observation.dewPoint)
-                    axis {
-                        Text(verbatim: NowText.feelsLine(feels, unit: units.temperature))
-                        if let values = NowText.today(today, unit: units.temperature) {
-                            axis {
-                                Text(verbatim: values.high)
-                                Text(verbatim: values.low)
+                    VStack(alignment: .leading, spacing: 5) {
+                        axis {
+                            Text(verbatim: NowText.feelsLine(feels, unit: units.temperature))
+                            if let values = NowText.today(today, unit: units.temperature) {
+                                axis {
+                                    Text(verbatim: values.high)
+                                    Text(verbatim: values.low)
+                                }
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel(Text(verbatim: values.spoken))
                             }
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(Text(verbatim: values.spoken))
+                        }.font(.inter(hero ? 18 : 15, .medium, relativeTo: .subheadline))
+                        if Self.showsFogChip(observation: observation, mentions: fogNow) {
+                            fogChip(fogHint: observation.fogHint, mentions: fogNow, fog: fog)
                         }
-                    }.font(.inter(hero ? 18 : 15, .medium, relativeTo: .subheadline))
-                    if Self.showsFogChip(observation: observation, mentions: fogNow) {
-                        fogChip(fogHint: observation.fogHint, mentions: fogNow, fog: fog)
+                        pointStationNote
+                        if let summary { DaySummaryLine(forecast: summary, now: now, onSky: true) }
                     }
-                    pointStationNote
-                    if let summary { DaySummaryLine(forecast: summary, now: now) }
+                    .skyShade(on: summary != nil) // beside the lines on a wide Mac, the sky here is always dark
+                    .zIndex(-1) // the shade goes behind the big words above, never over them
                 }
             }.opacity(dim ? CedarSkyTheme.agedReadingOpacity : 1)
         }
@@ -102,6 +106,7 @@ struct NowCard: View {
             Image(systemName: "info.circle")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(ForecastInk())
+                .skyShade(round: true)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -278,7 +283,6 @@ struct ModelNowCard: View {
         VStack(alignment: .leading, spacing: 6) {
             if let current {
                 estimate(current)
-                modelSummary
             } else if let day {
                 header(estimate: false, day: day)
                 outlook(day)
@@ -313,10 +317,6 @@ struct ModelNowCard: View {
             .buttonStyle(.plain)
             .accessibilityHint(Text(tilesState.expanded ? "Hides the detail tiles" : "Shows the detail tiles"))
         }
-    }
-
-    @ViewBuilder private var modelSummary: some View {
-        if let summary { DaySummaryLine(forecast: summary, now: now) }
     }
 
     private func header(estimate: Bool, day: PlaceForecast.Day?) -> some View {
@@ -388,15 +388,20 @@ struct ModelNowCard: View {
                 Text(verbatim: ConditionText.now(condition, night: Daylight.isNight(now, place: place)))
                     .font(.inter(hero ? 46 : 36, .bold, relativeTo: .largeTitle))
             }
-            axis {
-                if let feels = hour.feelsLike {
-                    line(String(localized: "Feels like \(ValueText.shortTemperature(feels, in: units.temperature))"))
+            VStack(alignment: .leading, spacing: 5) {
+                axis {
+                    if let feels = hour.feelsLike {
+                        line(String(localized: "Feels like \(ValueText.shortTemperature(feels, in: units.temperature))"))
+                    }
+                    if let values = NowText.today(forecast.localToday(at: now), unit: units.temperature) {
+                        line(values.high)
+                        line(values.low)
+                    }
                 }
-                if let values = NowText.today(forecast.localToday(at: now), unit: units.temperature) {
-                    line(values.high)
-                    line(values.low)
-                }
+                if let summary { DaySummaryLine(forecast: summary, now: now, onSky: true) }
             }
+            .skyShade(on: summary != nil)
+            .zIndex(-1)
         }
     }
 
@@ -407,6 +412,7 @@ struct ModelNowCard: View {
                 Image(systemName: "info.circle")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(ForecastInk())
+                    .skyShade(round: true)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }

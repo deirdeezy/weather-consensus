@@ -18,6 +18,8 @@ struct DaySummaryCard: View {
 struct DaySummaryLine: View {
     let forecast: PlaceForecast
     let now: Date
+    /// On the open sky: no wider than its words, so `skyShade` can sit behind them.
+    var onSky = false
     @Environment(\.unitChoice) private var units
 
     static func sentence(_ forecast: PlaceForecast, now: Date, unit: RainUnit) -> String? {
@@ -29,7 +31,7 @@ struct DaySummaryLine: View {
             Text(verbatim: sentence)
                 .font(.inter(17, .medium, relativeTo: .headline))
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: onSky ? nil : .infinity, alignment: .leading)
         }
     }
 }
