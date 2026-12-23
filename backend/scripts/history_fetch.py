@@ -39,7 +39,7 @@ CANADA = ["1077498", "2101303", "3012206", "3031094", "4016566", "5023227", "604
           "6106001", "7025251", "8202251", "8403505", "2204101"]
 DAY_SHARE, HOUR_SHARE = 8000.0, 4300.0
 USAGE = CACHE / "usage.json"
-WORKERS = 5  # the archive takes a minute or two to read an old span
+WORKERS = 3  # Open-Meteo refuses more at once (429, "too many concurrent requests")
 GATE = threading.Lock()
 
 
@@ -101,7 +101,7 @@ def models():
             wait_for(cost[p])
             sd.throttle(recent, cost[p])
         url = om.previous_runs_url(*where[c], sd.DOCS_IDS.get(m, m), str(a), str(b), leads=LEADS, variables=GROUPS[g])
-        for wait in (60, 300, 900, 3600, None):
+        for wait in (30, 60, 300, 900, 3600, None):
             try:
                 with urllib.request.urlopen(url, timeout=240) as r:
                     data = json.load(r)

@@ -97,6 +97,11 @@ def score_hourly(place: dict, cfg: dict, issue, done: dict | None = None) -> Non
     if r is None:
         print("  hourly habit fix: no Previous Runs copies or station records yet")
         return
+    air = r.get("air") or {}
+    print(f"  hourly record: wind {len(air.get('wind', {}))}, humidity {len(air.get('rh', {}))}, "
+          f"chance of rain {len(air.get('wet', {}))} sources")
+    if not r.get("sources"):
+        return
     cells = sum(1 for m in r["sources"].values() for L in m.values() for b in L["bias"] if b is not None)
     print(f"  hourly habit fix: {len(r['sources'])} sources, {cells} source x lead x hour cells "
           f"(station {r['station_from']} to {r['station_to']})")

@@ -62,6 +62,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from . import airscore
 from . import consensus as cs
 from . import eccc
 from . import horizon as hz
@@ -810,7 +811,8 @@ def limit_losses(store: Path, place_id: str, issue: dt.date) -> list[dict]:
 
 def score(place: dict, cfg: dict, store: Path, issue: dt.date | None = None,
           get=om.get_json, fetch_obs=None,
-          fetch_normal=hz.fetch_normal_records, echo=print, now: int | None = None) -> dict:
+          fetch_normal=hz.fetch_normal_records, echo=print, now: int | None = None,
+          fetch_hours=None) -> dict:
     now = int(time.time() if now is None else now)
     issue = issue or issue_date_now(now)
     pid = place["id"]
@@ -822,6 +824,8 @@ def score(place: dict, cfg: dict, store: Path, issue: dt.date | None = None,
         return _finish(place, cfg, store, issue, now, scores, live_obs, stale, log,
                        {"truth": place["truth"], "town_station": place["town_blend"]["town_station"],
                         "credit": [om.CREDIT, tb.ECCC_ARCHIVE_CREDIT, tb.CREDIT]})
+    if fetch_hours is None and fetch_obs is None:  # a caller with its own station data brings its own hours
+        fetch_hours = eccc._get
     src = truth_source(place)
     obs_payload, prev = fetch_history(place, cfg, store, issue, get, fetch_obs, log, stale, rebuild)
     if obs_payload is None:
@@ -850,7 +854,8 @@ def score(place: dict, cfg: dict, store: Path, issue: dt.date | None = None,
             change = largest_weight_change(warm, scores)
         _append_drift(store, pid, drift_record(rebuild, issue, now, change))
     return _finish(place, cfg, store, issue, now, scores, obs, stale, log,
-                   {"truth": place["truth"], "credit": [om.CREDIT, src["credit"]]})
+                   {"truth": place["truth"], "credit": [om.CREDIT, src["credit"]]},
+                   hours=(get, fetch_hours) if fetch_hours else None)
 
 
 def _town_blend_scores(place, cfg, store, issue, get, fetch_obs, log, stale, now) -> tuple:
@@ -883,7 +888,7 @@ def _town_blend_scores(place, cfg, store, issue, get, fetch_obs, log, stale, now
     return scores, town
 
 
-def _finish(place, cfg, store, issue, now, scores, obs, stale, log, about: dict) -> dict:
+def _finish(place, cfg, store, issue, now, scores, obs, stale, log, about: dict, hours=None) -> dict:
     """Live record, promotion rule and the score files, the same for every place."""
     pid = place["id"]
     flags = {k: bool(cfg.get(k, False)) for k in CLIMATE_DAY_FLAGS}
@@ -910,6 +915,13 @@ def _finish(place, cfg, store, issue, now, scores, obs, stale, log, about: dict)
     # The five score files, all built before any is written (to-do #57).
     files = {store / pid / "scores.json": json.dumps(scores, separators=(",", ":")).encode()}
     hourly = hr.score(store, place, cfg, issue, now, write=False)
+    try:
+        air = airscore.nightly(place, cfg, store, issue, *hours) if hours else None
+    except Exception as e:  # never blocks the temperature scores
+        log("air", "error", e)
+        air = (_read(store / pid / hr.SCORES) or {}).get("air")  # last night's record
+    if air:
+        hourly = {**(hourly or {"issue_date": issue.isoformat(), "computed_at": iso(now)}), "air": air}
     if hourly is not None:  # None: no saved station hours yet, the old file stays
         files[store / pid / hr.SCORES] = json.dumps(hourly, separators=(",", ":")).encode()
     files[store / pid / "live_scores.csv"] = live.to_csv(index=False).encode()

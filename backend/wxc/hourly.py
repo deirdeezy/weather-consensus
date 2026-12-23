@@ -71,6 +71,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from . import airscore
 from . import consensus as cs
 from . import phase
 from .daily import CLIMATE_DAY_OFFSET_H
@@ -413,6 +414,10 @@ def hour_values(sources: dict, t: dt.datetime, issue: dt.date, scores: dict, hsc
         if sn is not None and precs[m] > 0:
             shares.append(min(1.0, sn / 0.7 / precs[m]))
     winds = [s["wind"].get(key) for s in sources.values()]
+    air = hscores.get("air") or {}  # each source's record at this station (backend/wxc/airscore.py)
+    wind, _ = airscore.value({m: s["wind"].get(key) for m, s in sources.items()}, air, "wind", L)
+    rh, _ = airscore.value({m: s["rh"].get(key) for m, s in sources.items()}, air, "rh", L)
+    chance = airscore.chance(precs, air, L)
     dirs = [s["wind_dir"].get(key) for s in sources.values()]
     temp, temp_by_source = blend_parts(sources, key, t, L, scores, hscores)
     fixes = phase_fixes(sources, scores if phase_scores is None else phase_scores, L)
@@ -421,12 +426,13 @@ def hour_values(sources: dict, t: dt.datetime, issue: dt.date, scores: dict, hsc
         "temp": temp,
         "temp_by_source": temp_by_source,
         "precip_mm": _amount(precs, scores, L),
-        "chance": (len(wet_src) / len(precs)) if precs else None,
+        "chance": chance if chance is not None else (len(wet_src) / len(precs)) if precs else None,
         "snow_share": p1[0] if p1[0] is not None else _median(shares),
         "p1": p1,
         "cloud": _median([s["cloud"].get(key) for s in sources.values()]),
-        "rh": _median([s["rh"].get(key) for s in sources.values()]),
-        "wind": _median(winds),
+        "rh": rh if rh is not None else _median([s["rh"].get(key) for s in sources.values()]),
+        "wind": wind if wind is not None else _median(winds),
+        "wind_matched": wind is not None,
         "wind_dir": vector_dir(dirs, winds),
         "precip_by_source": precs,
         "snow_by_source": {m: sources[m]["snowfall"].get(key) for m in precs},
@@ -521,7 +527,7 @@ def _hour_entry(v: dict, t, offset, obs_t, wind_bias_kmh=None):
         "time": t.strftime("%Y-%m-%dT%H:00:00Z"),
         "condition": condition_of(v["chance"], v["snow_share"], temp, v["cloud"]),
         "temp": _r(temp),
-        "feels_like": _r(feels_like(temp, corrected_wind(v["wind"], wind_bias_kmh), v["rh"])),
+        "feels_like": _r(feels_like(temp, corrected_wind(v["wind"], None if v.get("wind_matched") else wind_bias_kmh), v["rh"])),
         "precip_chance": None if v["chance"] is None else int(round(100 * v["chance"])),
         "precip_mm": None if v["precip_mm"] is None else _r(max(v["precip_mm"], 0.0)),
         "cloud_pct": None if v["cloud"] is None else int(round(v["cloud"])),
@@ -596,7 +602,7 @@ def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
             "time": ts[0].strftime("%Y-%m-%dT%H:00:00Z"),
             "condition": condition_of(chance, _period_share([v["p1"] for v in vs], shares), temp, cloud),
             "temp": _r(temp),
-            "feels_like": _r(feels_like(temp, corrected_wind(mid["wind"], wind_bias_kmh), mid["rh"])),
+            "feels_like": _r(feels_like(temp, corrected_wind(mid["wind"], None if mid.get("wind_matched") else wind_bias_kmh), mid["rh"])),
             "precip_chance": None if chance is None else int(round(100 * chance)),
             "precip_mm": _r(max(sum(amounts), 0.0)) if len(amounts) == BLOCK_H else None,
             "cloud_pct": None if cloud is None else int(round(cloud)),
