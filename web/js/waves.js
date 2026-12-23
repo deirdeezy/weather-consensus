@@ -235,13 +235,11 @@ export function renderSourceWavesSvg(
     ? `<g class="source-wave-meeting-group source-wave-brand-group" transform="translate(${endX.toFixed(2)} ${endY.toFixed(2)})">
         <circle cx="0" cy="0" r="20" fill="#FFFFFF" opacity="0.16" class="source-wave-halo"/>
         <circle cx="0" cy="0" r="14" fill="#BFE6FF" opacity="0.24" class="source-wave-halo"/>
-        <svg x="-14" y="-14" width="28" height="28" viewBox="210 208 604 604" class="source-wave-brand-mark" aria-hidden="true">
-          <g style="isolation: isolate">
-            <circle cx="406" cy="418" r="196" fill="#FFC531" style="mix-blend-mode: screen"/>
-            <circle cx="618" cy="418" r="196" fill="#FF6B6B" style="mix-blend-mode: screen"/>
-            <circle cx="512" cy="602" r="196" fill="#3FC8F0" style="mix-blend-mode: screen"/>
-          </g>
-        </svg>
+        <g class="source-wave-brand-mark" transform="scale(0.0464) translate(-512 -510)" style="isolation: isolate" aria-hidden="true">
+          <circle cx="406" cy="418" r="196" fill="#FFC531" style="mix-blend-mode: screen"/>
+          <circle cx="618" cy="418" r="196" fill="#FF6B6B" style="mix-blend-mode: screen"/>
+          <circle cx="512" cy="602" r="196" fill="#3FC8F0" style="mix-blend-mode: screen"/>
+        </g>
       </g>`
     : `<g class="source-wave-meeting-group">
         <circle cx="${endX.toFixed(2)}" cy="${endY.toFixed(2)}" r="13" fill="#FFFFFF" opacity="0.18" class="source-wave-halo"/>
@@ -264,7 +262,7 @@ export function renderSourceWavesSvg(
 }
 
 /** Weather page hero waves: converging lines meeting at the three-circle mark,
- * beside Tomorrow's high and Certainty ring, with a small "Adaptive consensus" caption + i button. */
+ * beside the Certainty ring for tomorrow's high (its numbers lead the 14-day forecast), with a small "Adaptive consensus" caption + i button. */
 export function renderWeightedConsensusWaves(
   day,
   {
@@ -299,14 +297,10 @@ export function renderWeightedConsensusWaves(
       <div class="weighted-consensus-summary">
         <div class="weighted-consensus-cert">
           <div class="weighted-consensus-ring">
-            ${renderCertaintyRingSvg(day.certainty, day.certaintyTier, 44, 4, emptyRing)}
+            ${renderCertaintyRingSvg(day.certainty, day.certaintyTier, 48, 4, emptyRing)}
             <span class="weighted-consensus-ring-text${emptyRing ? " is-empty" : ""}">${escHtml(ringText)}</span>
           </div>
           <span class="weighted-consensus-cert-label">Certainty</span>
-        </div>
-        <div class="weighted-consensus-values">
-          <div class="weighted-consensus-day">Tomorrow</div>
-          <span class="weighted-consensus-high">${escHtml(formatShortTemp(day.high, tempUnit))}</span>
         </div>
       </div>
     </div>

@@ -115,11 +115,12 @@ struct ForecastCard: View {
         let timeZone = forecast.place.timeZone
         ForEach(days, id: \.date) { day in
             let heading = ValueText.dayHeading(day.date, at: clock, in: timeZone)
+            let leads = day.date == .tomorrow(at: clock, in: timeZone)
             if day.day == 0 {
-                DayRow(day: day, names: names, isExpanded: false, heading: heading,
+                DayRow(day: day, names: names, isExpanded: false, heading: heading, leads: leads,
                        issueValuesBeta: day.hasDailyValues && forecast.today?.verified != true)
             } else {
-                DayRow(day: day, names: names, isExpanded: expandedDay == day.day, heading: heading,
+                DayRow(day: day, names: names, isExpanded: expandedDay == day.day, heading: heading, leads: leads,
                        hours: DayRowText.hours(for: day.date, in: forecast.hourlyStrip,
                                                timeZone: timeZone,
                                                now: now),
@@ -143,6 +144,8 @@ struct DayRow: View {
     let names: SourceNames
     let isExpanded: Bool
     var heading: String? = nil
+    /// Tomorrow's row: named, and set larger than the days after it.
+    var leads = false
     var hours: [ForecastHour] = []
     var place: PlaceForecast.Place? = nil
     /// Environment Canada's fog or mist sentences for this date (its day and its night), as issued.
@@ -211,17 +214,20 @@ struct DayRow: View {
         return axis {
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: ValueText.weekday(day.date))
-                        .font(.inter(14, .medium, relativeTo: .body))
+                    Group {
+                        if leads { Text("Tomorrow") } else { Text(verbatim: ValueText.weekday(day.date)) }
+                    }
+                    .font(.inter(leads ? 16 : 14, leads ? .bold : .medium, relativeTo: .body))
                     if let date = day.date.utcMidnight {
-                        Text(verbatim: date.formatted(Date.FormatStyle(timeZone: .gmt).month(.abbreviated).day()))
+                        let dayMonth = date.formatted(Date.FormatStyle(timeZone: .gmt).month(.abbreviated).day())
+                        Text(verbatim: leads ? ValueText.weekday(day.date) + ", " + dayMonth : dayMonth)
                             .font(.inter(11, .medium, relativeTo: .caption2))
                             .foregroundStyle(CedarSkyTheme.secondary)
                     }
                 }
                 .frame(minWidth: 42, alignment: .leading)
                 .fixedSize()
-                ConditionIcon(condition: day.condition, size: 25, cloudPct: detail.cloud, rate: detail.rate,
+                ConditionIcon(condition: day.condition, size: leads ? 30 : 25, cloudPct: detail.cloud, rate: detail.rate,
                               sunnyBreaks: day.hasSunnyBreaks)
             }
             VStack(alignment: .leading, spacing: 2) {
@@ -240,13 +246,13 @@ struct DayRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             let low = ValueText.shortTemperature(day.low, in: units.temperature)
             let high = ValueText.shortTemperature(day.high, in: units.temperature)
-            Text("\(low) to \(high)").font(.inter(14, .medium))
+            Text("\(low) to \(high)").font(.inter(leads ? 16 : 14, leads ? .bold : .medium))
                 .fixedSize(horizontal: !stack, vertical: true)
             dailyRing
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .monospacedDigit()
-        .padding(.vertical, 6)
+        .padding(.vertical, leads ? 10 : 6)
     }
 
     @ScaledMetric(relativeTo: .footnote) private var ringSize: CGFloat = 26

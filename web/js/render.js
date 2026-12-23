@@ -1046,11 +1046,15 @@ function renderDayRow(day, idx, forecast, now, expandedDay, units, sky) {
   const amountLabel = dayRowAmountLabel(day, units.rain);
   const certLabel = emptyRing || day.certainty == null ? MISSING : `${day.certainty}%`;
 
-  return `<div class="day-row-wrap${isExpanded ? " is-expanded" : ""}">
-    <button type="button" class="day-row" data-action="toggle-day" data-day="${day.day}" aria-expanded="${isExpanded ? "true" : "false"}" aria-label="${esc(`${formatSpokenDate(day.date)}, ${day.condition ? conditionWord(day.condition, day.hasSunnyBreaks) + ", " : ""}${lowStr} to ${highStr}, Certainty ${certLabel}`)}">
+  // Tomorrow leads the list under its own name (owner, 22 Dec).
+  const localNow = localDateOf(now, forecast.place.timeZone);
+  const leads = Boolean(localNow) && localDateAddDays(localNow, 1).raw === day.date.raw;
+
+  return `<div class="day-row-wrap${isExpanded ? " is-expanded" : ""}${leads ? " is-tomorrow" : ""}">
+    <button type="button" class="day-row" data-action="toggle-day" data-day="${day.day}" aria-expanded="${isExpanded ? "true" : "false"}" aria-label="${esc(`${leads ? "Tomorrow, " : ""}${formatSpokenDate(day.date)}, ${day.condition ? conditionWord(day.condition, day.hasSunnyBreaks) + ", " : ""}${lowStr} to ${highStr}, Certainty ${certLabel}`)}">
       <span class="day-date">
-        <span class="day-wd">${esc(formatWeekday(day.date))}</span>
-        <span class="day-dm">${esc(formatDayMonth(day.date))}</span>
+        <span class="day-wd">${leads ? "Tomorrow" : esc(formatWeekday(day.date))}</span>
+        <span class="day-dm">${leads ? `${esc(formatWeekday(day.date))}, ` : ""}${esc(formatDayMonth(day.date))}</span>
       </span>
       <span class="day-icon">${conditionIconSvg(day.condition, { size: 22, cloudPct: avgCloud, rate: maxRate, sunnyBreaks: day.hasSunnyBreaks })}</span>
       <span class="day-cond-wrap">

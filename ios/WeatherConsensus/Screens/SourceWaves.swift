@@ -133,19 +133,13 @@ struct ForecastHigh: View {
     }
 
     private var stripResult: some View {
-        VStack(spacing: 3) {
-            HStack(spacing: 12) {
-                VStack(spacing: 2) {
-                    BigCertaintyRing(day: day, size: large ? 42 : 34, fontSize: 11,
-                                     noStation: noStation || day.certainty == nil)
-                    Text("Certainty").font(.inter(10, .medium, relativeTo: .caption2))
-                }
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Tomorrow").font(.inter(12, .medium, relativeTo: .caption))
-                    Text(verbatim: ValueText.shortTemperature(day.high, in: units.temperature))
-                        .font(.inter(large ? 38 : 29, .extraBold, relativeTo: .title))
-                        .foregroundStyle(.white)
-                }
+        VStack(alignment: .leading, spacing: 6) {
+            // Certainty only (owner, 22 Dec): tomorrow's numbers lead the 14-day forecast.
+            HStack(spacing: 8) {
+                BigCertaintyRing(day: day, size: large ? 58 : 48, fontSize: large ? 16 : 14,
+                                 noStation: noStation || day.certainty == nil)
+                Text("Certainty").font(.inter(large ? 18 : 15, .bold, relativeTo: .headline))
+                    .foregroundStyle(.white)
             }
             HStack(spacing: 5) {
                 Text("Adaptive consensus").font(.inter(large ? 13 : 11, .medium, relativeTo: .caption))
@@ -156,7 +150,7 @@ struct ForecastHigh: View {
     }
 
     private func weatherStrip(_ chart: WaveLayout?) -> some View {
-        let layout = type >= .xxLarge ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 6))
+        let layout = type >= .xxLarge ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
         return layout {
             if let chart { plot(chart) }
             Button { showsDetails = true } label: {

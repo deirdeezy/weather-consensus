@@ -240,7 +240,7 @@ test("sky asset name rule and dawn/dusk mapping (blue-<time>-<weather>-<shape>)"
   assert.match(pageSkyHtml, /page-sky-fade/);
 });
 
-test("Adaptive consensus waves show three-circle mark, Tomorrow high, Certainty ring and info button", () => {
+test("Adaptive consensus waves show three-circle mark, Certainty ring only and info button", () => {
   const forecast = decodeForecast(makeLookHForecast());
   const now = new Date("2026-12-20T18:55:00Z");
   const sky = buildSkyStyle("day", "cloudy", "wide");
@@ -268,8 +268,7 @@ test("Adaptive consensus waves show three-circle mark, Tomorrow high, Certainty 
     infoDay: 1,
   });
   assert.match(heroWaves, /source-wave-brand-mark/);
-  assert.match(heroWaves, /Tomorrow/);
-  assert.match(heroWaves, /weighted-consensus-high">−3°/);
+  assert.doesNotMatch(heroWaves, /weighted-consensus-(day|high)/);
   assert.match(heroWaves, /cert-ring-svg cert-ring-high/);
   assert.match(heroWaves, /87%/);
   assert.match(heroWaves, /Certainty/);

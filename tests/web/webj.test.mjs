@@ -344,7 +344,7 @@ test("4. Hour by hour shows time, weather icon, temp, precip (>=30% / >=0.1 mm /
   assert.match(items[4], new RegExp(`class="hourly-h-amount">&lt;1${NBSP}cm<\\/span>`));
 });
 
-test("5. End of waves has glowing three-circle mark (~28 px), Tomorrow + high + Certainty ring, and small Adaptive consensus caption + i", () => {
+test("5. End of waves has glowing three-circle mark (~28 px), Certainty ring alone, and small Adaptive consensus caption + i", () => {
   const forecast = decodeForecast(makeSampleForecast());
   const html = renderWeightedConsensusWaves(forecast.days[0], {
     title: "Tomorrow’s high",
@@ -356,15 +356,15 @@ test("5. End of waves has glowing three-circle mark (~28 px), Tomorrow + high + 
 
   // Three-circle brand mark (~28 px) with soft glow halos at the meeting point
   assert.match(html, /class="source-wave-brand-mark"/);
-  assert.match(html, /width="28" height="28"/);
+  assert.match(html, /scale\(0\.0464\) translate\(-512 -510\)/); // 604 units to 28
+  assert.equal((html.match(/<svg/g) || []).length, 3); // waves, ring, i button: no nested svg to clip the mark
   assert.match(html, /source-wave-halo/);
   assert.match(html, /#FFC531/);
   assert.match(html, /#FF6B6B/);
   assert.match(html, /#3FC8F0/);
 
-  // Beside it: "Tomorrow", large high, Certainty ring with "Certainty"
-  assert.match(html, /class="weighted-consensus-day">Tomorrow<\/div>/);
-  assert.match(html, /class="weighted-consensus-high">−2°<\/span>/);
+  // Beside it: the Certainty ring with "Certainty"; tomorrow's numbers lead the 14-day forecast (owner, 22 Dec)
+  assert.doesNotMatch(html, /weighted-consensus-(day|high)/);
   assert.match(html, /cert-ring-high/);
   assert.match(html, /87%/);
   assert.match(html, /class="weighted-consensus-cert-label">Certainty<\/span>/);
@@ -399,8 +399,11 @@ test("6. 14-day rows show weekday with date under it on every row (e.g. Wed over
   const dms = [...html.matchAll(/<span class="day-dm">([^<]+)<\/span>/g)].map((m) => m[1]);
   assert.equal(wds.length, 14);
   assert.equal(dms.length, 14);
-  assert.equal(wds[0], "Wed");
-  assert.equal(dms[0], "Dec 23");
+  assert.equal(wds[0], "Tomorrow");
+  assert.equal(dms[0], "Wed, Dec 23");
+  assert.equal(wds[1], "Thu");
+  assert.equal(dms[1], "Dec 24");
+  assert.equal((html.match(/is-tomorrow/g) || []).length, 1);
 });
 
 test("7. Alert sheet shows full pre-wrap text with impact, confidence and area when present; unchanged without text", () => {
@@ -436,4 +439,10 @@ test("7. Alert sheet shows full pre-wrap text with impact, confidence and area w
   assert.doesNotMatch(modalWithoutText, />Impact<\/span>/);
   assert.match(modalWithoutText, /Environment Canada's city page gives this headline/);
   assert.match(modalWithoutText, /Read the full alert on weather\.gc\.ca/);
+});
+
+test("Wave-end fade-in keeps the glow discs faint (a 100% opacity end value painted them solid white over the logo)", () => {
+  const css = fs.readFileSync(path.join(ROOT, "web", "css", "app.css"), "utf8");
+  const frames = css.match(/@keyframes h-wave-appear \{[\s\S]*?\n\}/)[0];
+  assert.doesNotMatch(frames, /opacity: 1/);
 });
