@@ -709,6 +709,7 @@ Development (Terrace A and Kitimat only, both winters, already seen, so not evid
 Methods (leads 1 to 3, 06 to 06 UTC days; the day's water is the shipped weighted amount without the rain trim, spread over the hours as the models' median hourly water):
 - **P1 (shipped):** phase from the equal mean of corrected models. Depth as the app shows it: 1 mm = 1 cm, all of it on a snow day, the share on a mixed day, none on a rain day or when the chance is under 50%.
 - **P3 (candidate):** phase from the weighted mean (P2 above). Depth: each hour's snow water minus melting, never below 0, 1 mm = 1 cm; none when the chance is under 50%. Melting is 0 mm an hour at a wet-bulb of -0.5 deg C (31.1 deg F) or colder, rising in a straight line to 0.5 mm (0.02 in) an hour at 1.0 deg C (33.8 deg F) or warmer.
+- **P4 (second candidate, added at the owner's request on 22 Dec 2026, also before any test station was scored):** P3, but a source is left out of the rain or snow temperature at a place, for that lead, while its 60-day squared error there is more than twice the median source's. On the development places this leaves out JMA and CMA most days (JMA 606 and CMA 451 of 906 at Terrace A; 347 and 483 at Kitimat) and others rarely.
 
 Test stations: the eleven kept stations of the snow depth test other than Terrace A (`docs/research/snow_depth/stations.csv`; Victoria, Comox, Port Hardy, Williams Lake, Abbotsford, Vancouver, Penticton, Cranbrook, Kamloops, Fort St. John, Fort Nelson, less any without humidity data). None was used in development.
 
@@ -721,7 +722,7 @@ Pass (all, pooled over the test stations and both winters):
 - (d) Snow days shown as snow: P3 not below P1.
 - (e) Rain days shown as snow: P3 no more than 2 points above P1.
 
-If it passes, P3 replaces P1 everywhere P1 is used. If it fails, nothing ships. Script: `backend/scripts/snow_melt.py`, output `docs/research/snow_melt/`.
+P4 is judged by the same five marks against P1. If one candidate passes, it replaces P1 everywhere P1 is used; if both pass, the one with the lower (a). If neither passes, nothing ships. Script: `backend/scripts/snow_melt.py`, output `docs/research/snow_melt/`.
 
 ## "Now" when the gauge misses light snow (pre-registered 12 Dec 2026, before any result)
 
