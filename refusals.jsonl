@@ -3488,3 +3488,5 @@
 {"time": "2026-12-23T01:12:03Z", "place": "squamish", "source": "ecmwf_ifs", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus3 (runner setup record)"}
 {"time": "2026-12-23T04:11:47Z", "place": "burnaby", "source": "gem_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus (runner setup record)"}
 {"time": "2026-12-23T04:12:21Z", "place": "kitimat", "source": "eccc_swob", "kind": "limit", "detail": "minute record: try 1/4: HTTP 503", "runner": "Azure westus (runner setup record)"}
+{"time": "2026-12-23T05:11:12Z", "place": "mk-bay-marina", "source": "meteofrance_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus3 (runner setup record)"}
+{"time": "2026-12-23T05:12:16Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus3 (runner setup record)"}
