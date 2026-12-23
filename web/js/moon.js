@@ -1,9 +1,9 @@
 // The turning moon (owner, 23 Dec 2026): the painted map (backend/scripts/draw_moon.py) wrapped round a ball that
-// turns once a minute, far side included, with tonight's real phase held still on it.
+// turns once every 40 seconds, far side included, with tonight's real phase held still on it.
 // Same drawing as ios/WeatherConsensus/Screens/TurningMoon.swift; keep the two in step.
 
 /** Seconds for one full turn. */
-export const TURN = 60;
+export const TURN = 40;
 const FRAME = 1000 / 20;
 const DARK = [44, 54, 82], LIGHT = [252, 249, 240], UNLIT = [18, 28, 56];
 

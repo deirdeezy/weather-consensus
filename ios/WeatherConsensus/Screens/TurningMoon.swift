@@ -1,11 +1,11 @@
 import SwiftUI
 
 /// The turning moon (owner, 23 Dec 2026): the painted map (backend/scripts/draw_moon.py) wrapped round a ball that
-/// turns once a minute, far side included, with tonight's real phase held still on it. Same drawing as web/js/moon.js;
+/// turns once every 40 seconds, far side included, with tonight's real phase held still on it. Same drawing as web/js/moon.js;
 /// keep the two in step.
 struct TurningMoon: View {
     /// Seconds for one full turn.
-    nonisolated static let turn = 60.0
+    nonisolated static let turn = 40.0
 
     /// Moon minus Sun, 0 to 360 degrees (`MoonPhase.elongation`).
     let elongation: Double
