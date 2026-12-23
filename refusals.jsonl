@@ -3671,3 +3671,8 @@
 {"time": "2026-12-23T23:02:06Z", "place": "kitimat", "source": "eccc_citypage", "kind": "network", "detail": "try 2/3: <urlopen error timed out>", "runner": "AWS us-west-2 (runner setup record)"}
 {"time": "2026-12-23T23:03:36Z", "place": "kitimat", "source": "eccc_citypage", "kind": "network", "detail": "try 3/3: <urlopen error timed out>", "runner": "AWS us-west-2 (runner setup record)"}
 {"time": "2026-12-23T23:03:36Z", "place": "kitimat", "source": "eccc_citypage", "kind": "network", "detail": "no answer after 3 tries: <urlopen error timed out>", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-23T23:10:34Z", "place": "kitimat", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-23T23:10:34Z", "place": "terrace", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-23T23:10:35Z", "place": "lakelse-lake", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-23T23:10:35Z", "place": "mk-bay-marina", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-23T23:10:40Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "AWS us-west-2 (runner setup record)"}
