@@ -119,3 +119,19 @@ def test_hourly_values_use_the_record():
     learned = hr.hour_values(sources, t, ISSUE, {}, {"air": record()})
     assert (plain["wind"], plain["rh"], plain["chance"]) == (5.0, 80, pytest.approx(1 / 3))
     assert 17 < learned["wind"] < 20.5 and learned["rh"] == pytest.approx(90) and learned["chance"] == pytest.approx(0.35)
+
+
+def test_today_without_a_live_station_spans_the_whole_day():
+    from wxc import hourly as hr
+    issue = dt.date(2026, 12, 23)
+    hours = [dt.datetime(2026, 12, 23, 6) + dt.timedelta(hours=k) for k in range(24)]
+    temp = {hr.hour_key(t): (9.0 if k == 1 else 2.0) for k, t in enumerate(hours)}
+    zero = {k: 0.0 for k in temp}
+    sources = {m: {"temp": temp, "precip": {k: p for k in temp}, "cloud": zero, "snowfall": zero, "rh": zero, "wind": zero,
+                   "wind_dir": zero} for m, p in (("a", 1.0), ("b", 0.0), ("c", 0.0), ("d", 0.0))}
+    st = {m: {"habit_fix": 0.0, "mse": 1.0, "mae": 1.0, "brier": b} for m, b in zip("abcd", (0.01, 0.2, 0.2, 0.2))}
+    scores = {"leads": {"1": {v: {"sources": st} for v in ("tmax", "tmin", "pcp_airport")}}}
+    now = int(dt.datetime(2026, 12, 23, 18, tzinfo=dt.timezone.utc).timestamp())
+    today = hr.today_block(sources, scores, {}, now, issue, None, None, None)
+    assert today["high"] == 9.0  # an hour already past still counts
+    assert today["precip_chance_rest"] == 35  # the source with the best record, not one in four

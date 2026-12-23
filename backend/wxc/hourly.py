@@ -630,13 +630,25 @@ def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
             "nudge": {"offset": _r(offset, 2), "observed_at": None if obs_t is None else obs_t.strftime("%Y-%m-%dT%H:%M:%SZ")}}
 
 
+def day_chance(totals: dict, scores: dict, L: int) -> float | None:
+    """Share of the sources with 1 mm or more, each vote by its own daily record (as publish._chance)."""
+    if not totals:
+        return None
+    st = {} if is_plain(scores) else _day_stats(scores, L, "pcp") or _day_stats(scores, L, AIRPORT_RAIN)
+    brier = pd.Series({m: (st.get(m) or {}).get("brier") for m in totals}, dtype=float)
+    if brier.notna().any():
+        w = cs.vote_weights(brier, brier.notna())
+        return float(sum(w[m] for m, p in totals.items() if p >= WET_DAY_MM and pd.notna(w[m])))
+    return sum(p >= WET_DAY_MM for p in totals.values()) / len(totals)
+
+
 def today_block(sources, scores, hscores, now, issue, now_block, offset, obs_t, phase_scores=None) -> dict:
     start = dt.datetime.combine(issue, dt.time(0)) - dt.timedelta(hours=CLIMATE_DAY_OFFSET_H)
     end = start + dt.timedelta(hours=24)
     hour0 = dt.datetime.fromtimestamp(now - now % 3600, dt.timezone.utc).replace(tzinfo=None)
     # No station, so no "so far": the high and low span the whole climate day from the forecast
     # (to-do #75; publish fills the day's earlier hours from the day before's saved pulls).
-    t = start if is_plain(scores) else hour0
+    t = start if is_plain(scores) or not now_block else hour0
     rest, totals, snows, phases = [], {}, {}, []
     while t < end:
         v = hour_values(sources, t, issue, scores, hscores, phase_scores)
@@ -661,7 +673,7 @@ def today_block(sources, scores, hscores, now, issue, now_block, offset, obs_t, 
     amounts = [v["precip_mm"] for _, _, v in rest if v["precip_mm"] is not None]
     rest_mm = max(sum(amounts), 0.0) if amounts else None
     wet = [m for m, p in totals.items() if p >= WET_DAY_MM]
-    chance = len(wet) / len(totals) if totals else None
+    chance = day_chance(totals, scores, _lead(start, issue))
     shares = [min(1.0, snows[m] / 0.7 / totals[m]) for m in wet if m in snows and totals[m] > 0]
     cloud = _median([_median([s["cloud"].get(hour_key(t)) for t, _, _ in rest]) for s in sources.values()])
     cond = (phase_from_share(_period_share(phases, shares), hi_f) if chance is not None and chance >= 0.5
