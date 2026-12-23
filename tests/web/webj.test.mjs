@@ -347,8 +347,8 @@ test("4. Hour by hour shows time, weather icon, temp, precip (>=30% / >=0.1 mm /
 test("The source lines start at staggered points, about half the room on a wide page", () => {
   const day = { high: 1, certainty: 86, highBySource: [0, 2, 1, 1, 5].map((high, i) => ({ id: String(i), high, weight: 0.2 })) };
   // Shared with ios/WeatherConsensusTests/SourceWavesTests.swift.
-  assert.deepEqual(waveLengths(waveLayout(day), 900).map((v) => Math.round(v * 10) / 10), [361.5, 518.3, 404.9, 475, 448.2]);
-  assert.ok(waveLengths(waveLayout(day), 150).every((v) => v > 98 && v <= 150));
+  assert.deepEqual(waveLengths(waveLayout(day), 900).map((v) => Math.round(v * 10) / 10), [398.8, 483.3, 422.1, 459.9, 445.5]);
+  assert.ok(waveLengths(waveLayout(day), 150).every((v) => v > 119 && v <= 150));
 });
 
 test("5. The waves feed the thinking mind; the tile has the Certainty ring alone, then the logo, Adaptive consensus and its i", () => {

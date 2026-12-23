@@ -189,11 +189,11 @@ export function renderCertaintyRingSvg(certainty, tier, size = 34, strokeWidth =
  * Same rule as `WaveLayout.lengths` in the apps.
  */
 export function waveLengths(layout, room) {
-  const longest = Math.min(room, Math.max(0.6 * room, 260));
+  const longest = Math.min(room, Math.max(0.55 * room, 240));
   const ys = layout.sources.map((row) => layout.curve(row).start.y);
   const lengths = [];
   ys.map((_, i) => i).sort((a, b) => ys[a] - ys[b] || a - b) // top to bottom
-    .forEach((i, place) => { lengths[i] = longest * (1 - 0.34 * ((0.5 + place * 0.618034) % 1)); });
+    .forEach((i, place) => { lengths[i] = longest * (1 - 0.2 * ((0.5 + place * 0.618034) % 1)); });
   return lengths;
 }
 

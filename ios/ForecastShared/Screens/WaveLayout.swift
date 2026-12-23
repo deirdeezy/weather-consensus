@@ -33,11 +33,11 @@ nonisolated struct WaveLayout {
     /// page the lines take about half the room, and no two neighbours start together (owner, 23 Dec 2026).
     /// Same rule as `waveLengths` in web/js/waves.js.
     func lengths(room: Double) -> [Double] {
-        let longest = min(room, max(0.6 * room, 260))
+        let longest = min(room, max(0.55 * room, 240))
         let order = sources.indices.sorted { (y(sources[$0].high), $0) < (y(sources[$1].high), $1) } // top to bottom
         var lengths = [Double](repeating: longest, count: sources.count)
         for (place, i) in order.enumerated() {
-            lengths[i] = longest * (1 - 0.34 * (0.5 + Double(place) * 0.618034).truncatingRemainder(dividingBy: 1))
+            lengths[i] = longest * (1 - 0.2 * (0.5 + Double(place) * 0.618034).truncatingRemainder(dividingBy: 1))
         }
         return lengths
     }
