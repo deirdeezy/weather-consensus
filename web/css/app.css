@@ -6747,18 +6747,18 @@ html {
 
 .now-temp-num.is-optical { margin-left: -0.045em; }
 
-@media (min-width: 768px) {
-  /* Bright cloud passes behind this corner: a glass panel keeps the ring and words readable. */
-  .weighted-consensus-summary {
-    padding: 12px 16px;
-    border: 1px solid var(--h-hairline);
-    border-radius: 18px;
-    background: rgba(8, 26, 58, 0.62);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-  }
-  .weighted-consensus-label, .weighted-consensus-info { color: #FFFFFF; }
+/* Bright cloud passes behind this corner: a glass tile keeps the ring and words readable, on every width. */
+.weighted-consensus-summary {
+  padding: 12px 16px;
+  border: 1px solid var(--h-hairline);
+  border-radius: 18px;
+  background: rgba(8, 26, 58, 0.62);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
+.weighted-consensus-label, .weighted-consensus-info { color: #FFFFFF; }
+.weighted-consensus-logo { flex-shrink: 0; }
+@media (max-width: 767px) { .weighted-consensus-summary { padding: 10px 12px; border-radius: 16px; } }
 
 /* Marine warnings: title, details, then the link, each on its own line. */
 .alert-banner.is-stacked { flex-direction: column; align-items: flex-start; gap: 5px; }

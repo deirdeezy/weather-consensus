@@ -46,5 +46,4 @@ if __name__ == "__main__":
              "| | Days | Miss, live | Miss, W | Lean, live | Lean, W |", "|---|---:|---:|---:|---:|---:|",
              *[f"| {n} | {len(g)} | {miss(g, 'P4'):.3f} | {miss(g, 'W'):.3f} | {lean(g, 'P4'):+.2f} | {lean(g, 'W'):+.2f} |" for n, g in groups.items()], ""]
     (rr.OUT / "snow.md").write_text("\n".join(lines))
-    x.to_pickle("/private/tmp/claude-501/s/447784714517/scratchpad/snowlab.pkl") if __import__("os").environ.get("WXC_LAB") else None
     print("\n".join(lines))

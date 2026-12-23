@@ -835,6 +835,8 @@ def score(place: dict, cfg: dict, store: Path, issue: dt.date | None = None,
                        {"truth": place["truth"], "town_station": place["town_blend"]["town_station"],
                         "credit": [om.CREDIT, tb.ECCC_ARCHIVE_CREDIT, tb.CREDIT]},
                        hours=(get, fetch_hours) if fetch_hours else None)
+    if tb.nearby_station(place):
+        return _nearby_scores(place, cfg, store, issue, get, log, stale, now, fetch_hours)
     src = truth_source(place)
     obs_payload, prev = fetch_history(place, cfg, store, issue, get, fetch_obs, log, stale, rebuild)
     if obs_payload is None:
@@ -864,6 +866,25 @@ def score(place: dict, cfg: dict, store: Path, issue: dt.date | None = None,
         _append_drift(store, pid, drift_record(rebuild, issue, now, change))
     return _finish(place, cfg, store, issue, now, scores, obs, stale, log,
                    {"truth": place["truth"], "credit": [om.CREDIT, src["credit"]]},
+                   hours=(get, fetch_hours) if fetch_hours else None)
+
+
+def _nearby_scores(place, cfg, store, issue, get, log, stale, now, fetch_hours) -> dict:
+    """A place whose truth is the BC air station beside it: the usual temperature method on days 1 to 7."""
+    rebuild: dict = {}
+    _, prev = fetch_history(place, cfg, store, issue, get, None, log, stale, rebuild, with_obs=False)
+    obs = tb.town_series(tb.fetch_town_hours(place, store, now, log, stale))
+    if rebuild["due"]:
+        _append_drift(store, place["id"], drift_record(rebuild, issue, now, None))
+    if obs.empty:
+        raise RuntimeError("no hours from the nearby station, scores not updated")
+    flags = {k: bool(cfg.get(k, False)) for k in CLIMATE_DAY_FLAGS}
+    scores = build_scores(obs, prev, cfg["deterministic_pool"], issue, **flags)
+    for lead in scores["leads"].values():
+        lead.pop("pcp", None)  # no gauge
+    scores["scored"] = {"leads": list(tb.SCORED_LEADS), "vars": list(tb.SCORED_VARS)}
+    return _finish(place, cfg, store, issue, now, scores, obs, stale, log,
+                   {"truth": place["truth"], "credit": [om.CREDIT, tb.CREDIT]},
                    hours=(get, fetch_hours) if fetch_hours else None)
 
 

@@ -40,7 +40,6 @@ WET_HOUR_MM = 0.2
 BUDGET_S = 240  # downloads here stop after this long in one run, for all places together: the job has a limit
 _spent = [0.0]
 MAX_STRETCH = 4.0
-HALF = {"wind"}  # rule "half": a source that follows the station poorly swings less; the others use "match"
 
 
 def truth_url(climate_id: str, start: str, end: str) -> str:
@@ -60,7 +59,9 @@ def parse_truth(payload: dict) -> pd.DataFrame:
 def parse_town(text: str) -> pd.DataFrame:
     """The Province's one-station file: hourly means stamped at the hour's end, PST; wind in m/s. No
     hourly rain. Filed under the hour's start, as townblend.town_series: closer to the forecasts there."""
-    d = pd.read_csv(io.StringIO(text), usecols=["DATE_PST", "TEMP_MEAN", "WSPD_SCLR", "HUMIDITY"], low_memory=False)
+    d = pd.read_csv(io.StringIO(text), low_memory=False,
+                    usecols=lambda c: c in ("DATE_PST", "TEMP_MEAN", "WSPD_SCLR", "HUMIDITY"))
+    d = d.reindex(columns=["DATE_PST", "TEMP_MEAN", "WSPD_SCLR", "HUMIDITY"])  # some stations measure temperature only
     hour = d["DATE_PST"].str[11:13].astype(int)  # 24:00 closes the day
     T = pd.DataFrame({"temp": pd.to_numeric(d["TEMP_MEAN"], errors="coerce"),
                       "wind": pd.to_numeric(d["WSPD_SCLR"], errors="coerce") * 3.6,
@@ -123,7 +124,7 @@ def _column(payload: dict, name: str, index) -> pd.Series | None:
     return pd.Series(np.array(h[name], dtype=float), pd.to_datetime(h["time"])).reindex(index)
 
 
-def match_stats(f: pd.Series, o: pd.Series, half: bool = False) -> list | None:
+def match_stats(f: pd.Series, o: pd.Series) -> list | None:
     """[source mean, station mean, stretch, squared error left], or None on too few hours."""
     ok = f.notna() & o.notna()
     if ok.sum() < LEAST_HOURS:
@@ -132,7 +133,7 @@ def match_stats(f: pd.Series, o: pd.Series, half: bool = False) -> list | None:
     vf, vo = max(float(f.var(ddof=0)), 0.25), float(o.var(ddof=0))
     cov = float(((f - f.mean()) * (o - o.mean())).mean())
     r = min(max(cov / math.sqrt(vf * max(vo, 0.01)), 0.0), 0.99)
-    k = min(math.sqrt(vo / vf) * (math.sqrt(r) if half else 1.0), MAX_STRETCH)
+    k = min(math.sqrt(vo / vf), MAX_STRETCH)
     error = max(vo + k * k * vf - 2 * k * r * math.sqrt(vf * vo), 0.1)
     return [round(float(f.mean()), 3), round(float(o.mean()), 3), round(k, 4), round(error, 3)]
 
@@ -146,7 +147,7 @@ def build(air: dict, rain: dict, truth: pd.DataFrame, issue: dt.date) -> dict:
         for L in LEADS:
             for v, name in VARIABLES.items():
                 f = _column(air.get(m), f"{name}_previous_day{L}", index)
-                if f is not None and (s := match_stats(f, T[v], v in HALF)):
+                if f is not None and (s := match_stats(f, T[v])):
                     out[v].setdefault(m, {})[str(L)] = s
             f = _column(rain.get(m), f"precipitation_previous_day{L}", index)
             if f is not None:
@@ -162,6 +163,9 @@ def nightly(place: dict, cfg: dict, store: Path, issue: dt.date, get=om.get_json
     """The "air" block for hourly_scores.json and the station's hours; (None, None) where the
     place has no hourly station of its own."""
     t = place.get("truth") or {}
+    if tb.nearby_station(place):  # hours for the temperature only: its wind has not been tested for this place
+        hours = parse_town(get_text(tb.YEAR_TO_DATE_URL.format(id=t["station_id"])))
+        return None, None if hours.empty else hours
     if not t.get("climate_id") or (t.get("network") or "ECCC").upper() != "ECCC":
         return None, None
     if tb.is_town_blend(place):

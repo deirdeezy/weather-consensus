@@ -406,7 +406,8 @@ nonisolated struct LocalDate: Codable, Hashable, Comparable, Sendable, CustomStr
 extension PlaceForecast.Place {
     /// Places that have no open truth station (owner, 30 Nov 2026), even if a file says otherwise.
     /// Terrace left the list on 4 Dec 2026 (to-do #71): Terrace A (airport) and the town air station check it.
-    nonisolated static let noStationIDs: Set<String> = ["lakelse-lake", "mk-bay-marina"]
+    /// MK Bay Marina left it on 23 Dec 2026: Kitimat Haisla Village, 0.8 km away, checks its highs and lows.
+    nonisolated static let noStationIDs: Set<String> = ["lakelse-lake"]
 
     /// A station checks this place's numbers, so Certainty and the blend bar may show (to-do #58).
     nonisolated var hasStation: Bool { !consensusOnly }
@@ -416,6 +417,7 @@ extension PlaceForecast.Place {
     nonisolated static let stationPlaces: [(id: String, name: String, lat: Double, lon: Double)] = [
         ("kitimat", "Kitimat", 54.0536, -128.6336),
         ("terrace", "Terrace", 54.52167, -128.6075),
+        ("mk-bay-marina", "MK Bay Marina", 53.9806, -128.652),
         ("victoria", "Victoria", 48.4284, -123.3656),
         ("powell-river", "Powell River", 49.8353, -124.5247),
         ("squamish", "Squamish", 49.7016, -123.1558),

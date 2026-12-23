@@ -72,6 +72,17 @@ def is_town_blend(place: dict) -> bool:
     return bool(place.get("town_blend"))
 
 
+def nearby_station(place: dict) -> bool:
+    """Is the place's own truth a BC Ministry of Environment air station (MK Bay Marina: Kitimat Haisla
+    Village, 0.8 km away; docs/ALGORITHM.md, 23 Dec 2026)? The usual method, daily highs and lows from
+    its hours; no gauge there, so rain stays a plain average."""
+    return ((place.get("truth") or {}).get("network") or "").upper() == "BC-ENV-AQ" and not is_town_blend(place)
+
+
+def station_id(place: dict) -> str:
+    return place["town_blend"]["town_station"]["id"] if is_town_blend(place) else place["truth"]["station_id"]
+
+
 def scored(place: dict, lead: int, var: str) -> bool:
     """Is this lead and variable scored (weights, habit fix, Certainty)? Every
     one is at a place with a truth station and no town blend. A light place
@@ -144,7 +155,7 @@ def fetch_town_hours(place: dict, store: Path, now: int, log, stale: list | None
     (<place>/history/town_<id>.json, on the data branch). On a failed download
     the saved hours are used and the failure is listed in downloads_stale."""
     get_text = get_text or _get_text
-    sid = place["town_blend"]["town_station"]["id"]
+    sid = station_id(place)
     path = store / place["id"] / "history" / f"town_{sid}.json"
     saved = json.loads(path.read_text()).get("hours", {}) if path.exists() else {}
     new: dict = {}

@@ -422,6 +422,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         doc["place"]["verification_note"] = UNVERIFIED
     elif town:
         doc["credits"] = [OPEN_METEO, ECCC_ARCHIVE, bcair.CREDIT]  # town station: same OGL-BC dataset
+    elif tb.nearby_station(place):  # the station beside it: same OGL-BC dataset
+        doc["credits"] = [OPEN_METEO] + ([ECCC] if now_block else []) + [bcair.CREDIT]
     elif ((truth or {}).get("network") or "").upper() == "NOAA":
         doc["credits"] = ([OPEN_METEO, NOAA]
                           + ([noaa_obs.CREDIT] if ((now_block or {}).get("station") or {}).get("network") == "NOAA" else [])

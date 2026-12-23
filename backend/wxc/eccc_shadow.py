@@ -86,6 +86,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from . import townblend as tb
 from . import citypage as cp
 from . import consensus as cs
 from . import eccc
@@ -419,7 +420,7 @@ def summary(r: pd.DataFrame) -> dict:
 def score(store: Path, place: dict, now: int | None = None) -> dict | None:
     """Write eccc_shadow.csv and eccc_shadow.json for a place with a truth
     station and a city page. None when there is nothing to score yet."""
-    if not place.get("truth") or not place.get("eccc_city_forecast"):
+    if not place.get("truth") or not place.get("eccc_city_forecast") or tb.nearby_station(place):
         return None
     now = int(time.time() if now is None else now)
     site = place["eccc_city_forecast"]["site"]

@@ -40,7 +40,7 @@ EXPECTED_IDS = [
     "yuma",
 ]
 
-PLAIN_IDS = {"lakelse-lake", "mk-bay-marina", "tsawwassen"}
+PLAIN_IDS = {"lakelse-lake", "tsawwassen"}
 CATALOGUE_TRUTH_IDS = {"victoria", "powell-river", "squamish", "burnaby", "vancouver", "ottawa", "yuma"}
 
 

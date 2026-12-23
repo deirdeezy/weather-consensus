@@ -26,10 +26,10 @@ def test_flag_and_archive_gate(monkeypatch, tmp_path):
         "vancouver", "tsawwassen", "ottawa", "yuma",
     ]
     assert [p["station_checked"] for p in catalogue["places"]] == [
-        True, True, False, False,
+        True, True, False, True,
         True, True, True, True,
         True, False, True, True,
-    ]  # Terrace: Terrace A since to-do #71; Tsawwassen: plain (no truth)
+    ]  # Terrace: Terrace A since to-do #71; MK Bay: Haisla Village (23 Dec 2026); Tsawwassen: plain (no truth)
 
 
 @pytest.mark.parametrize("now_only", [False, True])

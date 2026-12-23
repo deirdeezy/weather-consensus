@@ -344,7 +344,7 @@ test("4. Hour by hour shows time, weather icon, temp, precip (>=30% / >=0.1 mm /
   assert.match(items[4], new RegExp(`class="hourly-h-amount">&lt;1${NBSP}cm<\\/span>`));
 });
 
-test("5. End of waves has glowing three-circle mark, Certainty ring alone, and small Adaptive consensus caption + i", () => {
+test("5. End of waves is a point of light; the tile has the Certainty ring alone, then the logo, Adaptive consensus and its i", () => {
   const forecast = decodeForecast(makeSampleForecast());
   const html = renderWeightedConsensusWaves(forecast.days[0], {
     title: "Tomorrow’s high",
@@ -354,14 +354,15 @@ test("5. End of waves has glowing three-circle mark, Certainty ring alone, and s
     infoDay: 1,
   });
 
-  // Three-circle brand mark (~28 px) with soft glow halos at the meeting point
+  // A point of light where the lines meet; the three-circle logo is in the tile (owner, 23 Dec)
   assert.match(html, /class="source-wave-brand-mark"/);
-  assert.match(html, /scale\(0\.0762\) translate\(-512 -510\)/); // 604 units to 46
-  // The logo sits at the drawing's vertical centre, so it lines up with the Certainty tile.
+  assert.match(html, /class="source-wave-point"/);
+  assert.match(html, /weighted-consensus-logo[^>]*>.*source-wave-brand-mark[\s\S]*Adaptive consensus/);
+  // The meeting point sits at the drawing's vertical centre, so it lines up with the Certainty tile.
   const [, top, height] = html.match(/viewBox="0 (-?[\d.]+) \d+ ([\d.]+)"/).map(Number);
   const markY = Number(html.match(/source-wave-brand-group" transform="translate\([\d.]+ ([\d.]+)\)"/)[1]);
   assert.ok(Math.abs(top + height / 2 - markY) < 0.02);
-  assert.equal((html.match(/<svg/g) || []).length, 3); // waves, ring, i button: no nested svg to clip the mark
+  assert.equal((html.match(/<svg/g) || []).length, 4); // waves, ring, logo, i button
   assert.match(html, /source-wave-halo/);
   assert.match(html, /#FFC531/);
   assert.match(html, /#FF6B6B/);

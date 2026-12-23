@@ -182,6 +182,13 @@ export function renderCertaintyRingSvg(certainty, tier, size = 34, strokeWidth =
   </svg>`;
 }
 
+/** The three-circle logo, drawn on a 1024 grid centred on 512, 510. */
+const consensusLogo = (attributes = "") => `<g class="source-wave-brand-mark" ${attributes} style="isolation: isolate" aria-hidden="true">
+          <circle cx="406" cy="418" r="196" fill="#FFC531" style="mix-blend-mode: screen"/>
+          <circle cx="618" cy="418" r="196" fill="#FF6B6B" style="mix-blend-mode: screen"/>
+          <circle cx="512" cy="602" r="196" fill="#3FC8F0" style="mix-blend-mode: screen"/>
+        </g>`;
+
 let wavePaintCount = 0; // gradient ids stay unique when a page draws several charts
 
 /** Glowing coloured source waves converging on one glowing white point or the three-circle mark. */
@@ -248,14 +255,10 @@ export function renderSourceWavesSvg(
     })
     .join("");
 
-  // The lines always end in the consensus mark, on every page, as in the app.
+  // Beside the Certainty tile the lines meet in a point of light (the logo is in the tile); elsewhere in the logo itself.
   const meetingMark = `<g class="source-wave-meeting-group source-wave-brand-group" transform="translate(${endX.toFixed(2)} ${endY.toFixed(2)})">
         <circle cx="0" cy="0" r="${(mark * 0.8).toFixed(1)}" fill="url(#${paintId}-glow)" class="source-wave-halo"/>
-        <g class="source-wave-brand-mark" transform="scale(${(mark / 604).toFixed(4)}) translate(-512 -510)" style="isolation: isolate" aria-hidden="true">
-          <circle cx="406" cy="418" r="196" fill="#FFC531" style="mix-blend-mode: screen"/>
-          <circle cx="618" cy="418" r="196" fill="#FF6B6B" style="mix-blend-mode: screen"/>
-          <circle cx="512" cy="602" r="196" fill="#3FC8F0" style="mix-blend-mode: screen"/>
-        </g>
+        ${brandMark ? `<circle cx="0" cy="0" r="${(mark * 0.13).toFixed(1)}" fill="#FFFFFF" class="source-wave-point"/>` : consensusLogo(`transform="scale(${(mark / 604).toFixed(4)}) translate(-512 -510)"`)}
       </g>`;
 
   const label = waveAccessibleLabel(title, day, layout, {
@@ -321,6 +324,7 @@ export function renderWeightedConsensusWaves(
           <span class="weighted-consensus-cert-label">Certainty</span>
         </div>
         <div class="weighted-consensus-caption">
+          <svg class="weighted-consensus-logo" width="22" height="22" viewBox="205 215 614 590" aria-hidden="true">${consensusLogo()}</svg>
           <span class="weighted-consensus-label">Adaptive consensus</span>
           <button type="button" class="info-icon-btn weighted-consensus-info" data-action="open-forecast-high-info" data-day="${escHtml(dayAttr)}" data-title="${escHtml(title)}" aria-label="About adaptive consensus">
             ${uiIcon("info", 14)}

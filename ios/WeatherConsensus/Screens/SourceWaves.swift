@@ -5,6 +5,8 @@ private struct SourceWaves: View {
     let layout: WaveLayout
     let drawn: Bool
     var mark: CGFloat = 28
+    /// Beside the Certainty tile the lines meet in a point of light: the logo is in the tile (owner, 23 Dec 2026).
+    var point = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -29,9 +31,15 @@ private struct SourceWaves: View {
                 Circle().fill(.white).overlay(Circle().stroke(color, lineWidth: 1.5))
                     .frame(width: 5, height: 5).shadow(color: color, radius: 4).position(x: 8, y: y)
             }
-            BrandCircles().frame(width: mark, height: mark)
-                .shadow(color: .white.opacity(0.6), radius: 6)
-                .position(end).opacity(drawn ? 1 : 0)
+            Group {
+                if point {
+                    Circle().fill(.white).frame(width: mark * 0.26, height: mark * 0.26)
+                        .shadow(color: .white, radius: 5).shadow(color: .white.opacity(0.7), radius: 14)
+                } else {
+                    BrandCircles().frame(width: mark, height: mark).shadow(color: .white.opacity(0.6), radius: 6)
+                }
+            }
+            .position(end).opacity(drawn ? 1 : 0)
         }
         .accessibilityHidden(true)
     }
@@ -97,7 +105,7 @@ struct ForecastHigh: View {
             .frame(height: large ? 166 : strip ? 70 : 106)
             .overlay {
                 SourceWaves(layout: chart,
-                            drawn: reduceMotion || drawnDay == day.date, mark: large ? 44 : 28)
+                            drawn: reduceMotion || drawnDay == day.date, mark: large ? 44 : 28, point: strip)
             }
     }
 
@@ -142,11 +150,12 @@ struct ForecastHigh: View {
                 Text("Certainty").font(.inter(large ? 18 : 15, .bold, relativeTo: .headline))
                     .foregroundStyle(.white)
             }
-            HStack(spacing: 5) {
+            HStack(spacing: large ? 7 : 5) {
+                BrandCircles().frame(width: large ? 22 : 18, height: large ? 22 : 18).accessibilityHidden(true)
                 Text("Adaptive consensus").font(.inter(large ? 13 : 11, .medium, relativeTo: .caption))
                 Image(systemName: "info.circle").font(.footnote)
             }
-            .foregroundStyle(large ? .white : CedarSkyTheme.secondary)
+            .foregroundStyle(.white)
         }
     }
 
@@ -158,12 +167,9 @@ struct ForecastHigh: View {
                 plot(chart).alignmentGuide(VerticalAlignment.center) { $0.height * chart.meeting }
             }
             Button { showsDetails = true } label: {
-                if large {  // bright cloud passes behind this corner: a glass tile keeps it readable, as on the website
-                    stripResult.fixedSize().padding(.horizontal, 16).padding(.vertical, 12)
-                        .readingsGlassPanel().contentShape(Rectangle())
-                } else {
-                    stripResult.fixedSize().contentShape(Rectangle())
-                }
+                // Bright cloud passes behind this corner: a glass tile keeps it readable, as on the website.
+                stripResult.fixedSize().padding(.horizontal, large ? 16 : 12).padding(.vertical, large ? 12 : 10)
+                    .readingsGlassPanel().contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: WaveText.spoken(title, day: day, unit: units.temperature, noStation: noStation)))
