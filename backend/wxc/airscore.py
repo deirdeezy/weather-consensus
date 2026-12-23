@@ -31,7 +31,7 @@ from . import townblend as tb
 from .refresh import api_id
 
 VARIABLES = {"wind": "wind_speed_10m", "rh": "relative_humidity_2m"}
-FIELDS = {"wind": "WIND_SPEED", "rh": "RELATIVE_HUMIDITY", "rain": "PRECIP_AMOUNT"}
+FIELDS = {"temp": "TEMP", "wind": "WIND_SPEED", "rh": "RELATIVE_HUMIDITY", "rain": "PRECIP_AMOUNT"}
 TOP = {"wind": None, "rh": 100.0}
 LEADS = range(1, 8)
 DAYS, LEAST_HOURS, OVERLAP = cs.WEIGHT_DAYS, 400, 4
@@ -42,7 +42,7 @@ MAX_STRETCH = 4.0
 def truth_url(climate_id: str, start: str, end: str) -> str:
     return (f"{eccc.BASE}/climate-hourly/items?f=json&CLIMATE_IDENTIFIER={climate_id}"
             f"&datetime={start}/{end}&limit=2500&skipGeometry=true&sortby=LOCAL_DATE"
-            "&properties=UTC_DATE,WIND_SPEED,RELATIVE_HUMIDITY,PRECIP_AMOUNT")
+            "&properties=UTC_DATE,TEMP,WIND_SPEED,RELATIVE_HUMIDITY,PRECIP_AMOUNT")
 
 
 def parse_truth(payload: dict) -> pd.DataFrame:
@@ -55,9 +55,10 @@ def parse_truth(payload: dict) -> pd.DataFrame:
 
 def parse_town(text: str) -> pd.DataFrame:
     """The Province's one-station file: hourly means, hour ending, PST; wind in m/s. No hourly rain."""
-    d = pd.read_csv(io.StringIO(text), usecols=["DATE_PST", "WSPD_SCLR", "HUMIDITY"], low_memory=False)
+    d = pd.read_csv(io.StringIO(text), usecols=["DATE_PST", "TEMP_MEAN", "WSPD_SCLR", "HUMIDITY"], low_memory=False)
     hour = d["DATE_PST"].str[11:13].astype(int)  # 24:00 closes the day
-    T = pd.DataFrame({"wind": pd.to_numeric(d["WSPD_SCLR"], errors="coerce") * 3.6,
+    T = pd.DataFrame({"temp": pd.to_numeric(d["TEMP_MEAN"], errors="coerce"),
+                      "wind": pd.to_numeric(d["WSPD_SCLR"], errors="coerce") * 3.6,
                       "rh": pd.to_numeric(d["HUMIDITY"], errors="coerce"), "rain": np.nan})
     T.index = pd.to_datetime(d["DATE_PST"].str[:10]) + pd.to_timedelta(hour + 8, unit="h")
     return T[~T.index.duplicated()].sort_index()
@@ -147,25 +148,26 @@ def build(air: dict, rain: dict, truth: pd.DataFrame, issue: dt.date) -> dict:
 
 
 def nightly(place: dict, cfg: dict, store: Path, issue: dt.date, get=om.get_json, fetch_truth=eccc._get, log=print,
-            get_text=tb._get_text) -> dict | None:
-    """The "air" block for hourly_scores.json, or None where the place has no hourly station of its own."""
+            get_text=tb._get_text) -> tuple[dict | None, pd.DataFrame | None]:
+    """The "air" block for hourly_scores.json and the station's hours; (None, None) where the
+    place has no hourly station of its own."""
     t = place.get("truth") or {}
     if not t.get("climate_id") or (t.get("network") or "ECCC").upper() != "ECCC":
-        return None
+        return None, None
     if tb.is_town_blend(place):
         truth = parse_town(get_text(tb.YEAR_TO_DATE_URL.format(id=place["town_blend"]["town_station"]["id"])))
     else:
         truth = parse_truth(fetch_truth(truth_url(t["climate_id"], (issue - dt.timedelta(days=DAYS + 1)).isoformat(),
                                                   issue.isoformat())))
     if truth.empty:
-        return None
+        return None, None
     rain = {}
     for m in cfg["deterministic_pool"]:
         try:
             rain[m] = json.loads((store / place["id"] / "history" / f"prev_{m}.json").read_text())
         except (OSError, ValueError):
             continue
-    return build(forecasts(place, cfg, store, issue, get, log), rain, truth, issue) or None
+    return build(forecasts(place, cfg, store, issue, get, log), rain, truth, issue) or None, truth
 
 
 # --- use, one hour ---------------------------------------------------------------

@@ -35,7 +35,7 @@ def record():
     t, o = series()
     rng = np.random.default_rng(1)
     rain = (np.arange(len(t)) % 5 == 0) * 1.0
-    truth = pd.DataFrame({"wind": o, "rh": 90.0, "rain": rain}, index=t)
+    truth = pd.DataFrame({"temp": 1.0, "wind": o, "rh": 90.0, "rain": rain}, index=t)
     truth.loc[pd.Timestamp(ISSUE):] = 500.0  # not known yet: must change nothing
     air = {"good": payload(t, o / 4, rain), "poor": payload(t, o / 2 + rng.normal(0, 3, len(t)), rain * 0),
            "wild": payload(t, rng.uniform(0, 40, len(t)), rain * 0)}
@@ -90,21 +90,21 @@ def test_a_place_without_a_station_has_no_record(tmp_path):
     def never(*_, **__):
         raise AssertionError("nothing to download")
     for p in ({**PLACE, "truth": {}}, {**PLACE, "truth": {"network": "NOAA", "climate_id": "1"}}):
-        assert a.nightly(p, CFG, tmp_path, ISSUE, never, never) is None
+        assert a.nightly(p, CFG, tmp_path, ISSUE, never, never) == (None, None)
 
 
 def test_a_town_learns_from_its_own_station_not_the_airport(tmp_path):
     t, o = series()
-    text = "DATE_PST,STATION_NAME,WSPD_SCLR,HUMIDITY\n" + "\n".join(
-        f"{(x - pd.Timedelta(hours=8)):%Y-%m-%d %H:%M},Town,{v / 3.6:.3f},90" for x, v in zip(t, o))
+    text = "DATE_PST,TEMP_MEAN,WSPD_SCLR,HUMIDITY\n" + "\n".join(
+        f"{(x - pd.Timedelta(hours=8)):%Y-%m-%d %H:%M},3.0,{v / 3.6:.3f},90" for x, v in zip(t, o))
     place = {**PLACE, "town_blend": {"town_station": {"id": "E1"}}}
 
     def airport(*_):
         raise AssertionError("the airport's wind is not the town's")
 
-    air = a.nightly(place, CFG, tmp_path, ISSUE, lambda url, **_: payload(t, o / 2, o * 0), airport, get_text=lambda url: text)
-    assert air["wind"]["good"]["1"][1] == pytest.approx(12, abs=0.6) and "wet" not in air
-    end = a.parse_town("DATE_PST,WSPD_SCLR,HUMIDITY\n2026-12-22 24:00,1,90\n")
+    air, hours = a.nightly(place, CFG, tmp_path, ISSUE, lambda url, **_: payload(t, o / 2, o * 0), airport, get_text=lambda url: text)
+    assert air["wind"]["good"]["1"][1] == pytest.approx(12, abs=0.6) and "wet" not in air and hours.temp.eq(3).all()
+    end = a.parse_town("DATE_PST,TEMP_MEAN,WSPD_SCLR,HUMIDITY\n2026-12-22 24:00,3,1,90\n")
     assert end.index[0] == pd.Timestamp("2026-12-23 08:00") and end.wind.iloc[0] == pytest.approx(3.6)
 
 

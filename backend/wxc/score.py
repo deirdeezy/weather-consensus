@@ -507,6 +507,13 @@ def build_town_scores(obs_air: pd.DataFrame, town: pd.DataFrame, prev_air: dict,
                                         "bias_days": _int(st["bias_days"][m]),
                                         "weight_days": _int(st["weight_days"][m])}
                                     for m in pool}}
+        Fa = pd.DataFrame({m: d[lead]["pcp"] for m, d in air.items() if lead in d}).reindex(columns=pool)
+        if out and "pcp" in obs_air and len(Fa.index) and len(obs_air.index):
+            # The town has no rain gauge: each source's rain record comes from the airport's (23 Dec 2026).
+            st = cs.precip_stats(Fa, obs_air["pcp"], lead, issue)
+            out[tb.AIRPORT_RAIN] = {"sources": {m: {"mae": _num(st["mae"][m]), "mse": _num(st["mse"][m]),
+                                                   "brier": _num(st["brier"][m]), "days": _int(st["days"][m])}
+                                                for m in pool}}
         if out:
             leads_out[str(lead)] = out
     seen = town[(town.index < issue)].dropna(how="all")
@@ -531,7 +538,8 @@ def build_town_scores(obs_air: pd.DataFrame, town: pd.DataFrame, prev_air: dict,
                    "habit_fix": "30-day bias at the town point against the town series",
                    "town_series": "town station daily max and min of hourly means, corrected to "
                                   "true extremes (backend/wxc/townblend.py SPOT_GAP)",
-                   "unscored": "days 8 to 14 and precipitation: plain average, no Certainty",
+                   "rain": "weights from each source's record at the airport gauge (days 1 to 5)",
+                   "unscored": "days 8 to 14: plain average, no Certainty; precipitation is not scored at the town",
                    "bias_days": cs.BIAS_DAYS, "weight_days": cs.WEIGHT_DAYS,
                    "floor": cs.FLOOR, "cap": cs.CAP, "climate_day_offset_h": CLIMATE_DAY_OFFSET_H,
                    "weight_note": "weight = share if every source has a forecast; "
@@ -819,13 +827,14 @@ def score(place: dict, cfg: dict, store: Path, issue: dt.date | None = None,
     log = refusal_logger(store, pid, echo)
     stale: list[dict] = []
     rebuild: dict = {}
+    if fetch_hours is None and fetch_obs is None:  # a caller with its own station data brings its own hours
+        fetch_hours = eccc._get
     if tb.is_town_blend(place):
         scores, live_obs = _town_blend_scores(place, cfg, store, issue, get, fetch_obs, log, stale, now)
         return _finish(place, cfg, store, issue, now, scores, live_obs, stale, log,
                        {"truth": place["truth"], "town_station": place["town_blend"]["town_station"],
-                        "credit": [om.CREDIT, tb.ECCC_ARCHIVE_CREDIT, tb.CREDIT]})
-    if fetch_hours is None and fetch_obs is None:  # a caller with its own station data brings its own hours
-        fetch_hours = eccc._get
+                        "credit": [om.CREDIT, tb.ECCC_ARCHIVE_CREDIT, tb.CREDIT]},
+                       hours=(get, fetch_hours) if fetch_hours else None)
     src = truth_source(place)
     obs_payload, prev = fetch_history(place, cfg, store, issue, get, fetch_obs, log, stale, rebuild)
     if obs_payload is None:
@@ -916,7 +925,9 @@ def _finish(place, cfg, store, issue, now, scores, obs, stale, log, about: dict,
     files = {store / pid / "scores.json": json.dumps(scores, separators=(",", ":")).encode()}
     hourly = hr.score(store, place, cfg, issue, now, write=False)
     try:
-        air = airscore.nightly(place, cfg, store, issue, *hours) if hours else None
+        air, truth = airscore.nightly(place, cfg, store, issue, *hours) if hours else (None, None)
+        if hourly is None and truth is not None:  # no saved station hours of our own (Terrace)
+            hourly = hr.score_from(store, place, cfg, issue, now, truth["temp"].dropna())
     except Exception as e:  # never blocks the temperature scores
         log("air", "error", e)
         air = (_read(store / pid / hr.SCORES) or {}).get("air")  # last night's record

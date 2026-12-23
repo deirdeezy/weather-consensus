@@ -142,7 +142,7 @@ def test_town_series_is_corrected_to_true_extremes():
 def test_nightly_weights_from_airport_habit_fix_from_town(tmp_path):
     s = run(tmp_path)["scores"]
     assert sorted(s["leads"], key=int) == [str(L) for L in range(1, 8)]
-    assert all(set(v) == {"tmax", "tmin"} for v in s["leads"].values())
+    assert all(set(v) == {"tmax", "tmin", "pcp_airport"} for v in s["leads"].values())
     assert s["scored"] == {"leads": list(range(1, 8)), "vars": ["tmax", "tmin"]}
     d1 = s["leads"]["1"]["tmax"]
     w = {m: v["weight"] for m, v in d1["sources"].items()}

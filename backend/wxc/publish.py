@@ -292,6 +292,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
                 lo, w_lo = _mean(row["tmin"])
             if tb.scored(place, L, "pcp"):
                 mm, w_pcp = _precip(row["pcp"], _stats(scores, L, "pcp"), L in cs.ADAPTIVE_RAIN_LEADS)
+            elif L in cs.ADAPTIVE_RAIN_LEADS and _stats(scores, L, tb.AIRPORT_RAIN):
+                mm, w_pcp = _precip(row["pcp"], _stats(scores, L, tb.AIRPORT_RAIN), True)
             else:
                 mm, w_pcp = _mean(row["pcp"])
         else:
@@ -322,7 +324,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
                 rain_factors[L] = g
                 used_weights[L]["precip_before_trim_mm"] = _r(mm, 1) if g < 1 else None
                 mm *= g
-        pop = _chance(row["pcp"], _stats(scores, L, "pcp") if L in cs.ADAPTIVE_CHANCE_LEADS else {})
+        rain = _stats(scores, L, "pcp") or _stats(scores, L, tb.AIRPORT_RAIN)
+        pop = _chance(row["pcp"], rain if L in cs.ADAPTIVE_CHANCE_LEADS else {})
         if N is not None and L >= hz.POP_MIX_FROM_LEAD and not math.isnan(pop):
             wet_normal = float(N.at[T, "wet_share"])
             share = 0.5
@@ -452,8 +455,13 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
     # To-do #75: a place without station scores for the hours (a catalogue place, or a
     # town blend, scored on days only) gets the same beta blocks as a plain average.
     if hourly_inputs and hourly_inputs.get("sources"):
-        hourly_scores = hr.PLAIN if unverified or partial else scores
-        inputs = {**hourly_inputs, "hourly_scores": {}} if unverified or partial else hourly_inputs
+        # Days 1 to 4 scored and a record by hour of day: the hours get the full method too
+        # (docs/ALGORITHM.md, 23 Dec 2026: 1.62 to 1.25 deg C at Terrace A).
+        by_hour = (hourly_inputs.get("hourly_scores") or {}).get("sources")
+        plain_hours = unverified or (partial and not (by_hour and all(
+            tb.scored(place, L, v) and _stats(scores, L, v) for L in range(1, 5) for v in ("tmax", "tmin"))))
+        hourly_scores = hr.PLAIN if plain_hours else scores
+        inputs = {**hourly_inputs, "hourly_scores": {}} if plain_hours else hourly_inputs
         if (unverified or partial) and hourly_inputs.get("store") is not None:
             nowcast.fill_earlier_hours(hourly_inputs["store"], place["id"], inputs["sources"], now)
         # A town or light place can have daily phase fixes even with plain hourly temperatures.

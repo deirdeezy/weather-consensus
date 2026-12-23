@@ -37,6 +37,7 @@ from .daily import hourly_to_daily
 
 SCORED_LEADS = range(1, 8)
 SCORED_VARS = ("tmax", "tmin")
+AIRPORT_RAIN = "pcp_airport"  # scores.json key: each source's rain record at the airport gauge
 METHOD = "town_v1"
 
 # Gap between the true daily extreme and the extreme of on-the-hour values at

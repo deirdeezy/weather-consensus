@@ -77,6 +77,7 @@ from . import phase
 from .daily import CLIMATE_DAY_OFFSET_H
 from .nowcast import hour_key, sky_class
 from .refresh import _write_json, iso
+from .townblend import AIRPORT_RAIN
 
 HOURS = 48            # hourly entries from the current hour
 BLOCK_H = 3
@@ -250,7 +251,8 @@ def station_hourly_temps(store: Path, place_id: str) -> pd.Series:
     return pd.Series({t[:13] + ":00": v for t, v in T["temp"].items() if v is not None}, dtype=float)
 
 
-def score(store: Path, place: dict, cfg: dict, issue: dt.date, now: int, write: bool = True) -> dict | None:
+def score(store: Path, place: dict, cfg: dict, issue: dt.date, now: int, write: bool = True,
+          truth: pd.Series | None = None) -> dict | None:
     """Nightly: hourly_scores.json from the saved Previous Runs copies
     (history/prev_<source>.json, the nightly's own downloads; nothing new is
     fetched) and the station's saved hourly records. None without inputs.
@@ -265,7 +267,7 @@ def score(store: Path, place: dict, cfg: dict, issue: dt.date, now: int, write: 
                 prev[m] = json.loads(p.read_text())
             except Exception:
                 continue
-    truth = station_hourly_temps(store, place["id"])
+    truth = station_hourly_temps(store, place["id"]) if truth is None else truth
     if not prev or truth.empty:
         return None
     out = {"issue_date": issue.isoformat(), "computed_at": iso(now), "method": METHOD,
@@ -276,6 +278,13 @@ def score(store: Path, place: dict, cfg: dict, issue: dt.date, now: int, write: 
     if write:
         _write_json(store / place["id"] / SCORES, out)
     return out
+
+
+def score_from(store: Path, place: dict, cfg: dict, issue: dt.date, now: int, hours: pd.Series) -> dict | None:
+    """score() with the station's hours given (UTC index) instead of the saved SWOB records. Not written."""
+    truth = hours.set_axis(hours.index.strftime("%Y-%m-%dT%H:00"))
+    out = score(store, place, cfg, issue, now, write=False, truth=truth)
+    return out and {**out, "truth": "hourly records of the place's station"}
 
 
 def load_scores(store: Path, place_id: str) -> dict:
@@ -384,7 +393,9 @@ def _equal(present: list[str]) -> pd.Series:
 def precip_weights(scores: dict, L: int, present: list[str]) -> pd.Series:
     if is_plain(scores):
         return _equal(present)
-    st = _day_stats(scores, L, "pcp")
+    st = _day_stats(scores, L, "pcp") or _day_stats(scores, L, AIRPORT_RAIN)
+    if not st:  # no rain record at this place at all
+        return _equal(present)
     mse = pd.Series({m: st.get(m, {}).get("mse") for m in present}, dtype=float)
     if L in cs.ADAPTIVE_RAIN_LEADS and mse.notna().any():
         return cs.rain_weights(mse, mse.notna()).dropna()
