@@ -3630,3 +3630,4 @@
 {"time": "2026-12-23T20:13:35Z", "place": "tsawwassen", "source": "ecmwf_ifs", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure centralus (runner setup record)"}
 {"time": "2026-12-23T20:14:30Z", "place": "yuma", "source": "cma_grapes_global", "kind": "gave_up", "detail": "refresh time budget exhausted", "runner": "Azure centralus (runner setup record)"}
 {"time": "2026-12-23T20:15:06Z", "place": "mk-bay-marina", "source": "publish", "kind": "publish", "detail": "no scores.json yet: published as a plain average until scoring runs", "runner": "Azure centralus (runner setup record)"}
+{"time": "2026-12-23T20:34:43Z", "place": "mk-bay-marina", "source": "publish", "kind": "publish", "detail": "no scores.json yet: published as a plain average until scoring runs", "runner": "Azure westus (runner setup record)"}
