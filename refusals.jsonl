@@ -3499,3 +3499,4 @@
 {"time": "2026-12-23T08:12:57Z", "place": "kitimat", "source": "eccc_citypage", "kind": "network", "detail": "try 2/3: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
 {"time": "2026-12-23T08:14:27Z", "place": "kitimat", "source": "eccc_citypage", "kind": "network", "detail": "try 3/3: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
 {"time": "2026-12-23T08:14:27Z", "place": "kitimat", "source": "eccc_citypage", "kind": "network", "detail": "no answer after 3 tries: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-12-23T08:56:51Z", "place": "ottawa", "source": "eccc_swob_minutes", "kind": "budget", "detail": "minute archive time budget reached; skipped", "runner": "Azure westus3 (runner setup record)"}
