@@ -851,6 +851,14 @@ Days on which 20 mm or more *fell* are reported, not judged: scoring only those 
 
 **Snow.** If W passes, its amount goes through the live snow rule (P4) on the eleven stations of the melting test. It is used for snow only if the all-day miss is no higher and the miss on days of 10 cm (4 in) or more is lower. Otherwise snow keeps today's water.
 
+## A track record for places with no station of their own (pre-registered 23 Dec 2026, before scoring)
+
+Script `backend/scripts/nearby_record.py`; day-ahead archives of 29 Nov 2026 at each place's own point, nine sources, days 1 to 7, March 2025 to October 2026.
+
+**MK Bay Marina.** Kitimat Haisla Village (BC Ministry of Environment, E282711) stands 0.8 km (0.5 mi) away at the same height, with hourly temperature under the Open Government Licence. Daily truth is made as at Terrace town (`townblend.town_series`). Rule O: the shipped temperature method (30-day habit fix, 60-day weights) with the marina's own forecasts against that station. Live: the plain average. Pass: highs and lows each at least 5% closer over days 1 to 7, no single day ahead worse, and the 95% interval of the change (7-day blocks) below zero for each.
+
+**Lakelse Lake.** Nothing measures there; the nearest open station is Terrace town, 15 km (9 mi) away. Rule N borrows: each source's habit is the average of its habits at the scored neighbours, each against its own station, and its weight comes from its average squared error there. It cannot be checked at the lake, so it is checked by leaving out each of the two town stations in turn (Terrace town from Haisla Village, Haisla Village from Terrace town), 60 km (37 mi) apart, four times the real distance and so a hard version. Pass: at both, highs and lows together no worse than the plain average, and at least 3% closer over the two. Passing allows weights and habits, never a claim that the lake's own temperature was checked.
+
 ## "Now" when the gauge misses light snow (pre-registered 12 Dec 2026, before any result)
 
 Why: on 12 Dec 2026 light snow fell in Kitimat for hours while "now" said cloudy. Forest Ave's weighing gauge read 0.0 mm (light snow at +0.3 deg C (32.5 deg F) does not reach the 0.1 mm in 10 minutes the falling rule needs), and a measured "not falling" overrides the forecast, even a forecast hour where every model had precipitation.

@@ -320,9 +320,9 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             trim = scores.get("leads", {}).get(str(L), {}).get("pcp", {}).get("trim")
             if trim:
                 temperature = cs.rain_temperature(row["tmax"], row["tmin"])
-                g = cs.rain_multiplier(mm, temperature, trim["f"])
+                g = cs.rain_multiplier(mm, temperature, trim)
                 rain_factors[L] = g
-                used_weights[L]["precip_before_trim_mm"] = _r(mm, 1) if g < 1 else None
+                used_weights[L]["precip_before_trim_mm"] = _r(mm, 1) if g != 1 else None
                 mm *= g
         rain = _stats(scores, L, "pcp") or _stats(scores, L, tb.AIRPORT_RAIN)
         pop = _chance(row["pcp"], rain if L in cs.ADAPTIVE_CHANCE_LEADS else {})

@@ -186,10 +186,10 @@ def half_cooling(raw: float, low: float) -> float:
 
 RAIN_LEADS = range(1, 6)
 RAIN_WINDOW = 120
-RAIN_MIN_PAIRS = 20
-RAIN_PRIOR_MM = 30
-RAIN_FULL_MM, RAIN_STOP_MM = 5, 15
-RAIN_STOP_C, RAIN_FULL_C = 1, 3
+RAIN_MIN_PAIRS = 15
+RAIN_PRIOR_MM = 100
+RAIN_MILD_C = 1  # a mild day: the median source's middle of high and low is above this
+RAIN_MIX_C = 2  # all cold factor at 0 C, all mild factor from here
 
 
 def rain_temperature(high, low):
@@ -198,24 +198,24 @@ def rain_temperature(high, low):
 
 
 def rain_trim_stats(amount, temperature, gauge, issue):
-    """Inputs from precip_stats are on a continuous calendar with future gauges hidden."""
-    ordinary = (amount < RAIN_STOP_MM) & (temperature > RAIN_STOP_C) & gauge.notna()
-    paired = amount.where(ordinary).loc[amount.index < issue].tail(RAIN_WINDOW).dropna()
-    days = len(paired)
-    f = 1.0
-    if days >= RAIN_MIN_PAIRS:
-        ratio = (gauge.loc[paired.index].sum() + RAIN_PRIOR_MM) / (paired.sum() + RAIN_PRIOR_MM)
-        f = float(np.clip(ratio, .5, 1))
-    return {"f": f, "days": days}
+    """What the gauge caught over what we said, on mild days (only lowers) and cold days (only
+    raises). Inputs from precip_stats are on a continuous calendar with future gauges hidden."""
+    past = (amount.index < issue) & (np.arange(len(amount)) >= amount.index.searchsorted(issue) - RAIN_WINDOW)
+    out = {}
+    for name, kind, low, high in (("mild", temperature > RAIN_MILD_C, 0.5, 1.0), ("cold", ~(temperature > RAIN_MILD_C), 1.0, 1.5)):
+        said = amount.where(kind & temperature.notna() & gauge.notna() & past).dropna()
+        ratio = (gauge.loc[said.index].sum() + RAIN_PRIOR_MM) / (said.sum() + RAIN_PRIOR_MM)
+        out[name] = float(np.clip(ratio, low, high)) if len(said) >= RAIN_MIN_PAIRS else 1.0
+        out[f"{name}_days"] = len(said)
+    return out
 
 
-def rain_multiplier(amount, temperature, f):
-    """The registered 5/15 ordinary taper, applied before rounding."""
+def rain_multiplier(amount, temperature, trim):
+    """Rule W (docs/ALGORITHM.md, 23 Dec 2026). `f` is the factor saved before it, until the next nightly run."""
     if not amount > 0 or pd.isna(temperature):
         return 1.0
-    r = min(1., max(0., (RAIN_STOP_MM - amount) / (RAIN_STOP_MM - RAIN_FULL_MM)))
-    c = min(1., max(0., (temperature - RAIN_STOP_C) / (RAIN_FULL_C - RAIN_STOP_C)))
-    return 1 - (1 - f) * r * c
+    share = min(1.0, max(0.0, temperature / RAIN_MIX_C))
+    return trim.get("mild", trim.get("f", 1.0)) * share + trim.get("cold", 1.0) * (1 - share)
 
 
 def precip_stats(F: pd.DataFrame, obs: pd.Series, lead: int, issue, temperature=None) -> dict:

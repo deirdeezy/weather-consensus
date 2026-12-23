@@ -43,7 +43,7 @@ def melt(tw):
     return MELT_MM * ((tw - MELT_FROM) / (MELT_FULL - MELT_FROM)).clip(0, 1)
 
 
-def replay(cid, winter, obs, frames, models, lead):
+def replay(cid, winter, obs, frames, models, lead, water_rule=None):
     a, b = sd.WINTERS[winter]
     days = pd.Index(pd.date_range(a, b).date, name="date")
     hist = pd.Index(pd.date_range(sd.fetch_spans()[winter][0], b).date)
@@ -74,7 +74,8 @@ def replay(cid, winter, obs, frames, models, lead):
     error = 1 / raw
     kept = raw.where(error.le(CUT * error.median(axis=1), axis=0))
     rh, mm = hours(sp.RH).median(axis=1), hours("precipitation").median(axis=1)
-    amount = sd.weighted(water, sd.precip_weights(water, o.pcp, lead)).reindex(days)
+    amount = (water_rule(water, ((hi + lo) / 2).median(axis=1), o.pcp, lead) if water_rule
+              else sd.weighted(water, sd.precip_weights(water, o.pcp, lead))).reindex(days)
     chance = ((water >= cs.WET_MM).sum(axis=1) / water.notna().sum(axis=1)).reindex(days)
     wet = mm.where(mm >= MIN_MM, 0.0)
     total = wet.groupby(dates).sum()

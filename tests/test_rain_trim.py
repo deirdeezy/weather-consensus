@@ -12,12 +12,12 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend/scripts"))
 import rain_amount_v2 as replay
+import rain_regime
 import test_hourly as hours
 from test_publish import PLACE, scores
 from wxc import consensus, publish, score
 
 ON = {"rain_trim": True}
-KEY = "5/15 ordinary"
 
 
 @pytest.fixture(autouse=True)
@@ -41,14 +41,13 @@ def check_replay(obs, prev, issue):
         target = issue + dt.timedelta(days=L)
         x, hi, lo = [replay.v1.bt.frame(models, L, v, obs.index) for v in ("pcp", "tmax", "tmin")]
         temp = ((hi + lo) / 2).median(axis=1)
-        pred = replay.predict(x, temp, obs.pcp, L)
-        expected = pred.at[target, KEY]
+        amount = consensus.rain_consensus(x, obs.pcp, L).consensus
+        expected = rain_regime.rule_w(amount, temp, obs.pcp, L)[target]
         assert doc["days"][L-1]["precip_mm"] == pytest.approx(max(expected, 0), abs=.0501)
-        changed += int(expected < pred.at[target, "shipped"])
+        changed += int(expected != amount[target])
         trim = stats["leads"][str(L)]["pcp"]["trim"]
-        assert trim["f"] == pytest.approx(replay.trim(pred.shipped, temp, obs.pcp, L, 15, True)[target])
-        paired = (pred.shipped < 15) & (temp > 1) & obs.pcp.notna()
-        assert trim["days"] == paired[paired.index < issue].tail(120).sum()
+        for name, kind, low, high in (("mild", temp > 1, .5, 1), ("cold", temp <= 1, 1, 1.5)):
+            assert trim[name] == pytest.approx(rain_regime.factor(amount, obs.pcp, kind, L, low, high)[target])
     assert changed
     return stats
 
@@ -91,7 +90,7 @@ def forecast(cfg, place=PLACE, old=False):
     stats = scores()
     if not old:
         for L in range(1, 6):
-            stats["leads"][str(L)]["pcp"]["trim"] = {"f": .5, "days": 80}
+            stats["leads"][str(L)]["pcp"]["trim"] = {"mild": .5, "mild_days": 80, "cold": 1.0, "cold_days": 0}
     dates = pd.date_range(hours.ISSUE, periods=15).date
     daily = pd.DataFrame(dict(tmax=6., tmin=2., pcp=4.8), index=dates)
     daily.loc[dates[2], "pcp"] = 15
@@ -129,7 +128,7 @@ def test_strip_blocks_and_ledger(tmp_path):
     doc, line = forecast(ON)
     raw, old = forecast({})
     assert "rain amounts" in doc["credits"][-1]["text"]
-    assert line["precip_before_trim_mm"] == [4.8, None, 4.8, 4.8, 4.8] + [None]*9
+    assert line["precip_before_trim_mm"] == [4.8, 15.0, 4.8, 4.8, 4.8] + [None]*9
     assert all(len(d) == 9 for d in line["days"])
     assert line.keys() - old.keys() == {"precip_before_trim_mm"}
     (tmp_path / "test").mkdir()
@@ -137,29 +136,36 @@ def test_strip_blocks_and_ledger(tmp_path):
     obs = pd.DataFrame(dict(tmax=[4], tmin=[2], pcp=[3]), index=[hours.ISSUE + dt.timedelta(days=1)])
     assert score.ledger_scores(tmp_path, "test", obs).precip_mm.tolist() == [2.4]
     for d, before in zip(doc["days"], raw["days"]):
-        assert d == {**before, "precip_mm": 2.4 if d["day"] in (1, 3, 4, 5) else before["precip_mm"]}
+        assert d == {**before, "precip_mm": 7.5 if d["day"] == 2 else 2.4 if d["day"] < 6 else before["precip_mm"]}
     assert doc["today"] == raw["today"]
     for key in ("hourly", "blocks"):
         assert doc[key] == {**raw[key], "precip_mm": doc[key]["precip_mm"]}
     strip = doc["hourly"]["precip_mm"]
     assert strip[:2] == [.2, .2]
     assert sum(strip[2:26]) / sum(raw["hourly"]["precip_mm"][2:26]) == pytest.approx(.5)
-    assert strip[26:] == [.2]*22
-    assert doc["blocks"]["precip_mm"][:2] == [.5, .3]
+    assert strip[26:] == [.1]*22
+    assert doc["blocks"]["precip_mm"][:2] == [.3, .3]
 
 
-@pytest.mark.parametrize("a,t", [(-1, 4), (0, 5), (15, 4), (4, 1), (3, np.nan)])
-def test_no_change(a, t):
-    assert consensus.rain_multiplier(a, t, .5) == 1
+TRIM = {"mild": .6, "cold": 1.3}
 
 
-@pytest.mark.parametrize("days, gauge, expected", [(19, 0, 1.), (20, 0, .5), (20, 12, 1.)])
-def test_limits(days, gauge, expected):
+@pytest.mark.parametrize("a,t,expected", [(-1, 4, 1), (0, 5, 1), (3, np.nan, 1), (40, 2, .6), (40, 9, .6), (5, 0, 1.3),
+                                          (5, -8, 1.3), (5, 1, .95)])
+def test_multiplier(a, t, expected):
+    assert consensus.rain_multiplier(a, t, TRIM) == pytest.approx(expected)
+
+
+def test_multiplier_reads_scores_saved_before_the_change():
+    assert consensus.rain_multiplier(4, 5, {"f": .7, "days": 80}) == pytest.approx(.7)
+    assert consensus.rain_multiplier(4, -5, {"f": .7, "days": 80}) == 1
+
+
+@pytest.mark.parametrize("days, temp, gauge, mild, cold", [
+    (14, 3., 0, 1., 1.), (60, 3., 0, .5, 1.), (60, 3., 12, 1., 1.), (60, -3., 12, 1., 1.5), (60, -3., 0, 1., 1.)])
+def test_limits(days, temp, gauge, mild, cold):
     dates = pd.date_range("2026-01-01", periods=days+1).date
-    amount = pd.Series(4., index=dates)
-    temp = pd.Series(3., index=dates)
-    truth = pd.Series(gauge, index=dates)
-    stats = consensus.rain_trim_stats(amount, temp, truth, dates[-1])
-    assert stats == {"days": days, "f": expected}
-    for a in (-2, 0, 1, 5, 10, 15, 20):
-        assert a * consensus.rain_multiplier(a, 3, stats["f"]) <= a
+    amount, truth = pd.Series(4., index=dates), pd.Series(float(gauge), index=dates)
+    stats = consensus.rain_trim_stats(amount, pd.Series(temp, index=dates), truth, dates[-1])
+    assert (stats["mild"], stats["cold"]) == (mild, cold)
+    assert stats["mild_days"] + stats["cold_days"] == days
