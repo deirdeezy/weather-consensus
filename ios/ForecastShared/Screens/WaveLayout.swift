@@ -29,6 +29,19 @@ nonisolated struct WaveLayout {
         1 + 4 * min(1, max(0, (weight - 0.02) / (0.35 - 0.02)))
     }
 
+    /// Where each line starts beside the thinking mind, as a distance before the globe with `room` to its left. On a wide
+    /// page the lines take about half the room, and no two neighbours start together (owner, 23 Dec 2026).
+    /// Same rule as `waveLengths` in web/js/waves.js.
+    func lengths(room: Double) -> [Double] {
+        let longest = min(room, max(0.6 * room, 260))
+        let order = sources.indices.sorted { (y(sources[$0].high), $0) < (y(sources[$1].high), $1) } // top to bottom
+        var lengths = [Double](repeating: longest, count: sources.count)
+        for (place, i) in order.enumerated() {
+            lengths[i] = longest * (1 - 0.34 * (0.5 + Double(place) * 0.618034).truncatingRemainder(dividingBy: 1))
+        }
+        return lengths
+    }
+
     func curve(_ row: PlaceForecast.SourceHigh) -> (start: CGPoint, end: CGPoint) {
         (CGPoint(x: 0, y: y(row.high)), CGPoint(x: 1, y: meeting))
     }

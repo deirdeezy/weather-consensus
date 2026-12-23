@@ -14,11 +14,13 @@ private struct SourceWaves: View {
             let h = proxy.size.height
             let end = CGPoint(x: w + 8, y: h * layout.meeting)
             let tip = CGPoint(x: mind ? end.x - mark / 2 : end.x, y: end.y) // lines stop at the globe's edge
+            let lengths = mind ? layout.lengths(room: max(0, tip.x - 8)) : []
             let paths = layout.sources.enumerated().map { i, row in
                 let y = h * layout.curve(row).start.y
                 let lift = (i.isMultiple(of: 2) ? -1.0 : 1.0) * h * (0.06 + 0.018 * Double(i % 4))
-                return [CGPoint(x: 8, y: y), CGPoint(x: 8 + w * 0.36, y: y + lift),
-                        CGPoint(x: 8 + w * 0.53, y: end.y - lift), tip]
+                let x = mind ? tip.x - lengths[i] : 8
+                return [CGPoint(x: x, y: y), CGPoint(x: x + (end.x - x) * 0.36, y: y + lift),
+                        CGPoint(x: x + (end.x - x) * 0.53, y: end.y - lift), tip]
             }
             ZStack {
                 ForEach(Array(layout.sources.enumerated()), id: \.offset) { i, row in

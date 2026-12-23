@@ -9,7 +9,7 @@ import { buildSkyStyle } from "../../web/js/sky.js";
 import { DEFAULT_SETTINGS, unitsFromSettings } from "../../web/js/settings.js";
 import { uiIcon } from "../../web/icons/weather-icons.js";
 import { NBSP, formatAlertTime } from "../../web/js/format.js";
-import { renderWeightedConsensusWaves } from "../../web/js/waves.js";
+import { renderWeightedConsensusWaves, waveLayout, waveLengths } from "../../web/js/waves.js";
 import {
   renderSidebar,
   renderMobileTopBar,
@@ -342,6 +342,13 @@ test("4. Hour by hour shows time, weather icon, temp, precip (>=30% / >=0.1 mm /
   // Hour 4: snow, 25% (<30%), 0.2 mm (>=0.1 mm) -> cm shown, chance omitted
   assert.doesNotMatch(items[4], /class="hourly-h-chance"/);
   assert.match(items[4], new RegExp(`class="hourly-h-amount">&lt;1${NBSP}cm<\\/span>`));
+});
+
+test("The source lines start at staggered points, about half the room on a wide page", () => {
+  const day = { high: 1, certainty: 86, highBySource: [0, 2, 1, 1, 5].map((high, i) => ({ id: String(i), high, weight: 0.2 })) };
+  // Shared with ios/WeatherConsensusTests/SourceWavesTests.swift.
+  assert.deepEqual(waveLengths(waveLayout(day), 900).map((v) => Math.round(v * 10) / 10), [361.5, 518.3, 404.9, 475, 448.2]);
+  assert.ok(waveLengths(waveLayout(day), 150).every((v) => v > 98 && v <= 150));
 });
 
 test("5. The waves feed the thinking mind; the tile has the Certainty ring alone, then the logo, Adaptive consensus and its i", () => {

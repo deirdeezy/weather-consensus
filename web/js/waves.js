@@ -183,6 +183,20 @@ export function renderCertaintyRingSvg(certainty, tier, size = 34, strokeWidth =
 }
 
 /** The three-circle logo, drawn on a 1024 grid centred on 512, 510. */
+/**
+ * Where each line starts beside the thinking mind, as a distance before the globe with `room` to its left. On a wide
+ * page the lines take about half the room, and no two neighbours start together (owner, 23 Dec 2026).
+ * Same rule as `WaveLayout.lengths` in the apps.
+ */
+export function waveLengths(layout, room) {
+  const longest = Math.min(room, Math.max(0.6 * room, 260));
+  const ys = layout.sources.map((row) => layout.curve(row).start.y);
+  const lengths = [];
+  ys.map((_, i) => i).sort((a, b) => ys[a] - ys[b] || a - b) // top to bottom
+    .forEach((i, place) => { lengths[i] = longest * (1 - 0.34 * ((0.5 + place * 0.618034) % 1)); });
+  return lengths;
+}
+
 const consensusLogo = (attributes = "") => `<g class="source-wave-brand-mark" ${attributes} style="isolation: isolate" aria-hidden="true">
           <circle cx="406" cy="418" r="196" fill="#FFC531" style="mix-blend-mode: screen"/>
           <circle cx="618" cy="418" r="196" fill="#FF6B6B" style="mix-blend-mode: screen"/>
@@ -211,7 +225,7 @@ export function renderSourceWavesSvg(
 
   // Drawn close to its on-screen size, so strokes, dots and the mark keep the app's weight on a phone.
   // On a wide page the lines run the whole way across at the app's own size (`width`: the room measured there).
-  const wide = brandMark && !compact && width > 330;
+  const wide = brandMark && !compact && width >= 200;
   const W = wide ? width : brandMark ? (compact ? 210 : 330) : 380;
   const H = wide ? 166 : brandMark ? (compact ? 82 : 140) : large ? 156 : 96;
   const mark = brandMark ? (compact ? 52 : wide ? 80 : 60) : 36; // the mind, or the consensus logo
@@ -234,6 +248,7 @@ export function renderSourceWavesSvg(
   }
 
   const tipX = brandMark ? endX - mark / 2 : endX; // lines stop at the globe's edge
+  const lengths = brandMark ? waveLengths(layout, Math.max(0, tipX - 8)) : null;
   const live = []; // each line's path, colour and weight, for the pulses
   const paintId = `wave-${++wavePaintCount}`;
   const paints = [];
@@ -242,18 +257,20 @@ export function renderSourceWavesSvg(
       const color = sourceColor(row.id);
       const y = H * layout.curve(row).start.y;
       const lift = (i % 2 === 0 ? -1 : 1) * H * (0.06 + 0.018 * (i % 4));
-      const c1x = 8 + w * 0.36;
+      const x = lengths ? tipX - lengths[i] : 8;
+      const reachX = lengths ? endX - x : w;
+      const c1x = x + reachX * 0.36;
       const c1y = y + lift;
-      const c2x = 8 + w * 0.53;
+      const c2x = x + reachX * 0.53;
       const c2y = endY - lift;
       const sw = waveWidth(row.weight);
-      const d = `M 8 ${y.toFixed(2)} C ${c1x.toFixed(2)} ${c1y.toFixed(2)}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${tipX.toFixed(2)} ${endY.toFixed(2)}`;
-      live.push({ p: [8, y, c1x, c1y, c2x, c2y, tipX, endY].map((v) => Number(v.toFixed(2))), c: color, w: row.weight });
+      const d = `M ${x.toFixed(2)} ${y.toFixed(2)} C ${c1x.toFixed(2)} ${c1y.toFixed(2)}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${tipX.toFixed(2)} ${endY.toFixed(2)}`;
+      live.push({ p: [x, y, c1x, c1y, c2x, c2y, tipX, endY].map((v) => Number(v.toFixed(2))), c: color, w: row.weight });
       // Source colour running to white where the lines meet, as in the app.
-      paints.push(`<linearGradient id="${paintId}-${i}" gradientUnits="userSpaceOnUse" x1="8" y1="0" x2="${tipX.toFixed(2)}" y2="0"><stop offset="0" stop-color="${color}"/><stop offset="0.5" stop-color="${color}" stop-opacity="0.92"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>`);
+      paints.push(`<linearGradient id="${paintId}-${i}" gradientUnits="userSpaceOnUse" x1="${x.toFixed(2)}" y1="0" x2="${tipX.toFixed(2)}" y2="0"><stop offset="0" stop-color="${color}"/><stop offset="0.5" stop-color="${color}" stop-opacity="0.92"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>`);
       return `<g class="source-wave-item" style="--wave-color:${color}">
         <path d="${d}" pathLength="1" fill="none" stroke="url(#${paintId}-${i})" stroke-width="${(sw * 0.72).toFixed(2)}" stroke-linecap="round" class="source-wave-path"/>
-        <circle cx="8" cy="${y.toFixed(2)}" r="2.7" fill="#FFFFFF" stroke="${color}" stroke-width="1.5" class="source-wave-dot"/>
+        <circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="2.7" fill="#FFFFFF" stroke="${color}" stroke-width="1.5" class="source-wave-dot"/>
       </g>`;
     })
     .join("");

@@ -214,7 +214,7 @@ function sizeMarineCharts() {
 function sizeWaves() {
   const plot = !state.compact && state.drawWaves && appRoot.querySelector?.(".weather-hero-waves .weighted-consensus-plot");
   const width = plot ? Math.floor(plot.clientWidth) : 0;
-  if (width > 330 && width !== Number(plot.dataset.width)) {
+  if (width >= 200 && width !== Number(plot.dataset.width)) {
     plot.dataset.width = String(width);
     plot.innerHTML = state.drawWaves(width);
   }
