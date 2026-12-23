@@ -149,10 +149,12 @@ export function moonDiscSvg(moon) {
   const lit = f < 0.005 ? ""
     : f > 0.995 ? '<circle cx="20" cy="20" r="18"/>'
     : `<path d="M20 2A18 18 0 0 1 20 38A${(18 * Math.abs(1 - 2 * f)).toFixed(2)} 18 0 0 ${f > 0.5 ? 1 : 0} 20 2Z"${waxing ? "" : ' transform="translate(40 0) scale(-1 1)"'}/>`;
+  // The painting (backend/scripts/draw_moon.py), faint where the sun does not reach, with a soft edge to the shadow.
+  const face = (more) => `<image href="img/moon.webp" x="2" y="2" width="36" height="36" ${more}/>`;
   return `<svg class="moon-disc" viewBox="0 0 40 40" aria-hidden="true">
-    <defs><radialGradient id="moon-light" gradientUnits="userSpaceOnUse" cx="16" cy="14" r="26"><stop stop-color="#FFFDF2"/><stop offset="1" stop-color="#D9D6C4"/></radialGradient><clipPath id="moon-lit">${lit}</clipPath></defs>
-    <circle cx="20" cy="20" r="18" fill="#1A2748" stroke="rgba(255,255,255,.18)" stroke-width=".7"/>
-    ${lit ? `<g clip-path="url(#moon-lit)"><circle cx="20" cy="20" r="18" fill="url(#moon-light)"/><g fill="#BDB9A6" opacity=".55"><circle cx="14" cy="15" r="3.500"/><circle cx="25" cy="12" r="2.200"/><circle cx="23" cy="24" r="4.200"/><circle cx="13" cy="26" r="2"/></g></g>` : ""}
+    <defs><filter id="moon-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".55"/></filter><mask id="moon-lit" maskUnits="userSpaceOnUse" x="0" y="0" width="40" height="40"><g fill="#fff" filter="url(#moon-soft)">${lit.replace('r="18"', 'r="20"')}</g></mask></defs>
+    <circle cx="20" cy="20" r="17.900" fill="#121C38"/>${face('opacity=".16"')}
+    ${lit ? face('mask="url(#moon-lit)"') : ""}
   </svg>`;
 }
 

@@ -146,7 +146,7 @@ struct ForecastHigh: View {
                 Text("Adaptive consensus").font(.inter(large ? 13 : 11, .medium, relativeTo: .caption))
                 Image(systemName: "info.circle").font(.footnote)
             }
-            .foregroundStyle(CedarSkyTheme.secondary)
+            .foregroundStyle(large ? .white : CedarSkyTheme.secondary)
         }
     }
 
@@ -158,9 +158,12 @@ struct ForecastHigh: View {
                 plot(chart).alignmentGuide(VerticalAlignment.center) { $0.height * chart.meeting }
             }
             Button { showsDetails = true } label: {
-                stripResult
-                    .fixedSize()
-                .contentShape(Rectangle())
+                if large {  // bright cloud passes behind this corner: a glass tile keeps it readable, as on the website
+                    stripResult.fixedSize().padding(.horizontal, 16).padding(.vertical, 12)
+                        .readingsGlassPanel().contentShape(Rectangle())
+                } else {
+                    stripResult.fixedSize().contentShape(Rectangle())
+                }
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: WaveText.spoken(title, day: day, unit: units.temperature, noStation: noStation)))

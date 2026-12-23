@@ -208,6 +208,16 @@ function sizeMarineCharts() {
   });
 }
 
+/** The hero lines, drawn for the room they have, so dots, lines and logo keep the app's size. */
+function sizeWaves() {
+  const plot = !state.compact && state.drawWaves && appRoot.querySelector?.(".weather-hero-waves .weighted-consensus-plot");
+  const width = plot ? Math.floor(plot.clientWidth) : 0;
+  if (width > 330 && width !== Number(plot.dataset.width)) {
+    plot.dataset.width = String(width);
+    plot.innerHTML = state.drawWaves(width);
+  }
+}
+
 let lastView;
 function render() {
   state.pointChoices = controls.choices();
@@ -245,6 +255,7 @@ function render() {
 
   let mainContent = "";
   marineCharts.length = 0;
+  state.drawWaves = null;
   if (state.page === "weather") mainContent = renderWeatherPage(state, sky);
   else if (state.page === "consensus") mainContent = renderConsensusPage(state, sky);
   else if (state.page === "places") mainContent = renderPlacesPage(state);
@@ -296,6 +307,7 @@ function render() {
   drawnWaves = waves;
 
   sizeMarineCharts();
+  sizeWaves();
   // Leave the active fields, focus and scroll intact during background refreshes.
   appRoot.inert = state.modal?.type === "feedback";
   if (!appRoot.inert) modalRoot.innerHTML = renderModalOverlay(sky);
@@ -554,6 +566,7 @@ async function init() {
 
 window.addEventListener("resize", () => {
   sizeMarineCharts();
+  sizeWaves();
   if (state.page === "places" && window.innerWidth >= 768) {
     state.page = "weather";
     render();

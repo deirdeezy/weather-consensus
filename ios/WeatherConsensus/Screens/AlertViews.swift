@@ -105,8 +105,12 @@ struct AlertBanner: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 13)
         .frame(maxWidth: wide ? nil : .infinity, minHeight: 56, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(CedarSkyTheme.glass))
-
+        .background {  // the level's colour down the leading edge, as on the website
+            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(CedarSkyTheme.glass)
+                .overlay(alignment: .leading) { Color(event.level.accent).frame(width: 4) }
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.13)))
+        }
         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }

@@ -196,15 +196,18 @@ export function renderSourceWavesSvg(
     large = false,
     brandMark = false,
     compact = false,
+    width = 0,
   } = {}
 ) {
   const layout = waveLayout(day);
   if (!layout) return "";
 
   // Drawn close to its on-screen size, so strokes, dots and the mark keep the app's weight on a phone.
-  const W = brandMark ? (compact ? 210 : 330) : 380;
-  const H = brandMark ? (compact ? 82 : 140) : large ? 156 : 96;
-  const mark = brandMark ? (compact ? 34 : 46) : 36; // consensus logo, near the Certainty ring's own size
+  // On a wide page the lines run the whole way across at the app's own size (`width`: the room measured there).
+  const wide = brandMark && !compact && width > 330;
+  const W = wide ? width : brandMark ? (compact ? 210 : 330) : 380;
+  const H = wide ? 166 : brandMark ? (compact ? 82 : 140) : large ? 156 : 96;
+  const mark = brandMark ? (compact ? 34 : wide ? 44 : 46) : 36; // consensus logo, near the Certainty ring's own size
   const markPad = mark / 2 + 8;
   const rightPad = brandMark ? markPad : 26;
   const w = Math.max(0, W - rightPad);
@@ -229,17 +232,17 @@ export function renderSourceWavesSvg(
     .map((row, i) => {
       const color = sourceColor(row.id);
       const y = H * layout.curve(row).start.y;
-      const lift = (i % 2 === 0 ? -1 : 1) * H * (0.07 + 0.02 * (i % 4));
-      const c1x = 8 + w * 0.34;
+      const lift = (i % 2 === 0 ? -1 : 1) * H * (0.06 + 0.018 * (i % 4));
+      const c1x = 8 + w * 0.36;
       const c1y = y + lift;
-      const c2x = 8 + w * 0.56;
-      const c2y = endY - lift * 0.7;
+      const c2x = 8 + w * 0.53;
+      const c2y = endY - lift;
       const sw = waveWidth(row.weight);
       const d = `M 8 ${y.toFixed(2)} C ${c1x.toFixed(2)} ${c1y.toFixed(2)}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${endX.toFixed(2)} ${endY.toFixed(2)}`;
       // Source colour running to white where the lines meet, as in the app.
       paints.push(`<linearGradient id="${paintId}-${i}" gradientUnits="userSpaceOnUse" x1="8" y1="0" x2="${endX.toFixed(2)}" y2="0"><stop offset="0" stop-color="${color}"/><stop offset="0.5" stop-color="${color}" stop-opacity="0.92"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>`);
       return `<g class="source-wave-item" style="--wave-color:${color}">
-        <path d="${d}" pathLength="1" fill="none" stroke="url(#${paintId}-${i})" stroke-width="${(sw * 0.8).toFixed(2)}" stroke-linecap="round" class="source-wave-path"/>
+        <path d="${d}" pathLength="1" fill="none" stroke="url(#${paintId}-${i})" stroke-width="${(sw * 0.72).toFixed(2)}" stroke-linecap="round" class="source-wave-path"/>
         <circle cx="8" cy="${y.toFixed(2)}" r="2.7" fill="#FFFFFF" stroke="${color}" stroke-width="1.5" class="source-wave-dot"/>
       </g>`;
     })
@@ -281,6 +284,7 @@ export function renderWeightedConsensusWaves(
     units,
     infoDay = null,
     compact = false,
+    onPlot = null, // given a function (width) that draws the lines for the room they really have
   } = {}
 ) {
   if (!day || day.high == null) return "";
@@ -291,10 +295,7 @@ export function renderWeightedConsensusWaves(
   const emptyRing = noStation || day.certainty == null || day.highScored === false;
   const ringText = emptyRing ? MISSING : formatPercent(day.certainty);
 
-  return `<div class="weighted-consensus-band">
-    <div class="weighted-consensus-main">
-      <div class="weighted-consensus-plot">
-        ${renderSourceWavesSvg(day, {
+  const plot = (width) => renderSourceWavesSvg(day, {
           title,
           sources: forecast?.sources ?? [],
           placeName: forecast?.place?.name ?? "",
@@ -303,7 +304,13 @@ export function renderWeightedConsensusWaves(
           large: true,
           brandMark: true,
           compact,
-        })}
+          width,
+        });
+  onPlot?.(plot);
+  return `<div class="weighted-consensus-band">
+    <div class="weighted-consensus-main">
+      <div class="weighted-consensus-plot">
+        ${plot(0)}
       </div>
       <div class="weighted-consensus-summary">
         <div class="weighted-consensus-cert">

@@ -6235,7 +6235,7 @@ a {
 @media (min-width: 1024px) {
   .weather-top-grid.has-tomorrow {
     display: grid;
-    grid-template-columns: minmax(280px, 430px) minmax(0, 1fr);
+    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
     column-gap: 24px;
     row-gap: 16px;
     align-items: center;
@@ -6768,7 +6768,7 @@ html {
 .alert-banner-link { font-size: 13.5px; font-weight: 700; color: #FFFFFF; text-decoration: underline; text-underline-offset: 3px; }
 
 /* Height follows the drawing, so the logo keeps its size and its centre meets the Certainty tile's. */
-.weighted-consensus-plot .source-waves-svg { height: auto; max-width: 350px; margin-left: auto; }
+.weighted-consensus-plot .source-waves-svg { height: auto; }
 
 .next24-ring { display: inline-flex; justify-content: center; }
 @media (max-width: 767px) { .next24-ring { margin-top: 4px; } }
@@ -6800,7 +6800,7 @@ html {
 .sun-path { flex: 1 1 auto; min-width: 0; max-width: 335px; height: auto; }
 .sun-all-day { flex: 1; text-align: center; font-size: 16px; font-weight: 600; }
 .moon-block { flex: 0 0 100px; }
-.moon-disc { width: 64px; height: 64px; }
+.moon-disc { width: 72px; height: 72px; filter: drop-shadow(0 0 7px rgba(214, 226, 255, .28)); }
 @media (max-width: 1179px) {
   .now-readings-strip { flex-direction: column; gap: 10px; }
   .sky-panel { flex: none; justify-content: space-evenly; }

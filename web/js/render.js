@@ -966,6 +966,7 @@ export function renderWeatherPage(state, sky) {
           units,
           infoDay: tomorrow.day,
           compact: state.compact === true,
+          onPlot: (draw) => { state.drawWaves = draw; },
         })
       : "";
 

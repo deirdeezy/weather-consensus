@@ -208,7 +208,7 @@ struct ReadingsPanel: View {
 
 // MARK: - Panel surface & wide layout
 
-private extension View {
+extension View {
     func readingsGlassPanel() -> some View {
         background(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -256,10 +256,7 @@ private enum ReadingsPalette {
     static let pressure = RGB(0xC49BFF).color
     static let sunrise = RGB(0xFFC247).color
     static let sunset = RGB(0xFF8A5C).color
-    static let moonLitTop = RGB(0xFFFDF2).color
-    static let moonLitBottom = RGB(0xD9D6C4).color
-    static let moonCrater = RGB(0xBDB9A6).color
-    static let moonUnlit = RGB(0x1A2748).color
+    static let moonUnlit = RGB(0x121C38).color
     static let hollowSunFill = RGB(0x0C1838).color
 }
 
@@ -772,7 +769,7 @@ private struct MoonSection: View {
     var body: some View {
         VStack(spacing: 0) {
             MoonDisc(moon: moon)
-                .frame(width: 64, height: 64)
+                .frame(width: 72, height: 72)
                 .accessibilityHidden(true)
             Text(verbatim: moon.name)
                 .font(.inter(compact ? 13 : 14, .semibold, relativeTo: .subheadline))
@@ -791,7 +788,7 @@ private struct MoonSection: View {
     }
 }
 
-/// 64 pt Moon disc with the real lit shape from `MoonPhase` (northern hemisphere: waxing right, waning left).
+/// 72 pt Moon disc with the real lit shape from `MoonPhase` (northern hemisphere: waxing right, waning left).
 private struct MoonDisc: View {
     let moon: MoonPhase
 
@@ -804,41 +801,28 @@ private struct MoonDisc: View {
             let discRect = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
             let fullDisc = Path(ellipseIn: discRect)
 
-            // Unlit disc in dark navy so the full moon disc stays visible at every phase
+            // The painting (backend/scripts/draw_moon.py), faint where the sun does not reach.
+            let face = context.resolve(Image("moon"))
             context.fill(fullDisc, with: .color(ReadingsPalette.moonUnlit))
-
+            context.drawLayer { layer in
+                layer.opacity = 0.16
+                layer.draw(face, in: discRect)
+            }
             let f = min(max(moon.illuminated, 0), 1)
             if f > 0.005 {
-                let litSide = ReadingsText.moonLitSide(moon)
-                let litPath = Self.litShapePath(center: center, radius: r, illuminated: f, side: litSide)
-
+                let lit = Self.litShapePath(center: center, radius: r, illuminated: f, side: ReadingsText.moonLitSide(moon))
                 context.drawLayer { layer in
-                    layer.clip(to: litPath)
-                    let gradient = Gradient(colors: [ReadingsPalette.moonLitTop, ReadingsPalette.moonLitBottom])
-                    let gradCenter = CGPoint(x: center.x - r * 0.2, y: center.y - r * 0.3)
-                    layer.fill(fullDisc, with: .radialGradient(gradient, center: gradCenter,
-                                                               startRadius: 0, endRadius: r * 1.65))
-                    // Soft craters matching the reference SVG (40x40 coordinates)
-                    let craters: [(CGFloat, CGFloat, CGFloat)] = [
-                        (14, 15, 3.5),
-                        (25, 12, 2.2),
-                        (23, 24, 4.2),
-                        (13, 26, 2.0),
-                    ]
-                    let originX = center.x - 20 * scale
-                    let originY = center.y - 20 * scale
-                    for (cx, cy, cr) in craters {
-                        let rect = CGRect(x: originX + (cx - cr) * scale,
-                                          y: originY + (cy - cr) * scale,
-                                          width: cr * 2 * scale, height: cr * 2 * scale)
-                        layer.fill(Path(ellipseIn: rect), with: .color(ReadingsPalette.moonCrater.opacity(0.55)))
+                    if f < 0.995 {  // a soft edge to the shadow
+                        layer.clipToLayer { shade in
+                            shade.addFilter(.blur(radius: 0.55 * scale))
+                            shade.fill(lit, with: .color(.white))
+                        }
                     }
+                    layer.draw(face, in: discRect)
                 }
             }
-
-            // Subtle outline so dark side reads cleanly against the glass panel
-            context.stroke(fullDisc, with: .color(.white.opacity(0.10)), lineWidth: 0.75)
         }
+        .shadow(color: Color(red: 0.84, green: 0.89, blue: 1).opacity(0.28), radius: 7)
     }
 
     private static func litShapePath(center: CGPoint, radius r: CGFloat, illuminated f: Double,
