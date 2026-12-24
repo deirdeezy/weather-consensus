@@ -205,7 +205,8 @@ nonisolated enum PointForecast {
         return resolveRuns(maxBySource, now: now)
     }
 
-    static func loadDocument(
+    /// On the shared pool: reading every model's reply and building the document must not hold up the main thread.
+    @concurrent static func loadDocument(
         _ point: ForecastChoice,
         now: Date = .now,
         transport: Transport? = nil,

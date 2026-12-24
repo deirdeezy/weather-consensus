@@ -29,6 +29,12 @@ nonisolated enum ForecastDecoder {
         }
     }
 
+    /// `decode` on the shared pool, never the caller's actor: a refresh can land while the page is scrolling, and an
+    /// ordinary async function called from the main actor runs there (`SWIFT_APPROACHABLE_CONCURRENCY`).
+    @concurrent static func decodeInBackground(_ data: Data) async throws(LoadProblem) -> PlaceForecast {
+        try decode(data)
+    }
+
     static func decode(_ data: Data) throws(LoadProblem) -> PlaceForecast {
         let decoder = JSONDecoder()
         // issued_at and friends are `YYYY-MM-DDTHH:MM:SSZ`; .iso8601 reads exactly that.

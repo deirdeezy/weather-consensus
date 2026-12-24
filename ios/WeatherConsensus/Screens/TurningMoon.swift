@@ -22,7 +22,12 @@ struct TurningMoon: View {
     /// How brightly the sun lights a spot on the disc (x right, z towards us), 0 to 1, with a soft edge to the shadow.
     nonisolated static func sunlight(x: Double, z: Double, elongation: Double) -> Double {
         let e = elongation * .pi / 180
-        return min(1, max(0, (x * sin(e) - z * cos(e)) / 0.07 + 0.5))
+        return sunlight(x: x, z: z, sine: sin(e), cosine: cos(e))
+    }
+
+    /// The same with the angle's sine and cosine already worked out, for a loop over every spot.
+    nonisolated static func sunlight(x: Double, z: Double, sine: Double, cosine: Double) -> Double {
+        min(1, max(0, (x * sine - z * cosine) / 0.07 + 0.5))
     }
 }
 
@@ -55,7 +60,8 @@ struct MoonMap {
 struct MoonBall {
     private struct Pixel {
         let at: Int, row: Int
-        let column: Float, shade: Float, lit: Float, cover: Float
+        let column: Float, shade: Float, cover: Float
+        var lit: Float
     }
 
     private static let tones: [Float] = (0...320).map { i in
@@ -63,15 +69,17 @@ struct MoonBall {
     }
 
     let size: Int
-    let elongation: Double
+    private(set) var elongation: Double
     private let map: MoonMap
-    private let pixels: [Pixel]
+    private var pixels: [Pixel]
+    /// Where each pixel sits on the ball (x right, z towards us), for the light.
+    private let spots: [SIMD2<Double>]
 
     init(size: Int, elongation: Double, map: MoonMap) {
         self.size = size
         self.elongation = elongation
         self.map = map
-        var made = [Pixel]()
+        var made = [Pixel](), spots = [SIMD2<Double>]()
         for j in 0..<size {
             for i in 0..<size {
                 let x = (Double(i) + 0.5) / Double(size) * 2 - 1, y = 1 - (Double(j) + 0.5) / Double(size) * 2
@@ -81,12 +89,22 @@ struct MoonBall {
                 let row = min(map.height - 1, Int((0.5 - asin(y) / .pi) * Double(map.height)))
                 made.append(Pixel(at: (j * size + i) * 4, row: row * map.width,
                                   column: Float((atan2(x, z) / (2 * .pi) + 0.5) * Double(map.width)),
-                                  shade: Float(0.6 + 0.4 * z.squareRoot()),
-                                  lit: Float(0.16 + 0.84 * TurningMoon.sunlight(x: x, z: z, elongation: elongation)),
-                                  cover: Float(cover)))
+                                  shade: Float(0.6 + 0.4 * z.squareRoot()), cover: Float(cover), lit: 0))
+                spots.append(SIMD2(x, z))
             }
         }
         pixels = made
+        self.spots = spots
+        light(elongation)
+    }
+
+    /// Moves the shadow to a new phase. The phase creeps on every minute, but the ball under it stays the same.
+    mutating func light(_ elongation: Double) {
+        self.elongation = elongation
+        let e = elongation * .pi / 180, sine = sin(e), cosine = cos(e)
+        for i in pixels.indices {
+            pixels[i].lit = Float(0.16 + 0.84 * TurningMoon.sunlight(x: spots[i].x, z: spots[i].y, sine: sine, cosine: cosine))
+        }
     }
 
     /// One frame. `turn` is 0 to 1; the ground moves from left to right, as it does on the real ball.
@@ -138,8 +156,10 @@ private final class MoonBallView: FrameClockView {
         #endif
         let size = Int((min(bounds.width, bounds.height) * min(scale, 3)).rounded())
         guard size > 0, let map = MoonMap.painted else { return }
-        if ball?.size != size || ball?.elongation != elongation {
+        if ball?.size != size {
             ball = MoonBall(size: size, elongation: elongation, map: map)
+        } else if ball?.elongation != elongation {
+            ball?.light(elongation)
         }
         layer?.contents = ball?.image(turn: still ? 0 : (CACurrentMediaTime() - Self.start) / TurningMoon.turn)
     }

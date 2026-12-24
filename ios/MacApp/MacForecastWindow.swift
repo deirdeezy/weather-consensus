@@ -55,10 +55,8 @@ struct MacForecastWindow: View {
 struct MacWindowContent: View {
     @Bindable var session: MacForecastSession
     @Binding var page: MacForecastPage
-    @State private var query = ""
     @Environment(\.openSettings) private var openSettings
     @Environment(\.nowOverride) private var nowOverride
-    private var places: PlaceSelection { session.places }
 
     static let titleBarInset: CGFloat = 46
     static let sidebarWidth: CGFloat = 216
@@ -73,7 +71,7 @@ struct MacWindowContent: View {
 
     private var window: some View {
         HStack(spacing: 0) {
-            ScrollView { sidebar }
+            ScrollView { MacSidebar(session: session, page: $page, globe: MindIcon.waves(session.model.forecast)) }
             .frame(width: Self.sidebarWidth)
             .padding(.top, Self.titleBarInset)
             .background(CedarSkyTheme.navy.color.opacity(0.94))
@@ -102,6 +100,16 @@ struct MacWindowContent: View {
         session.settingsPath = [.credits]
         openSettings()
     }
+}
+
+/// The search words live here, not in the window: a keystroke redraws this column and leaves the forecast page alone.
+private struct MacSidebar: View {
+    let session: MacForecastSession
+    @Binding var page: MacForecastPage
+    let globe: [ThinkingMind.Wave]
+    @State private var query = ""
+    @Environment(\.openSettings) private var openSettings
+    private var places: PlaceSelection { session.places }
 
     @ViewBuilder
     private func placeRows(_ title: LocalizedStringKey, _ items: [ForecastChoice], clearQueryOnSelect: Bool = false) -> some View {
@@ -181,7 +189,7 @@ struct MacWindowContent: View {
         .accessibilityHint(Text("Opens About", comment: "VoiceOver hint on the Settings brand header"))
     }
 
-    private var sidebar: some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 brandHeader
@@ -190,7 +198,7 @@ struct MacWindowContent: View {
                     .foregroundStyle(CedarSkyTheme.secondary)
                     .padding(.horizontal, 4)
             }
-            MacPageSwitcher(page: $page, globe: MindIcon.waves(session.model.forecast))
+            MacPageSwitcher(page: $page, globe: globe)
             ForecastRule()
             searchField
             Text("Places")
