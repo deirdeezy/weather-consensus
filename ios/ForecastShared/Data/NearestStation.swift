@@ -93,6 +93,11 @@ nonisolated enum NearestStation {
         nearest(to: latitude, longitude: longitude, in: list.stations)
     }
 
+    /// The published list has BC stations only, so "any distance" holds only for a place in or beside BC.
+    static func covers(_ latitude: Double, _ longitude: Double) -> Bool {
+        (48.2...60.1).contains(latitude) && (-139.1 ... -114.0).contains(longitude)
+    }
+
     static func decode(_ data: Data) -> StationList? {
         guard let list = try? JSONDecoder().decode(StationList.self, from: data),
               list.version == 1,
@@ -174,7 +179,8 @@ nonisolated enum NearestStation {
 
         func nearest(to latitude: Double, longitude: Double, now: Date = .now,
                      maxCacheAge: TimeInterval = NearestStation.defaultCacheAge) async -> Match? {
-            guard let list = await load(now: now, maxCacheAge: maxCacheAge) else { return nil }
+            guard NearestStation.covers(latitude, longitude),
+                  let list = await load(now: now, maxCacheAge: maxCacheAge) else { return nil }
             return NearestStation.nearest(to: latitude, longitude: longitude, in: list)
         }
     }

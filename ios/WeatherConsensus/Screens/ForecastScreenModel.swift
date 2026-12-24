@@ -141,6 +141,17 @@ final class ForecastScreenModel {
         }
     }
 
+    /// The widget or a warning push can save a newer file while this screen is open: show it without waiting for
+    /// the next download, which may be minutes away or offline.
+    private func showNewerSavedCopy() async {
+        guard forecast != nil else { showSavedCopy(); return }
+        guard let id = point == nil ? placeID : point?.storageID,
+              let saved = await loader.store.savedForecastInBackground(placeID: id),
+              saved.issuedAt > (forecast?.issuedAt ?? .distantPast) else { return }
+        forecast = saved
+        origin = .savedCopy
+    }
+
     /// The extension can publish while this scene is still displaying an older issue.
     func adoptWidgetCopy(_ saved: PlaceForecast) {
         guard saved.place.id == placeID, saved.issuedAt >= (forecast?.issuedAt ?? .distantPast) else { return }
@@ -185,7 +196,7 @@ final class ForecastScreenModel {
 
     /// Loads only if `RefreshPolicy` says a newer file is due (launch, back to the foreground, a tab appears).
     func refreshIfDue() async {
-        showSavedCopy()
+        await showNewerSavedCopy()
         guard RefreshPolicy.isDue(issuedAt: forecast?.issuedAt, lastAttempt: lastAttempt, now: clock()) else { return }
         await load()
     }
@@ -207,7 +218,7 @@ final class ForecastScreenModel {
             }
             do { try await sleep(.seconds(delay)) } catch { return }
             guard !Task.isCancelled else { return }
-            showSavedCopy()
+            await showNewerSavedCopy()
             if RefreshPolicy.isDueWhileVisible(issuedAt: forecast?.issuedAt, lastAttempt: lastAttempt ?? shown,
                                                now: clock()) {
                 await load()

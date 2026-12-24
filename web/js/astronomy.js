@@ -41,10 +41,17 @@ export function solarTimes(date, latitude, longitude, timeZone) {
   const haDegrees = Math.acos(cosHA) / DEG;
   const riseMinutes = 720 - 4 * (longitude + haDegrees) - eqTime;
   const setMinutes = 720 - 4 * (longitude - haDegrees) - eqTime;
+  // Samoa, Tonga and Kiritimati keep dates a day ahead of their longitude: move solar noon to the local day.
+  const day = 86_400_000;
+  const middle = utcMidnight.getTime() + ((riseMinutes + setMinutes) / 2) * 60_000;
+  const wall = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: timeZone || "UTC", hourCycle: "h23", year: "numeric",
+    month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(middle).map((p) => [p.type, Number(p.value)]));
+  const localNoon = utcMidnight.getTime() + day / 2;
+  const shift = Math.round((localNoon - Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute)) / day) * day;
   return {
     kind: "normal",
-    sunrise: new Date(utcMidnight.getTime() + riseMinutes * 60_000),
-    sunset: new Date(utcMidnight.getTime() + setMinutes * 60_000),
+    sunrise: new Date(utcMidnight.getTime() + riseMinutes * 60_000 + shift),
+    sunset: new Date(utcMidnight.getTime() + setMinutes * 60_000 + shift),
   };
 }
 

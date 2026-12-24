@@ -1,6 +1,6 @@
 import { HOUR, forecastURL, issueDate, loadSources, models, splitReply } from "./core.js";
 import { cell } from "../location.js";
-import { buildNow, nearest, swobURL } from "./stations.js";
+import { buildNow, covers, nearest, swobURL } from "./stations.js";
 import { buildDocument } from "./document.js";
 
 const options = {credentials: "omit", referrerPolicy: "no-referrer"};
@@ -116,7 +116,7 @@ export function createPointService({fetcher = fetch, storage, sleep = wait} = {}
         modelRuns(now, signal), stationList(now, signal)]);
       const split = splitReply(reply);
       if (!Object.keys(split).length) throw Error("No model values available");
-      const station = nearest(point, stations)?.station;
+      const station = covers(point) ? nearest(point, stations)?.station : null;
       const observation = station ? await stationNow(station, point, now, loadSources(split, runs, now), signal) : null;
       signal?.throwIfAborted();
       const document = buildDocument(split, point, reply.elevation, runs, now, {now: observation});

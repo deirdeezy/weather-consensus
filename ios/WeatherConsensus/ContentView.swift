@@ -137,6 +137,7 @@ struct ContentView: View {
         .onOpenURL { url in
             if let choice = WarningRoute.choice(url: url) {
                 applyChoice(choice)
+                Task { await model.refreshIfDue() } // already on this place: show the file the push saved
                 showSettings = false
                 selection = .weather
                 return

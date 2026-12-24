@@ -57,8 +57,12 @@ nonisolated struct SolarTimes: Equatable, Sendable {
         // Minutes after midnight UTC on this calendar date (may run past 1440 for western places).
         let riseMinutes = 720 - 4 * (longitude + haDegrees) - eqTime
         let setMinutes = 720 - 4 * (longitude - haDegrees) - eqTime
-        kind = .normal(sunrise: utcMidnight.addingTimeInterval(riseMinutes * 60),
-                       sunset: utcMidnight.addingTimeInterval(setMinutes * 60))
+        // Samoa, Tonga and Kiritimati keep dates a day ahead of their longitude: move solar noon to the local day.
+        let localNoon = Double(720 * 60 - timeZone.secondsFromGMT(for: utcMidnight))
+        let solarNoon = (riseMinutes + setMinutes) / 2 * 60
+        let shift = ((localNoon - solarNoon) / 86_400).rounded() * 86_400
+        kind = .normal(sunrise: utcMidnight.addingTimeInterval(riseMinutes * 60 + shift),
+                       sunset: utcMidnight.addingTimeInterval(setMinutes * 60 + shift))
     }
 }
 
