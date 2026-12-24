@@ -325,7 +325,7 @@ nonisolated enum HourlyText {
             case .millimetres:
                 text = cm < 0.5 ? "≈<1\u{00A0}cm" : "≈" + Int(cm.rounded()).formatted() + "\u{00A0}cm"
             case .inches:
-                text = "≈" + (cm / 2.54).formatted(.number.precision(.fractionLength(1))) + "\u{00A0}in"
+                text = cm / 2.54 < 0.05 ? "≈<0.1\u{00A0}in" : "≈" + (cm / 2.54).formatted(.number.precision(.fractionLength(1))) + "\u{00A0}in"
             }
             return Amount(kind: .snow, text: text,
                           spoken: String(localized: "About \(text.replacingOccurrences(of: "≈", with: "")) of snow.",

@@ -7,6 +7,28 @@ import { formatAlertTime } from "./format.js";
 
 export const RETRY_DELAYS_MS = Object.freeze([2_000, 5_000, 15_000]);
 export const OFFLINE_AGE_MS = 3 * 3600_000;
+export const RECHECK_MS = 600_000;
+
+/** When a newer file should be out: the hourly run (from minute 10) is up by :15, the "now only" run (from minute 55)
+ *  by :02. Mirrors ios RefreshPolicy.swift, which explains the times. */
+export function nextExpectedIssue(issuedAt) {
+  const t = issuedAt.getTime();
+  const hour = Math.floor(t / 3600_000) * 3600_000;
+  const minute = (t - hour) / 60_000;
+  if (minute < 10) return new Date(hour + 15 * 60_000);
+  return new Date(hour + (minute < 55 ? 62 : 75) * 60_000);
+}
+
+/** True when an open page should ask for a newer file: one is due, or the last try is 10 minutes old. Never twice
+ *  within a minute. `lastAttempt` is in ms, null before the first try. */
+export function refreshDue(issuedAt, lastAttempt, now) {
+  const t = now.getTime();
+  if (lastAttempt == null) return true;
+  const since = t - lastAttempt;
+  if (since >= 0 && since < 60_000) return false;
+  if (since < 0 || since >= RECHECK_MS || !issuedAt) return true;
+  return t - issuedAt.getTime() > 3600_000 || t >= nextExpectedIssue(issuedAt).getTime();
+}
 
 export function abortableSleep(ms, signal) {
   return new Promise((resolve, reject) => {

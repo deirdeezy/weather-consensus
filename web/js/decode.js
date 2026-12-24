@@ -46,6 +46,16 @@ export function parseLocalDate(value) {
   return { raw: `${m[1]}-${m[2]}-${m[3]}`, year, month, day, utcMidnight };
 }
 
+/** The zone if this browser knows it, else the viewer's own, as in the apps. One bad name must not stop the page. */
+function knownZone(value) {
+  try {
+    if (value) return new Intl.DateTimeFormat("en", { timeZone: value }) && value;
+  } catch {
+    // Not a time zone name.
+  }
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
 export function localDateOf(date, timeZone) {
   const fmt = new Intl.DateTimeFormat("en-CA", {
     timeZone: timeZone || "UTC",
@@ -266,7 +276,9 @@ function decodeSeries(raw) {
 }
 
 function decodeAlerts(raw) {
-  if (!raw || typeof raw !== "object") return null;
+  if (raw === undefined) return null; // an older file without the block
+  // A block that is there but cannot be read says "not checked", never nothing.
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) raw = {};
   const source = asStr(raw.source) ?? "Environment and Climate Change Canada";
   const credit = asStr(raw.credit) ?? "Data Source: Environment and Climate Change Canada";
   let unreadableEvents = 0;
@@ -656,6 +668,13 @@ export function decodeMarine(raw, area) {
   if (offRaw && offRaw.site !== area.site) {
     throw new ForecastDecodeError("unreadable", "Marine ECCC site mismatch");
   }
+  // A warning list that cannot be read in full must not pass as "none in effect", so the file is refused.
+  if (
+    offRaw &&
+    (!Array.isArray(offRaw.events) || offRaw.events.some((e) => asStr(e?.name) == null || asStr(e.location) == null || asStr(e.status) == null))
+  ) {
+    throw new ForecastDecodeError("unreadable", "Marine warnings could not be read");
+  }
   const official = offRaw
     ? {
         site: offRaw.site,
@@ -672,15 +691,7 @@ export function decodeMarine(raw, area) {
                 lines: Array.isArray(p.lines) ? p.lines.filter((l) => typeof l === "string") : [],
               }))
           : [],
-        events: Array.isArray(offRaw.events)
-          ? offRaw.events
-              .filter((e) => e && typeof e === "object")
-              .map((e) => ({
-                name: asStr(e.name) ?? "",
-                location: asStr(e.location) ?? "",
-                status: asStr(e.status) ?? "",
-              }))
-          : [],
+        events: offRaw.events.map((e) => ({ name: e.name, location: e.location, status: e.status })),
       }
     : null;
 
@@ -801,7 +812,7 @@ export function decodeForecast(raw) {
     lat: asNum(raw.place.lat) ?? 0,
     lon: asNum(raw.place.lon) ?? 0,
     elevationM: asNum(raw.place.elevation_m),
-    timeZone: asStr(raw.place.timezone) || "UTC",
+    timeZone: knownZone(asStr(raw.place.timezone)),
     truthStation,
     consensusOnly: raw.place.consensus_only === true || truthStation == null,
     isTownBlend: Boolean(truthStation?.townCorrection),
@@ -811,6 +822,10 @@ export function decodeForecast(raw) {
   const days = Array.isArray(raw.days)
     ? raw.days.map((d) => decodeDay(d, defaultScored)).filter(Boolean)
     : [];
+  // Certainty only where a station checks the high, whatever the file says.
+  for (const day of days) {
+    if (place.consensusOnly || !day.highScored) day.certainty = day.certaintyTier = null;
+  }
 
   const sources = Array.isArray(raw.sources)
     ? raw.sources
@@ -883,15 +898,41 @@ export function localTodayFor(forecast, now) {
   return current && forecast.today.date.raw === current.raw ? forecast.today : null;
 }
 
+/** Tomorrow on, at the place. Day 0 is a display row for the issue date only: a file written late in the evening
+ *  starts a day after tomorrow (days change at 06 UTC). Mirrors PlaceForecast.upcomingDays. */
 export function upcomingDaysFor(forecast, now) {
   const today = localDateOf(now, forecast.place.timeZone);
-  if (!today) return forecast.days;
-  const filtered = forecast.days.filter((d) => d.date.raw >= today.raw);
-  return filtered.length > 0 ? filtered : forecast.days;
+  if (!today) return [];
+  const tomorrow = localDateAddDays(today, 1);
+  const days = forecast.days.filter((d) => d.date.raw >= tomorrow.raw);
+  if (forecast.issueDate?.raw === tomorrow.raw && !days.some((d) => d.date.raw === tomorrow.raw)) {
+    const block = forecast.today?.date?.raw === tomorrow.raw ? forecast.today : null;
+    // The rest-of-day chance covers only the hours left, so the row shows no chance.
+    days.unshift({
+      day: 0,
+      date: tomorrow,
+      high: block?.high ?? null,
+      low: block?.low ?? null,
+      precipMM: block?.precipMM ?? null,
+      precipChance: null,
+      certainty: null,
+      certaintyTier: null,
+      weights: [],
+      highScored: false,
+      condition: block?.condition ?? null,
+      snowShare: null,
+      snowCM: null,
+      hasSunnyBreaks: false,
+      normal: null,
+      bySource: [],
+      highBySource: null,
+    });
+  }
+  return days.slice(0, 14);
 }
 
 export function decodePlacesCatalogue(raw) {
-  if (!raw || typeof raw !== "object" || !Array.isArray(raw.places)) {
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.places) || !raw.places.length) {
     throw new ForecastDecodeError("unreadable", "Invalid places.json catalogue");
   }
   return raw.places
@@ -901,7 +942,7 @@ export function decodePlacesCatalogue(raw) {
       name: p.name,
       lat: asNum(p.lat) ?? 0,
       lon: asNum(p.lon) ?? 0,
-      timeZone: asStr(p.timezone) || "UTC",
+      timeZone: knownZone(asStr(p.timezone)),
       stationChecked: p.station_checked === true,
     }));
 }

@@ -823,6 +823,15 @@ function toLocalInputValue(date, tz) {
   return `${parts.year}-${parts.month}-${parts.day}T${hr}:${parts.minute}`;
 }
 
+/** The moment a datetime-local value means on the area's clock, whatever zone the viewer is in. Null if unreadable. */
+export function fromLocalInputValue(value, tz) {
+  const wall = Date.parse(`${value}Z`);
+  if (!Number.isFinite(wall)) return null;
+  const offset = (t) => Date.parse(`${toLocalInputValue(new Date(t), tz)}Z`) - Math.floor(t / 60_000) * 60_000;
+  const t = wall - offset(wall);
+  return new Date(wall - offset(t));
+}
+
 function renderMarineTripCard(area, doc, now, launch, back, chart) {
   const valid = back > launch;
   const freshHours = marineFreshHours(doc, now);

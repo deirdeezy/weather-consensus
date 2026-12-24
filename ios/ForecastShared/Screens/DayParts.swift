@@ -263,6 +263,7 @@ nonisolated enum DaySummary {
                 return cm < 1 ? String(localized: "under 1\u{00A0}cm", comment: "Summary line: snow amount")
                     : String(localized: "about \(Int(cm.rounded()))\u{00A0}cm", comment: "Summary line: snow amount")
             case .inches:
+                if cm / 2.54 < 0.1 { return String(localized: "under 0.1\u{00A0}in", comment: "Summary line: a very small snow amount") }
                 return String(localized: "about \((cm / 2.54).formatted(.number.precision(.fractionLength(1))))\u{00A0}in",
                               comment: "Summary line: snow amount")
             }
@@ -272,6 +273,7 @@ nonisolated enum DaySummary {
             return mm < 1 ? String(localized: "under 1\u{00A0}mm", comment: "Summary line: rain amount")
                 : String(localized: "about \(Int(mm.rounded()))\u{00A0}mm", comment: "Summary line: rain amount")
         case .inches:
+            if (mm / 25.4 * 100).rounded() == 0 { return String(localized: "under 0.01\u{00A0}in", comment: "Summary line: a very small rain amount") }
             return String(localized: "about \(ValueText.precipitation(mm, in: .inches))", comment: "Summary line: rain amount")
         }
     }

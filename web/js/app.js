@@ -14,6 +14,7 @@ import { skyStyleFor, cedarSkyTheme } from "./sky.js";
 import { renderPageSky } from "./waves.js";
 import { startMind } from "./mind.js";
 import { startMoon } from "./moon.js";
+import { activeAlerts } from "./format.js";
 import { feedbackProgress, feedbackSteps, renderFeedback, sendFeedback } from "./feedback.js";
 import { loadSettings, saveSettings, unitsFromSettings } from "./settings.js";
 import { uiIcon } from "../icons/weather-icons.js";
@@ -22,6 +23,8 @@ import {
   retryQuietly,
   formatLastError,
   createRefreshTriggers,
+  refreshDue,
+  RECHECK_MS,
 } from "./refresh.js";
 import {
   renderSidebar,
@@ -37,7 +40,7 @@ import {
 import { renderConsensusPage } from "./consensus.js";
 import {
   DOUGLAS_CHANNEL,
-  defaultTripLaunch,
+  fromLocalInputValue,
   renderMarinePage,
   renderMarineWindChartSvg,
   renderMarineDetailsBody,
@@ -46,6 +49,7 @@ import { renderSettingsSheet } from "./settings-views.js";
 
 const STORAGE_SAVED = "wxc_saved_places_v1";
 const STORAGE_SELECTED = "wxc_selected_place_v1";
+const STORAGE_PLACES = "wxc_places_v1";
 const STORAGE_PUBLISHED_PREFIX = "wxc_published_v1_";
 
 function readStorageJson(key, fallback) {
@@ -90,7 +94,6 @@ function resolveInitialPage() {
 }
 
 const initialNow = resolveClock();
-const initialLaunch = defaultTripLaunch(initialNow);
 
 const state = {
   places: [],
@@ -122,11 +125,10 @@ const state = {
   // Marine state
   marineDoc: null,
   marineLoading: false,
-  marineLoadedOnce: false,
   marineExtendedOpen: false,
   marineSpecies: "chinook",
-  marineLaunch: initialLaunch,
-  marineBack: new Date(initialLaunch.getTime() + 4 * 3600_000),
+  marineLaunch: null, // the next hour, until the viewer picks one
+  marineBack: null, // 4 hours after the launch, until the viewer picks one
   // FAQ & Inter licence
   faqQuery: "",
   faqExpanded: null,
@@ -192,6 +194,8 @@ function renderModalOverlay(sky) {
 // W3: keep the current request and point choices separate from page navigation.
 const controls = placeControls(state, {read: readStorageJson, write: writeStorageJson, render, load: loadPlace});
 let forecastRequest;
+let lastAttempt = null; // when the last forecast load started, in ms
+let lastMarineAttempt = null;
 
 // Reflow only the charts so changing the window width leaves the trip pickers alone.
 const marineCharts = [];
@@ -224,7 +228,29 @@ function sizeWaves() {
 }
 
 let lastView;
+let modalOpener = null; // the control that opened the sheet, to go back to when it closes
+
+/** Finds the same control again after a redraw: by id, else by its data attributes and link, and its place among equals. */
+function focusKey(node) {
+  if (!node || node === document.body || !node.attributes) return null;
+  const quote = (text) => `"${text.replace(/["\\]/g, "\\$&").replace(/\n/g, "\\a ")}"`;
+  const marks = [...node.attributes].filter((a) => a.name === "id" || a.name === "href" || a.name.startsWith("data-"));
+  if (!marks.length) return null;
+  const selector = node.localName + marks.map((a) => `[${a.name}=${quote(a.value)}]`).join("");
+  return { selector, index: [...document.querySelectorAll(selector)].indexOf(node) };
+}
+
+function focusAgain(key) {
+  const node = key && document.querySelectorAll(key.selector)[Math.max(0, key.index)];
+  node?.focus({ preventScroll: true });
+  return Boolean(node);
+}
+
 function render() {
+  // The sheet stays with its own alert: closed once that alert has ended, never swapped for another.
+  if (state.modal?.type === "alert" && !activeAlerts(state.forecast?.alerts, state.now).some((e) => e.id === state.modal.id)) {
+    state.modal = null;
+  }
   state.pointChoices = controls.choices();
   const width = window.innerWidth || 1024;
   state.compact = width < 768;
@@ -267,6 +293,9 @@ function render() {
   else mainContent = renderMarinePage(state, sky, marineChart);
 
   const activeId = document.activeElement?.id;
+  const focused = focusKey(document.activeElement);
+  const hadModal = Boolean(lastView?.modal);
+  if (state.modal && !hadModal) modalOpener = focused;
   const selectionStart = activeId ? document.activeElement.selectionStart : null;
   const selectionEnd = activeId ? document.activeElement.selectionEnd : null;
 
@@ -281,7 +310,7 @@ function render() {
       if (node) positions.push([selector, node.scrollTop, node.scrollLeft]);
     }
   }
-  lastView = { view, settingsPage };
+  lastView = { view, settingsPage, modal: state.modal?.type };
 
   appRoot.innerHTML = `<div class="shell${state.drawerOpen ? " is-drawer-open" : ""}">
     ${renderFeedbackButton(true)}
@@ -314,8 +343,9 @@ function render() {
   sizeMarineCharts();
   sizeWaves();
   // Leave the active fields, focus and scroll intact during background refreshes.
-  appRoot.inert = state.modal?.type === "feedback";
-  if (!appRoot.inert) modalRoot.innerHTML = renderModalOverlay(sky);
+  // Keyboard and screen reader stay in an open sheet; the page behind it is inert.
+  appRoot.inert = Boolean(state.modal);
+  if (state.modal?.type !== "feedback") modalRoot.innerHTML = renderModalOverlay(sky);
   for (const [selector, top, left] of positions) {
     const node = document.querySelector(selector);
     if (node) {
@@ -332,11 +362,19 @@ function render() {
         input.setSelectionRange(selectionStart, selectionEnd);
       }
     }
+  } else if (state.modal?.type === "feedback") {
+    // Its own code moves the focus.
+  } else if (state.modal && !hadModal) {
+    modalRoot.querySelector?.(".modal-close-btn")?.focus();
+  } else if (!state.modal && hadModal) {
+    focusAgain(modalOpener);
+    modalOpener = null;
+  } else if (!focusAgain(focused) && state.modal && focused) {
+    modalRoot.querySelector?.(".modal-close-btn")?.focus(); // a settings page change took the control away
   }
 }
 
 async function loadBacktest(placeId, ref) {
-  state.backtest = null;
   if (!ref || ref.path !== `backtest/${placeId}.json`) return;
   try {
     const res = await fetch(`../${ref.path}`, { cache: "no-cache" });
@@ -353,13 +391,14 @@ async function loadBacktest(placeId, ref) {
 async function loadMarine() {
   if (state.marineLoading) return;
   state.marineLoading = true;
-  state.marineLoadedOnce = true;
+  lastMarineAttempt = Date.now();
   render();
   try {
     const res = await fetch(`../marine/${encodeURIComponent(DOUGLAS_CHANNEL.id)}.json`, { cache: "no-cache" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const raw = await res.json();
-    state.marineDoc = decodeMarine(raw, DOUGLAS_CHANNEL);
+    const doc = decodeMarine(raw, DOUGLAS_CHANNEL);
+    if (!state.marineDoc || doc.published >= state.marineDoc.published) state.marineDoc = doc;
   } catch {
     // Keep any previous valid doc; otherwise Marine page shows unavailable banner and official links.
   } finally {
@@ -385,7 +424,8 @@ function readCachedPublished(placeId) {
   const raw = readStorageJson(STORAGE_PUBLISHED_PREFIX + placeId, null);
   if (!raw || typeof raw !== "object") return null;
   try {
-    return decodeForecast(raw);
+    const doc = decodeForecast(raw);
+    return doc.place.id === placeId ? doc : null;
   } catch {
     return null;
   }
@@ -395,6 +435,7 @@ async function loadPlace(placeId, { silent = false } = {}) {
   forecastRequest?.abort();
   const request = new AbortController();
   forecastRequest = request;
+  lastAttempt = Date.now();
   const samePlace = state.selectedId === placeId && state.forecast != null;
   const point = placeId.startsWith("point-") ? controls.find(placeId) : null;
 
@@ -468,6 +509,9 @@ async function loadPlace(placeId, { silent = false } = {}) {
           }
           throw decodeErr;
         }
+        if (doc.place.id !== placeId) throw new Error("Forecast is for another place");
+        // A copy left on a server or in a cache can be older than the one shown: keep the newer.
+        if (state.forecast && state.forecast.issuedAt > doc.issuedAt) return state.forecast;
         writeStorageJson(STORAGE_PUBLISHED_PREFIX + placeId, raw);
         return doc;
       },
@@ -488,6 +532,8 @@ async function loadPlace(placeId, { silent = false } = {}) {
     render();
     if (state.forecast.backtestFile) {
       loadBacktest(placeId, state.forecast.backtestFile);
+    } else {
+      state.backtest = null;
     }
   } catch (err) {
     if (request.signal.aborted || typeof window === "undefined") return;
@@ -504,6 +550,8 @@ async function loadPlace(placeId, { silent = false } = {}) {
       state.error = "Could not load the forecast.";
     }
     render();
+  } finally {
+    if (forecastRequest === request) forecastRequest = null;
   }
 }
 
@@ -516,26 +564,55 @@ function openSettingsAt(page = "root") {
   render();
 }
 
+/** Marine files carry warnings too: ask again every 10 minutes, or after a minute while there is none to show. */
+function refreshMarineIfDue() {
+  const now = new Date();
+  if (refreshDue(state.marineDoc ? now : null, lastMarineAttempt, now)) loadMarine();
+}
+
+/** While the page is on screen, pick up newer files, so a new warning reaches an open tab. */
+function refreshIfDue() {
+  if (document.visibilityState === "hidden") return;
+  if (state.page === "marine") refreshMarineIfDue();
+  // A slow request is left to finish; a searched place has no warnings, so Open-Meteo is asked once an hour at most.
+  if (!state.selectedId || (forecastRequest && Date.now() - lastAttempt < RECHECK_MS)) return;
+  if (state.forecast?.isPointForecast && state.now - state.forecast.issuedAt < 3600_000) return;
+  if (refreshDue(state.forecast?.issuedAt, lastAttempt, new Date())) loadPlace(state.selectedId, { silent: true });
+}
+
 async function init() {
   render();
+  let catalogueRead = true;
   try {
     const res = await fetch("../places.json", { cache: "no-cache" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const raw = await res.json();
     state.places = decodePlacesCatalogue(raw);
+    writeStorageJson(STORAGE_PLACES, raw);
   } catch {
-    state.places = [
-      { id: "kitimat", name: "Kitimat", lat: 54.0536, lon: -128.6336, timeZone: "America/Vancouver", stationChecked: true },
-    ];
+    try {
+      state.places = decodePlacesCatalogue(readStorageJson(STORAGE_PLACES, null));
+    } catch {
+      catalogueRead = false;
+      state.places = [
+        { id: "kitimat", name: "Kitimat", lat: 54.0536, lon: -128.6336, timeZone: "America/Vancouver", stationChecked: true },
+      ];
+    }
   }
 
   const storedSaved = readStorageJson(STORAGE_SAVED, []);
+  const storedSelected = readStorageJson(STORAGE_SELECTED, null);
   const validIds = new Set([...state.places, ...controls.choices()].map((p) => p.id));
+  // Without a place list there is no telling which saved places are gone, so keep them all.
+  if (!catalogueRead) {
+    for (const id of [storedSelected, ...(Array.isArray(storedSaved) ? storedSaved : [])]) {
+      if (typeof id === "string" && /^[a-z][a-z0-9-]*$/.test(id) && !id.startsWith("point-")) validIds.add(id);
+    }
+  }
   state.savedIds = Array.isArray(storedSaved) ? storedSaved.filter((id) => validIds.has(id)) : [];
 
   const params = new URLSearchParams(window.location.search);
   const queryPlace = params.get("place");
-  const storedSelected = readStorageJson(STORAGE_SELECTED, null);
   const initialId =
     (queryPlace && validIds.has(queryPlace) ? queryPlace : null) ??
     (storedSelected && validIds.has(storedSelected) ? storedSelected : null) ??
@@ -551,9 +628,12 @@ async function init() {
   controls.start();
   createRefreshTriggers({
     onTrigger() {
+      state.now = resolveClock();
+      render();
       if (state.selectedId && (state.refreshFailed || state.showingSaved)) {
         loadPlace(state.selectedId, { silent: true });
       }
+      if (!params.get("now")) refreshIfDue();
     },
   });
   await firstLoad;
@@ -565,6 +645,7 @@ async function init() {
     window.setInterval(() => {
       state.now = new Date();
       render();
+      refreshIfDue();
     }, 60_000);
   }
 }
@@ -683,11 +764,8 @@ document.addEventListener("click", (event) => {
     case "select-page": {
       const next = target.dataset.page || "weather";
       state.page = next;
-      if (next === "marine" && !state.marineLoadedOnce) {
-        loadMarine();
-      } else {
-        render();
-      }
+      render();
+      if (next === "marine") refreshMarineIfDue();
       break;
     }
     case "toggle-drawer":
@@ -874,8 +952,7 @@ document.addEventListener("click", (event) => {
       break;
     }
     case "open-alert": {
-      const index = Number(target.dataset.alertIndex);
-      state.modal = { type: "alert", index };
+      state.modal = { type: "alert", id: target.dataset.alertId };
       render();
       break;
     }
@@ -913,9 +990,8 @@ document.addEventListener("change", (event) => {
   if (target?.dataset?.tripField) {
     const val = target.value;
     if (!val) return;
-    // Parse datetime-local in the browser's wall clock (close to area local time).
-    const parsed = new Date(val);
-    if (!Number.isFinite(parsed.getTime())) return;
+    const parsed = fromLocalInputValue(val, DOUGLAS_CHANNEL.timeZone);
+    if (!parsed) return;
     if (target.dataset.tripField === "launch") state.marineLaunch = parsed;
     if (target.dataset.tripField === "back") state.marineBack = parsed;
     render();

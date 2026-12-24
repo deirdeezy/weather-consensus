@@ -367,10 +367,10 @@ function renderAlertsSection(forecast, now) {
       : null;
 
     const activeHtml = active
-      .map((ev, idx) => {
+      .map((ev) => {
         const style = alertLevelStyle(ev.colour);
         const until = ev.expiresAt ? `Until ${formatAlertTime(ev.expiresAt, now, tz)}` : null;
-        return `<button type="button" class="alert-banner" style="--alert-level:${style.accent}" data-action="open-alert" data-alert-index="${idx}">
+        return `<button type="button" class="alert-banner" style="--alert-level:${style.accent}" data-action="open-alert" data-alert-id="${esc(ev.id)}">
           <span class="alert-icon">${uiIcon("alert-triangle", 20)}</span>
           <span class="alert-body">
             <span class="alert-desc">${esc(ev.description)}</span>
@@ -550,7 +550,7 @@ function renderModelNowHero(forecast, now, units) {
     </div>`;
   }
 
-  const day = upcomingDaysFor(forecast, now)[0];
+  const day = upcomingDaysFor(forecast, now).find((d) => d.day !== 0 || d.high != null || d.low != null || d.precipMM != null || d.condition);
   if (!day) return "";
   const title = `${formatWeekday(day.date).toUpperCase()}, MODEL AVERAGE`;
   return `<div class="now-hero-block">
@@ -632,8 +632,11 @@ function renderHourTile(entry, place, sources, reservesAgreement, agreementStore
 }
 
 function renderHourlyCard(forecast, now, agreementStore, units) {
-  const entries = upcomingHours(forecast.hourlyStrip, now).slice(0, 12);
-  if (!entries.length) return "";
+  // Twelve hours, not twelve entries: from 48 hours out an entry covers 3 hours.
+  const upcoming = upcomingHours(forecast.hourlyStrip, now);
+  if (!upcoming.length) return "";
+  const end = Math.min(now.getTime(), upcoming[0].time.getTime()) + 12 * 3600_000;
+  const entries = upcoming.filter((h) => h.time.getTime() < end).slice(0, 12);
   const tz = forecast.place.timeZone;
 
   const itemsHtml = entries
@@ -821,7 +824,7 @@ function renderDayPanel(day, forecast, dayHours, dayFog, now, units, sky) {
 }
 
 function renderDayRow(day, idx, forecast, now, expandedDay, units, sky) {
-  const isExpanded = expandedDay === day.day;
+  const isExpanded = day.day !== 0 && expandedDay === day.day;
   const noStation = forecast.place.consensusOnly;
   const emptyRing = day.day === 0 || noStation || !day.highScored || day.certainty == null;
   const dayHours = hoursForDay(day.date, forecast.hourlyStrip, forecast.place.timeZone, now);
@@ -839,8 +842,14 @@ function renderDayRow(day, idx, forecast, now, expandedDay, units, sky) {
   const localNow = localDateOf(now, forecast.place.timeZone);
   const leads = Boolean(localNow) && localDateAddDays(localNow, 1).raw === day.date.raw;
 
+  // The issue-date row (day 0) has no panel to open.
+  const fixed = day.day === 0;
+  const empty = fixed && !day.condition && day.high == null && day.low == null && day.precipMM == null;
+  const tag = fixed ? "div" : "button";
+  const opens = fixed ? 'role="group"' : `type="button" data-action="toggle-day" data-day="${day.day}" aria-expanded="${isExpanded ? "true" : "false"}"`;
+
   return `<div class="day-row-wrap${isExpanded ? " is-expanded" : ""}${leads ? " is-tomorrow" : ""}">
-    <button type="button" class="day-row" data-action="toggle-day" data-day="${day.day}" aria-expanded="${isExpanded ? "true" : "false"}" aria-label="${esc(`${leads ? "Tomorrow, " : ""}${formatSpokenDate(day.date)}, ${day.condition ? conditionWord(day.condition, day.hasSunnyBreaks) + ", " : ""}${lowStr} to ${highStr}, Certainty ${certLabel}`)}">
+    <${tag} class="day-row" ${opens} aria-label="${esc(`${leads ? "Tomorrow, " : ""}${formatSpokenDate(day.date)}, ${day.condition ? conditionWord(day.condition, day.hasSunnyBreaks) + ", " : ""}${lowStr} to ${highStr}, Certainty ${certLabel}`)}">
       <span class="day-date">
         <span class="day-wd">${leads ? "Tomorrow" : esc(formatWeekday(day.date))}</span>
         <span class="day-dm">${leads ? `${esc(formatWeekday(day.date))}, ` : ""}${esc(formatDayMonth(day.date))}</span>
@@ -848,6 +857,7 @@ function renderDayRow(day, idx, forecast, now, expandedDay, units, sky) {
       <span class="day-icon">${conditionIconSvg(day.condition, { size: 22, cloudPct: avgCloud, rate: maxRate, sunnyBreaks: day.hasSunnyBreaks })}</span>
       <span class="day-cond-wrap">
         ${day.condition ? `<span class="day-cond-word">${esc(conditionWord(day.condition, day.hasSunnyBreaks))}</span>` : ""}
+        ${empty ? `<span class="day-cond-word">Not available yet</span>` : ""}
         ${amountLabel ? `<span class="day-cond-amount">${esc(amountLabel)}</span>` : ""}
         ${dayFog.length ? `<span class="day-fog-mark">${uiIcon("fog", 10)} ${esc(fogShortLabel(dayFog))}</span>` : ""}
       </span>
@@ -856,7 +866,7 @@ function renderDayRow(day, idx, forecast, now, expandedDay, units, sky) {
         ${renderCertaintyRing(day.certainty, day.certaintyTier, 22, 2.6, emptyRing)}
         <span class="day-cert-pct">${esc(certLabel)}</span>
       </span>
-    </button>
+    </${tag}>
     ${isExpanded ? renderDayPanel(day, forecast, dayHours, dayFog, now, units, sky) : ""}
   </div>`;
 }
@@ -1206,7 +1216,7 @@ export function renderModal(state) {
       <p class="modal-muted">Consensus strength shows how closely the forecast sources match each other. It is not a measure of accuracy.</p>`;
   } else if (modal.type === "alert" && forecast?.alerts) {
     const active = activeAlerts(forecast.alerts, now);
-    const ev = active[modal.index];
+    const ev = modal.id == null ? active[modal.index] : active.find((e) => e.id === modal.id);
     if (!ev) return "";
     const tz = forecast.place.timeZone;
     const style = alertLevelStyle(ev.colour);
