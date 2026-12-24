@@ -3782,3 +3782,4 @@
 {"time": "2026-12-24T11:12:11Z", "place": "tsawwassen", "source": "gem_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus2 (runner setup record)"}
 {"time": "2026-12-24T11:12:16Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus2 (runner setup record)"}
 {"time": "2026-12-24T11:31:47Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure eastus2 (runner setup record)"}
+{"time": "2026-12-24T11:56:19Z", "place": "all", "source": "geomet_alerts", "kind": "network", "detail": "try 1: no answer in 20 s", "runner": "Azure southcentralus (runner setup record)"}
