@@ -374,6 +374,8 @@ actor MarineStore {
 
     /// Tests can remove the wait without changing the attempt count.
     let retryPause: Duration?
+    /// The newest file this visit, for when it could not be saved (storage full).
+    private var latest: [CoastalArea: MarineForecast] = [:]
 
     init(directory: URL, retryPause: Duration? = nil,
          fetch: @escaping ForecastLoader.Fetch = ForecastLoader.liveFetch()) {
@@ -385,6 +387,13 @@ actor MarineStore {
     func saved(_ area: CoastalArea) -> MarineForecast? {
         guard let data = try? Data(contentsOf: directory.appending(path: area.rawValue + ".json")) else { return nil }
         return try? MarineForecast.decode(data, for: area)
+    }
+
+    /// The newer of the saved file and the last good download.
+    private func newest(_ area: CoastalArea) -> MarineForecast? {
+        guard let kept = latest[area] else { return saved(area) }
+        guard let saved = saved(area), saved.published > kept.published else { return kept }
+        return saved
     }
 
     func load(_ area: CoastalArea) async -> (MarineForecast?, cached: Bool) {
@@ -408,7 +417,8 @@ actor MarineStore {
         }
         do {
             let (bytes, fresh) = try await download()
-            if let old = saved(area), old.published > fresh.published { return (old, true) }
+            if let old = newest(area), old.published > fresh.published { return (old, true) }
+            latest[area] = fresh
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
                 try bytes.write(to: directory.appending(path: filename), options: .atomic)
@@ -422,7 +432,7 @@ actor MarineStore {
             }
             return (fresh, false)
         } catch {
-            return (saved(area), true)
+            return (newest(area), true)
         }
     }
 }

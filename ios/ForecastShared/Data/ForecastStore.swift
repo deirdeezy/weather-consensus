@@ -124,6 +124,11 @@ nonisolated struct ForecastStore: Sendable {
         return forecast
     }
 
+    /// `savedForecast` on the shared pool, never the caller's actor.
+    @concurrent func savedForecastInBackground(placeID: String) async -> PlaceForecast? {
+        savedForecast(placeID: placeID)
+    }
+
     /// Every file in the store folder (used by tests and by the clean-up).
     func storedFiles() -> [URL] {
         (try? FileManager.default.contentsOfDirectory(

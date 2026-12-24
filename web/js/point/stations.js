@@ -18,6 +18,12 @@ export function nearest(point, stations) {
   return best;
 }
 
+/** The published list has BC stations only, so "any distance" holds only for a place in or beside BC.
+ *  Mirrors NearestStation.covers. */
+export function covers(point) {
+  return point.lat >= 48.2 && point.lat <= 60.1 && point.lon >= -139.1 && point.lon <= -114;
+}
+
 const wind2 = "avg_wnd_spd_10m_pst2mts", dir2 = "avg_wnd_dir_10m_pst2mts";
 const wind10 = "avg_wnd_spd_10m_pst10mts", dir10 = "avg_wnd_dir_10m_pst10mts";
 const gust = "max_wnd_spd_10m_pst10mts";

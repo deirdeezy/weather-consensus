@@ -1045,7 +1045,7 @@ struct WidgetRectangularView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             if let e = entry.alert {
-                WidgetLockBanner(event: e, isFullColorMode: isFullColorMode)
+                WidgetLockBanner(event: e, extra: entry.extraAlerts, isFullColorMode: isFullColorMode)
             } else if entry.leadDay != nil {
                 WidgetLabel(value: entry.name, size: 15, weight: .bold)
             } else {
@@ -1068,6 +1068,7 @@ struct WidgetRectangularView: View {
 
 private struct WidgetLockBanner: View {
     let event: EcccAlerts.Event
+    let extra: String?
     let isFullColorMode: Bool
 
     var body: some View {
@@ -1077,12 +1078,16 @@ private struct WidgetLockBanner: View {
                 .font(.inter(11, .bold))
                 .lineLimit(2)
                 .minimumScaleFactor(0.75)
+            if let extra {
+                Text(verbatim: extra).font(.inter(10, .bold)).lineLimit(1).fixedSize()
+            }
         }
         .padding(.horizontal, 5)
         .padding(.vertical, 2)
         .foregroundStyle(isFullColorMode ? Color(event.level.text) : .primary)
         .background(isFullColorMode ? Color(event.level.fill) : .primary.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
-        .accessibilityLabel(Text(verbatim: "Environment Canada · " + (event.description ?? "")))
+        .accessibilityLabel(Text(verbatim: ["Environment Canada · " + (event.description ?? ""), extra]
+            .compactMap { $0 }.joined(separator: ". ")))
     }
 }
 
@@ -1122,6 +1127,7 @@ struct WidgetCircularView: View {
         .accessibilityLabel(Text(verbatim: [
             entry.name,
             entry.alert?.description ?? entry.leadDay.map(entry.leadLine) ?? entry.current.map(entry.temp),
+            entry.extraAlerts,
             entry.checkNote?.short,
             entry.leadDay == nil ? entry.accessoryExtrema : nil,
             entry.age,

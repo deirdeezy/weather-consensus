@@ -267,7 +267,8 @@ nonisolated struct WidgetForecast: TimelineEntry {
         }
         let next24 = Array(upcomingHourly.prefix(24))
         let next24Amounts = next24.compactMap(\.precipMM)
-        if !next24.isEmpty && next24Amounts.count == next24.count {
+        // An old file can have fewer hours left: then there is no 24-hour claim (as the app's summary line, to-do #58).
+        if next24.count == 24 && next24Amounts.count == next24.count {
             rain24hMM = next24Amounts.reduce(0, +)
             let wet24 = next24.filter { $0.condition?.isPrecipitation == true && ($0.precipMM ?? 0) >= 0.1 }
             rain24hSnow = !wet24.isEmpty && DaySummary.kind(wet24) == .snow
@@ -532,6 +533,9 @@ nonisolated struct WidgetForecast: TimelineEntry {
         return [heading, cond, highLow.isEmpty ? nil : highLow, precip, cert].compactMap { $0 }.joined(separator: ", ")
     }
 
+    /// "+1 more" when further alerts are in effect; nil otherwise. For the Lock Screen sizes.
+    var extraAlerts: String? { alerts.count > 1 ? Self.extraAlertsText(alerts.count - 1) : nil }
+
     static func extraAlertsText(_ extra: Int) -> String {
         String(localized: "+\(extra) more", comment: "Widget alert strip: additional active alerts not shown")
     }
@@ -545,7 +549,9 @@ nonisolated struct WidgetForecast: TimelineEntry {
     var inlineText: String {
         let range = [low, high].compactMap { $0 }.map(temp).joined(separator: "–")
         let measured = extremaSoFar ? " obs." : ""
-        let warning = alert?.description.map { text in checkNote.map { text + " · " + $0.short } ?? text }
+        let warning = alert?.description.map { text in
+            [text, extraAlerts, checkNote?.short].compactMap { $0 }.joined(separator: " · ")
+        }
         let details = warning ?? leadDay.map { "\(name) · \(leadLine($0))" }
             ?? ([nameAndNow, range.isEmpty ? nil : range + measured].compactMap { $0 }.joined(separator: " · "))
         return "\(age) · \(details)"

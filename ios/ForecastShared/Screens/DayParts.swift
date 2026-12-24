@@ -131,8 +131,10 @@ nonisolated struct DayPart: Identifiable, Equatable, Sendable {
     var condition: WeatherCondition? {
         let wet = wetHours
         if !wet.isEmpty { return DaySummary.kind(wet) }
-        let counts = Dictionary(grouping: hours.compactMap(\.condition), by: { $0 })
-        return counts.max { $0.value.count < $1.value.count }?.key
+        let sky = hours.compactMap(\.condition)
+        let counts = Dictionary(grouping: sky, by: { $0 }).mapValues(\.count)
+        // On a tie the first in the part wins, as on the web; a dictionary's own order changes at every launch.
+        return sky.first { counts[$0] == counts.values.max() }
     }
 
     /// The hours the word and the icon's rain band are read from: the wet hours, or, for a part whose most common
