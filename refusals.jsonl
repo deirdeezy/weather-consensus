@@ -3763,3 +3763,4 @@
 {"time": "2026-12-24T10:14:11Z", "place": "ottawa", "source": "meteofrance_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus2 (runner setup record)"}
 {"time": "2026-12-24T10:14:56Z", "place": "yuma", "source": "icon_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus2 (runner setup record)"}
 {"time": "2026-12-24T10:15:29Z", "place": "yuma", "source": "gem_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus2 (runner setup record)"}
+{"time": "2026-12-24T10:21:24Z", "place": "all", "source": "geomet_alerts", "kind": "network", "detail": "try 1: no answer in 20 s", "runner": "Azure eastus (runner setup record)"}
