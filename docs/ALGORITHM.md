@@ -900,6 +900,14 @@ Map day D = the 24 hours ending 06 UTC on D+1, the same as ECCC's climate day. M
 
 Honest limits, stated before the run: ECCC's maps use its own gauges, so part B flatters the map. Whether they also use the Ministry's gauges could not be confirmed. The lake itself can never be checked, so a pass allows learned weights there, not a claim about the lake's own accuracy. Report only: the same rules at the lake against the map, and with Terrace airport's gauge (9 km, 5.5 mi away) as the record. Script `backend/scripts/rainmap_record.py`, output `docs/research/rainmap_record/`.
 
+**Result (24 Dec 2026): not shipped. The lake keeps its plain average.**
+
+- Part A: pass. Same side of 1 mm on 90.2% of days; map over gauge inside the range at four of the five.
+- Part B: amounts pass (average miss 3.023 mm (0.119 in) live, 2.693 mm (0.106 in) M1, 2.486 mm (0.098 in) M2). Chance fails: the gain is too small to tell from none.
+- Part C, deciding: amounts fail. The average miss falls (0.995 mm (0.039 in) live, 0.963 mm (0.038 in) M1, 0.904 mm (0.036 in) M2), but days with 10 mm (0.4 in) or more get worse: M1 by 0.101 mm against a limit of 0.1, M2 by 1.17 mm (0.05 in). Chance passes here (Brier 0.1285 to 0.1277) but failed part B, so it does not ship either.
+- The big days are 195 forecasts on 38 dates, all at drier inland gauges. With the gauge's own record (G) the full method also does worse on them, by 0.91 mm (0.04 in), so the map is not the main cause: the method trims totals that run too high on average, and that costs it on the wettest days. At the six part B places the same method did better on such days.
+- M1 missed by 0.001 mm. The limit was set beforehand and is not moved. A retest needs days or gauges not used here.
+
 ## Recent days for Yuma (23 Dec 2026)
 
 NOAA's official daily record (GHCN-Daily) runs about two weeks late, so the 60-day record at Yuma was always old. The days it lacks now come from the Applied Climate Information System of NOAA's Regional Climate Centers (https://www.rcc-acis.org/docs_webservices.html), which has them the next day. An official day always wins once it is published, and if that service fails the official record stands alone. Checked on 1 Sep 2024 to 6 Dec 2026: the two agreed on all 2,432 values.
