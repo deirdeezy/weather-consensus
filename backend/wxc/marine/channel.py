@@ -102,23 +102,34 @@ def is_ended(event):
     return event["status"].upper().startswith("ENDED")
 
 
+def is_carried(event):
+    return event["status"].endswith(UNCONFIRMED)
+
+
 def covers(value, other):
-    """True when `value` mentions every warning still active in `other`."""
-    mentioned = {warning_key(e) for e in value["events"]}
-    return all(warning_key(e) in mentioned or is_ended(e) for e in other["events"])
+    """True when `value`, a copy of the same bulletin as `other`, accounts for every warning active in `other`: it
+    lists it as active, or says it ended and is the newer copy (or `other` had only carried it along)."""
+    active = {warning_key(e) for e in value["events"] if not is_ended(e)}
+    ended = {warning_key(e) for e in value["events"]} - active
+    return all(is_ended(e) or warning_key(e) in active or
+               warning_key(e) in ended and (is_carried(e) or value["updated"] > other["updated"])
+               for e in other["events"])
 
 
 def combine(readings, old):
     """One bulletin from an hour's readings when none gave a whole warning list that can be trusted. The newest word
-    on each warning wins. Those the newest reading does not repeat stay, marked as not confirmed, unless ended."""
+    on each warning wins, and at the same moment "in effect" beats "ended". Warnings the newest reading does not
+    repeat stay, marked as not confirmed, unless ended."""
     ordered = sorted(([old] if old else []) + readings, key=lambda r: r["updated"])
     newest = [r for r in ordered if r is not old][-1]
     known = {}
     for reading in ordered:
-        for event in reading["events"]:
-            carried = event["status"].endswith(UNCONFIRMED)
-            if not (carried and warning_key(event) in known):
-                known[warning_key(event)] = event, reading
+        for event in sorted(reading["events"], key=lambda e: not is_ended(e)):  # an active entry beats its duplicate
+            before, source = known.get(warning_key(event), (None, None))
+            if before and (is_carried(event) or is_ended(event) and not is_ended(before) and not is_carried(before)
+                           and source["updated"] == reading["updated"]):
+                continue
+            known[warning_key(event)] = event, reading
     events = []
     for event, reading in known.values():
         if reading is newest:

@@ -43,7 +43,8 @@ def read(url):
 
 # ECCC's GeoMet OGC API answers from more than one server. The same bulletin can come back with lastUpdated a few
 # seconds apart (data branch, 4 to 5 Dec 2026: 23:01:45 then 23:01:48, 17:39:16 then 17:39:17, 09:34:00 then
-# 09:34:02 UTC). A copy at most this far behind, with the same products and warnings, is the same bulletin.
+# 09:34:02 UTC). Stamps at most this far apart are copies of one bulletin: in the saved history (4 to 24 Dec 2026)
+# no new bulletin came less than 511 seconds after the last. So neither copy clears a warning by leaving it out.
 MIRROR_SKEW_S = 60
 # Tries per hourly job, spaced out so a later try can reach another server. MSC open data usage policy
 # (https://eccc-msc.github.io/open-data/usage-policy/readme_en/, read 5 Dec 2026): contact MSC at 86,400 requests
@@ -95,12 +96,11 @@ def publish(state_dir, output, *, area=AREA, now=None, read_url=read, get=om.get
                     if old["updated"] - value["updated"] > MIRROR_SKEW_S or (
                             old["complete"] and not same_bulletin(value, old)):
                         raise ValueError("Source clock regressed")
-                # A damaged reading as new as this one may know more. Then this is the whole list only if it is the
-                # same bulletin (from a server a moment behind) and mentions every warning that reading gave.
-                damaged = readings + ([old] if old and not old["complete"] else [])
+                # Clears a warning only as a newer bulletin, or as a copy of the same one that accounts for it.
                 if value["complete"] and all(
-                        r["updated"] < value["updated"] or
-                        r["updated"] - value["updated"] <= MIRROR_SKEW_S and covers(value, r) for r in damaged):
+                        value["updated"] - r["updated"] > MIRROR_SKEW_S or
+                        r["updated"] - value["updated"] <= MIRROR_SKEW_S and covers(value, r)
+                        for r in readings + ([old] if old else [])):
                     if old:
                         value["updated"] = max(value["updated"], old["updated"])
                     return value
@@ -127,7 +127,9 @@ def publish(state_dir, output, *, area=AREA, now=None, read_url=read, get=om.get
         checked = current()
         run = int(meta["last_run_initialisation_time"])
         if old and old["run"] >= run:
-            return old
+            gaps = any(r["time"] + 3600 > checked and (r["wind"] is None or r["gust"] is None) for r in old["hours"])
+            if old["run"] > run or not gaps:
+                return old  # a run saved with gaps is asked for again: the missing hours may have arrived
         if checked - meta["last_run_availability_time"] < AVAILABLE_WAIT_S:
             if old and 0 <= checked - old["run"] <= 18 * 3600:
                 return old

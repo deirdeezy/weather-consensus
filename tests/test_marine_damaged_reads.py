@@ -216,3 +216,62 @@ def test_run_with_wind_only_in_the_past_is_refused(tmp_path):
     late[1]["hourly"]["time"] = [T0 - 7200 + 3600 * h for h in range(6)]
     doc, _ = run(tmp_path, [bulletin("2027-01-15T08:00:00Z")], T0, source(late))
     assert doc["model"]["grids"] == []
+
+
+# Second opinion by GPT-6.3 Astra, 24 Dec 2026: each failed before the 60-second rule in publish_marine.py.
+def at(clock, events=(), **changes):
+    return bulletin(f"2027-01-15T{clock}Z", events, **changes)
+
+
+def active(doc):
+    return [(e["location"], e["name"]) for e in doc["official"]["events"]
+            if e["status"].startswith("IN EFFECT")]
+
+
+STORM_KEY = ("Douglas Channel", "SAMPLE Storm warning")
+END = {**STORM, "status": {"en": "ENDED"}}
+
+
+def test_fast_mirror_cannot_clear_partial_storm(tmp_path):
+    # Same issue, same products, stamps inside the observed mirror spread.
+    doc, _ = run(tmp_path, [at("08:00:00", [STORM, None]), at("08:00:03")], T0)
+    assert (doc["official"]["complete"], active(doc)) == (False, [STORM_KEY])
+
+
+def test_same_stamp_must_cover_saved_complete_list(tmp_path):
+    run(tmp_path, [at("08:00:00", [STORM])], T0)
+    doc, _ = run(tmp_path, [at("08:00:00")], T0 + 3600)
+    assert active(doc) == [STORM_KEY], doc["official"]
+
+
+def test_older_end_cannot_override_newer_direct_sighting(tmp_path):
+    # Not a carried warning: the newer reading explicitly says IN EFFECT.
+    doc, _ = run(tmp_path, [at("08:00:45", [STORM, None]), at("08:00:00", [END])], T0)
+    assert (doc["official"]["complete"], active(doc)) == (False, [STORM_KEY])
+
+
+def test_duplicate_end_does_not_hide_active_entry_on_next_bad_check(tmp_path):
+    first = at("08:00:00", warnings={"locations": [
+        {"name": {"en": "North"}, "events": [STORM, END]},
+        {"name": {"en": "South"}, "events": [STORM, GALE]},
+    ]})
+    before, _ = run(tmp_path, [first], T0)
+    doc, _ = run(tmp_path, [at("09:00:00", warnings=None)], T0 + 3600)
+    assert sorted(active(doc)) == sorted(active(before))
+
+
+def test_repaired_same_run_fills_gaps_without_waiting_for_new_cycle(tmp_path):
+    # Cold start: no previous run to compare. Both models serve the same six slots.
+    answers = [at("08:00:00")]
+    cycle = T0 - 3600
+    partial = winds(cycle, [60, 60, 60, None, None, None], [90, 90, 90, None, None, None])
+    run(tmp_path, answers, T0, source(partial))
+    doc, _ = run(tmp_path, answers, T0 + 3600, source(winds(cycle, 60, 90)))
+    assert [(h["time"] - T0, h["wind"] is not None, h["gust"] is not None)
+            for h in doc["model"]["hours"]] == [(i * 3600, True, True) for i in range(1, 6)]
+
+
+def test_newer_copy_of_one_bulletin_may_end_a_warning_by_name(tmp_path):
+    run(tmp_path, [at("08:00:00", [STORM])], T0)
+    doc, _ = run(tmp_path, [at("08:00:03", [END])], T0 + 3600)
+    assert doc["official"]["complete"] and active(doc) == []
