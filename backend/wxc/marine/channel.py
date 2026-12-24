@@ -94,16 +94,43 @@ def warning_events(warnings, area):
     return events, complete
 
 
-def still_known(events, old_events):
-    """Warnings from the last read that a damaged list neither repeats nor clears, marked as not confirmed."""
-    seen = {(e["location"], e["name"]) for e in events}
-    return [{**e, "status": e["status"].removesuffix(UNCONFIRMED) + UNCONFIRMED} for e in old_events
-            if (e["location"], e["name"]) not in seen and not e["status"].upper().startswith("ENDED")]
+def warning_key(event):
+    return event["location"], event["name"]
+
+
+def is_ended(event):
+    return event["status"].upper().startswith("ENDED")
+
+
+def covers(value, other):
+    """True when `value` mentions every warning still active in `other`."""
+    mentioned = {warning_key(e) for e in value["events"]}
+    return all(warning_key(e) in mentioned or is_ended(e) for e in other["events"])
+
+
+def combine(readings, old):
+    """One bulletin from an hour's readings when none gave a whole warning list that can be trusted. The newest word
+    on each warning wins. Those the newest reading does not repeat stay, marked as not confirmed, unless ended."""
+    ordered = sorted(([old] if old else []) + readings, key=lambda r: r["updated"])
+    newest = [r for r in ordered if r is not old][-1]
+    known = {}
+    for reading in ordered:
+        for event in reading["events"]:
+            carried = event["status"].endswith(UNCONFIRMED)
+            if not (carried and warning_key(event) in known):
+                known[warning_key(event)] = event, reading
+    events = []
+    for event, reading in known.values():
+        if reading is newest:
+            events.append(event)
+        elif not is_ended(event):
+            events.append({**event, "status": event["status"].removesuffix(UNCONFIRMED) + UNCONFIRMED})
+    return {**newest, "updated": ordered[-1]["updated"], "complete": False, "events": events}
 
 
 def parse_official(feature, area, now, old=None):
-    """`old` is the last saved bulletin. It fills in only what this one failed to give: a forecast product that
-    cannot be read (kept with its own issue time), and known warnings when the warning list is damaged."""
+    """One reading of the bulletin: only the warnings it gives itself, and `complete` when that is the whole list.
+    A forecast product that cannot be read comes from `old`, an earlier reading, with its own issue time."""
     p = feature["properties"]
     if feature["id"] != area["site"] or english(p["area"]["value"]) != area["name"]:
         raise ValueError("Unexpected marine area")
@@ -120,9 +147,7 @@ def parse_official(feature, area, now, old=None):
         products += [q for q in old.get("products", []) if q["kind"] == kind] if damaged else found
     events, complete = warning_events(p.get("warnings"), area)
     if not events and not readable:
-        raise ValueError("Missing forecast")  # nothing in it could be read: never an all-clear
-    if not complete:
-        events += still_known(events, old.get("events", []))
+        complete = False  # nothing in it could be read: never an all-clear
     return {"site": area["site"], "updated": updated, "checked": now, "complete": complete,
             "products": products, "events": events}
 
@@ -171,12 +196,12 @@ def model_grid(payload, model, run, area):
 
 
 def loses_wind(new, old, now):
-    """True when a new run has no wind, or is missing wind or gusts for an hour ahead that the saved run has.
+    """True when a new run has no wind from now on, or is missing wind or gusts for an hour ahead that the saved run has.
     A later run reaches at least as far, so this means it is not all there yet. In the saved history (3 to 24 Dec
     2026) none of 166 new runs did this."""
     def hours(grid, key):
         return {r["time"] for r in grid["hours"] if r[key] is not None and r["time"] + 3600 > now}
-    if all(r["wind"] is None for r in new["hours"]):
+    if not hours(new, "wind"):
         return True
     return bool(old) and 0 <= now - old["run"] <= 18 * 3600 and any(
         hours(old, key) - hours(new, key) for key in ("wind", "gust"))

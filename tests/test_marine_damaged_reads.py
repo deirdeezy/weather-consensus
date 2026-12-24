@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 
 from jsonschema import validate
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend/scripts"))
@@ -124,9 +125,50 @@ def test_new_warning_is_published_with_no_forecast_ever_read(tmp_path):
 
 
 def test_empty_bulletin_is_not_an_all_clear(tmp_path):
-    before, _ = run(tmp_path, [bulletin("2027-01-15T08:00:00Z", [GALE])], T0)
-    doc, _ = run(tmp_path, [bulletin("2027-01-15T09:00:00Z", regularForecast=None)], T0 + 3600)
-    assert doc["official"] == before["official"]
+    run(tmp_path, [bulletin("2027-01-15T08:00:00Z", [GALE])], T0)
+    for hour in (1, 2):
+        doc, _ = run(tmp_path, [bulletin("2027-01-15T09:00:00Z", regularForecast=None)], T0 + hour * 3600)
+        assert doc["official"]["complete"] is False and names(doc) == ["SAMPLE Gale warning"]
+
+
+@pytest.mark.parametrize("stamp", ["2027-01-15T08:00:00Z", "2027-01-15T08:00:02Z"])
+@pytest.mark.parametrize("saved", [False, True])
+def test_an_all_clear_as_old_or_older_never_erases_a_storm_just_read(tmp_path, saved, stamp):
+    damaged, clear = bulletin(stamp, [STORM, None]), bulletin("2027-01-15T08:00:00Z")
+    if saved:
+        run(tmp_path, [damaged], T0)
+    for hour in (1, 2):
+        doc, _ = run(tmp_path, [clear] if saved else [damaged, clear], T0 + hour * 3600)
+        assert doc["official"]["complete"] is False and names(doc) == ["SAMPLE Storm warning"]
+    doc, _ = run(tmp_path, [bulletin("2027-01-15T10:00:00Z")], T0 + 3 * 3600)  # a newer whole list does
+    assert doc["official"]["complete"] and names(doc) == []
+
+
+def test_a_worse_retry_keeps_a_storm_read_earlier_in_the_hour(tmp_path):
+    first = bulletin("2027-01-15T08:00:00Z", [STORM, None])
+    for n, later in enumerate(("2027-01-15T08:01:00Z", "2027-01-15T07:59:58Z")):
+        doc, _ = run(tmp_path / str(n), [first, bulletin(later, warnings=None)], T0)
+        assert names(doc) == ["SAMPLE Storm warning"]
+
+
+def test_an_explicit_end_beats_a_gale_only_carried_along(tmp_path):
+    run(tmp_path, [bulletin("2027-01-15T08:00:00Z", [GALE])], T0)
+    ended = {**GALE, "status": {"en": "ENDED"}}
+    for hour in (1, 2):
+        doc, _ = run(tmp_path, [bulletin("2027-01-15T09:00:00Z", warnings=None),
+                                bulletin("2027-01-15T09:00:00Z", [ended, None])], T0 + hour * 3600)
+        assert [e["status"] for e in doc["official"]["events"]] == ["ENDED"]
+
+
+def test_an_old_all_clear_is_not_renewed_once_a_newer_unreadable_bulletin_is_seen(tmp_path):
+    clear = bulletin("2027-01-15T08:00:00Z")
+    run(tmp_path, [clear], T0)
+    broken = bulletin("2027-01-15T10:00:00Z", regularForecast=None, warnings=None)
+    doc, _ = run(tmp_path, [broken, clear], T0 + 7200)
+    assert doc["official"]["complete"] is False
+    before = doc["official"]
+    doc, _ = run(tmp_path, [clear], T0 + 10800)  # nor in the next hour
+    assert doc["official"] == before
 
 
 def test_warning_without_a_status_is_still_listed():
@@ -167,3 +209,10 @@ def test_new_run_missing_wind_keeps_the_good_run_and_is_fetched_again(tmp_path):
 def test_run_with_no_wind_is_refused_even_with_nothing_saved(tmp_path):
     doc, _ = run(tmp_path, [bulletin("2027-01-15T08:00:00Z")], T0, source(winds(T0 - 3600, None, None)))
     assert doc["model"]["hours"] == []
+
+
+def test_run_with_wind_only_in_the_past_is_refused(tmp_path):
+    late = winds(T0 - 3600, [60, None, None, None, None, None], None)
+    late[1]["hourly"]["time"] = [T0 - 7200 + 3600 * h for h in range(6)]
+    doc, _ = run(tmp_path, [bulletin("2027-01-15T08:00:00Z")], T0, source(late))
+    assert doc["model"]["grids"] == []

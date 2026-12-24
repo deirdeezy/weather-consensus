@@ -60,8 +60,8 @@ def _grid(ts: int) -> dict:
         "longitude": -128.83,
         "hourly_units": {**dict(zip(ch.FIELDS, ch.UNITS)), "time": "unixtime"},
         "hourly": {
-            **{k: [v] for k, v in zip(ch.FIELDS, (10, 359, 20, 0, None))},
-            "time": [ts],
+            **{k: [v] * 24 for k, v in zip(ch.FIELDS, (10, 359, 20, 0, None))},
+            "time": [ts + 3600 * h for h in range(24)],
         },
     }
 

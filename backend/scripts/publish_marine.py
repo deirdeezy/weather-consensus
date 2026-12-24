@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 from wxc import openmeteo as om
 from wxc.obs import USER_AGENT
-from wxc.marine.channel import AREA, CREDITS, FIELDS, MODELS, blend, loses_wind, model_grid, parse_buoy, parse_official
+from wxc.marine.channel import AREA, CREDITS, FIELDS, MODELS, blend, combine, covers, loses_wind, model_grid, parse_buoy, parse_official
 from wxc.marine import wind_adjust
 from wxc.refresh import AVAILABLE_WAIT_S
 
@@ -83,34 +83,35 @@ def publish(state_dir, output, *, area=AREA, now=None, read_url=read, get=om.get
 
     def official(old):
         url = "https://api.weather.gc.ca/collections/marineweather-realtime/items/" + area["site"] + "?f=json"
-        partial = None  # the best damaged copy so far, used only if no try reads the whole warning list
+        readings = []  # this hour's readings that could not be trusted as the whole warning list
         for attempt in range(1, OFFICIAL_TRIES + 1):
             try:
                 raw = read_url(url)
                 fetched = current()
-                value = parse_official(json.loads(raw), area, fetched, old)
+                value = parse_official(json.loads(raw), area, fetched, readings[-1] if readings else old)
                 if value["updated"] > fetched + MIRROR_SKEW_S:
                     raise ValueError("Source clock is in the future")
                 if old and value["updated"] < old["updated"]:
-                    whole_at_last = value["complete"] and not old["complete"]
-                    if old["updated"] - value["updated"] > MIRROR_SKEW_S or not (
-                            whole_at_last or same_bulletin(value, old)):
+                    if old["updated"] - value["updated"] > MIRROR_SKEW_S or (
+                            old["complete"] and not same_bulletin(value, old)):
                         raise ValueError("Source clock regressed")
-                    value["updated"] = old["updated"]  # same bulletin from a server a moment behind
-                if not value["complete"]:
-                    if partial is None or (value["updated"], len(value["events"])) > (
-                            partial["updated"], len(partial["events"])):
-                        partial = value
-                    raise ValueError("Warning list could not be read in full")
-                if partial and partial["updated"] - value["updated"] > MIRROR_SKEW_S:
-                    raise ValueError("Older than a bulletin already seen")  # its all-clear may be out of date
-                return value
+                # A damaged reading as new as this one may know more. Then this is the whole list only if it is the
+                # same bulletin (from a server a moment behind) and mentions every warning that reading gave.
+                damaged = readings + ([old] if old and not old["complete"] else [])
+                if value["complete"] and all(
+                        r["updated"] < value["updated"] or
+                        r["updated"] - value["updated"] <= MIRROR_SKEW_S and covers(value, r) for r in damaged):
+                    if old:
+                        value["updated"] = max(value["updated"], old["updated"])
+                    return value
+                readings.append(value)
+                raise ValueError("No whole, up-to-date warning list")
             except FAILURES as exc:
                 print(f"Marine official try {attempt}/{OFFICIAL_TRIES} failed ({type(exc).__name__}: {exc})",
                       file=sys.stderr)
                 if attempt == OFFICIAL_TRIES:
-                    if partial:
-                        return partial
+                    if readings:
+                        return combine(readings, old)
                     raise
                 sleep(OFFICIAL_PAUSE_S)
 

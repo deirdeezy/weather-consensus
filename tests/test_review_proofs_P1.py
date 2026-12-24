@@ -89,8 +89,8 @@ def _marine_grid(ts: int) -> dict:
         "longitude": -128.83,
         "hourly_units": {**dict(zip(marine_ch.FIELDS, marine_ch.UNITS)), "time": "unixtime"},
         "hourly": {
-            **{k: [v] for k, v in zip(marine_ch.FIELDS, (10, 359, 20, 0, None))},
-            "time": [ts],
+            **{k: [v] * 24 for k, v in zip(marine_ch.FIELDS, (10, 359, 20, 0, None))},
+            "time": [ts + 3600 * h for h in range(24)],
         },
     }
 
