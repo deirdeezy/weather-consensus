@@ -79,6 +79,7 @@ from .obs import USER_AGENT
 from .refresh import _write_json, iso, refusal_logger
 
 BASE = "https://dd.weather.gc.ca/today/citypage_weather"
+DATED = "https://dd.weather.gc.ca/{date}/WXO-DD/citypage_weather"  # one UTC day's folder, as in eccc_backfill.py
 SOURCE_ID = "eccc_citypage"
 SAVED = "eccc_forecast.json"
 LOOK_BACK_H = 3   # the file is sent at least hourly; look back a little for a late one
@@ -179,11 +180,14 @@ def file_names(listing: str, site: str) -> list[str]:
 
 
 def newest_file(prov: str, site: str, now: int, get) -> str | None:
-    """URL of the site's newest English file, looking back LOOK_BACK_H hours."""
+    """URL of the site's newest English file, looking back LOOK_BACK_H hours.
+    /today/ is the current UTC day only: an hour before midnight UTC is read
+    from that day's dated folder."""
     t = dt.datetime.fromtimestamp(now, dt.timezone.utc)
     for h in range(LOOK_BACK_H + 1):
-        hh = (t - dt.timedelta(hours=h)).strftime("%H")
-        folder = f"{BASE}/{prov}/{hh}/"
+        hour = t - dt.timedelta(hours=h)
+        base = BASE if hour.date() == t.date() else DATED.format(date=hour.strftime("%Y%m%d"))
+        folder = f"{base}/{prov}/{hour:%H}/"
         page = get(folder)
         names = file_names(page.decode("utf-8", "replace"), site) if page else []
         # the folders are by hour of day only: keep files sent recently (allowing small future skew)
@@ -470,7 +474,10 @@ def parse(xml: bytes) -> dict:
     issued = _stamp(utc.findtext("timeStamp")) if utc is not None else None
     if issued is None:
         raise ValueError("no forecast issue time")
-    offset = float(local.get("UTCOffset")) if local is not None and local.get("UTCOffset") else None
+    try:
+        offset = float(local.get("UTCOffset")) if local is not None and local.get("UTCOffset") else None
+    except ValueError:  # only the fog lines need it: never lose the file's warnings over it
+        offset = None
     periods = []
     for f in fg.findall("forecast"):
         p = f.find("period")

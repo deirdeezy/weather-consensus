@@ -74,6 +74,20 @@ def run(store, public, selected, env, *, save=lambda: None, writer=Writer, clock
                 and item["ended"] == (n["kind"] == "ended") and item["level"] == n["level"]
                 and all(not exp or _unix(exp) > t for exp in (n["expiresAt"], item["expires"])))
 
+    def updated(n):
+        """A queued push whose warning ECCC has reissued since, with what the page says now. None when
+        that warning is no longer in effect, or an upgrade's colour went down again."""
+        place, block = blocks[n["placeID"]]
+        item = state["ledger"][place["id"]]["current"].get(n["incident"])
+        if n["kind"] == "ended" or item is None or item["ended"] or n["kind"] == "upgrade" and item["level"] != n["level"]:
+            return None
+        event = next((e for e in block["events"] if digest(e) == item["revision"]), None)
+        if event is None or any(x["incident"] == n["incident"] and x is not n for x in state["outbox"].values()):
+            return None
+        return {**n, "key": digest(n["incident"], n["kind"], item["level"]), "revision": item["revision"],
+                "level": item["level"], "headline": event["description"], "issuedAt": event["issued_at"],
+                "expiresAt": event.get("expires_at") or "", "sourceURL": event.get("url") or block.get("page_url", "")}
+
     def persist():
         store.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
@@ -83,9 +97,12 @@ def run(store, public, selected, env, *, save=lambda: None, writer=Writer, clock
 
     outbox = state["outbox"]
     for k, n in list(outbox.items()):
-        if ((n["expiresAt"] and _unix(n["expiresAt"]) <= now)
-                or (n["placeID"] in blocks and not eligible(n))):
+        # Only a verified check can say a queued warning is over or has changed: until then it waits, unsent.
+        if n["placeID"] in blocks and not eligible(n):
+            new = updated(n)
             del outbox[k]
+            if new and eligible(new):
+                outbox[new["key"]] = new
     ready = [n for n in outbox.values() if n.get("retryAt", 0) <= now and eligible(n)] if live else []
     if json.dumps(state, sort_keys=True) != before or ready:
         persist()  # The data branch must acknowledge the queue before the first create.

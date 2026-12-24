@@ -281,7 +281,7 @@ def test_ci_rebuilds_published_block_from_verified_receipt(tmp_path, capsys):
     assert "shadow kitimat new yellow" in capsys.readouterr().out
 
 
-def test_superseded_queue_never_sends_old_headline(tmp_path):
+def test_superseded_queue_sends_the_current_headline_never_the_old_one(tmp_path):
     store, public = tmp_path / "state", tmp_path / "public"
     failed = type("Failed", (), {"retry_at": {}, "send": lambda self, notices, eligible: set()})
     for t, events in [(0, []), (1, [warning()])]:
@@ -289,7 +289,11 @@ def test_superseded_queue_never_sends_old_headline(tmp_path):
         push.run(store, public, [PLACE], development(), clock=lambda: NOW+t, writer=lambda _: failed())
     assert json.loads((store / push.STATE).read_text())["outbox"]
     published(public, block(2, [warning(description="UPDATED WARNING - WIND", issued_at=stamp(NOW+2))]))
-    push.run(store, public, [PLACE], development(), clock=lambda: NOW+2, writer=lambda _: pytest.fail("old headline"))
+    sent = []
+    accepted = type("Accepted", (), {"retry_at": {}, "send": lambda self, notices, eligible:
+                                     sent.extend(notices) or {n["key"] for n in notices}})
+    push.run(store, public, [PLACE], development(), clock=lambda: NOW+2, writer=lambda _: accepted())
+    assert [n["headline"] for n in sent] == ["UPDATED WARNING - WIND"]
     assert not json.loads((store / push.STATE).read_text())["outbox"]
 
 

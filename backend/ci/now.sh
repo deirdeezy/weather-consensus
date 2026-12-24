@@ -58,6 +58,7 @@ if [ -d web ]; then
 fi
 
 bash backend/ci/save_data.sh "Now $start" || exit 1
+[ $published -eq 0 ] && bash backend/ci/newest_alerts.sh
 
 { echo "## Now only $start"; py backend/scripts/refusals.py --since "$start"; } >> "$summary"
 [ $marine -eq 0 ] || exit 1

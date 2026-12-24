@@ -28,7 +28,8 @@ def fresh(place, block, now):
         return False
     if not isinstance(block, dict) or block.get("check_verified") is not True or block.get("stale") is not False:
         return False
-    if (block.get("product") != PRODUCT or block.get("site") != cfg["site"] or block.get("site_name") != cfg["name"]
+    # The site code names the city page. site_name is ECCC's own wording ("Ottawa" for s0000430, not our config's name).
+    if (block.get("product") != PRODUCT or block.get("site") != cfg["site"]
             or not all(isinstance(block.get(k), list) for k in ("events", "ended"))):
         return False
     for key, minutes in (("checked_at", ALERTS_STALE_AFTER_MIN), ("file_sent_at", ALERTS_FILE_MAX_AGE_MIN)):
@@ -45,7 +46,14 @@ def _identity(event):
     anchor = url.geturl() if url.scheme == "https" and url.hostname == "weather.gc.ca" and url.fragment else ""
     match = re.search(r"\bWARNING\s*[-:]\s*(.+)$", event["description"], re.I)
     hazard = " ".join(match[1].casefold().split()) if match else ""
+    if (event.get("type") or "").lower() == "ended":
+        hazard = hazard.removesuffix(" ended")  # ECCC sends "YELLOW WARNING - WIND ENDED", with no fragment
     return anchor, hazard
+
+
+def _other(anchor, hazard, item):
+    """Another bulletin number and another hazard: not a revision of this incident."""
+    return bool(anchor and item["anchor"] and anchor != item["anchor"] and hazard != item["hazard"])
 
 
 def advance(ledger, place, block, now):
@@ -59,7 +67,8 @@ def advance(ledger, place, block, now):
         return ledger, []
     state = deepcopy(prior["incidents"]) if prior else {}
     rows = []
-    for field, kind in (("events", "warning"), ("ended", "ended")):
+    # Ends first: a warning with its own bulletin number is then never taken for the one that ended.
+    for field, kind in (("ended", "ended"), ("events", "warning")):
         for e in block[field]:
             issue = _unix(e.get("issued_at"))
             if (e.get("type") or "").lower() != kind or not e.get("description") or issue is None or issue > now:
@@ -72,7 +81,8 @@ def advance(ledger, place, block, now):
                 rows.append((e, kind, anchor, hazard))
 
     anchors = Counter(row[2] for row in rows)
-    hazards = Counter(row[3] for row in rows)
+    hazards = Counter((row[1], row[3]) for row in rows)
+    listed = {row[2] for row in rows if row[1] == "warning" and row[2]}
     issues = Counter((row[3], row[0]["issued_at"]) for row in rows)
     # Keep unresolved bootstrap rows as silent baselines if a later check
     # distinguishes them. They must never emerge as newly issued warnings.
@@ -84,6 +94,7 @@ def advance(ledger, place, block, now):
     notices = []
     matches = []
     new_rows = []
+    ending = set()
     for event, kind, anchor, hazard in rows:
         issue = _unix(event["issued_at"])
         candidates = {key: item for key, item in old.items() if not item["ended"]}
@@ -95,15 +106,19 @@ def advance(ledger, place, block, now):
                                 "expires": event.get("expires_at")}
                 continue
             # A generic headline cannot cancel a historical incident that
-            # dropped out of recent checks. A matching bulletin anchor is stronger.
+            # dropped out of recent checks, or one still listed or reissued since.
+            # A matching bulletin anchor is stronger.
             candidates = {k: v for k, v in candidates.items() if (anchor and anchor == v["anchor"]) or
-                          (now - v["last_seen"] <= ALERTS_STALE_AFTER_MIN * 60 and
+                          (v["anchor"] not in listed and issue >= v["issue"] and
+                           now - v["last_seen"] <= ALERTS_STALE_AFTER_MIN * 60 and
                            (v["expiry"] is None or issue <= v["expiry"]))}
         else:
             # Expiry plus verified absence can separate two episodes. A
             # continuously listed report can have its expiry extended silently.
             candidates = {k: v for k, v in candidates.items() if k in prior["current"] or
                           v["expiry"] is None or issue <= v["expiry"] or (anchor and anchor == v["anchor"])}
+            candidates = {k: v for k, v in candidates.items()
+                          if not (k in ending and anchor and v["anchor"] and anchor != v["anchor"])}
         exact = [key for key, item in candidates.items() if anchor and item["anchor"] == anchor]
         similar = [key for key, item in candidates.items() if hazard and item["hazard"] == hazard]
         row = (event, kind, anchor, hazard)
@@ -111,17 +126,19 @@ def advance(ledger, place, block, now):
         unique_issue = bool(hazard) and issues[hazard, event["issued_at"]] == 1
         if len(exact) == 1 and anchors[anchor] == 1:
             matches.append((exact[0], row))
-        elif len(similar) == 1 and hazards[hazard] == 1:
+        elif len(similar) == 1 and hazards[kind, hazard] == 1:
             matches.append((similar[0], row))
         elif len(same_issue) == 1 and unique_issue:
             matches.append((same_issue[0], row))
         elif kind == "warning":
-            if hazards[hazard] > 1 and (not anchor or anchors[anchor] != 1) and not unique_issue:
+            if hazards[kind, hazard] > 1 and (not anchor or anchors[anchor] != 1) and not unique_issue:
                 if not prior:
                     baselines.append({"hazard": hazard, "anchor": anchor, "expiry": _unix(event.get("expires_at")),
                                       "rank": RANK.get((event.get("colour") or "").lower(), 0)})
                 continue
             new_rows.append((row, candidates))
+        if kind == "ended" and matches and matches[-1][1] is row:
+            ending.add(matches[-1][0])
 
     counts = Counter(key for key, _ in matches)
     assigned = {key for key, count in counts.items() if count == 1}
@@ -130,7 +147,7 @@ def advance(ledger, place, block, now):
         event, _, anchor, hazard = row
         # A simultaneous disappearance and rename/re-link may be a revision.
         # Without a positive match we can neither send it nor end its predecessor.
-        if candidates.keys() - assigned:
+        if any(k not in assigned and not _other(anchor, hazard, v) for k, v in candidates.items()):
             continue
         if any(v["ended"] and v["issue"] >= _unix(event["issued_at"]) and
                (anchor and v["anchor"] == anchor or hazard and v["hazard"] == hazard) for v in old.values()):
