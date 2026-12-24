@@ -219,7 +219,15 @@ struct ContentView: View {
     }
 
     private func applyChoice(_ choice: ForecastChoice) {
-        if choice.placeID != nil, model.matches(choice) { return }
+        if model.matches(choice) {
+            // Choosing a town arrives here twice: from the button and from the saved choice changing. Keep the one model,
+            // so there is one load. Choosing the same town again still refreshes it when a newer forecast is due.
+            if choice.placeID == nil {
+                let current = model
+                Task { await current.recover() }
+            }
+            return
+        }
         model = ForecastScreenModel.live(for: choice)
         let selected = model
         Task { await selected.refreshIfDue() }

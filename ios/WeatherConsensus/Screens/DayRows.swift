@@ -114,6 +114,10 @@ struct ForecastCard: View {
     @ViewBuilder
     private func rows(_ days: [PlaceForecast.Day], clock: Date, names: SourceNames) -> some View {
         let timeZone = forecast.place.timeZone
+        // Once for the card, not once for every row.
+        let hours = DayRowText.hoursByDay(forecast.hourlyStrip, timeZone: timeZone, now: now)
+        let fogIssued = forecast.fog.map { FogText.issued($0, timeZone: timeZone) }
+        let normalsSource = NormalText.source(forecast.normals)
         ForEach(days, id: \.date) { day in
             let heading = ValueText.dayHeading(day.date, at: clock, in: timeZone)
             let leads = day.date == .tomorrow(at: clock, in: timeZone)
@@ -122,14 +126,12 @@ struct ForecastCard: View {
                        issueValuesBeta: day.hasDailyValues && forecast.today?.verified != true)
             } else {
                 DayRow(day: day, names: names, isExpanded: expandedDay == day.day, heading: heading, leads: leads,
-                       hours: DayRowText.hours(for: day.date, in: forecast.hourlyStrip,
-                                               timeZone: timeZone,
-                                               now: now),
+                       hours: hours[day.date] ?? [],
                        place: forecast.place,
                        fog: forecast.fog?.mentions(on: day.date, now: clock) ?? [],
-                       fogIssued: forecast.fog.map { FogText.issued($0, timeZone: timeZone) },
+                       fogIssued: fogIssued,
                        fogCredit: forecast.fog?.credit,
-                       normalsSource: NormalText.source(forecast.normals)) {
+                       normalsSource: normalsSource) {
                     withAnimation(.snappy) {
                         expandedDay = expandedDay == day.day ? nil : day.day
                     }
@@ -212,6 +214,7 @@ struct DayRow: View {
         let stack = dynamicTypeSize >= .xxLarge
         let axis = stack ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
                          : AnyLayout(HStackLayout(spacing: 6))
+        let detail = self.detail
         return axis {
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -402,6 +405,14 @@ nonisolated extension DayRowText {
             let parts = calendar.dateComponents([.year, .month, .day], from: $0.time)
             return parts.year == date.year && parts.month == date.month && parts.day == date.day
         }
+    }
+
+    /// `hours(for:)` for every day at once: one pass over the strip and one calendar for the whole card.
+    static func hoursByDay(_ strip: [ForecastHour], timeZone: TimeZone, now: Date? = nil) -> [LocalDate: [ForecastHour]] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let upcoming = now.map { HourlyText.upcoming(strip, now: $0) } ?? strip
+        return Dictionary(grouping: upcoming) { LocalDate.of($0.time, on: calendar) }
     }
 
     /// "HOW 9 SOURCES REACHED CONSENSUS", or "... AND THE NORMAL ..." when the normal has weight.

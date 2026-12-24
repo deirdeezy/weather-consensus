@@ -35,7 +35,8 @@ struct HourlyCard: View {
 
     private func items(_ entries: [ForecastHour]) -> some View {
         ForEach(entries) { entry in
-            HourReading(entry: entry, place: forecast.place, sources: forecast.sources, desktop: desktop)
+            HourReading(entry: entry, place: forecast.place, sources: forecast.sources, desktop: desktop,
+                        night: Daylight.isNight(entry.time, place: forecast.place))
                 .overlay(alignment: desktop ? .bottom : .trailing) {
                     if entry.id != entries.last?.id { ForecastRule(vertical: !desktop) }
                 }
@@ -48,9 +49,9 @@ private struct HourReading: View {
     let place: PlaceForecast.Place
     let sources: [PlaceForecast.Source]
     let desktop: Bool
+    /// Worked out once for the hour: the icon, the word and the spoken label all need it.
+    let night: Bool
     @Environment(\.unitChoice) private var units
-
-    private var night: Bool { Daylight.isNight(entry.time, place: place) }
 
     var body: some View {
         Group {
@@ -131,8 +132,7 @@ private struct HourReading: View {
     }
 
     private var spoken: String {
-        let night = Daylight.isNight(entry.time, place: place)
-        return [HourlyText.spoken(entry, night: night, unit: units.temperature, timeZone: place.timeZone),
+        [HourlyText.spoken(entry, night: night, unit: units.temperature, timeZone: place.timeZone),
                 HourlyText.amount(entry, unit: units.rain)?.spoken].compactMap { $0 }.joined(separator: " ")
     }
 }

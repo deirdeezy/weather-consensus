@@ -31,6 +31,14 @@ private nonisolated final class RefuseRedirects: NSObject, URLSessionTaskDelegat
     }
 }
 
+/// Closes its session when the last fetch using it goes away. Until it is told to finish, a session stays in memory
+/// with its delegate, so without this every change of place left two behind.
+nonisolated final class OwnedSession: Sendable {
+    let session: URLSession
+    init(_ session: URLSession) { self.session = session }
+    deinit { session.finishTasksAndInvalidate() }
+}
+
 /// What one load gave us.
 nonisolated struct LoadResult: Equatable, Sendable {
     enum Origin: Equatable, Sendable {
@@ -80,12 +88,13 @@ nonisolated struct ForecastLoader: Sendable {
         configuration.httpCookieAcceptPolicy = .never
         configuration.httpShouldSetCookies = false
         configuration.timeoutIntervalForRequest = 20
-        let session = URLSession(configuration: configuration, delegate: RefuseRedirects(), delegateQueue: nil)
+        let owned = OwnedSession(URLSession(configuration: configuration, delegate: RefuseRedirects(), delegateQueue: nil))
         return { url in
+            defer { withExtendedLifetime(owned) {} } // open until this download is done
             guard ForecastEndpoint.isAllowed(url) else {
                 throw LoadProblem.network("Blocked request to a host other than GitHub Pages")
             }
-            let (data, response) = try await session.data(from: url)
+            let (data, response) = try await owned.session.data(from: url)
             guard ForecastEndpoint.isAllowed(response.url) else {
                 throw LoadProblem.network("Answer came from a host other than GitHub Pages")
             }
@@ -113,7 +122,7 @@ nonisolated struct ForecastLoader: Sendable {
 
         let forecast: PlaceForecast
         do throws(LoadProblem) {
-            forecast = try ForecastDecoder.decode(data)
+            forecast = try await ForecastDecoder.decodeInBackground(data)
         } catch {
             return fallback(placeID: placeID, problem: error)
         }

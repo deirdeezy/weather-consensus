@@ -57,7 +57,8 @@ nonisolated struct BacktestLoader: Sendable {
     /// - saved copy with the same hash: the saved copy, no download;
     /// - otherwise download it; keep it only if its hash matches and it reads; else the saved copy (any
     ///   version, labelled with its own period) or nil.
-    func load(placeID: String, ref: BacktestRef?) async -> Backtest? {
+    /// On the shared pool: the hash and the decoding must not hold up the main thread.
+    @concurrent func load(placeID: String, ref: BacktestRef?) async -> Backtest? {
         guard let ref else { return nil }
         let saved = store.savedData(placeID: placeID)
         if let saved, Self.sha256(saved) == ref.sha256, let backtest = Self.decode(saved) {

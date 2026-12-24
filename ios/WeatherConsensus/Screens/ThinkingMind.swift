@@ -121,6 +121,9 @@ struct MindScene: Equatable {
             func ends(_ share: Double) -> (SIMD3<Double>, SIMD3<Double>) { (node(link.0, share), node(link.1, share)) }
             // The holder fades with depth and the bar inside it glows on its own beat, so the two multiply.
             let holder = CALayer(), bar = CALayer()
+            // One layer inside, so nothing overlaps: the plain product is the same picture without an extra drawing pass
+            // for every link on every frame.
+            holder.allowsGroupOpacity = false
             stage.addSublayer(holder)
             holder.addSublayer(bar)
             bar.backgroundColor = CGColor(srgbRed: c.red, green: c.green, blue: c.blue, alpha: 1)

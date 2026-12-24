@@ -40,6 +40,9 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
     var fog: FogForecast? = nil
     /// Environment Canada's alerts for the place, as sent, and when they were last checked (30 Nov 2026).
     var alerts: EcccAlerts? = nil
+    /// The hourly entries, then the 3-hour blocks, as the strip shows them (beta, unverified). Worked out once here, from
+    /// two fields that never change: one page draw reads it about 20 times. Not in the file, so not in `CodingKeys`.
+    let hourlyStrip: [ForecastHour]
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion = "schema_version"
@@ -86,6 +89,7 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         self.normals = normals
         self.fog = fog
         self.alerts = alerts
+        hourlyStrip = Self.strip(hourly, blocks)
     }
 
     /// As synthesized, except `now`, `track_record` and `backtest_file`: optional, and a block that cannot be read is dropped
@@ -111,6 +115,7 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         today = c.lenient(TodayForecast.self, .today)
         hourly = c.lenient(ForecastSeries.self, .hourly)
         blocks = c.lenient(ForecastSeries.self, .blocks)
+        hourlyStrip = Self.strip(hourly, blocks)
         verification = c.lenient(Verification.self, .verification)
         normals = c.lenient(NormalsInfo.self, .normals)
         fog = c.lenient(FogForecast.self, .fog)
@@ -149,8 +154,9 @@ nonisolated struct PlaceForecast: Codable, Equatable, Sendable {
         return "\(pointID)-\(abs(latH))\(latDir)-\(abs(lonH))\(lonDir)"
     }
 
-    /// The hourly entries, then the 3-hour blocks, as the strip shows them (beta, unverified).
-    var hourlyStrip: [ForecastHour] { (hourly?.entries ?? []) + (blocks?.entries ?? []) }
+    private static func strip(_ hourly: ForecastSeries?, _ blocks: ForecastSeries?) -> [ForecastHour] {
+        (hourly?.entries ?? []) + (blocks?.entries ?? [])
+    }
 
     nonisolated struct Place: Codable, Equatable, Sendable {
         let id: String
@@ -370,6 +376,11 @@ nonisolated struct LocalDate: Codable, Hashable, Comparable, Sendable, CustomStr
     static func of(_ date: Date, in timeZone: TimeZone) -> LocalDate {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
+        return of(date, on: calendar)
+    }
+
+    /// The same with a calendar already set to the zone, for a loop over many moments.
+    static func of(_ date: Date, on calendar: Calendar) -> LocalDate {
         let c = calendar.dateComponents([.year, .month, .day], from: date)
         return LocalDate(year: c.year ?? 0, month: c.month ?? 0, day: c.day ?? 0)
     }

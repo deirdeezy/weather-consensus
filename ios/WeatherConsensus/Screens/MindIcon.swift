@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// The live globe at icon size, for the Consensus tab (owner, 23 Dec 2026). Its colours are tomorrow's real source weights.
@@ -49,22 +50,45 @@ extension MindIcon {
 
 /// Lays the live globe over the still one in the tab bar, which takes only pictures. It looks for the picture through
 /// ordinary view lists; if a later iOS draws the bar another way, nothing is found and the still globe stays.
-struct LiveTabGlobe: UIViewRepresentable {
+struct LiveTabGlobe: View {
     let waves: [ThinkingMind.Wave]
     let selection: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
-    func makeUIView(context: Context) -> Finder { Finder() }
-    func updateUIView(_ view: Finder, context: Context) {
-        view.waves = waves
-        view.still = reduceMotion || ProcessInfo.processInfo.isLowPowerModeEnabled
-        view.look()
+    var body: some View {
+        Surface(waves: waves, selection: selection, still: reduceMotion || lowPower)
+            // As in `FrameClock`: stops and starts with Low Power Mode at once, not at the next change of tab.
+            .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)
+                .receive(on: RunLoop.main)) { _ in
+                lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+            }
+    }
+
+    private struct Surface: UIViewRepresentable {
+        let waves: [ThinkingMind.Wave]
+        let selection: String
+        let still: Bool
+
+        func makeUIView(context: Context) -> Finder { Finder() }
+        func updateUIView(_ view: Finder, context: Context) { view.show(waves, selection: selection, still: still) }
     }
 
     final class Finder: UIView {
-        var waves: [ThinkingMind.Wave] = []
-        var still = false
+        private var waves: [ThinkingMind.Wave] = []
+        private var selection = ""
+        private var still = false
         private var search: Task<Void, Never>?
+
+        /// The full search only for new colours, another tab or a change of motion. Any other redraw of the page leaves a
+        /// running search alone, or looks once more in case the bar was rebuilt.
+        func show(_ waves: [ThinkingMind.Wave], selection: String, still: Bool) {
+            let changed = waves != self.waves || selection != self.selection || still != self.still
+            self.waves = waves
+            self.selection = selection
+            self.still = still
+            if changed { look() } else if search == nil { look(after: [250]) }
+        }
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
@@ -72,15 +96,17 @@ struct LiveTabGlobe: UIViewRepresentable {
         }
 
         /// The bar rebuilds its pictures a moment after a change, so look a few times.
-        func look() {
+        func look(after waits: [Int] = [0, 250, 900, 2500]) {
             search?.cancel()
+            search = nil
             guard window != nil else { return }
             search = Task { [weak self] in
-                for wait in [0, 250, 900, 2500] {
+                for wait in waits {
                     try? await Task.sleep(for: .milliseconds(wait))
                     guard !Task.isCancelled, let self, let window else { return }
                     for picture in Self.pictures(in: window) { cover(picture) }
                 }
+                self?.search = nil
             }
         }
 
