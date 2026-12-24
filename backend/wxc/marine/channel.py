@@ -51,41 +51,78 @@ def english(obj):
     return value if isinstance(value, str) and value.strip() else None
 
 
-def parse_official(feature, area, now):
-    p = feature["properties"]
-    if feature["id"] != area["site"] or english(p["area"]["value"]) != area["name"]:
-        raise ValueError("Unexpected marine area")
-    updated = epoch(p["lastUpdated"])
+# Words shown after a warning's place when ECCC's list was damaged.
+NO_STATUS = "Status not given"
+UNCONFIRMED = " (not confirmed at the latest check)"
+DAMAGED = (ValueError, TypeError, KeyError, AttributeError)
+
+
+def forecast_products(block, kind, area):
     products = []
-    for key in ("regularForecast", "extendedForecast", "waveForecast"):
-        block = p.get(key) or {}
-        for place in block.get("locations", []):
-            conditions = place.get("weatherCondition", {})
-            lines = [english(conditions.get(field)) for field in
-                     ("periodOfCoverage", "wind", "weatherVisibility", "airTemperature", "freezingSpray", "textSummary")]
-            lines += [english(place.get("statusStatement"))]
-            for day in conditions.get("forecastPeriods", []):
-                lines.append(" ".join(filter(None, (english(day.get("name")), english(day.get("value"))))))
-            lines = list(filter(None, lines))
-            if lines:
-                products.append({"kind": key, "location": english(place.get("name")) or area["name"],
-                                 "issued": epoch(block["issuedDatetimeUTC"]), "lines": lines})
-    locations = (p.get("warnings") or {}).get("locations")
-    complete = isinstance(locations, list)
-    events = []
-    for place in locations if complete else []:
-        items = place.get("events")
+    for place in block.get("locations", []):
+        conditions = place.get("weatherCondition", {})
+        lines = [english(conditions.get(field)) for field in
+                 ("periodOfCoverage", "wind", "weatherVisibility", "airTemperature", "freezingSpray", "textSummary")]
+        lines += [english(place.get("statusStatement"))]
+        for day in conditions.get("forecastPeriods", []):
+            lines.append(" ".join(filter(None, (english(day.get("name")), english(day.get("value"))))))
+        lines = list(filter(None, lines))
+        if lines:
+            products.append({"kind": kind, "location": english(place.get("name")) or area["name"],
+                             "issued": epoch(block["issuedDatetimeUTC"]), "lines": lines})
+    return products
+
+
+def warning_events(warnings, area):
+    """Every warning that can be read, and whether the whole list could be."""
+    locations = warnings.get("locations") if isinstance(warnings, dict) else None
+    if not isinstance(locations, list):
+        return [], False
+    events, complete = [], True
+    for place in locations:
+        items = place.get("events") if isinstance(place, dict) else None
         if not isinstance(items, list) or not items:
             complete = False
             continue
         for event in items:
-            name, status = english(event.get("name")), english(event.get("status"))
+            name, status = (english(event.get(k)) for k in ("name", "status")) if isinstance(event, dict) else (None, None)
             if not name or not status:
                 complete = False
-                continue
-            events.append({"location": english(place.get("name")) or area["name"], "name": name, "status": status})
-    if not products:
-        raise ValueError("Missing forecast")
+            if name:
+                events.append({"location": english(place.get("name")) or area["name"], "name": name,
+                               "status": status or NO_STATUS})
+    return events, complete
+
+
+def still_known(events, old_events):
+    """Warnings from the last read that a damaged list neither repeats nor clears, marked as not confirmed."""
+    seen = {(e["location"], e["name"]) for e in events}
+    return [{**e, "status": e["status"].removesuffix(UNCONFIRMED) + UNCONFIRMED} for e in old_events
+            if (e["location"], e["name"]) not in seen and not e["status"].upper().startswith("ENDED")]
+
+
+def parse_official(feature, area, now, old=None):
+    """`old` is the last saved bulletin. It fills in only what this one failed to give: a forecast product that
+    cannot be read (kept with its own issue time), and known warnings when the warning list is damaged."""
+    p = feature["properties"]
+    if feature["id"] != area["site"] or english(p["area"]["value"]) != area["name"]:
+        raise ValueError("Unexpected marine area")
+    updated = epoch(p["lastUpdated"])
+    old = old or {}
+    products, readable = [], False
+    for kind in ("regularForecast", "extendedForecast", "waveForecast"):
+        try:
+            found = forecast_products(p.get(kind) or {}, kind, area)
+            damaged = kind == "regularForecast" and not found  # ECCC always issues this one
+        except DAMAGED:
+            found, damaged = [], True
+        readable = readable or bool(found)
+        products += [q for q in old.get("products", []) if q["kind"] == kind] if damaged else found
+    events, complete = warning_events(p.get("warnings"), area)
+    if not events and not readable:
+        raise ValueError("Missing forecast")  # nothing in it could be read: never an all-clear
+    if not complete:
+        events += still_known(events, old.get("events", []))
     return {"site": area["site"], "updated": updated, "checked": now, "complete": complete,
             "products": products, "events": events}
 
@@ -131,6 +168,18 @@ def model_grid(payload, model, run, area):
     if not rows:
         raise ValueError("Empty grid")
     return {"id": model, "run": run, "lat": lat, "lon": lon, "hours": rows}
+
+
+def loses_wind(new, old, now):
+    """True when a new run has no wind, or is missing wind or gusts for an hour ahead that the saved run has.
+    A later run reaches at least as far, so this means it is not all there yet. In the saved history (3 to 24 Dec
+    2026) none of 166 new runs did this."""
+    def hours(grid, key):
+        return {r["time"] for r in grid["hours"] if r[key] is not None and r["time"] + 3600 > now}
+    if all(r["wind"] is None for r in new["hours"]):
+        return True
+    return bool(old) and 0 <= now - old["run"] <= 18 * 3600 and any(
+        hours(old, key) - hours(new, key) for key in ("wind", "gust"))
 
 
 def blend(grids, now):

@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 from wxc import openmeteo as om
 from wxc.obs import USER_AGENT
-from wxc.marine.channel import AREA, CREDITS, FIELDS, MODELS, blend, model_grid, parse_buoy, parse_official
+from wxc.marine.channel import AREA, CREDITS, FIELDS, MODELS, blend, loses_wind, model_grid, parse_buoy, parse_official
 from wxc.marine import wind_adjust
 from wxc.refresh import AVAILABLE_WAIT_S
 
@@ -83,22 +83,34 @@ def publish(state_dir, output, *, area=AREA, now=None, read_url=read, get=om.get
 
     def official(old):
         url = "https://api.weather.gc.ca/collections/marineweather-realtime/items/" + area["site"] + "?f=json"
+        partial = None  # the best damaged copy so far, used only if no try reads the whole warning list
         for attempt in range(1, OFFICIAL_TRIES + 1):
             try:
                 raw = read_url(url)
                 fetched = current()
-                value = parse_official(json.loads(raw), area, fetched)
+                value = parse_official(json.loads(raw), area, fetched, old)
                 if value["updated"] > fetched + MIRROR_SKEW_S:
                     raise ValueError("Source clock is in the future")
                 if old and value["updated"] < old["updated"]:
-                    if old["updated"] - value["updated"] > MIRROR_SKEW_S or not same_bulletin(value, old):
+                    whole_at_last = value["complete"] and not old["complete"]
+                    if old["updated"] - value["updated"] > MIRROR_SKEW_S or not (
+                            whole_at_last or same_bulletin(value, old)):
                         raise ValueError("Source clock regressed")
                     value["updated"] = old["updated"]  # same bulletin from a server a moment behind
+                if not value["complete"]:
+                    if partial is None or (value["updated"], len(value["events"])) > (
+                            partial["updated"], len(partial["events"])):
+                        partial = value
+                    raise ValueError("Warning list could not be read in full")
+                if partial and partial["updated"] - value["updated"] > MIRROR_SKEW_S:
+                    raise ValueError("Older than a bulletin already seen")  # its all-clear may be out of date
                 return value
             except FAILURES as exc:
                 print(f"Marine official try {attempt}/{OFFICIAL_TRIES} failed ({type(exc).__name__}: {exc})",
                       file=sys.stderr)
                 if attempt == OFFICIAL_TRIES:
+                    if partial:
+                        return partial
                     raise
                 sleep(OFFICIAL_PAUSE_S)
 
@@ -124,7 +136,10 @@ def publish(state_dir, output, *, area=AREA, now=None, read_url=read, get=om.get
         query = urlencode({"latitude": area["lat"], "longitude": area["lon"], "hourly": ",".join(FIELDS),
                            "models": model, "forecast_days": 4, "cell_selection": "nearest",
                            "elevation": "nan", "timeformat": "unixtime"})
-        return model_grid(get(f"{om.FORECAST}?{query}", tries=1), model, run, area)
+        new = model_grid(get(f"{om.FORECAST}?{query}", tries=1), model, run, area)
+        if loses_wind(new, old, checked):
+            raise ValueError("Run is missing wind")  # keep the saved run and ask again next hour
+        return new
 
     grids = [update(model, lambda old: grid(model, old))[0] for model in MODELS]
     fix = wind_adjust.load(WIND_FIX)
