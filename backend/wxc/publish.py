@@ -206,16 +206,17 @@ def _chance(F: pd.Series, st: dict) -> float:
 
 def _precip(F: pd.Series, st: dict, adaptive: bool = False):
     """The amount among sources present and the shares used: consensus.rain_weights where the
-    scores hold squared misses (days 1 to 5), otherwise inverse MAE as consensus.precip_consensus."""
+    scores hold squared misses (days 1 to 5), otherwise inverse MAE as consensus.precip_consensus.
+    When no source has missed at all (60 dry days in the desert) nothing ranks them: a plain mean."""
     F = F[[m for m in F.index if m in st]].dropna()
     mse = _stat(st, "mse", F.index)
     if adaptive and mse.notna().any():
         w = cs.rain_weights(mse, mse.notna()).dropna()
-        return float((F[w.index] * w).sum()), w
+        return (float((F[w.index] * w).sum()), w) if len(w) else _mean(F[mse == 0])
     mae = pd.Series({m: v.get("mae") for m, v in st.items()}, dtype=float)
     w = (1.0 / mae.reindex(F.index)).replace([np.inf, -np.inf], np.nan).dropna()
     if w.empty:
-        return float("nan"), w
+        return _mean(F[mae.reindex(F.index) == 0])
     return float((F[w.index] * w).sum() / w.sum()), w / w.sum()
 
 
@@ -464,10 +465,13 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             tb.scored(place, L, v) and _stats(scores, L, v) for L in range(1, 5) for v in ("tmax", "tmin"))))
         hourly_scores = hr.PLAIN if plain_hours else scores
         inputs = {**hourly_inputs, "hourly_scores": {}} if plain_hours else hourly_inputs
-        if (unverified or partial) and hourly_inputs.get("store") is not None:
+        station = station_block if station_block is not None else now_block
+        hour0 = dt.datetime.fromtimestamp(now - now % 3600, dt.timezone.utc).replace(tzinfo=None)
+        if ((unverified or partial or hr.today_from(station, now, issue) < hour0)
+                and hourly_inputs.get("store") is not None):
             nowcast.fill_earlier_hours(hourly_inputs["store"], place["id"], inputs["sources"], now)
         # A town or light place can have daily phase fixes even with plain hourly temperatures.
-        add_beta(doc, inputs, hourly_scores, now, issue, station_block if station_block is not None else now_block,
+        add_beta(doc, inputs, hourly_scores, now, issue, station,
                  place=place, cfg=cfg, phase_scores=scores if partial else hourly_scores,
                  rain_factors=rain_factors)
         if ((now_block or {}).get("blend") or {}).get("status") == "blended":

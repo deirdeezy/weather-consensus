@@ -642,13 +642,34 @@ def day_chance(totals: dict, scores: dict, L: int) -> float | None:
     return sum(p >= WET_DAY_MM for p in totals.values()) / len(totals)
 
 
+def observed_through(now_block: dict | None, start: dt.datetime) -> dt.datetime | None:
+    """The last whole hour the station's so-far values reach, None when they are not for
+    the climate day that began at `start`. A US report minutes before the hour is that hour's."""
+    nb = now_block or {}
+    at = (nb.get("values_from") or {}).get("hourly_at") or nb.get("observed_at")
+    if not at or nb.get("so_far_since") != start.strftime("%Y-%m-%dT%H:%M:%SZ"):
+        return None
+    return (dt.datetime.strptime(at, "%Y-%m-%dT%H:%M:%SZ") + dt.timedelta(minutes=10)).replace(minute=0, second=0)
+
+
+def today_from(now_block: dict | None, now: int, issue: dt.date) -> dt.datetime:
+    """The first hour today's high and low need from the forecast: the current hour while the
+    station is up to date, the hour after its last record when it stopped, else the day's start."""
+    start = dt.datetime.combine(issue, dt.time(0)) - dt.timedelta(hours=CLIMATE_DAY_OFFSET_H)
+    hour0 = dt.datetime.fromtimestamp(now - now % 3600, dt.timezone.utc).replace(tzinfo=None)
+    seen = observed_through(now_block, start)
+    if seen is None or now_block.get("high_so_far") is None or now_block.get("low_so_far") is None:
+        return start
+    return min(hour0, seen + dt.timedelta(hours=1))
+
+
 def today_block(sources, scores, hscores, now, issue, now_block, offset, obs_t, phase_scores=None) -> dict:
     start = dt.datetime.combine(issue, dt.time(0)) - dt.timedelta(hours=CLIMATE_DAY_OFFSET_H)
     end = start + dt.timedelta(hours=24)
     hour0 = dt.datetime.fromtimestamp(now - now % 3600, dt.timezone.utc).replace(tzinfo=None)
     # No station, so no "so far": the high and low span the whole climate day from the forecast
     # (to-do #75; publish fills the day's earlier hours from the day before's saved pulls).
-    t = start if is_plain(scores) or not now_block else hour0
+    t = start if is_plain(scores) else today_from(now_block, now, issue)
     rest, totals, snows, phases = [], {}, {}, []
     while t < end:
         v = hour_values(sources, t, issue, scores, hscores, phase_scores)
@@ -671,6 +692,16 @@ def today_block(sources, scores, hscores, now, issue, now_block, offset, obs_t, 
     low = min(x for x in (ls, lo_f) if x is not None) if (ls is not None or lo_f is not None) else None
     so_far = nb.get("precip_so_far_mm") if same_day else None
     amounts = [v["precip_mm"] for _, _, v in rest if v["precip_mm"] is not None]
+    seen = observed_through(nb, start)
+    if so_far is not None and seen:
+        # Both are hour-ending: only the hours after the station's last one, up to 06 UTC,
+        # so no hour's rain is counted twice or missed.
+        t = seen + dt.timedelta(hours=1)
+        amounts = []
+        while t <= end:
+            mm = hour_values(sources, t, issue, scores, hscores, phase_scores)["precip_mm"]
+            amounts += [] if mm is None else [mm]
+            t += dt.timedelta(hours=1)
     rest_mm = max(sum(amounts), 0.0) if amounts else None
     wet = [m for m, p in totals.items() if p >= WET_DAY_MM]
     chance = day_chance(totals, scores, _lead(start, issue))

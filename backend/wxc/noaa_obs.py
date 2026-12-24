@@ -79,6 +79,18 @@ def rain_1h(p: dict, t: dt.datetime) -> float | None:
     return None
 
 
+def _hour(t: dt.datetime) -> dt.datetime:
+    return t.replace(minute=0, second=0, microsecond=0)
+
+
+def _hour_rain(recs: list, hour: dt.datetime) -> float | None:
+    """The most any of the hour's late reports measured: a special report minutes after
+    the routine one counts only the rain since it, so it must not replace the hour's."""
+    xs = [rain_1h(q, u) for u, q in recs if _hour(u) == hour and _routine(u)]
+    most = max((x for x in xs if x is not None), default=None)
+    return None if None in xs and not most else most  # an unreadable amount is unknown, not 0
+
+
 def build_now(records: list[dict], geometry: dict | None, place: dict, station: dict, now: int) -> dict | None:
     """The "now" block from the station's reports, or None without a usable temperature."""
     end = dt.datetime.fromtimestamp(now, dt.timezone.utc)
@@ -90,7 +102,7 @@ def build_now(records: list[dict], geometry: dict | None, place: dict, station: 
     start = day_start(now)
     window = [(u, q) for u, q in recs if u > start]
     temps = [x for _, q in window if (x := _num(q, "temperature")) is not None]
-    hours = {u.replace(minute=0): rain_1h(q, u) for u, q in window if _routine(u)}
+    hours = {h: _hour_rain(window, h) for h in {_hour(u) for u, _ in window if _routine(u)}}
     due = int((t - start).total_seconds() // 3600) + (1 if _routine(t) else 0)
     rain = list(hours.values())
     routine = [(u, q) for u, q in recs if _routine(u) and u <= t]
@@ -121,7 +133,7 @@ def build_now(records: list[dict], geometry: dict | None, place: dict, station: 
         "pressure_kpa": None if pressure is None else round(pressure / 1000, 2),
         "pressure_tendency": None if change is None else "steady" if change == 0 else "rising" if change > 0 else "falling",
         "pressure_change_3h_kpa": change,
-        "precip_1h_mm": _r(rain_1h(routine[-1][1], routine[-1][0]), 1) if fresh_rain else None,
+        "precip_1h_mm": _r(_hour_rain(routine, _hour(routine[-1][0])), 1) if fresh_rain else None,
         "high_so_far": _r(max(temps), 1) if temps else None,
         "low_so_far": _r(min(temps), 1) if temps else None,
         # A missing hour would undercount the total: no total then.

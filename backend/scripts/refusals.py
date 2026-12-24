@@ -21,7 +21,8 @@ refused runs. Every failed try is one line in the log; kinds:
   scores_rejected  new nightly scores lacked usable highs or lows for days 1
              to 7, highs or lows for days 8 to 14, or precipitation for any
              day, so the last good score files were kept (score.py)
-  malformed  an answer was empty, cut short or not in the expected format;
+  malformed  an answer was empty, cut short or not in the expected format, or a
+             new run lacked tomorrow or the day after, which the saved one has;
              nothing was saved from it and the last good copy stays
              (refresh.py, obs.py, bc_air; the nightly logs it as error)
   same_run   Open-Meteo answered with the run already saved; not saved and

@@ -691,6 +691,13 @@ nonisolated enum PointHourly {
         let lowFrom: String? = low == nil ? nil : ((ls != nil && (loF == nil || ls! <= loF!)) ? "observed" : "forecast")
         let soFar = sameDay ? nowBlock?.precipSoFarMM : nil
 
+        if let nowBlock, soFar != nil, let seen = observedThrough(nowBlock) {
+            // Both are hour-ending: only the hours after the station's last one, up to 06 UTC, so none counts twice.
+            restAmounts = stride(from: seen + 3600, through: endUnix, by: 3600).compactMap {
+                hourValues(sources: sources, key: hourKey($0, calendar: calendar)).precipMM
+            }
+        }
+
         let restMM: Double? = restAmounts.isEmpty ? nil : max(restAmounts.reduce(0.0, +), 0.0)
         let totalPrecipMM: Double? = (soFar != nil || restMM != nil)
             ? PointDays.roundHalfToEven((soFar ?? 0.0) + (restMM ?? 0.0), decimals: 1)
@@ -732,6 +739,12 @@ nonisolated enum PointHourly {
             condition: cond,
             verified: false
         )
+    }
+
+    /// The last whole hour the station's so-far values reach (`hourly.observed_through`).
+    private static func observedThrough(_ now: PointNow.NowPayload) -> Int? {
+        guard let at = try? Date(now.valuesFrom.hourlyAt, strategy: .iso8601) else { return nil }
+        return floorToHour(Int(at.timeIntervalSince1970) + 600)
     }
 
     private static func floorToHour(_ unix: Int) -> Int {
