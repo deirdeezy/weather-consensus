@@ -21,7 +21,8 @@ metadata outage cannot freeze us.
 Guards (to-do #57, outside review 2, 30 Nov 2026):
 - An answer is checked before it is saved (pull_problem): an empty, truncated
   or malformed answer is logged (kind "malformed") and counts as a failed
-  source; the last good pull and state.json stay as they were.
+  source; the last good pull and state.json stay as they were. So is a run
+  that lacks a coming day the saved pull has (lost_day).
 - An answer identical to the saved pull (the same run fetched again, after a
   metadata outage or while the API still serves the previous run) is not
   saved and its run times are not recorded, so fetched_unix (fresh_data_at in
@@ -46,6 +47,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from .daily import CLIMATE_DAY_OFFSET_H, MIN_HOURS
 from .places import refresh_plain
 from . import openmeteo as om
 from .retention import OMIT_SHADOW
@@ -176,16 +178,54 @@ def pull_problem(payload) -> str | None:
     return None
 
 
+GUARD_DAYS = (1, 2)  # climate days after today that every source reaches
+
+
+def lost_day(store: Path, seen: dict, payload: dict, now: int) -> str | None:
+    """Why a new run must not replace the saved one: tomorrow or the day after has too few
+    hours for a daily value, and the saved pull has them. Only while that pull is under a
+    day old, so a source that really stopped sending a field is not refused for ever."""
+    f = seen.get("file")
+    if not f or now - seen.get("fetched_unix", 0) > 24 * 3600:
+        return None
+    try:
+        old = json.loads((store / f).read_text())["response"]["hourly"]
+    except Exception:
+        return None
+    today = (dt.datetime.fromtimestamp(now, dt.timezone.utc) + dt.timedelta(hours=CLIMATE_DAY_OFFSET_H)).date()
+    for k in GUARD_DAYS:
+        start = dt.datetime.combine(today + dt.timedelta(days=k), dt.time(0)) - dt.timedelta(hours=CLIMATE_DAY_OFFSET_H)
+        hours = {(start + dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M") for h in range(24)}
+        for var in ("temperature_2m", "precipitation"):
+            had, has = (sum(t in hours and v is not None for t, v in zip(h["time"], h.get(var) or []))
+                        for h in (old, payload["hourly"]))
+            if had >= MIN_HOURS > has:
+                return f"{var}: {has} of 24 hours on {today + dt.timedelta(days=k)}, the saved run has {had}"
+    return None
+
+
 def same_answer(store: Path, seen: dict, payload: dict) -> bool:
     """True when the saved pull this state entry points to holds the same
-    hourly values: the same run fetched again."""
+    hourly values: the same run fetched again. Compared on the hours both
+    have, because the answer's first hour moves on a day at 00 UTC."""
     f = seen.get("file")
     if not f:
         return False
     try:
-        return json.loads((store / f).read_text())["response"]["hourly"] == payload["hourly"]
+        old, new = json.loads((store / f).read_text())["response"]["hourly"], payload["hourly"]
+        if old == new:
+            return True
+        shared = set(old["time"]) & set(new["time"])
+        a, b = _on_hours(old, shared), _on_hours(new, shared)
+        # a day of real values: hours past a run's end are null in every run
+        return a == b and sum(x is not None for x in b["temperature_2m"]) >= 24
     except Exception:
         return False
+
+
+def _on_hours(hourly: dict, hours: set) -> dict:
+    keep = [i for i, t in enumerate(hourly["time"]) if t in hours]
+    return {k: [v[i] for i in keep] if isinstance(v, list) else v for k, v in hourly.items()}
 
 
 def _write_json(path: Path, obj) -> None:
@@ -314,7 +354,7 @@ def refresh(place: dict, cfg: dict, store: Path, now: int | None = None,
             log(s.id, "error", e)
             result["failed"].append(s.id)
             continue
-        problem = pull_problem(payload)
+        problem = pull_problem(payload) or lost_day(store, state.get(s.id, {}), payload, now)
         if problem:
             log(s.id, "malformed", problem)
             result["failed"].append(s.id)

@@ -104,14 +104,24 @@ function columns(rows, step_h) {
   return series;
 }
 
+/** The last whole hour the station's so-far values reach (hourly.observed_through). */
+function observedThrough(obs) {
+  const at = Date.parse(obs?.values_from?.hourly_at ?? obs?.observed_at ?? "");
+  return Number.isFinite(at) ? Math.floor((at + 600_000) / HOUR) * HOUR : null;
+}
+
 function todayBlock(sources, issued, now, nudge) {
   const start = dayStart(issued), hour = Math.floor(issued/HOUR)*HOUR;
   const values = Array.from({length: 24}, (_, i) => hourValues(sources, start+i*HOUR));
   const temps = values.map(v => nudge(v.temp, v.ms)).filter(Number.isFinite);
   const rest = values.filter(v => v.ms >= hour);
-  const rain = rest.map(v => v.precip).filter(Number.isFinite);
-  const remaining = rain.length ? Math.max(0, sum(rain)) : null;
   const obs = now?.so_far_since === iso(start) ? now : null;
+  const soFar = obs?.precip_so_far_mm ?? null, seen = soFar == null ? null : observedThrough(obs);
+  // Both are hour-ending: only the hours after the station's last one, up to 06 UTC, so none counts twice.
+  const unseen = seen == null ? rest : Array.from({length: Math.max(0, (start + DAY - seen) / HOUR)},
+    (_, i) => hourValues(sources, seen + (i+1)*HOUR));
+  const rain = unseen.map(v => v.precip).filter(Number.isFinite);
+  const remaining = rain.length ? Math.max(0, sum(rain)) : null;
   function extreme(field, choose) {
     const observed = obs?.[field];
     const all = [...temps, observed].filter(Number.isFinite);
@@ -121,7 +131,6 @@ function todayBlock(sources, issued, now, nudge) {
   }
   const [high, high_from] = extreme("high_so_far", Math.max);
   const [low, low_from] = extreme("low_so_far", Math.min);
-  const soFar = obs?.precip_so_far_mm ?? null;
   const {chance, share} = precipitationVotes(sources, values.filter(v => v.ms >= issued).map(v => v.ms), 1);
   const cloud = median(sources.map(s => median(rest.map(v => s.value("cloud_cover", v.ms)))));
   return {date: iso(start).slice(0, 10), hours: {from: iso(start), to: iso(start + DAY)},

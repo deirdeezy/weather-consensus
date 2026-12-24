@@ -436,10 +436,23 @@ def now_forecast(sources: dict, now: int, fixes=None) -> dict:
     return fc
 
 
+def _older_than(rec: dict | None, now: int, seconds: float) -> bool:
+    at = (rec or {}).get("observed_at")
+    return bool(at) and now - dt.datetime.fromisoformat(at.replace("Z", "+00:00")).timestamp() > seconds
+
+
 def with_condition(now_block: dict, sources: dict, now: int, *, fixes=None, station_values=None) -> dict:
-    """A copy of the now block with "condition" and "basis" added (nothing changed)."""
+    """A copy of the now block with "condition" and "basis" added. Nothing else changes,
+    but a precip_now older than obs.MINUTE_FRESH_MIN becomes null (docs/JSON_SCHEMA.md)."""
+    from .nowblend import MAX_AGE_H
     fc = now_forecast(sources, now, fixes) if sources else None
-    values = station_values if station_values is not None else now_block
+    # The saved block outlives a refused station: its "falling now" and the readings the
+    # phase is taken from count only while they are recent.
+    if _older_than(now_block.get("precip_now"), now, obs.MINUTE_FRESH_MIN * 60):
+        now_block = {**now_block, "precip_now": None}
+    values = station_values
+    if values is None and not _older_than(now_block, now, MAX_AGE_H * 3600):
+        values = now_block
     cond, basis = condition(now_block, fc, station_values=values if fixes else None)
     return {**now_block, "condition": cond, "basis": basis}
 

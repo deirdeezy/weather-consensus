@@ -141,6 +141,34 @@ struct ParityNowTests {
         }
     }
 
+    /// SAMPLE rain: that day was dry, so every hour gets its own amount, as in `parity_fixtures.py now`.
+    @Test func todayAddsTheStationsRainToTheHoursAfterItsLastOne() throws {
+        let saved = try Data(contentsOf: Self.parityDirectory.appending(path: "smithers-2026-12-11.json"))
+        var reply = try #require(JSONSerialization.jsonObject(with: saved) as? [String: Any])
+        var hourly = try #require(reply["hourly"] as? [String: Any])
+        for (key, values) in hourly where key.hasPrefix("precipitation") {
+            hourly[key] = (values as? [Any] ?? []).indices.map { Double($0 % 24 + 1) / 5 }
+        }
+        reply["hourly"] = hourly
+        let sources = try PointRequest.split(JSONSerialization.data(withJSONObject: reply))
+        let runs = try JSONDecoder().decode(
+            ParityMeta.self,
+            from: Data(contentsOf: Self.parityDirectory.appending(path: "smithers-2026-12-11.meta.json"))
+        ).runs
+        let now = try #require(PointNow.buildNow(
+            hourlyData: Data(contentsOf: Self.stationsDirectory.appending(path: "swob-smithers-hourly.json")),
+            minuteData: Data(contentsOf: Self.stationsDirectory.appending(path: "swob-smithers-minute.json")),
+            placeLatitude: 54.78, placeLongitude: -127.17,
+            station: NearestStation.Station(id: "1077501", name: "SMITHERS AIRPORT AUTO", lat: 54.824275, lon: -127.189264,
+                                            elevationM: 520.197, network: "CA"),
+            now: Self.fixedNow, sources: sources, runs: runs))
+        let days = PointDays.build(sources: sources, runs: runs, issuedAt: Self.fixedNow)
+        let today = PointHourly.build(sources: sources, runs: runs, issuedAt: Self.fixedNow, days: days, nowBlock: now).today
+        let expected = try JSONSerialization.jsonObject(
+            with: Data(contentsOf: Self.stationsDirectory.appending(path: "smithers.today.expected.json")))
+        Self.compareExactJSON(try JSONSerialization.jsonObject(with: JSONEncoder().encode(today)), expected, path: "today")
+    }
+
     @Test func queryURLsAndRequestHeadersFollowECCCPolicy() throws {
         let since = ISO8601DateFormatter().date(from: "2026-12-10T22:00:00Z")!
         let hourly = PointNow.queryURL(climateID: "1077501", since: since)

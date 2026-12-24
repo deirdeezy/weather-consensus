@@ -248,7 +248,7 @@ def build_days_expected(reply: dict, meta: dict, cfg: dict) -> dict:
     }
 
 
-def build_hourly_expected(reply: dict, meta: dict, cfg: dict) -> dict:
+def build_hourly_expected(reply: dict, meta: dict, cfg: dict, now_block: dict | None = None) -> dict:
     issued_at = dt.datetime.fromisoformat(meta["issued_at"])
     now_unix = int(issued_at.timestamp())
     issue_date = dt.date.fromisoformat(meta["issue_date"])
@@ -273,7 +273,7 @@ def build_hourly_expected(reply: dict, meta: dict, cfg: dict) -> dict:
     }
 
     days = build_days_expected(reply, meta, cfg)["days"]
-    b = hr.build(sources, hr.PLAIN, {}, now_unix, issue_date, None, days)
+    b = hr.build(sources, hr.PLAIN, {}, now_unix, issue_date, now_block, days)
     meta_fields = {"method": hr.PLAIN_METHOD, "verified": False}
     expected: dict = {
         "hourly": {"from": b["hourly"][0]["time"], "step_h": 1, **meta_fields, **hr._columns(b["hourly"])},
@@ -586,6 +586,18 @@ def run_now(stations_dir: Path = STATIONS_DIR, parity_dir: Path = PARITY_DIR) ->
         out_path = stations_dir / f"{spec['tag']}.now.expected.json"
         out_path.write_text(_dump_compact(expected))
         written.append(out_path)
+        if spec.get("forecast_reply"):  # today with that station: its rain so far plus the hours after it
+            reply_path = parity_dir / spec["forecast_reply"]
+            meta = json.loads(meta_path_for(reply_path).read_text())
+            reply = json.loads(reply_path.read_text())
+            for key, values in reply["hourly"].items():
+                if key.startswith("precipitation"):  # SAMPLE rain, a different amount every hour (that day was dry)
+                    reply["hourly"][key] = [(i % 24 + 1) / 5 for i in range(len(values))]
+            today = build_hourly_expected(reply, {**meta, "issued_at": NOW_FIXTURE_TIME},
+                                          load_sources_config(), expected)["today"]
+            out_path = stations_dir / f"{spec['tag']}.today.expected.json"
+            out_path.write_text(_dump_compact(today))
+            written.append(out_path)
 
     nearest_expected = build_nearest_expected(stations_dir=stations_dir)
     nearest_path = stations_dir / "stations.nearest.expected.json"

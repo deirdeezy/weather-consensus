@@ -178,10 +178,12 @@ def save_records(store: Path, place_id: str, features: list[dict]) -> dict:
         added += old is None
         changed += old is not None
         recs[rec["t"]] = rec
-    for path, recs in by_month.items():
-        _write_lines(path, recs)
+    # fields.json first: it only grows, so a crash in between leaves a set no line uses yet,
+    # never lines whose set is missing (or is later given to other fields).
     if json.dumps(fields, sort_keys=True) != before:
         _write_json(folder(store, place_id) / "fields.json", fields)
+    for path, recs in by_month.items():
+        _write_lines(path, recs)
     return {"added": added, "changed": changed}
 
 

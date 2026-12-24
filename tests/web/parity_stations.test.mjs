@@ -45,3 +45,12 @@ test("only a nearby station nudges hourly temperatures, both observations get cr
     assert.equal(doc.hourly.temp[0] !== build().hourly.temp[0], lat === 54.78);
   }
 });
+test("today adds the station's rain so far to the hours after its last one (SAMPLE rain)", () => {
+  const wet = read("parity/smithers-2026-12-11");
+  for (const key of Object.keys(wet.hourly)) {
+    if (key.startsWith("precipitation")) wet.hourly[key] = wet.hourly[key].map((_, i) => (i % 24 + 1) / 5);
+  }
+  const point = {id: "point", name: "Test", lat: 54.78, lon: -127.17, timeZone: "America/Vancouver"};
+  const {today} = buildDocument(splitReply(wet), point, reply.elevation, meta.runs, issued, {now: observation("smithers", point)});
+  assert.deepEqual(today, read("stations/smithers.today.expected"));
+});
