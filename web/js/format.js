@@ -277,7 +277,11 @@ export function freshnessInfo(forecast, now) {
   }
   const isStale = forecast.stale || tooOld;
   let updatedText;
-  if (hoursSinceUpdate === 0) {
+  if (forecast.isPointForecast) {
+    // The time is when this browser fetched it; Open-Meteo does not say which model run it is.
+    const age = hoursSinceUpdate === 0 ? "less than an hour" : hoursSinceUpdate === 1 ? "1 hour" : `${hoursSinceUpdate} hours`;
+    updatedText = `Fetched ${age} ago · model run time unknown`;
+  } else if (hoursSinceUpdate === 0) {
     updatedText = "Updated less than an hour ago";
   } else if (hoursSinceUpdate === 1) {
     updatedText = "Updated 1 hour ago";
@@ -901,8 +905,9 @@ export function normalCompareLine(day, tempUnit = "celsius") {
 
 // MARK: Alerts (safety rules from EcccAlerts.swift)
 
-const FUTURE_SKEW_MS = 10 * 60_000;
-const FILE_MAX_AGE_MS = 180 * 60_000;
+// The apps' and the backend's limits (EcccAlerts.swift; citypage.py FUTURE_SKEW_S and ALERTS_FILE_MAX_AGE_MIN).
+const FUTURE_SKEW_MS = 5 * 60_000;
+const FILE_MAX_AGE_MS = 120 * 60_000;
 
 export function safeEcccUrl(text) {
   if (typeof text !== "string" || !text || text.length > 2048) return null;
@@ -931,7 +936,7 @@ export function activeAlerts(alerts, now) {
 
 export function isAlertCheckGood(alerts, now) {
   if (!alerts) return false;
-  if (!alerts.checkVerified || alerts.fileStale || alerts.unreadableEvents > 0) return false;
+  if (!alerts.checkVerified || alerts.checkProblem != null || alerts.fileStale || alerts.unreadableEvents > 0) return false;
   if (alerts.staleAfterMinutes <= 0 || !alerts.checkedAt || !alerts.fileSentAt) return false;
   const checkAge = now.getTime() - alerts.checkedAt.getTime();
   if (checkAge > alerts.staleAfterMinutes * 60_000 || checkAge < -FUTURE_SKEW_MS) return false;
@@ -1006,7 +1011,7 @@ export function fogMentionsForDate(fog, localDate, now) {
   if (!fog || !localDate || !fogIsCurrent(fog, now)) return [];
   return fog.mentions.filter((m) => {
     if (m.to && m.to <= now) return false;
-    return m.date?.raw === localDate.raw || m.parts.some((p) => p.date.raw === localDate.raw);
+    return m.date?.raw === localDate.raw;
   });
 }
 

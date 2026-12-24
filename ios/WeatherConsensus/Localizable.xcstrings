@@ -2391,6 +2391,12 @@
     "the station" : {
       "comment" : "Now card: station with no name in the file"
     },
+    "under 0.01 in" : {
+      "comment" : "Summary line: a very small rain amount"
+    },
+    "under 0.1 in" : {
+      "comment" : "Summary line: a very small snow amount"
+    },
     "under 1 cm" : {
       "comment" : "Summary line: snow amount"
     },
