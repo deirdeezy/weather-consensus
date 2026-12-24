@@ -80,6 +80,7 @@ if [ -d web ]; then
 fi
 
 bash backend/ci/save_data.sh "Nightly scoring $start" || exit 1
+[ $published -eq 0 ] && bash backend/ci/newest_alerts.sh
 
 { echo "## Nightly scoring $start"; py backend/scripts/refusals.py --since "$start"; } >> "$summary"
 py backend/scripts/missing.py | tee -a "$summary"

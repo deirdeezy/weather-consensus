@@ -23,11 +23,13 @@ back to the station alone.
 After the city pages (also with --alerts-only), reads MSC GeoMet
 weather-alerts once for every place in shadow and appends differences to
 data/store/<place>/alerts_shadow.jsonl (backend/wxc/geomet_alerts.py). Never
-published, never changes the exit code.
+published, never changes the exit code. With --alerts-only, a city page older
+than an alert GeoMet already lists is read again (recheck).
 
 Also fetches Environment Canada's public city forecast for places with
 `eccc_city_forecast` (backend/wxc/citypage.py; one directory listing a run
-shared by every place, each site's file only when it changed) and saves
+shared by every place, each site's file only when it changed; every place
+before the first station read) and saves
 data/store/<place>/eccc_forecast.json and eccc_checked.json for the "fog"
 and "alerts" blocks, and appends each new forecast issue to
 data/store/eccc_forecast_log/<site>/ (shadow only). Runs in the hourly job and
@@ -47,11 +49,13 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from wxc import places as catalogue_places
-from wxc import bcair, citypage, noaa_obs, swob_minutes  # noqa: E402
+from wxc import bcair, citypage, geomet_alerts, noaa_obs, swob_minutes  # noqa: E402
 from wxc.obs import fetch_now  # noqa: E402
 from wxc.swob_archive import archive  # noqa: E402
 
 STORE = ROOT / "data" / "store"
+RECHECK_WAIT_S = 30     # --alerts-only: pause before reading a city page again that GeoMet is ahead of
+RECHECK_UNTIL_S = 100   # no new read after this many seconds of the run (alerts.yml stops at 5 minutes)
 
 
 def main() -> int:
@@ -63,8 +67,11 @@ def main() -> int:
     places = catalogue_places.selected(args.place)
 
     ok = True
+    started = time.monotonic()
     city_pages = citypage.RunCache()
     minutes_spent = 0.0
+    # Every place's alerts before any station: now.sh and hourly.sh stop this script after OBS_LIMIT_S, and on
+    # 20 Dec 2026 slow station reads left the last places unchecked for up to 9 hours.
     for place in places:
         if place.get("eccc_city_forecast"):
             c = citypage.fetch(place, STORE, cache=city_pages)
@@ -72,8 +79,7 @@ def main() -> int:
                   + (f"{c['file']} ({'new' if c['new'] else 'unchanged'}), issued {c['issued_at']}"
                      + (", new issue logged" if c.get("logged") else "")
                      if c else "not received (logged)"))
-        if args.alerts_only:
-            continue
+    for place in places if not args.alerts_only else ():
         if place.get("noaa_station"):
             b = noaa_obs.fetch_now(place, STORE)
             print(f"{place['name']}: {place['noaa_station']['name']} (NOAA): "
@@ -118,14 +124,32 @@ def main() -> int:
     if city_pages.requests:
         print(f"ECCC city page: {city_pages.requests} requests this run (listings and files, retries not counted)")
     alerts_shadow(places)
+    if args.alerts_only:
+        recheck(places, started)
     return 0 if ok else 1
+
+
+def recheck(places, started) -> None:
+    """The fast job starts on GeoMet's change, sometimes before the Datamart lists the new city page
+    (23 Dec 2026: one of two places missed the wind warning until the next run, 45 minutes later).
+    Read those places again, one try a request, until the page has caught up or RECHECK_UNTIL_S."""
+    def behind(place):
+        return geomet_alerts.ahead_of_city_page(citypage.load_alerts(STORE, place, int(time.time())),
+                                                geomet_alerts.load_latest(STORE, place))
+    todo = [p for p in places if p.get("eccc_city_forecast") and behind(p)]
+    while todo and time.monotonic() - started + RECHECK_WAIT_S <= RECHECK_UNTIL_S:
+        print(f"GeoMet has a newer alert than the city page, reading again: {', '.join(p['name'] for p in todo)}")
+        time.sleep(RECHECK_WAIT_S)
+        again = citypage.RunCache()
+        for place in todo:
+            citypage.fetch(place, STORE, get=lambda url: citypage.get_bytes(url, tries=1), cache=again)
+        todo = [p for p in todo if behind(p)]
 
 
 def alerts_shadow(places) -> None:
     """GeoMet weather-alerts beside the city pages (shadow only, to-do #54;
     backend/wxc/geomet_alerts.py). Nothing here can fail the job."""
     try:
-        from wxc import geomet_alerts
         s = geomet_alerts.shadow_run(places, STORE)
         if s["places"]:
             print(f"GeoMet alerts (shadow): {'checked' if s['ok'] else 'not checked: ' + str(s['problem'])}, "

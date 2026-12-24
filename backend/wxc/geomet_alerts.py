@@ -384,6 +384,7 @@ def block(place: dict, result: dict, now: int | None = None) -> dict:
 
 # --- the shadow comparison -----------------------------------------------------
 
+_LETTER = re.compile(r"^[a-z] - ")   # "A - ", "B - ": the city page lists two alerts of the same name
 _DESC = re.compile(r"^\s*(?:red|orange|yellow)?\s*(warning|watch|advisory|statement)\s*-\s*(.+?)\s*$", re.I)
 
 
@@ -391,7 +392,7 @@ def name_key(description) -> str:
     """One English alert name for both routes: the city page's "YELLOW
     WARNING - SNOWFALL" and GeoMet's "snowfall warning" both give
     "snowfall warning". Anything else: the text lowercased, spaces folded."""
-    text = " ".join(str(description or "").split()).lower()
+    text = _LETTER.sub("", " ".join(str(description or "").split()).lower())
     m = _DESC.match(text)
     return f"{m.group(2)} {m.group(1)}" if m else text
 
@@ -537,11 +538,30 @@ def _same_event(pub_ev: dict, geo_ev: dict) -> bool:
     return _times_overlap(pub_ev, geo_ev)
 
 
+def _same_issue(pub_ev: dict, geo_ev: dict) -> bool:
+    """Same colour and issue time (where both give them). The routes update
+    minutes apart, so the matching GeoMet event can still be the bulletin
+    before an upgrade or a reissue."""
+    c1, c2 = ((e.get("colour") or "").strip().lower() if isinstance(e.get("colour"), str) else ""
+              for e in (pub_ev, geo_ev))
+    t1, t2 = (citypage._unix(e.get("issued_at")) for e in (pub_ev, geo_ev))
+    return not (c1 and c2 and c1 != c2) and not (t1 is not None and t2 is not None and t1 != t2)
+
+
+def ahead_of_city_page(alerts: dict | None, geomet: dict | None) -> bool:
+    """GeoMet lists an alert issued after the saved city file was sent: that
+    file cannot hold it yet."""
+    sent = citypage._unix((alerts or {}).get("file_sent_at"))
+    issued = [citypage._unix(e.get("issued_at")) for e in (geomet or {}).get("events") or [] if isinstance(e, dict)]
+    return sent is not None and any(t is not None and t > sent for t in issued)
+
+
 def enrich_alerts(alerts: dict | None, geomet: dict | None, now: int) -> dict | None:
     """Add optional full text fields ("text", "impact", "confidence", "area")
     from a matching GeoMet event in the same run to each published city-page
     event. Only adds fields when exactly one GeoMet event matches (same type,
-    same name_key(description), overlapping times). Never adds, removes or
+    same name_key(description), overlapping times) and it is the same issue
+    (_same_issue: never an older bulletin's text). Never adds, removes or
     reorders events and never changes safety or credit fields."""
     if not isinstance(alerts, dict) or not isinstance(geomet, dict):
         return alerts
@@ -563,7 +583,7 @@ def enrich_alerts(alerts: dict | None, geomet: dict | None, now: int) -> dict | 
             out_events.append(ev)
             continue
         matches = [g for g in geo_events if _same_event(ev, g)]
-        if len(matches) == 1:
+        if len(matches) == 1 and _same_issue(ev, matches[0]):
             g = matches[0]
             extra = {}
             for field in ENRICH_FIELDS:
