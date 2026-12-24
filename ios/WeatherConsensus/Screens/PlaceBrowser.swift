@@ -85,7 +85,7 @@ struct PlaceBrowser: View {
             HStack(spacing: 10) {
                 Image(systemName: selected ? "location.circle.fill" : "location.circle")
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(selected ? CedarSkyTheme.blue.color : CedarSkyTheme.secondary)
+                    .foregroundStyle(selected ? CedarSkyTheme.link.color : CedarSkyTheme.secondary)
                     .accessibilityHidden(true)
                 Text(verbatim: item.name)
                     .font(.inter(selected ? 17 : 16, selected ? .extraBold : .semibold, relativeTo: .body))
@@ -94,7 +94,7 @@ struct PlaceBrowser: View {
                 if selected {
                     Image(systemName: "checkmark")
                         .font(.system(size: 17, weight: .heavy))
-                        .foregroundStyle(CedarSkyTheme.blue.color)
+                        .foregroundStyle(CedarSkyTheme.link.color)
                         .accessibilityHidden(true)
                 } else {
                     Image(systemName: "chevron.right")

@@ -28,6 +28,7 @@ import {
   renderPlacesPage,
   renderFeedbackButton,
   renderMobileTopBar,
+  globeSources,
   renderMobileTabBar,
   renderPageSwitcher,
   renderWeatherPage,
@@ -286,7 +287,7 @@ function render() {
     ${renderFeedbackButton(true)}
     <div class="sidebar-container">${renderSidebar(state)}</div>
     <main class="main-pane">
-      <div class="switcher-bar">${renderPageSwitcher(state.page)}</div>
+      <div class="switcher-bar">${renderPageSwitcher(state.page, globeSources(state.forecast, state.now))}</div>
       <div class="content-scroll">
         <div class="page-stage">
           ${renderPageSky(sky, width)}
@@ -297,7 +298,7 @@ function render() {
         </div>
       </div>
     </main>
-    ${renderMobileTabBar(state.page)}
+    ${renderMobileTabBar(state.page, globeSources(state.forecast, state.now))}
   </div>`;
 
   // A redraw of the same page keeps its painting and waves in place, with no flash or replay.

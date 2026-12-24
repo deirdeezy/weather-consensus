@@ -165,7 +165,7 @@ struct AcknowledgementsScreen: View {
                             Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
                                 .accessibilityHidden(true)
                         }
-                        .foregroundStyle(CedarSkyTheme.blue.color)
+                        .foregroundStyle(CedarSkyTheme.link.color)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }

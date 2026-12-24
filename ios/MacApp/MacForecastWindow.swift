@@ -190,7 +190,7 @@ struct MacWindowContent: View {
                     .foregroundStyle(CedarSkyTheme.secondary)
                     .padding(.horizontal, 4)
             }
-            MacPageSwitcher(page: $page)
+            MacPageSwitcher(page: $page, globe: MindIcon.waves(session.model.forecast))
             ForecastRule()
             searchField
             Text("Places")
@@ -303,7 +303,7 @@ struct MacPlaceRow: View {
             .background {
                 let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
                 if selected {
-                    shape.fill(theme?.accent.color ?? .primary)
+                    shape.fill(theme == nil ? .primary : CedarSkyTheme.fill.color)
                 } else if hovering {
                     shape.fill(Color.primary.opacity(0.07))
                 }
@@ -319,6 +319,8 @@ struct MacPlaceRow: View {
 /// Command 1, 2 and 3 remain available from every page.
 struct MacPageSwitcher: View {
     @Binding var page: MacForecastPage
+    /// The live globe's colours: tomorrow's source weights.
+    var globe: [ThinkingMind.Wave] = MindIcon.waves(nil)
     @Environment(\.cedarTheme) private var theme
 
     var body: some View {
@@ -335,7 +337,7 @@ struct MacPageSwitcher: View {
                     .padding(.horizontal, 14)
                     .frame(minHeight: 44)
                     .background {
-                        if selected { RoundedRectangle(cornerRadius: 9).fill(theme?.accent.color ?? .primary) }
+                        if selected { RoundedRectangle(cornerRadius: 9).fill(theme == nil ? .primary : CedarSkyTheme.fill.color) }
                     }
                     .contentShape(Rectangle())
                 }
@@ -352,7 +354,7 @@ struct MacPageSwitcher: View {
     private func icon(_ item: MacForecastPage) -> some View {
         switch item {
         case .weather: Image(systemName: "cloud")
-        case .consensus: BrandCircles.tabImage.resizable().scaledToFit()
+        case .consensus: MindIcon(waves: globe)
         case .marine: Image(systemName: "water.waves")
         }
     }

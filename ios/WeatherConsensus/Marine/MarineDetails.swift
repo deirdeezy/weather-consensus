@@ -25,12 +25,12 @@ struct MarineDetailsSheet: View {
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity)
             }
-            .background { PageSky(style: sky) }
+            .background { SheetSky(style: sky) }
             .forecastSurface(sky.theme, sky: sky)
             .navigationTitle(Text("Marine details"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    Button("Done") { dismiss() }.tint(.white)
                 }
             }
         }

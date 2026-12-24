@@ -317,7 +317,7 @@ struct MarineOfficialCard: View {
                                 Spacer(minLength: 0)
                                 Image(systemName: "chevron.down")
                                     .font(.system(size: 15, weight: .bold))
-                                    .foregroundStyle(CedarSkyTheme.blue.color)
+                                    .foregroundStyle(CedarSkyTheme.link.color)
                                     .rotationEffect(.degrees(showsExtended ? 180 : 0))
                                     .frame(width: 44, height: 44)
                             }

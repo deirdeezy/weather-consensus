@@ -281,6 +281,7 @@ struct SkyPage<Left: View, Right: View>: View {
             .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { topInset = $0 }
             .scrollIndicators(.hidden)
             .forecastSurface(style.theme, sky: style)
+            .readableEdges(style.theme)
         }
     }
 }
@@ -327,7 +328,7 @@ struct CardLink: View {
                 Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .bold))
                     .accessibilityHidden(true)
             }
-            .foregroundStyle(CedarSkyTheme.blue.color)
+            .foregroundStyle(CedarSkyTheme.link.color)
             .frame(minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }

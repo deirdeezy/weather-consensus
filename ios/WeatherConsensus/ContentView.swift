@@ -45,6 +45,8 @@ struct ContentView: View {
         tabs.modifier(ForecastTabAppearance())
     }
 
+    private var globe: [ThinkingMind.Wave] { MindIcon.waves(model.forecast) }
+
     private var tabs: some View {
         TabView(selection: $selection) {
             Tab(value: TabID.weather) {
@@ -86,7 +88,7 @@ struct ContentView: View {
                 })
                 .forecastTabBar()
             } label: {
-                Label { Text("Consensus") } icon: { BrandCircles.tabImage }
+                Label { Text("Consensus") } icon: { Image(uiImage: MindIcon.still(globe)).renderingMode(.original) }
             }
             Tab(value: TabID.marine) {
                 MarineScreen(store: ContentView.marineStore, skyForecast: model.forecast)
@@ -107,6 +109,7 @@ struct ContentView: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .background { LiveTabGlobe(waves: globe, selection: selection.rawValue) }
         .sheet(isPresented: $showSettings) {
             SettingsScreen(model: model, settings: settings, path: $settingsPath, savedPlaces: [expandedPlaces ? places.choice : .kitimat]) { tab in
                 showSettings = false

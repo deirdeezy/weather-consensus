@@ -69,6 +69,7 @@ struct AgreementPopup: View {
         .foregroundStyle(.white)
         .padding(16)
         .frame(idealWidth: 340, maxWidth: 380, alignment: .leading)
+        .scrollsIfTall()
         .skyPresentation()
         .presentationCompactAdaptation(.popover)
     }

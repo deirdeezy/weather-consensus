@@ -15,7 +15,8 @@ struct ForecastSample: Hashable {
     var clock: Date { night ? PreviewClock.beta : PreviewClock.betaMidday }
     var size: CGSize { wide ? CGSize(width: 1320, height: 860) : CGSize(width: 390, height: 844) }
 
-    @MainActor func model() -> ForecastScreenModel {
+    /// `sky` replaces the plain sample weather, for example "snow".
+    @MainActor func model(sky: String? = nil) -> ForecastScreenModel {
         typealias Object = [String: Any]
         func fixture(_ name: String) -> Object {
             let url = Bundle.main.url(forResource: name, withExtension: "json")!
@@ -28,15 +29,15 @@ struct ForecastSample: Hashable {
         var now = sample["now"] as! Object
         now["observed_at"] = timestamp
         now["values_from"] = nil
-        now["condition"] = ["class": rain ? "rain" : "cloudy"]
+        now["condition"] = ["class": sky ?? (rain ? "rain" : "cloudy")]
         now["precip_1h_mm"] = rain ? 8.0 : 0.0
         now["temp"] = rain ? 4.0 : -1.0
         sample["now"] = now
         var hours = sample["hourly"] as! Object
         let count = (hours["time"] as! [String]).count
-        hours["condition"] = Array(repeating: rain ? "rain" : "cloudy", count: count)
-        hours["precip_mm"] = Array(repeating: rain ? 8.0 : 0.0, count: count)
-        hours["precip_chance"] = Array(repeating: rain ? 95 : 0, count: count)
+        hours["condition"] = Array(repeating: sky ?? (rain ? "rain" : "cloudy"), count: count)
+        hours["precip_mm"] = Array(repeating: rain ? 8.0 : sky == "snow" ? 1.2 : 0.0, count: count)
+        hours["precip_chance"] = Array(repeating: rain || sky == "snow" ? 95 : 0, count: count)
         hours["agreement"] = (0..<count).map { [87, 65, 42, 83][$0 % 4] }
         sample["hourly"] = hours
         var days = sample["days"] as! [Object]

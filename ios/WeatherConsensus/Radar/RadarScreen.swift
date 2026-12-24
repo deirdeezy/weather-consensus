@@ -233,7 +233,7 @@ struct RadarScreen: View {
             Link(destination: AcknowledgementText.ecccLicenceURL) {
                 Text(verbatim: AcknowledgementText.radarLicence)
                     .font(.inter(12, .semibold, relativeTo: .caption))
-                    .foregroundStyle(CedarSkyTheme.blue.color)
+                    .foregroundStyle(CedarSkyTheme.link.color)
                     .underline()
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)

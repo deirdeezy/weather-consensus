@@ -15,6 +15,8 @@ import { stationLines } from "./point/stations.js";
 import { isNight } from "./astronomy.js";
 import { sourceColor, tierColor, tierPillColors, PALETTE } from "./sky.js";
 import { unitsFromSettings } from "./settings.js";
+import { mindIcon } from "./mind.js";
+import { renderParts } from "./outlook.js";
 import {
   renderCertaintyRingSvg,
   renderForecastHigh,
@@ -153,25 +155,33 @@ export function renderFeedbackButton(floating = false) {
   </button>`;
 }
 
+/** Tomorrow's sources and weights for the live globe, or every source alike until there is a forecast. */
+export function globeSources(forecast, now) {
+  const today = forecast && now ? localDateOf(now, forecast.place.timeZone) : null;
+  const day = today ? upcomingDaysFor(forecast, now).find((d) => d.date.raw === localDateAddDays(today, 1).raw) : null;
+  if (day?.weights?.length) return day.weights.map((row) => ({ c: sourceColor(row.id), w: row.weight }));
+  return ["#5B8DEF", "#9B7BFF", "#FFC531", "#FF6B6B", "#4FD18B", "#3FC8F0"].map((c) => ({ c, w: 1 }));
+}
+
 const PAGE_TABS = [
   { id: "weather", label: "Weather", icon: () => uiIcon("nav-weather", 18) },
-  { id: "consensus", label: "Consensus", icon: () => uiIcon("nav-consensus", 18) },
+  { id: "consensus", label: "Consensus", icon: (sources) => mindIcon(sources, 24) },
   { id: "marine", label: "Marine", icon: () => uiIcon("nav-marine", 18) },
 ];
 
 const MOBILE_TABS = [
   { id: "weather", label: "Weather", icon: () => uiIcon("nav-weather", 24) },
-  { id: "consensus", label: "Consensus", icon: () => uiIcon("nav-consensus", 24) },
+  { id: "consensus", label: "Consensus", icon: (sources) => mindIcon(sources, 28) },
   { id: "marine", label: "Marine", icon: () => uiIcon("nav-marine", 24) },
   { id: "places", label: "Places", icon: () => uiIcon("nav-places", 24) },
 ];
 
-function renderSidebarPageSwitcher(page) {
+function renderSidebarPageSwitcher(page, sources) {
   return `<nav class="sidebar-page-switcher" aria-label="Forecast view">
     ${PAGE_TABS.map((t) => {
       const active = page === t.id;
       return `<button type="button" class="sidebar-page-tab${active ? " is-active" : ""}" data-action="select-page" data-page="${t.id}" aria-pressed="${active ? "true" : "false"}">
-        <span class="sidebar-page-icon">${t.icon()}</span>
+        <span class="sidebar-page-icon">${t.icon(sources)}</span>
         <span>${esc(t.label)}</span>
       </button>`;
     }).join("")}
@@ -264,7 +274,7 @@ export function renderSidebar(state) {
       </button>
     </div>
     <div class="sidebar-tagline">The forecast that keeps score.</div>
-    ${renderSidebarPageSwitcher(state.page || "weather")}
+    ${renderSidebarPageSwitcher(state.page || "weather", globeSources(state.forecast, state.now))}
     ${searchHtml}
     <h2 class="sidebar-title">Places</h2>
     ${listHtml}
@@ -303,25 +313,25 @@ export function renderMobileTopBar() {
   </div>`;
 }
 
-export function renderMobileTabBar(page) {
+export function renderMobileTabBar(page, sources = globeSources()) {
   return `<nav class="mobile-tabbar" aria-label="Primary navigation">
     ${MOBILE_TABS.map((t) => {
       const active = page === t.id;
       return `<button type="button" class="mobile-tab${active ? " is-active" : ""}" data-action="select-page" data-page="${t.id}" aria-current="${active ? "page" : "false"}">
-        <span class="mobile-tab-icon">${t.icon()}</span>
+        <span class="mobile-tab-icon">${t.icon(sources)}</span>
         <span class="mobile-tab-label">${esc(t.label)}</span>
       </button>`;
     }).join("")}
   </nav>`;
 }
 
-export function renderPageSwitcher(page) {
+export function renderPageSwitcher(page, sources = globeSources()) {
   return `<div class="switcher-row">
     <nav class="page-switcher" aria-label="Forecast view">
       ${PAGE_TABS.map((t) => {
         const active = page === t.id;
         return `<button type="button" class="page-tab${active ? " is-active" : ""}" data-action="select-page" data-page="${t.id}" aria-pressed="${active ? "true" : "false"}">
-          <span class="page-tab-icon">${t.icon()}</span>
+          <span class="page-tab-icon">${t.icon(sources)}</span>
           <span>${esc(t.label)}</span>
         </button>`;
       }).join("")}
@@ -561,7 +571,7 @@ function renderModelNowHero(forecast, now, units) {
   </div>`;
 }
 
-// MARK: Next 24 hours (Look H: 4 rows on Mac, 4 columns on iPhone, each with its Consensus strength ring)
+// MARK: Next 24 hours (four columns over one wave, as on iPhone and Mac)
 
 function renderNextDayCard(forecast, now, agreementStore, units) {
   const upcoming = upcomingHours(forecast.hourlyStrip, now);
@@ -572,40 +582,21 @@ function renderNextDayCard(forecast, now, agreementStore, units) {
   const partFogs = parts.map((p) => (forecast.fog ? fogMentionsForSlot(forecast.fog, p.date, p.slot, now) : []));
   const anyFog = partFogs.some((f) => f.length > 0);
 
-  const itemsHtml = parts
-    .map((p) => {
-      const detail = agreementForPart(p, tz, forecast.sources);
-      let ringHtml = "";
-      if (detail) {
-        const key = `ag-${agreementStore.length}`;
-        agreementStore.push(detail);
-        ringHtml = renderAgreementBadge(detail.percent, `data-action="open-agreement" data-ag-key="${key}"`, { compact: true });
-      }
-      return `<div class="next24-item">
-        <span class="next24-icon">${conditionIconSvg(p.condition, { night: p.night, size: 24, cloudPct: p.peakCloudPct, rate: p.peakRate })}</span>
-        <span class="next24-name">${esc(p.name)}</span>
-        <span class="next24-temp">${esc(formatShortTemp(p.temp, units.temperature))}</span>
-        ${p.word ? `<span class="next24-word">${esc(p.word)}</span>` : `<span class="next24-word"></span>`}
-        <span class="next24-ring">${ringHtml}</span>
-      </div>`;
-    })
-    .join("");
-
-  return `<section class="h-section next-day-card" aria-label="Next 24 hours">
-    <div class="section-header">
-      <h2>Next 24 hours</h2>
-      <button type="button" class="info-icon-btn" data-action="open-next-day-info" aria-label="About the next 24 hours">
-        ${uiIcon("info", 15)}
-      </button>
-    </div>
-    <div class="next24-list">${itemsHtml}</div>
-    ${partFogs.flat().length ? `<div class="next24-fog">${partFogs.map((fogList, i) => fogList.map((m) => `<div class="timeline-fog">${esc(parts[i].name)}: ${esc(m.periodName ? `${m.periodName}: ${m.text}` : m.text)}</div>`).join("")).join("")}</div>` : ""}
-    ${
-      anyFog && forecast.fog && fogIsCurrent(forecast.fog, now)
-        ? `<div class="next-day-fog-credit">${uiIcon("fog", 12)} <span>Issued ${esc(formatClock(forecast.fog.issuedAt, tz))}. ${esc(forecast.fog.credit)}</span></div>`
-        : ""
-    }
-  </section>`;
+  const ring = (p) => {
+    const detail = agreementForPart(p, tz, forecast.sources);
+    if (!detail) return "";
+    agreementStore.push(detail);
+    return renderAgreementBadge(detail.percent, `data-action="open-agreement" data-ag-key="ag-${agreementStore.length - 1}"`);
+  };
+  const info = `<button type="button" class="info-icon-btn" data-action="open-next-day-info" aria-label="About the next 24 hours">${uiIcon("info", 15)}</button>`;
+  const fogHtml = partFogs.flat().length
+    ? `<div class="next24-fog">${partFogs.map((fogList, i) => fogList.map((m) => `<div class="timeline-fog">${esc(parts[i].name)}: ${esc(m.periodName ? `${m.periodName}: ${m.text}` : m.text)}</div>`).join("")).join("")}</div>`
+    : "";
+  const creditHtml =
+    anyFog && forecast.fog && fogIsCurrent(forecast.fog, now)
+      ? `<div class="next-day-fog-credit">${uiIcon("fog", 12)} <span>Issued ${esc(formatClock(forecast.fog.issuedAt, tz))}. ${esc(forecast.fog.credit)}</span></div>`
+      : "";
+  return renderParts(parts, { units, ring, info, foot: fogHtml + creditHtml });
 }
 
 // MARK: Hour by hour (Look H: next 12 hours, vertical rows on Mac, horizontal scroll on iPhone)
@@ -1067,7 +1058,7 @@ export function renderModal(state) {
   } else if (modal.type === "next-day-info") {
     title = "Next 24 hours";
     const note = noteModalType === "next-day-info" ? `<p>${UNVERIFIED_INFO_NOTE}</p>` : "";
-    body = `<p>The next four parts of the day use local time. The ring shows how closely the forecast sources agree on the temperature. Tap it for details.</p>${note}`;
+    body = `<p>The next four parts of the day use local time.</p><p>The wave shows when it falls and how hard, hour by hour. Blue is rain, white is snow.</p><p>The ring shows how closely the forecast sources agree on the temperature. Tap it for details.</p>${note}`;
   } else if (modal.type === "hourly-info") {
     title = "Hour by hour";
     const note = noteModalType === "hourly-info" ? `<p>${UNVERIFIED_INFO_NOTE}</p>` : "";

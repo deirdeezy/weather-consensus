@@ -10,67 +10,50 @@ final class NextDayRenderTests: XCTestCase {
     /// 2026-11-28 20:00 UTC: early afternoon in Kitimat, so the four windows run Afternoon, Evening, Night, Morning.
     private let now = PreviewClock.betaMidday
 
+    /// Snow turning to rain and back, a storm, light rain, and a dry day (owner's design, 23 Dec 2026).
     @MainActor func testRenderNextDayCard() throws {
-        for (name, mm, snow) in [("light", 0.15, false), ("heavy", 1.2, false), ("snow", 0.5, true)] {
-            let forecast = try sample(mmPerHour: mm, snow: snow)
-            for scheme in [ColorScheme.light, .dark] {
-                try render(forecast, scheme, "next24-\(name)-\(scheme == .dark ? "dark" : "light")")
+        typealias Hour = (mm: Double, snow: Double?, kind: String)
+        let cases: [(String, (Int) -> Hour)] = [
+            ("mixed", { i in
+                let mm = max(0, 2.2 + 1.8 * sin(Double(i) / 3.2))
+                let share = min(1, max(0, 1 - Double(i - 5) / 5)) + (i > 17 ? min(1, Double(i - 17) / 3) : 0)
+                return (mm, mm * share, share > 0.8 ? "snow" : share > 0.2 ? "mixed" : "rain")
+            }),
+            ("snowstorm", { i in let mm = 1 + 3.5 * exp(-pow(Double(i - 12) / 5, 2)); return (mm, mm * 0.9, "snow") }),
+            ("light-rain", { i in (7...13).contains(i) ? (0.4, nil, "rain") : (0, nil, "cloudy") }),
+            ("dry", { _ in (0, nil, "clear") }),
+        ]
+        for (name, hour) in cases {
+            let forecast = try sample(hour)
+            for (size, width) in [(DynamicTypeSize.large, 402.0), (.large, 330)] + (name == "mixed" ? [(.accessibility1, 402)] : []) {
+                try render(forecast, name: "next24-\(name)-\(Int(width))\(size == .large ? "" : "-big")", width: width, size: size)
             }
         }
     }
 
-    /// Amount scale strip (owner, 3 Dec 2026): SAMPLE totals per window, rain in mm and snow in cm.
-    @MainActor func testRenderAmountStrip() throws {
-        let rain: [[Double]] = [[0.2, 1, 2.5, 5], [6.5, 8.2, 10, 20], [30, 5.3, 0.5, 15]]
-        for (i, totals) in rain.enumerated() {
-            try render(sample(totals: totals, snow: false), .light, "next24-scale-rain-\(i + 1)")
-        }
-        for (i, totals) in [[0.2, 1, 2.5, 5], [10, 20, 30, 8.2]].enumerated() {
-            try render(sample(totals: totals, snow: true), .light, "next24-scale-snow-\(i + 1)")
-        }
-    }
-
-    /// The beta preview file with each of the four windows given its total, spread evenly over its hours.
-    private func sample(totals: [Double], snow: Bool) throws -> PlaceForecast {
-        let base = try sample(mmPerHour: 0, snow: snow)
-        let tz = base.place.timeZone
-        let parts = DayPart.split(HourlyText.upcoming(base.hourlyStrip, now: now), timeZone: tz)
-        let url = try XCTUnwrap(Bundle.main.url(forResource: "preview-beta-kitimat-2026-11-28T0557Z", withExtension: "json"))
+    /// The beta preview file with SAMPLE hours from now on.
+    private func sample(_ hour: (Int) -> (mm: Double, snow: Double?, kind: String)) throws -> PlaceForecast {
+        let url = try XCTUnwrap(Bundle(for: Self.self)
+            .url(forResource: "fixture-sample-agreement-kitimat-2026-11-28T0557Z", withExtension: "json"))
         var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         var hourly = try XCTUnwrap(object["hourly"] as? [String: Any])
         let times = try XCTUnwrap(hourly["time"] as? [String]).map { ISO8601DateFormatter().date(from: $0)! }
-        hourly["precip_mm"] = times.map { t -> Double in
-            guard let k = parts.firstIndex(where: { $0.hours.contains { $0.time == t } }), k < totals.count else { return 0 }
-            return totals[k] / Double(parts[k].hours.count)
-        }
-        hourly["precip_chance"] = Array(repeating: 89, count: times.count)
-        hourly["condition"] = Array(repeating: snow ? "snow" : "rain", count: times.count)
+        let hours = times.map { hour(Int(($0.timeIntervalSince(now) / 3600).rounded())) }
+        hourly["precip_mm"] = hours.map(\.mm)
+        hourly["snow_cm"] = hours.map { $0.snow.map { $0 as Any } ?? NSNull() }
+        hourly["precip_chance"] = hours.map { $0.mm > 0 ? 90 : 0 }
+        hourly["condition"] = hours.map(\.kind)
         object["hourly"] = hourly
         return try ForecastDecoder.decode(JSONSerialization.data(withJSONObject: object))
     }
 
-    /// The beta preview file with every hour from now on wet: SAMPLE amounts, 89% chance.
-    private func sample(mmPerHour: Double, snow: Bool) throws -> PlaceForecast {
-        let url = try XCTUnwrap(Bundle.main.url(forResource: "preview-beta-kitimat-2026-11-28T0557Z", withExtension: "json"))
-        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
-        var hourly = try XCTUnwrap(object["hourly"] as? [String: Any])
-        let n = try XCTUnwrap(hourly["time"] as? [String]).count
-        // Vary the amount by part so the four fills sit at different heights (x0.6 to x1.4).
-        hourly["precip_mm"] = (0..<n).map { i in (mmPerHour * (0.6 + 0.8 * Double((i / 6) % 3) / 2) * 100).rounded() / 100 }
-        hourly["precip_chance"] = Array(repeating: 89, count: n)
-        hourly["condition"] = Array(repeating: snow ? "snow" : "rain", count: n)
-        object["hourly"] = hourly
-        return try ForecastDecoder.decode(JSONSerialization.data(withJSONObject: object))
-    }
-
-    @MainActor private func render(_ f: PlaceForecast, _ scheme: ColorScheme, _ name: String) throws {
+    @MainActor private func render(_ f: PlaceForecast, name: String, width: Double, size: DynamicTypeSize) throws {
         let view = NextDayCard(forecast: f, now: now)
             .padding(16)
-            .frame(width: 402)
-            .background { SkyView(style: SkyStyle(time: .day, weather: .cloudy)) }
-            .environment(\.colorScheme, scheme)
+            .frame(width: width)
+            .forecastSurface(CedarSkyTheme(night: false), sky: .calm)
             .environment(\.locale, Locale(identifier: "en_CA"))
-            .environment(\.dynamicTypeSize, .medium)
+            .environment(\.dynamicTypeSize, size)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 3
         let png = try XCTUnwrap(renderer.uiImage?.pngData())

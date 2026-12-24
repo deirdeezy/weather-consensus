@@ -12,15 +12,21 @@ const noise = (n) => {
   return x - Math.floor(x);
 };
 
-const NODES = Array.from({ length: 30 }, (_, i) => {
-  const y = 1 - (2 * (i + 0.5)) / 30;
-  const r = Math.sqrt(1 - y * y);
-  return [Math.cos(i * 2.39996) * r, y, Math.sin(i * 2.39996) * r];
-});
-const LINKS = [];
-NODES.forEach((a, i) => NODES.forEach((b, j) => {
-  if (j > i && (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2 < 0.42) LINKS.push([i, j]);
-}));
+/** The globe's points and links. */
+function shapeOf(count, reach) {
+  const nodes = Array.from({ length: count }, (_, i) => {
+    const y = 1 - (2 * (i + 0.5)) / count;
+    const r = Math.sqrt(1 - y * y);
+    return [Math.cos(i * 2.39996) * r, y, Math.sin(i * 2.39996) * r];
+  });
+  const links = [];
+  nodes.forEach((a, i) => nodes.forEach((b, j) => {
+    if (j > i && (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2 < reach) links.push([i, j]);
+  }));
+  return { nodes, links };
+}
+const GLOBE = shapeOf(30, 0.42);
+const ICON = shapeOf(14, 0.95); // fewer points, so it reads at icon size
 
 /** Which source colours item `i`: spread evenly, so each source's share of the items follows its weight. */
 export function sourceShare(i, weights) {
@@ -59,10 +65,11 @@ function spark(g, x, y, r, color, alpha) {
 }
 
 /** One frame. `waves`: [{ p: [x0,y0,x1,y1,x2,y2,x3,y3], c: colour, w: weight }]. */
-export function drawMind(g, { x, y, r: R, waves }, t) {
+export function drawMind(g, { x, y, r: R, waves, icon = false }, t) {
+  const { nodes, links } = icon ? ICON : GLOBE;
   const weights = waves.map((wave) => wave.w);
   const color = (i) => waves[sourceShare(i, weights)].c;
-  const k = Math.max(0.72, R / 42);
+  const k = icon ? R / 23 : Math.max(0.72, R / 42);
 
   g.globalCompositeOperation = "source-over";
   const halo = g.createRadialGradient(x, y, 0, x, y, R * 1.6);
@@ -82,6 +89,7 @@ export function drawMind(g, { x, y, r: R, waves }, t) {
   g.globalCompositeOperation = "lighter";
   g.lineCap = "round";
   waves.forEach(({ p, c, w }, i) => {
+    if (!p) return;
     for (let j = 0; j < 2; j++) {
       const f = (t * (0.16 + w * 1.1) + j / 2 + noise(i)) % 1;
       const m = 1 - f;
@@ -91,19 +99,19 @@ export function drawMind(g, { x, y, r: R, waves }, t) {
   });
 
   const a = t * 0.35;
-  const points = NODES.map(([nx, ny, nz]) => {
+  const points = nodes.map(([nx, ny, nz]) => {
     const X = nx * Math.cos(a) + nz * Math.sin(a);
     const Z = -nx * Math.sin(a) + nz * Math.cos(a);
     return [X, ny * Math.cos(0.35) - Z * Math.sin(0.35), ny * Math.sin(0.35) + Z * Math.cos(0.35)];
   });
-  LINKS.forEach(([from, to], i) => {
+  links.forEach(([from, to], i) => {
     const A = points[from];
     const B = points[to];
     const z = (A[2] + B[2]) / 2;
     const on = 0.5 + 0.5 * Math.sin(t * 1.1 + i * 1.7);
     g.strokeStyle = color(i);
     g.globalAlpha = (0.3 + 0.7 * on) * (0.62 + 0.38 * z);
-    g.lineWidth = (1 + 2.2 * on) * k;
+    g.lineWidth = (1 + 2.2 * on) * k * (icon ? 1.5 : 1);
     g.beginPath();
     g.moveTo(x + A[0] * R, y + A[1] * R);
     g.lineTo(x + B[0] * R, y + B[1] * R);
@@ -115,18 +123,39 @@ export function drawMind(g, { x, y, r: R, waves }, t) {
   });
   points.forEach((v, i) => {
     const pulse = 1 + 0.5 * Math.max(0, Math.sin(t * 1.9 + i * 2.4));
-    spark(g, x + v[0] * R, y + v[1] * R, (7 + 3.5 * v[2]) * pulse * k, i % 4 ? WHITE : color(i), 0.7 + 0.3 * v[2]);
+    spark(g, x + v[0] * R, y + v[1] * R, (7 + 3.5 * v[2]) * pulse * k, i % (icon ? 2 : 4) ? WHITE : color(i), 0.7 + 0.3 * v[2]);
   });
   spark(g, x, y, R * (0.42 + 0.06 * Math.sin(t * 2.4)), WHITE, 0.75);
   g.globalCompositeOperation = "source-over";
 }
 
-let running = null; // the canvas being drawn
+let running = null; // the hero canvas being drawn
+let icons = []; // the small globes on the Consensus tabs
 let onScreen = true;
 let lastFrame = 0;
 let request = 0;
 let eye = null;
 let ruler = null;
+
+/** The live globe at icon size, for the Consensus tab. `sources`: [{ c: colour, w: weight }]. */
+export function mindIcon(sources, size) {
+  const data = JSON.stringify(sources).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  return `<canvas class="mind-icon" data-size="${size}" data-sources="${data}" style="width:${size}px;height:${size}px" aria-hidden="true"></canvas>`;
+}
+
+function paintIcon(canvas, t) {
+  const g = canvas.isConnected && canvas.offsetParent !== null ? canvas.getContext?.("2d") : null;
+  if (!g) return;
+  const size = Number(canvas.dataset.size);
+  if (!canvas.mindWaves) {
+    canvas.mindWaves = JSON.parse(canvas.dataset.sources);
+    canvas.density = Math.min(3, window.devicePixelRatio || 1);
+    canvas.width = canvas.height = Math.round(size * canvas.density);
+  }
+  g.setTransform(canvas.density, 0, 0, canvas.density, 0, 0);
+  g.clearRect(0, 0, size, size);
+  drawMind(g, { x: size / 2, y: size / 2, r: size * 0.375, waves: canvas.mindWaves, icon: true }, t);
+}
 
 function paint(t) {
   const canvas = running;
@@ -153,31 +182,44 @@ function paint(t) {
 
 function tick(ms) {
   request = 0;
-  if (!running?.isConnected || !onScreen) return; // stops by itself off screen or on another page
+  const hero = Boolean(running?.isConnected && onScreen);
+  if (!hero && !icons.some((icon) => icon.isConnected)) return; // stops by itself on another page
   if (ms - lastFrame > 30) {
     lastFrame = ms;
-    paint(ms / 1000);
+    if (hero) paint(ms / 1000);
+    for (const icon of icons) paintIcon(icon, ms / 1000);
   }
   request = requestAnimationFrame(tick);
 }
 
-/** Bring the page's mind to life; call after every redraw. Safe where there is no canvas. */
+/** Bring the page's globes to life; call after every redraw. Safe where there is no canvas. */
 export function startMind(root) {
-  const canvas = root?.querySelector?.(".mind-canvas") ?? null;
+  if (typeof IntersectionObserver === "undefined" || !root?.querySelectorAll) return;
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const wake = () => {
+    if (!still && !request) request = requestAnimationFrame(tick);
+  };
+  const now = still ? STILL : performance.now() / 1000;
+  const found = [...root.querySelectorAll(".mind-icon")];
+  if (found.length !== icons.length || found.some((icon, i) => icon !== icons[i])) {
+    icons = found;
+    for (const icon of icons) paintIcon(icon, now);
+    wake();
+  } else if (still) {
+    for (const icon of icons) paintIcon(icon, now); // one may have come into view with a new width
+  }
+  const canvas = root.querySelector(".mind-canvas");
   if (canvas === running) return;
   eye?.disconnect();
   ruler?.disconnect();
   running = canvas;
-  if (!canvas?.getContext || typeof IntersectionObserver === "undefined") return;
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const wake = () => {
-    if (still) paint(STILL);
-    else if (!request) request = requestAnimationFrame(tick);
-  };
+  if (!canvas?.getContext) return;
   onScreen = true;
   eye = new IntersectionObserver((entries) => {
     onScreen = entries.at(-1).isIntersecting;
-    if (onScreen) wake();
+    if (!onScreen) return;
+    if (still) paint(STILL);
+    else wake();
   });
   eye.observe(canvas);
   ruler = new ResizeObserver(() => {
@@ -185,6 +227,6 @@ export function startMind(root) {
     if (still) paint(STILL);
   });
   ruler.observe(canvas);
-  paint(still ? STILL : performance.now() / 1000); // no empty frame after a redraw
+  paint(now); // no empty frame after a redraw
   wake();
 }

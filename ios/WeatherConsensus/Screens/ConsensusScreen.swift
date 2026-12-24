@@ -48,6 +48,7 @@ struct ConsensusScreen: View {
                 if model.forecast == nil { NoForecastView(model: model, style: style) }
             }
             .forecastSurface(theme, sky: style)
+            .readableEdges(theme)
             .refreshable { await model.load() }
         }
         // Every tab checks on appear, so opening the app straight onto this one also gets a due file.

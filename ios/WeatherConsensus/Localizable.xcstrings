@@ -3224,6 +3224,15 @@
     },
     "%@, %@, %@ of daylight" : {
       "comment" : "VoiceOver, Sun panel: sunrise time, sunset time and daylight length"
+    },
+    "%@ of snow" : {
+      "comment" : "VoiceOver, Next 24 hours: snow depth in this part"
+    },
+    "%@ of rain" : {
+      "comment" : "VoiceOver, Next 24 hours: rain in this part"
+    },
+    "The wave shows when it falls and how hard, hour by hour. Blue is rain, white is snow." : {
+      "comment" : "Next 24 hours info: what the wave under the columns means"
     }
   },
   "version" : "1.0"

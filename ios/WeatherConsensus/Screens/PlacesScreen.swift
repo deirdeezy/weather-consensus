@@ -53,7 +53,7 @@ private struct OpenMeteoCredit: View {
         if credits.contains(where: { $0.url.contains("open-meteo.com") }) {
             Link(destination: AboutText.openMeteoURL) {
                 Text(verbatim: PlacesText.openMeteoLinkTitle).font(.inter(12.5, .bold, relativeTo: .caption))
-                    .foregroundStyle(CedarSkyTheme.blue.color)
+                    .foregroundStyle(CedarSkyTheme.link.color)
                     .frame(minHeight: 44)
             }
             .accessibilityLabel(Text("Weather data by Open-Meteo.com", comment: "Footer: VoiceOver label on the Open-Meteo link"))

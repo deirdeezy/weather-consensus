@@ -106,6 +106,7 @@ struct ForecastCard: View {
         .foregroundStyle(.white)
         .padding(16)
         .frame(idealWidth: 340, maxWidth: 360)
+        .scrollsIfTall()
         .skyPresentation()
         .presentationCompactAdaptation(.popover)
     }

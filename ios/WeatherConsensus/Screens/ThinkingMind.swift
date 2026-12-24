@@ -50,7 +50,7 @@ struct ThinkingMind: View {
 
 /// The lines and the globe as layers with looping animations. Core Animation runs those outside the app, at the
 /// screen's own pace, so the dots and the globe stay smooth while the page is busy (owner, 23 Dec 2026: the Mac lagged).
-private struct MindScene: Equatable {
+struct MindScene: Equatable {
     static let white = RGB(0xEAF3FF)
     /// Seconds for one turn of the globe, how far it leans, and the poses the layers move between.
     static let turn = 2 * Double.pi / 0.35, tilt = 0.35, poses = 48
@@ -58,12 +58,16 @@ private struct MindScene: Equatable {
     let waves: [ThinkingMind.Wave]
     let center: CGPoint
     let radius: CGFloat
+    /// The globe alone, small, with fewer points so it reads at icon size.
+    var icon = false
+
+    private var shape: MindShape { icon ? .icon : .globe }
 
     /// Fills `stage`. With `moving` false every layer rests in one good pose.
     func build(in stage: CALayer, moving: Bool) {
         stage.sublayers = nil
         guard !waves.isEmpty else { return }
-        let R = Double(radius), k = max(0.72, R / 42), weights = waves.map(\.weight)
+        let R = Double(radius), k = icon ? R / 23 : max(0.72, R / 42), weights = waves.map(\.weight)
         func color(_ i: Int) -> RGB { waves[ThinkingMind.sourceShare(i, weights)].color }
         func spark(_ size: Double, _ color: RGB) -> CALayer {
             let layer = CALayer()
@@ -91,7 +95,7 @@ private struct MindScene: Equatable {
             layer.add(move, forKey: key)
         }
 
-        for (i, wave) in waves.enumerated() {
+        for (i, wave) in waves.enumerated() where wave.points.count == 4 {
             let p = wave.points
             for j in 0..<2 {
                 let dot = spark((7 + wave.weight * 22) * k, wave.color)
@@ -108,11 +112,11 @@ private struct MindScene: Equatable {
         /// Where point `i` is at this share of a turn, on the straight path between two poses, as Core Animation moves it.
         func node(_ i: Int, _ share: Double) -> SIMD3<Double> {
             let at = share * Double(Self.poses), pose = min(Self.poses - 1, Int(at)), rest = at - Double(pose)
-            return Self.path[i][pose] * (1 - rest) + Self.path[i][pose + 1] * rest
+            return shape.path[i][pose] * (1 - rest) + shape.path[i][pose + 1] * rest
         }
         func spot(_ v: SIMD3<Double>) -> CGPoint { CGPoint(x: center.x + v.x * R, y: center.y + v.y * R) }
 
-        for (i, link) in Self.links.enumerated() {
+        for (i, link) in shape.links.enumerated() {
             let c = color(i), glow = Self.turnOf(1.1), start = (Double(i) * 1.7 / (2 * .pi)).truncatingRemainder(dividingBy: 1)
             func ends(_ share: Double) -> (SIMD3<Double>, SIMD3<Double>) { (node(link.0, share), node(link.1, share)) }
             // The holder fades with depth and the bar inside it glows on its own beat, so the two multiply.
@@ -132,7 +136,7 @@ private struct MindScene: Equatable {
                 return last
             }
             loop(bar, "opacity", every: glow, from: start, steps: 24) { 0.76 + 0.24 * sin($0 * 2 * .pi) }
-            loop(bar, "bounds.size.height", every: glow, from: start, steps: 24) { (2.1 + 1.1 * sin($0 * 2 * .pi)) * k }
+            loop(bar, "bounds.size.height", every: glow, from: start, steps: 24) { (2.1 + 1.1 * sin($0 * 2 * .pi)) * k * (icon ? 1.5 : 1) }
             if i.isMultiple(of: 3) {
                 let dot = spark(6 * k, c), trips = 14.0, first = Self.noise(i)
                 loop(dot, "position", every: Self.turn, steps: 96, jumps: (1...14).map { (Double($0) - first) / trips }) { share in
@@ -142,8 +146,8 @@ private struct MindScene: Equatable {
                 loop(dot, "opacity", every: Self.turn) { let (a, b) = ends($0); return 0.9 * (0.6 + 0.2 * (a.z + b.z)) }
             }
         }
-        for i in Self.nodes.indices {
-            let dot = spark(7 * k, i.isMultiple(of: 4) ? color(i) : Self.white)
+        for i in shape.nodes.indices {
+            let dot = spark(7 * k, i.isMultiple(of: icon ? 2 : 4) ? color(i) : Self.white)
             let start = (Double(i) * 2.4 / (2 * .pi)).truncatingRemainder(dividingBy: 1)
             loop(dot, "position", every: Self.turn) { spot(node(i, $0)) }
             loop(dot, "opacity", every: Self.turn) { min(1, 0.86 + 0.2 * node(i, $0).z) }
@@ -167,24 +171,36 @@ private struct MindScene: Equatable {
         return x - x.rounded(.down)
     }
 
-    private static let nodes: [SIMD3<Double>] = (0..<30).map { i in
-        let y = 1 - 2 * (Double(i) + 0.5) / 30, r = (1 - y * y).squareRoot(), a = Double(i) * 2.39996
-        return SIMD3(cos(a) * r, y, sin(a) * r)
-    }
+}
 
+/// The globe's points and links. The icon has 14 points; `ICON` in web/js/mind.js is the same shape.
+private struct MindShape {
+    static let globe = MindShape(count: 30, reach: 0.42), icon = MindShape(count: 14, reach: 0.95)
+
+    let nodes: [SIMD3<Double>]
     /// Every point at every pose of one turn, worked out once.
-    private static let path: [[SIMD3<Double>]] = nodes.map { n in
-        (0...poses).map { pose in
-            let a = Double(pose) / Double(poses) * 2 * .pi
-            let x = n.x * cos(a) + n.z * sin(a), z = -n.x * sin(a) + n.z * cos(a)
-            return SIMD3(x, n.y * cos(tilt) - z * sin(tilt), n.y * sin(tilt) + z * cos(tilt))
-        }
-    }
+    let path: [[SIMD3<Double>]]
+    let links: [(Int, Int)]
 
-    private static let links: [(Int, Int)] = nodes.indices.flatMap { i in
-        nodes.indices.compactMap { j in
-            let gap = nodes[i] - nodes[j]
-            return j > i && (gap * gap).sum() < 0.42 ? (i, j) : nil
+    init(count: Int, reach: Double) {
+        let nodes = (0..<count).map { i in
+            let y = 1 - 2 * (Double(i) + 0.5) / Double(count), r = (1 - y * y).squareRoot(), a = Double(i) * 2.39996
+            return SIMD3(cos(a) * r, y, sin(a) * r)
+        }
+        let poses = MindScene.poses, tilt = MindScene.tilt
+        self.nodes = nodes
+        path = nodes.map { n in
+            (0...poses).map { pose in
+                let a = Double(pose) / Double(poses) * 2 * .pi
+                let x = n.x * cos(a) + n.z * sin(a), z = -n.x * sin(a) + n.z * cos(a)
+                return SIMD3(x, n.y * cos(tilt) - z * sin(tilt), n.y * sin(tilt) + z * cos(tilt))
+            }
+        }
+        links = nodes.indices.flatMap { i in
+            nodes.indices.compactMap { j in
+                let gap = nodes[i] - nodes[j]
+                return j > i && (gap * gap).sum() < reach ? (i, j) : nil
+            }
         }
     }
 }
@@ -212,7 +228,7 @@ private enum MindSprites {
     }
 }
 
-private final class MindView: FrameClockView {
+final class MindView: FrameClockView {
     var scene: MindScene? { didSet { if scene != oldValue { redraw() } } }
     private let stage = CALayer()
     private var built: (scene: MindScene, still: Bool)?
@@ -233,7 +249,8 @@ private final class MindView: FrameClockView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         if stage.superlayer !== host { host.addSublayer(stage) }
-        stage.position = CGPoint(x: ThinkingMind.bleed, y: ThinkingMind.bleed)
+        let bleed = scene.icon ? 0 : ThinkingMind.bleed
+        stage.position = CGPoint(x: bleed, y: bleed)
         scene.build(in: stage, moving: !still)
         CATransaction.commit()
     }

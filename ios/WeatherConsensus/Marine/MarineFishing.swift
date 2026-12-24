@@ -128,7 +128,7 @@ struct MarineFishingCard: View {
                 Spacer(minLength: 0)
                 Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .bold))
             }
-            .foregroundStyle(CedarSkyTheme.blue.color)
+            .foregroundStyle(CedarSkyTheme.link.color)
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CardFill.tileColor))

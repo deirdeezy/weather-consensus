@@ -36,7 +36,12 @@ struct FAQScreen: View {
         }
         .navigationTitle(Text("Questions and answers"))
         .modifier(SettingsBar())
+        // In the navy bar: floating at the foot, its words mixed with the questions scrolling under it.
+        #if os(iOS)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search questions and answers"))
+        #else
         .searchable(text: $query, prompt: Text("Search questions and answers"))
+        #endif
     }
 
     private func topicCard(_ topic: FAQText.Topic) -> some View {
@@ -151,7 +156,7 @@ private struct FAQLinkLabel: View {
                 .font(.system(size: 12, weight: .bold))
                 .accessibilityHidden(true)
         }
-        .foregroundStyle(CedarSkyTheme.blue.color)
+        .foregroundStyle(CedarSkyTheme.link.color)
         .frame(minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
     }

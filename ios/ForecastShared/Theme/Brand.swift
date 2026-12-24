@@ -25,17 +25,6 @@ struct BrandCircles: View {
 
     var monochrome = false
 
-    @MainActor static let tabImage: Image = {
-        // Owner (22 Dec): the Consensus tab shows the logo in its own colours, not tinted.
-        let renderer = ImageRenderer(content: BrandCircles().frame(width: 24, height: 24))
-        renderer.scale = 3
-        #if os(iOS)
-        return Image(uiImage: renderer.uiImage?.withRenderingMode(.alwaysOriginal) ?? UIImage()).renderingMode(.original)
-        #else
-        return Image(nsImage: renderer.nsImage ?? NSImage()).renderingMode(.original)
-        #endif
-    }()
-
     var body: some View {
         Canvas { context, size in
             let ref = max(referenceScale ?? offsetScale, offsetScale, 0)

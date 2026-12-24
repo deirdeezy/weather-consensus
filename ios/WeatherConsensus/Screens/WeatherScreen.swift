@@ -40,6 +40,7 @@ struct WeatherScreen: View {
                 if model.forecast == nil { NoForecastView(model: model, style: style) }
             }
             .forecastSurface(theme, sky: style)
+            .readableEdges(theme)
             .refreshable { await model.load() }
         }
         // On appear, then about every 10 minutes while Weather stays on screen (to-do #56); restarts for a new place.
@@ -289,6 +290,58 @@ extension View {
     }
 }
 
+extension View {
+    /// Keeps the phone's clock and the tab bar readable over a scrolled page: the page colour fades in behind them.
+    /// The top waits until something has scrolled under it, so the sky opens clear (owner, 23 Dec 2026).
+    @ViewBuilder func readableEdges(_ theme: CedarSkyTheme) -> some View {
+        #if os(iOS)
+        modifier(ReadableEdges(color: theme.surface.color))
+        #else
+        self
+        #endif
+    }
+
+    /// A pop-up taller than the room it gets scrolls from its title, instead of losing its top and bottom.
+    @ViewBuilder func scrollsIfTall() -> some View {
+        #if os(iOS)
+        ScrollView { self }.scrollBounceBehavior(.basedOnSize)
+        #else
+        self
+        #endif
+    }
+}
+
+#if os(iOS)
+private struct ReadableEdges: ViewModifier {
+    let color: Color
+    @State private var scrolled = false
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: Bool.self, of: { $0.contentOffset.y + $0.contentInsets.top > 10 }) { scrolled = $1 }
+            .overlay {
+                GeometryReader { page in
+                    let top = page.safeAreaInsets.top, foot = page.safeAreaInsets.bottom
+                    VStack(spacing: 0) {
+                        LinearGradient(stops: [.init(color: color.opacity(0.94), location: 0), .init(color: color.opacity(0.88), location: 0.7),
+                                               .init(color: color.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: top + 22)
+                            .opacity(scrolled ? 1 : 0)
+                            .animation(.easeOut(duration: 0.2), value: scrolled)
+                        Spacer(minLength: 0)
+                        LinearGradient(stops: [.init(color: color.opacity(0), location: 0), .init(color: color.opacity(0.9), location: 0.35),
+                                               .init(color: color.opacity(0.94), location: 1)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: foot > 40 ? foot + 26 : 0) // only where there is a tab bar
+                    }
+                    .ignoresSafeArea()
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+    }
+}
+#endif
+
 struct ForecastMasthead: View {
     var openSettings: () -> Void
 
@@ -501,7 +554,7 @@ struct CertaintyExplainer: View {
                     if !big { Spacer(minLength: 8) }
                     Button(action: openConsensus) {
                         Text("How it works ›").font(.inter(13, .bold, relativeTo: .footnote))
-                            .foregroundStyle(CedarSkyTheme.blue.color)
+                            .foregroundStyle(CedarSkyTheme.link.color)
                             .frame(minHeight: 44)
                     }
                     .buttonStyle(.plain)
@@ -607,7 +660,7 @@ struct SourceLine: View {
         .accessibilityHint(Text("Opens Data and credits", comment: "Footer: VoiceOver hint on Adaptive Consensus"))
         Link(destination: AboutText.openMeteoURL) {
             Text("Weather data by Open-Meteo.com")
-                .foregroundStyle(CedarSkyTheme.blue.color)
+                .foregroundStyle(CedarSkyTheme.link.color)
                 .underline()
                 .padding(.horizontal, 8)
                 .frame(minHeight: 44)
@@ -814,9 +867,9 @@ struct InfoSheet<Content: View>: View {
                 Button { dismiss() } label: {
                     Text("Done", comment: "Closes the no-station info")
                         .font(.inter(15, .bold, relativeTo: .body))
-                        .foregroundStyle(CedarSkyTheme.blue.color)
+                        .foregroundStyle(CedarSkyTheme.link.color)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .overlay(Capsule().strokeBorder(CedarSkyTheme.blue.color.opacity(0.5)))
+                        .overlay(Capsule().strokeBorder(CedarSkyTheme.link.color.opacity(0.6)))
                 }
                 .buttonStyle(.plain)
             }

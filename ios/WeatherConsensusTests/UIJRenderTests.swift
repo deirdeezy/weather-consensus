@@ -22,7 +22,7 @@ final class UIJRenderTests: XCTestCase {
                         .toolbarColorScheme(.dark, for: .tabBar)
                 }
                 Tab("Radar", systemImage: "scope") { Color.clear }
-                Tab { Color.clear } label: { Label { Text("Consensus") } icon: { BrandCircles.tabImage } }
+                Tab { Color.clear } label: { Label { Text("Consensus") } icon: { Image(uiImage: MindIcon.still(MindIcon.waves(nil))).renderingMode(.original) } }
                 Tab("Marine", systemImage: "water.waves") { Color.clear }
                 Tab("Places", systemImage: "mappin") { Color.clear }
             }

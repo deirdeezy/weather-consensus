@@ -228,12 +228,12 @@ struct AlertDetailSheet: View {
                             .compactMap { $0 }.joined(separator: " · "))
                     }
                     .font(.inter(12.5, .regular, relativeTo: .caption))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(CedarSkyTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(20)
             }
-            .background { PageSky(style: sky) }
+            .background { SheetSky(style: sky) }
             .navigationTitle(Text("Alert", comment: "Alert details: sheet title"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -248,7 +248,7 @@ struct AlertDetailSheet: View {
 
     private func row(_ label: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(verbatim: label).foregroundStyle(.secondary).frame(minWidth: 72, alignment: .leading)
+            Text(verbatim: label).foregroundStyle(CedarSkyTheme.secondary).frame(minWidth: 72, alignment: .leading)
             Text(verbatim: value).fixedSize(horizontal: false, vertical: true)
         }
         .font(.inter(15, .medium, relativeTo: .body))

@@ -172,7 +172,7 @@ struct MarineTideCard: View {
                 .foregroundStyle(CedarSkyTheme.navyDeep.color)
                 .padding(.horizontal, 14).padding(.vertical, 11)
                 .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(CedarSkyTheme.blue.color))
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(CedarSkyTheme.fill.color))
             }
             .accessibilityHint(Text("Opens in your browser"))
             Text("Tide times and heights come from the Canadian Hydrographic Service. This app links to them and does not copy them.")

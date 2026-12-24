@@ -276,21 +276,14 @@ test("2. Quiet retries (2 s, 5 s, 15 s), visibilitychange/online triggers, >3h o
   assert.doesNotMatch(cleanSettings, /set-error-note/);
 });
 
-test("3. Consensus nav icon is the coloured three-circle consensus mark in sidebar and phone tab bar", () => {
-  const icon = uiIcon("nav-consensus", 20);
-  assert.equal((icon.match(/<circle\b/g) || []).length, 3);
-  assert.match(icon, /cx="406"\s+cy="418"/);
-  assert.match(icon, /cx="618"\s+cy="418"/);
-  assert.match(icon, /cx="512"\s+cy="602"/);
-  // Owner (22 Dec): the tab icon keeps the logo's own colours.
-  assert.match(icon, /#FFC531/);
-  assert.match(icon, /#FF6B6B/);
-  assert.match(icon, /#3FC8F0/);
-
+test("3. The Consensus tab carries the live globe, coloured by tomorrow's sources", () => {
   const sidebar = renderSidebar({ places: [], savedIds: [], searchQuery: "", page: "consensus", settings: DEFAULT_SETTINGS });
-  const tabbar = renderMobileTabBar("consensus");
-  assert.ok(sidebar.includes('cx="512" cy="602"'));
-  assert.ok(tabbar.includes('cx="512" cy="602"'));
+  const tabbar = renderMobileTabBar("consensus", [{ c: "#FFC531", w: 0.6 }, { c: "#3FC8F0", w: 0.4 }]);
+  for (const html of [sidebar, tabbar]) {
+    assert.equal((html.match(/<canvas class="mind-icon"/g) || []).length, 1);
+    assert.doesNotMatch(html, /cx="512" cy="602"/); // no three-circle mark
+  }
+  assert.match(tabbar, /#FFC531/);
 });
 
 test("4. Hour by hour shows time, weather icon, temp, precip (>=30% / >=0.1 mm / cm for snow), smaller ring, and Dry without drop icon", () => {

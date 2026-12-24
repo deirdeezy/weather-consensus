@@ -55,6 +55,7 @@ struct MarineScreen: View {
                 }
                 .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { topInset = $0 }
                 .scrollIndicators(.hidden)
+                .scrollEdgeEffectHidden(for: .top)
                 #if DEBUG && os(iOS)
                 .task(id: doc?.published) {
                     // `-marineSection trip` scrolls to that card's top, `trip-end` to its bottom (simulator screenshots only).
@@ -66,6 +67,7 @@ struct MarineScreen: View {
                 #endif
             }
             .forecastSurface(style.theme, sky: style)
+            .readableEdges(style.theme)
             .refreshable { await refresh() }
         }
         .environment(\.timeZone, area.zone)
@@ -353,7 +355,7 @@ struct MarineSourceLine: View {
                     .multilineTextAlignment(.leading)
                 Image(systemName: "arrow.up.right").font(.system(size: 9, weight: .bold)).accessibilityHidden(true)
             }
-            .foregroundStyle(CedarSkyTheme.blue.color)
+            .foregroundStyle(CedarSkyTheme.link.color)
         }
         .accessibilityLabel(Text(verbatim: linkLabel ?? title))
         .accessibilityHint(Text("Opens in your browser"))

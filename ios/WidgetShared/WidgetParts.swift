@@ -1005,7 +1005,7 @@ struct WidgetFooter: View {
             Spacer(minLength: 4)
             Link(destination: URL(string: "https://open-meteo.com/")!) {
                 WidgetLabel(value: "Open-Meteo.com", size: 9.5, weight: .semibold)
-                    .foregroundStyle(fullColor ? WidgetSkyLook.accent.color : .primary)
+                    .foregroundStyle(fullColor ? CedarSkyTheme.link.color : .primary)
             }
             #if os(macOS)
             .buttonStyle(.plain)

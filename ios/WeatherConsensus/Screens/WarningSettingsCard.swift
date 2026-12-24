@@ -257,7 +257,7 @@ struct WarningSettingsCard: View {
                         .accessibilityHidden(true)
                 }
             }
-            .foregroundStyle(CedarSkyTheme.blue.color)
+            .foregroundStyle(CedarSkyTheme.link.color)
             .frame(minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }

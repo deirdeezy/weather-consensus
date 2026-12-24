@@ -42,7 +42,7 @@ struct SettingsScreen: View {
             .modifier(SettingsBar())
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    Button("Done") { dismiss() }.tint(.white)
                 }
             }
             .navigationDestination(for: SettingsPage.self) { page in

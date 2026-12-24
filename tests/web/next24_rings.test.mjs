@@ -19,7 +19,7 @@ test("each part of the next 24 hours shows its own strength ring, and tapping it
   const units = unitsFromSettings(DEFAULT_SETTINGS);
   const state = { forecast, now, loading: false, settings: DEFAULT_SETTINGS, agreementDetails: [] };
   const html = renderWeatherPage(state, buildSkyStyle(forecast, now));
-  const card = html.slice(html.indexOf('class="next24-list"'), html.indexOf('aria-label="Hour by hour"'));
+  const card = html.slice(html.indexOf('class="ol-panel"'), html.indexOf('aria-label="Hour by hour"'));
 
   const parts = splitDayParts(upcomingHours(forecast.hourlyStrip, now), forecast.place, units.rain);
   const expected = parts.map((p) => agreementForPart(p, forecast.place.timeZone, forecast.sources)).filter(Boolean);
