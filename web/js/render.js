@@ -16,7 +16,7 @@ import { isNight } from "./astronomy.js";
 import { sourceColor, tierColor, tierPillColors, PALETTE } from "./sky.js";
 import { unitsFromSettings } from "./settings.js";
 import { mindIcon } from "./mind.js";
-import { renderDays, renderHours, renderParts } from "./outlook.js";
+import { dayWater, partAmounts, renderDays, renderHours, renderParts } from "./outlook.js";
 import {
   renderCertaintyRingSvg,
   renderForecastHigh,
@@ -32,7 +32,6 @@ import {
   formatShortTemp,
   formatBigTemp,
   formatPrecip,
-  snowDepthCM,
   formatPercent,
   formatShare,
   formatWind,
@@ -66,7 +65,6 @@ import {
   agreementForPart,
   agreementVerdictLine,
   shortSourceName,
-  dayAmount,
   filledDots,
   lastScoredDay,
   hoursForDay,
@@ -651,7 +649,6 @@ function renderHourlyCard(forecast, now, agreementStore, units) {
 function renderDayPanel(day, forecast, dayHours, dayFog, now, units, sky) {
   const noStation = forecast.place.consensusOnly;
   const emptyRing = noStation || !day.highScored;
-  const amt = dayAmount(day, units.rain);
   const winds = dayHours.map((h) => h.windKMH).filter((v) => v != null);
   const strongestWind = winds.length ? Math.max(...winds) : null;
   const tz = forecast.place.timeZone;
@@ -661,9 +658,12 @@ function renderDayPanel(day, forecast, dayHours, dayFog, now, units, sky) {
     { label: "Low", value: formatTemp(day.low, units.temperature) },
     { label: "Precipitation", value: formatPrecip(day.precipMM, units.rain) },
   ];
-  if (amt.snowText && day.precipMM != null && day.snowShare != null) {
-    facts.push({ label: "Rain", value: formatPrecip(Math.max(0, day.precipMM - snowDepthCM(day, day.snowShare)), units.rain) });
-    facts.push({ label: "Snow", value: amt.snowText });
+  // The same split as the day's column.
+  const water = dayWater(day);
+  const split = partAmounts({ total: day.precipMM }, water, units.rain);
+  if (split?.snow) {
+    if (split.rain) facts.push({ label: "Rain", value: formatPrecip(water.rainMM, units.rain) });
+    facts.push({ label: "Snow", value: split.snow });
   }
   facts.push({ label: chanceLabel(units.rain), value: formatPercent(day.precipChance) });
   if (strongestWind != null) {

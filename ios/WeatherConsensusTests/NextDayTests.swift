@@ -143,9 +143,6 @@ struct NextDayTests {
         mixed.snowShare = 0.78
         mixed.snowCM = 2.7
         #expect(DayRowText.amount(mixed, unit: .millimetres) == .init(kind: .mixed, text: "7\u{00A0}mm", snowText: "≈3\u{00A0}cm"))
-        #expect(DayRowText.showsAmount(mixed))
-        storm.snowCM = 0.4
-        #expect(!DayRowText.showsAmount(storm))
     }
 
     @Test func snowDepthDecodesAndIsOptional() throws {

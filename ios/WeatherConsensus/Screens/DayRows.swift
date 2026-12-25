@@ -23,7 +23,7 @@ struct ForecastCard: View {
         let days = forecast.upcomingDays(at: clock)
         VStack(alignment: .leading, spacing: 0) {
             header
-            rows(days, clock: clock, names: SourceNames(forecast))
+            columns(days, clock: clock)
             HStack {
                 if let now, !Freshness(forecast: forecast, now: now).isStale {
                     Label {
@@ -111,226 +111,135 @@ struct ForecastCard: View {
         .presentationCompactAdaptation(.popover)
     }
 
+    /// The days in columns over one wave (owner, 24 Dec 2026). A tap opens a day under them.
     @ViewBuilder
-    private func rows(_ days: [PlaceForecast.Day], clock: Date, names: SourceNames) -> some View {
+    private func columns(_ days: [PlaceForecast.Day], clock: Date) -> some View {
         let timeZone = forecast.place.timeZone
-        // Once for the card, not once for every row.
+        // Once for the card, not once for every column.
         let hours = DayRowText.hoursByDay(forecast.hourlyStrip, timeZone: timeZone, now: now)
-        let fogIssued = forecast.fog.map { FogText.issued($0, timeZone: timeZone) }
-        let normalsSource = NormalText.source(forecast.normals)
-        ForEach(days, id: \.date) { day in
-            let heading = ValueText.dayHeading(day.date, at: clock, in: timeZone)
-            let leads = day.date == .tomorrow(at: clock, in: timeZone)
-            if day.day == 0 {
-                DayRow(day: day, names: names, isExpanded: false, heading: heading, leads: leads,
-                       issueValuesBeta: day.hasDailyValues && forecast.today?.verified != true)
-            } else {
-                DayRow(day: day, names: names, isExpanded: expandedDay == day.day, heading: heading, leads: leads,
-                       hours: hours[day.date] ?? [],
-                       place: forecast.place,
-                       fog: forecast.fog?.mentions(on: day.date, now: clock) ?? [],
-                       fogIssued: fogIssued,
-                       fogCredit: forecast.fog?.credit,
-                       normalsSource: normalsSource) {
-                    withAnimation(.snappy) {
-                        expandedDay = expandedDay == day.day ? nil : day.day
-                    }
+        let waters = days.map(PrecipDrift.water)
+        let drift = PrecipDrift(waters.map { [$0] }, full: PrecipDrift.fullDay)
+        OutlookStrip(drift: drift) {
+            ForEach(Array(days.enumerated()), id: \.element.date) { i, day in
+                DayColumn(day: day, count: days.count, water: waters[i], wave: !drift.isDry,
+                          heading: ValueText.dayHeading(day.date, at: clock, in: timeZone),
+                          leads: day.date == .tomorrow(at: clock, in: timeZone),
+                          isOpen: day.day != 0 && expandedDay == day.day,
+                          detail: DayRowText.iconDetail(hours[day.date] ?? []),
+                          noStation: forecast.place.consensusOnly,
+                          fog: day.day == 0 ? [] : forecast.fog?.mentions(on: day.date, now: clock) ?? [],
+                          issueValuesBeta: day.hasDailyValues && forecast.today?.verified != true) {
+                    withAnimation(.snappy) { expandedDay = expandedDay == day.day ? nil : day.day }
                 }
+                .overlay(alignment: .leading) { if i > 0 { ForecastRule(vertical: true) } }
             }
+        }
+        if let day = days.first(where: { $0.day != 0 && $0.day == expandedDay }) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: ValueText.spokenDate(day.date)).font(.inter(17, .bold, relativeTo: .headline))
+                    .accessibilityAddTraits(.isHeader)
+                DayPanel(day: day, names: SourceNames(forecast), hours: hours[day.date] ?? [], place: forecast.place,
+                         fog: forecast.fog?.mentions(on: day.date, now: clock) ?? [],
+                         fogIssued: forecast.fog.map { FogText.issued($0, timeZone: timeZone) },
+                         fogCredit: forecast.fog?.credit, normalsSource: NormalText.source(forecast.normals))
+                    .id(day.day)
+            }
+            .padding(.horizontal, 14).padding(.top, 14)
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(CedarSkyTheme.hairline))
+            .padding(.top, 12)
+            .transition(.opacity)
         }
     }
 }
 
-/// Scored and future daily rows open a panel. The issue-date row is static.
-struct DayRow: View {
+/// One of the 14 days. Scored and future days open; the issue-date day (day 0) is static.
+struct DayColumn: View {
     let day: PlaceForecast.Day
-    let names: SourceNames
-    let isExpanded: Bool
-    var heading: String? = nil
-    /// Tomorrow's row: named, and set larger than the days after it.
+    let count: Int
+    let water: PrecipDrift.Water
+    let wave: Bool
+    let heading: String
+    /// Tomorrow's column is named.
     var leads = false
-    var hours: [ForecastHour] = []
-    var place: PlaceForecast.Place? = nil
+    var isOpen = false
+    var detail: (cloud: Int?, rate: Double?) = (nil, nil)
+    var noStation = false
     /// Environment Canada's fog or mist sentences for this date (its day and its night), as issued.
     var fog: [FogForecast.Mention] = []
-    var fogIssued: String? = nil
-    var fogCredit: String? = nil
-    var normalsSource: String? = nil
     var issueValuesBeta = false
-    var toggle: (() -> Void)? = nil
+    let toggle: () -> Void
 
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.unitChoice) private var units
-    @ScaledMetric(relativeTo: .body) private var minRowHeight: CGFloat = 52
 
-    private var detail: (cloud: Int?, rate: Double?) { DayRowText.iconDetail(hours) }
-    /// No truth station: the badge is an empty ring that says so (to-do #70).
-    private var noStation: Bool { place?.consensusOnly ?? false }
-    /// No station, or a town blend's unscored day (to-do #71): the same empty ring.
-    private var emptyRing: Bool { day.day == 0 || noStation || !day.highScored }
+    /// No station, or a town blend's unscored day (to-do #71): an empty ring.
+    private var emptyRing: Bool { day.day == 0 || noStation || !day.highScored || day.certainty == nil }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let toggle {
-                Button(action: toggle) {
-                    closedRow
-                        .frame(minHeight: minRowHeight)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                // One VoiceOver element: the button's own label replaces its children (badge included).
-                .accessibilityLabel(spokenLabel)
-                .accessibilityValue(isExpanded ? Text("Expanded") : Text("Collapsed"))
-                .accessibilityHint(Text("Shows more about this day"))
-            } else {
-                closedRow
-                    .frame(minHeight: minRowHeight)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(verbatim: spokenLabel))
-            }
-
-            if isExpanded {
-                DayPanel(day: day, names: names, hours: hours, place: place, fog: fog, fogIssued: fogIssued,
-                         fogCredit: fogCredit, normalsSource: normalsSource)
-                    .padding(.bottom, 12)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-        }
-        .overlay(alignment: .bottom) { ForecastRule() }
-    }
-
-    private var spokenLabel: String {
         if day.day == 0 {
-            return DayRowText.issueDateLabel(day, heading: heading ?? ValueText.weekday(day.date),
-                                             units: units, beta: issueValuesBeta)
+            column.accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: DayRowText.issueDateLabel(day, heading: heading, units: units, beta: issueValuesBeta)))
+        } else {
+            Button(action: toggle) { column.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                // One VoiceOver element: the button's own label replaces its children (ring included).
+                .accessibilityLabel(Text(verbatim: spoken))
+                .accessibilityValue(isOpen ? Text("Expanded") : Text("Collapsed"))
+                .accessibilityHint(Text("Shows more about this day"))
         }
+    }
+
+    private var spoken: String {
         var label = DayRowText.label(day, units: units, noStation: noStation)
-        if let heading, heading != ValueText.weekday(day.date) { label = heading + ". " + label }
-        if !fog.isEmpty { label += " " + FogText.spoken(fog) }
-        return label
+        if heading != ValueText.weekday(day.date) { label = heading + ". " + label }
+        return fog.isEmpty ? label : label + " " + FogText.spoken(fog)
     }
 
-    private var closedRow: some View {
-        let stack = dynamicTypeSize >= .xxLarge
-        let axis = stack ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                         : AnyLayout(HStackLayout(spacing: 6))
-        let detail = self.detail
-        return axis {
-            HStack(spacing: 6) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Group {
-                        if leads { Text("Tomorrow") } else { Text(verbatim: ValueText.weekday(day.date)) }
-                    }
-                    .font(.inter(leads ? 16 : 14, leads ? .bold : .medium, relativeTo: .body))
-                    if let date = day.date.utcMidnight {
-                        let dayMonth = date.formatted(Date.FormatStyle(timeZone: .gmt).month(.abbreviated).day())
-                        Text(verbatim: leads ? ValueText.weekday(day.date) + ", " + dayMonth : dayMonth)
-                            .font(.inter(11, .medium, relativeTo: .caption2))
-                            .foregroundStyle(CedarSkyTheme.secondary)
-                    }
+    private var column: some View {
+        OutlookColumn(count: count, wave: wave) {
+            VStack(spacing: 0) {
+                Group {
+                    if leads { Text("Tomorrow") } else { Text(verbatim: ValueText.weekday(day.date)) }
                 }
-                .frame(minWidth: 42, alignment: .leading)
-                .fixedSize()
-                ConditionIcon(condition: day.condition, size: leads ? 30 : 25, cloudPct: detail.cloud, rate: detail.rate,
-                              sunnyBreaks: day.hasSunnyBreaks)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                if let condition = day.condition {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 4) { conditionWord(condition); rowAmount }.fixedSize()
-                        VStack(alignment: .leading, spacing: 2) { conditionWord(condition); rowAmount }
-                    }
-                } else if day.day == 0 && !day.hasDailyValues {
-                    missingCondition
+                .font(.inter(13.5, leads ? .bold : .semibold, relativeTo: .subheadline)).lineLimit(1).minimumScaleFactor(0.8)
+                if let date = day.date.utcMidnight {
+                    Text(verbatim: date.formatted(Date.FormatStyle(timeZone: .gmt).month(.abbreviated).day()))
+                        .font(.inter(12, .regular, relativeTo: .caption)).foregroundStyle(CedarSkyTheme.secondary)
+                }
+                ConditionIcon(condition: day.condition, size: 38, cloudPct: detail.cloud, rate: detail.rate, sunnyBreaks: day.hasSunnyBreaks)
+                    .frame(height: 42).overlay(alignment: .bottomTrailing) { fogMark }.padding(.top, 5)
+                Text(verbatim: ValueText.shortTemperature(day.high, in: units.temperature))
+                    .font(.inter(24, .bold, relativeTo: .title2)).monospacedDigit().padding(.top, 2)
+                Text(verbatim: ValueText.shortTemperature(day.low, in: units.temperature))
+                    .font(.inter(15, .semibold, relativeTo: .subheadline)).monospacedDigit().foregroundStyle(CedarSkyTheme.secondary)
+                if day.day == 0 && !day.hasDailyValues {
+                    Text(verbatim: DayRowText.notAvailableYet).font(.inter(12, .regular, relativeTo: .caption))
+                        .foregroundStyle(CedarSkyTheme.secondary).multilineTextAlignment(.center)
+                        .padding(.horizontal, 4).padding(.top, 12)
                 } else {
-                    rowAmount
+                    OutlookChance(percent: day.precipChance).frame(minHeight: 17).padding(.top, 7)
+                    OutlookAmountLines(amounts: OutlookAmounts(total: day.precipMM, water, unit: units.rain), total: day.precipMM)
+                        .frame(minHeight: 38, alignment: .bottom).padding(.top, 3)
                 }
-                if !fog.isEmpty { fogMark }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            let low = ValueText.shortTemperature(day.low, in: units.temperature)
-            let high = ValueText.shortTemperature(day.high, in: units.temperature)
-            Text("\(low) to \(high)").font(.inter(leads ? 16 : 14, leads ? .bold : .medium))
-                .fixedSize(horizontal: !stack, vertical: true)
-            dailyRing
+        } ring: {
+            CertaintyBadge(day: day, noStation: emptyRing).scaleEffect(0.9)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .monospacedDigit()
-        .padding(.vertical, leads ? 10 : 6)
+        .background { if isOpen { RGB(0x8CC4FF).color.opacity(0.2) } }
+        .overlay(alignment: .top) { if isOpen { RGB(0x8CC4FF).color.frame(height: 3) } }
     }
 
-    @ScaledMetric(relativeTo: .footnote) private var ringSize: CGFloat = 26
-
-    private var dailyRing: some View {
-        HStack(spacing: 5) {
-            if emptyRing || day.certainty == nil {
-                EmptyRing(lineWidth: 3)
-                    .frame(width: ringSize, height: ringSize)
-                    .overlay { NoStationDash(fontSize: 12) }
-                    .frame(minWidth: 66, alignment: .trailing)
-            } else {
-                CertaintyRing(certainty: day.certainty, tier: day.certaintyTier)
-                    .frame(width: ringSize, height: ringSize)
-                Text(verbatim: ValueText.percent(day.certainty))
-                    .font(.inter(14, .medium, relativeTo: .footnote))
-            }
-        }
-        .fixedSize()
-        .accessibilityHidden(true)
-    }
-
-    private var missingCondition: some View {
-        Text(verbatim: DayRowText.notAvailableYet)
-            .font(.inter(13, .regular, relativeTo: .footnote))
-            .foregroundStyle(ForecastInk())
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    @ViewBuilder private var rowAmount: some View {
-        if DayRowText.showsAmount(day) {
-            let amount = DayRowText.amount(day, unit: units.rain)
-            Text(verbatim: [amount.text, amount.snowText].compactMap { $0 }.joined(separator: " / "))
-                .font(.inter(12, .regular, relativeTo: .caption))
-                .foregroundStyle(CedarSkyTheme.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+    /// Environment Canada names fog or mist for this date: a small mark. The sentences are in the opened day.
+    @ViewBuilder private var fogMark: some View {
+        if !fog.isEmpty {
+            Image(systemName: "cloud.fog.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 18, height: 18)
+                .background(Circle().fill(RGB(0x17305F).color)).overlay(Circle().strokeBorder(Color.white.opacity(0.3)))
+                .offset(x: 6)
         }
     }
-
-    private func conditionWord(_ condition: WeatherCondition) -> some View {
-        Text(verbatim: ConditionText.day(condition, sunnyBreaks: day.hasSunnyBreaks))
-            .font(.inter(13, .regular, relativeTo: .footnote))
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// Environment Canada names fog or mist for this date: a small mark, the sentences are in the opened day.
-    private var fogMark: some View {
-        HStack(spacing: 3) {
-            Image(systemName: "cloud.fog.fill").font(.system(size: 9, weight: .bold))
-            Text(verbatim: FogText.short(fog)).font(.inter(11.5, .bold, relativeTo: .caption))
-        }
-        .foregroundStyle(ForecastInk())
-        .lineLimit(1)
-        .fixedSize()
-        .accessibilityHidden(true) // the row's own label reads the sentences
-    }
-
 }
 
 nonisolated extension DayRowText {
-    /// Use the same 1 mm water to 1 cm snow conversion as amount(), before unit formatting.
-    static func showsAmount(_ day: PlaceForecast.Day) -> Bool {
-        if day.condition == .snow { return (day.snowCM ?? day.precipMM ?? 0) >= 1 }
-        guard day.condition == .mixed, let share = day.snowShare, (0...1).contains(share),
-              let part = day.snowAndRain(share: share) else { return showsAmount(mm: day.precipMM) }
-        return part.snowCM >= 1 || part.rainMM >= 1
-    }
-
-    static func showsAmount(mm: Double?, snowShare: Double? = nil) -> Bool {
-        guard let mm else { return false }
-        guard let share = snowShare, (0...1).contains(share) else { return mm >= 1 }
-        return mm * share >= 1 || mm * (1 - share) >= 1
-    }
-
     static let notAvailableYet = String(localized: "Not available yet")
 
     static func issueDateLabel(_ day: PlaceForecast.Day, heading: String, units: UnitChoice, beta: Bool) -> String {
@@ -495,10 +404,13 @@ struct DayPanel: View {
             fact(String(localized: "High"), ValueText.temperature(day.high, in: units.temperature))
             fact(String(localized: "Low"), ValueText.temperature(day.low, in: units.temperature))
             fact(String(localized: "Precipitation"), ValueText.precipitation(day.precipMM, in: units.rain))
-            if let snow = DayRowText.amount(day, unit: units.rain).snowText, let share = day.snowShare,
-               let part = day.snowAndRain(share: share) {
-                fact(String(localized: "Rain", comment: "Opened day: the rain part of a rain and snow day"),
-                     ValueText.precipitation(part.rainMM, in: units.rain))
+            // The same split as the day's column.
+            let water = PrecipDrift.water(day)
+            if let split = OutlookAmounts(total: day.precipMM, water, unit: units.rain), let snow = split.snow {
+                if split.rain != nil {
+                    fact(String(localized: "Rain", comment: "Opened day: the rain part of a rain and snow day"),
+                         ValueText.precipitation(water.rain, in: units.rain))
+                }
                 fact(String(localized: "Snow", comment: "Opened day: the snow part of a rain and snow day, as a rough depth"), snow)
             }
             fact(ValueText.chanceLabel(units.rain), ValueText.percent(day.precipChance))

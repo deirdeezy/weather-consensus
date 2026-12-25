@@ -52,6 +52,13 @@ final class UIJRenderTests: XCTestCase {
             .frame(maxWidth: .infinity, maxHeight: .infinity).background(CedarSkyTheme.navy.color).foregroundStyle(.white),
                           window, "next24-rings")
 
+        try await capture(ScrollView {
+            VStack(spacing: 0) {
+                HourlyCard(forecast: ratedForecast, now: ratedForecast.issuedAt)
+                ForecastCard(forecast: ratedForecast, expandedDay: .constant(2), now: ratedForecast.issuedAt, openConsensus: {})
+            }.padding(16)
+        }.background(CedarSkyTheme.navy.color).foregroundStyle(.white), window, "hours-and-days")
+
         let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "fixture-kitimat-current-sample", withExtension: "json"))
         let forecast = try ForecastDecoder.decode(Data(contentsOf: file))
         let alerts = try XCTUnwrap(forecast.alerts)

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The wave under Next 24 hours (owner, 23 Dec 2026): when rain or snow falls and how hard, hour by hour, in one line
-/// across the whole day. Blue is rain, white is snow lying on it. Same numbers as web/js/outlook.js; keep the two in step.
+/// The wave under Next 24 hours, Hour by hour and the 14 days (owner, 23 and 24 Dec 2026): when rain or snow falls and
+/// how hard, in one line across every column. Blue is rain, white is snow lying on it. Same numbers as web/js/outlook.js; keep the two in step.
 nonisolated struct PrecipDrift: Equatable, Sendable {
     /// Millimetres of water. Snow is 10 to 1, so its millimetres are also its centimetres.
     struct Water: Equatable, Sendable {
@@ -13,8 +13,8 @@ nonisolated struct PrecipDrift: Equatable, Sendable {
     /// A height at `x`, counted in columns from the leading edge; both are shares of the full height.
     struct Mark: Equatable, Sendable { let x, top, rain: Double }
 
-    /// An hour with this much water fills the wave to the top.
-    static let full = 6.0
+    /// An hour, or a day, with this much water fills the wave to the top.
+    static let full = 6.0, fullDay = 60.0
     static let trace = 0.05
 
     let marks: [Mark]
@@ -24,16 +24,30 @@ nonisolated struct PrecipDrift: Equatable, Sendable {
     /// The published snow depth is the snow and the rest is rain. An older file goes by the word, then the temperature
     /// rule the backend uses (0 °C or colder snow, 2 °C or warmer rain).
     static func water(_ hour: ForecastHour) -> Water {
-        guard let mm = hour.precipMM, mm >= trace else { return Water() }
-        let share: Double? = switch hour.condition {
+        split(hour.precipMM, share(hour.condition, hour.temp), hour.snowCM)
+    }
+
+    /// A day's water: the published split, or the word, or the middle of its high and low.
+    static func water(_ day: PlaceForecast.Day) -> Water {
+        let middle = day.high.flatMap { high in day.low.map { (high + $0) / 2 } }
+        let published = day.snowShare.flatMap { (0...1).contains($0) ? $0 : nil }
+        return split(day.precipMM, published ?? share(day.condition, middle), day.snowCM)
+    }
+
+    private static func share(_ condition: WeatherCondition?, _ temp: Double?) -> Double? {
+        switch condition {
         case .snow: 1
         case .rain: 0
         case .mixed: 0.5
-        default: hour.temp.map { $0 <= 0 ? 1 : $0 >= 2 ? 0 : 0.5 }
+        default: temp.map { $0 <= 0 ? 1 : $0 >= 2 ? 0 : 0.5 }
         }
+    }
+
+    private static func split(_ mm: Double?, _ share: Double?, _ snowCM: Double?) -> Water {
+        guard let mm, mm >= trace else { return Water() }
         func cut(_ v: Double) -> Double { v < trace ? 0 : v }
-        if let snow = hour.snowCM {
-            let rain = mm - snow // on a snow hour a little melting is not worth calling rain
+        if let snow = snowCM {
+            let rain = mm - snow // on a snow hour or day a little melting is not worth calling rain
             return Water(rain: (share ?? 0) >= 0.8 && rain < 0.15 * mm ? 0 : cut(rain), snow: cut(snow))
         }
         guard let share else { return Water() }
@@ -41,14 +55,14 @@ nonisolated struct PrecipDrift: Equatable, Sendable {
     }
 
     /// Square root, so light snow still shows and a storm still stands out.
-    static func level(_ mm: Double) -> Double { mm > 0 ? min(1, (mm / full).squareRoot()) : 0 }
+    static func level(_ mm: Double, full: Double = full) -> Double { mm > 0 ? min(1, (mm / full).squareRoot()) : 0 }
 
-    /// One mark at the middle of each hour. A column holds the hours its part of the day has left.
-    init(_ parts: [[Water]]) {
+    /// One mark at the middle of each hour. A column holds the hours its part of the day has left, or one hour or day.
+    init(_ parts: [[Water]], full: Double = full) {
         columns = parts.count
         let marks = parts.enumerated().flatMap { i, hours in
             hours.enumerated().map { j, water in
-                let top = Self.level(water.total)
+                let top = Self.level(water.total, full: full)
                 return Mark(x: Double(i) + (Double(j) + 0.5) / Double(hours.count), top: top,
                             rain: water.total > 0 ? top * water.rain / water.total : 0)
             }

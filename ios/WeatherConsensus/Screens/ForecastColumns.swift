@@ -17,22 +17,19 @@ struct ForecastColumns: DynamicProperty {
     #endif
 }
 
-/// Wide Weather has one continuous daily list. Omit columns with no data.
+/// A wide window: Next 24 hours beside Hour by hour, equally tall. Either alone takes the whole width.
 struct CardColumns: Layout {
-    let parts: Bool
-    let hours: Bool
+    nonisolated static let gap: CGFloat = 22
 
-    nonisolated static func widths(_ width: CGFloat, parts: Bool, hours: Bool) -> [CGFloat] {
-        var result = [CGFloat]()
-        if parts { result.append((width * 0.32).rounded()) }
-        if hours { result.append((width * 0.24).rounded()) }
-        result.append(width - result.reduce(0, +))
-        return result
+    nonisolated static func widths(_ width: CGFloat, count: Int) -> [CGFloat] {
+        guard count == 2 else { return Array(repeating: width, count: count) }
+        let first = max(312, ((width - gap) / 3.1).rounded())
+        return [first, width - gap - first]
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 800
-        let widths = Self.widths(width, parts: parts, hours: hours)
+        let widths = Self.widths(width, count: subviews.count)
         let heights = zip(subviews, widths).map { view, width in
             view.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
         }
@@ -41,10 +38,10 @@ struct CardColumns: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX
-        for (view, width) in zip(subviews, Self.widths(bounds.width, parts: parts, hours: hours)) {
+        for (view, width) in zip(subviews, Self.widths(bounds.width, count: subviews.count)) {
             view.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading,
                        proposal: ProposedViewSize(width: width, height: bounds.height))
-            x += width
+            x += width + Self.gap
         }
     }
 }

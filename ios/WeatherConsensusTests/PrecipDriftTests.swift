@@ -33,13 +33,38 @@ struct PrecipDriftTests {
     }
 
     @Test func amountsReadPlainly() {
-        func words(_ hours: [ForecastHour], _ unit: RainUnit = .millimetres) -> NextDayAmounts? {
-            NextDayAmounts(DayPart(id: "x", slot: 0, hours: hours), hours.map(PrecipDrift.water).reduce(.init(), +), unit: unit)
+        func words(_ hours: [ForecastHour], _ unit: RainUnit = .millimetres) -> OutlookAmounts? {
+            OutlookAmounts(total: DayPart(id: "x", slot: 0, hours: hours).total, hours.map(PrecipDrift.water).reduce(.init(), +), unit: unit)
         }
         #expect(words([hour(8, .snow, snow: 7.6), hour(4, .rain)]) .map { [$0.snow, $0.rain] } == ["≈8\u{00A0}cm", "4\u{00A0}mm"])
         #expect(words([hour(12, .snow, snow: 11.8), hour(0.4, .rain)])?.rain == nil)
         #expect(words([hour(0.3, .rain)])?.rain == "<1\u{00A0}mm")
         #expect(words([hour(0, .cloudy)]) == nil)
         #expect(words([hour(nil, .rain)]) == nil)
+    }
+
+    /// The same case as tests/web/outlook.test.mjs: half a millimetre each of snow and rain is not dry.
+    @Test func aDaysWaterComesFromItsSplitItsWordOrItsTemperature() throws {
+        func day(_ mm: Double?, _ word: String, share: Double? = nil, snow: Double? = nil, high: Double = 2.1, low: Double = -0.6) throws -> PlaceForecast.Day {
+            let d = try #require(try Fixture.forecast().days.first)
+            return PlaceForecast.Day(day: d.day, date: d.date, high: high, low: low, precipMM: mm, precipChance: d.precipChance, certainty: d.certainty,
+                                     tier: d.tier, weights: d.weights, conditionRaw: word, snowShare: share, snowCM: snow)
+        }
+        let half = PrecipDrift.water(try day(1.1, "cloudy"))
+        #expect(abs(half.rain - 0.55) < 1e-9 && abs(half.snow - 0.55) < 1e-9)
+        let words = OutlookAmounts(total: 1.1, half, unit: .millimetres)
+        #expect(words?.snow == "≈1\u{00A0}cm" && words?.rain == "<1\u{00A0}mm")
+        #expect(PrecipDrift.water(try day(9, "snow", share: 0.88, snow: 6)) == .init(rain: 3, snow: 6))
+        #expect(PrecipDrift.water(try day(8, "cloudy", high: -2, low: -7)) == .init(rain: 0, snow: 8))
+        #expect(PrecipDrift.water(try day(nil, "rain")) == .init())
+        #expect(PrecipDrift([[.init(rain: 15, snow: 0)]], full: PrecipDrift.fullDay).marks[0].top == 0.5)
+    }
+
+    @Test func anHourReadsInTenths() {
+        let words = OutlookAmounts(hour: .init(rain: 0.4, snow: 1.26), unit: .millimetres)
+        #expect(words?.snow == "1.3\u{00A0}cm" && words?.rain == "0.4\u{00A0}mm")
+        #expect(OutlookAmounts(hour: .init(rain: 12.3, snow: 0), unit: .millimetres)?.rain == "12\u{00A0}mm")
+        #expect(OutlookAmounts(hour: .init(rain: 0, snow: 0.05), unit: .inches)?.snow == "<0.1\u{00A0}in")
+        #expect(OutlookAmounts(hour: .init(), unit: .millimetres) == nil)
     }
 }

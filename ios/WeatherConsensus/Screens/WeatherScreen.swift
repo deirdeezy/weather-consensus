@@ -211,20 +211,12 @@ private struct WeatherOutlook: View {
     let openConsensus: () -> Void
     let openCredits: () -> Void
 
-    private var hourlyRows: Bool {
-        #if os(macOS)
-        true
-        #else
-        false
-        #endif
-    }
-
     var body: some View {
-        let hours = HourlyText.nextTwelve(forecast.hourlyStrip, now: now)
+        let hours = HourlyText.nextDay(forecast.hourlyStrip, now: now)
         let upcoming = HourlyText.upcoming(forecast.hourlyStrip, now: now)
         let parts = !DayPart.split(upcoming, timeZone: forecast.place.timeZone).isEmpty
         let noteSection = UnverifiedInfoText.section(hasNextDay: parts, hasHourly: !hours.isEmpty)
-        let layout = desktop ? AnyLayout(CardColumns(parts: parts, hours: !hours.isEmpty))
+        let layout = desktop ? AnyLayout(CardColumns())
                              : AnyLayout(VStackLayout(spacing: 0))
         VStack(alignment: .leading, spacing: 0) {
             if StatusCard.isNeeded(forecast: forecast, now: now, problemNote: problemNote) {
@@ -239,31 +231,17 @@ private struct WeatherOutlook: View {
             }
             ForecastRule()
             layout {
-                if parts {
-                    NextDayCard(forecast: forecast, now: now, desktop: desktop)
-                        .outlookColumn(desktop)
-                }
+                if parts { NextDayCard(forecast: forecast, now: now, desktop: desktop) }
                 if !hours.isEmpty {
-                    HourlyCard(forecast: forecast, now: now, showUnverifiedNote: noteSection == .hourly, desktop: hourlyRows)
-                        .padding(.leading, desktop && parts ? 12 : 0)
-                        .outlookColumn(desktop)
+                    HourlyCard(forecast: forecast, now: now, showUnverifiedNote: noteSection == .hourly, desktop: desktop)
                 }
-                ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus,
-                             showUnverifiedNote: noteSection == .forecast)
-                    .padding(.leading, desktop && (parts || !hours.isEmpty) ? 14 : 0)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
             }
-            .padding(.top, desktop ? 12 : 0)
+            .padding(.top, desktop ? 12 : 4)
+            ForecastCard(forecast: forecast, expandedDay: $expandedDay, now: now, openConsensus: openConsensus,
+                         showUnverifiedNote: noteSection == .forecast)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             SourceLine(forecast: forecast, openCredits: openCredits)
         }
-    }
-}
-
-private extension View {
-    func outlookColumn(_ desktop: Bool) -> some View {
-        padding(.trailing, desktop ? 12 : 0)
-            .frame(maxWidth: .infinity, maxHeight: desktop ? .infinity : nil, alignment: .topLeading)
-            .overlay(alignment: desktop ? .trailing : .bottom) { ForecastRule(vertical: desktop) }
     }
 }
 

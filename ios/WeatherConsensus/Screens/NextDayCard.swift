@@ -91,30 +91,18 @@ struct NextDayCard: View {
         return layout {
             ForEach(Array(parts.enumerated()), id: \.element.id) { i, part in
                 column(part, water: waters[i].reduce(PrecipDrift.Water(), +), wave: !drift.isDry, rings: rings)
-                    .background { Self.light(part.slot) }
+                    .background { OutlookLook.light(part.slot) }
                     .overlay(alignment: stacked ? .top : .leading) { if i > 0 { ForecastRule(vertical: !stacked) } }
             }
         }
         .overlay(alignment: .bottom) {
-            if !stacked { PrecipDriftView(drift: drift).frame(height: Self.waveHeight).padding(.bottom, rings ? ringHeight : 0) }
+            if !stacked { PrecipDriftView(drift: drift).frame(height: OutlookLook.waveHeight).padding(.bottom, rings ? ringHeight : 0) }
         }
         .clipShape(shape)
         .overlay(shape.strokeBorder(CedarSkyTheme.hairline))
     }
 
-    static let waveHeight: CGFloat = 66
-    @ScaledMetric(relativeTo: .caption2) private var ringHeight: CGFloat = 46
-
-    /// A hint of the light at that time of day behind its column.
-    private static func light(_ slot: Int) -> some View {
-        let (top, foot): (UInt32, UInt32) = switch slot {
-        case 0: (0x060F27, 0x0A1836)
-        case 1: (0x16315F, 0x112A55)
-        case 2: (0x1A3C74, 0x143162)
-        default: (0x122449, 0x0C1B3D)
-        }
-        return LinearGradient(colors: [RGB(top).color, RGB(foot).color], startPoint: .top, endPoint: .bottom)
-    }
+    @ScaledMetric(relativeTo: .caption2) private var ringHeight: CGFloat = OutlookLook.ringHeight
 
     @ViewBuilder private func column(_ p: DayPart, water: PrecipDrift.Water, wave: Bool, rings: Bool) -> some View {
         let detail = agreement(p)
@@ -144,7 +132,7 @@ struct NextDayCard: View {
                 name
                 icon
                 temp
-                chance(p)
+                OutlookChance(percent: p.chance)
                 amounts(p, water)
                 if let detail { ring(detail, p) }
             }
@@ -156,9 +144,9 @@ struct NextDayCard: View {
                 temp.padding(.top, 2)
                 Text(verbatim: feels(p)).font(.inter(12, .regular, relativeTo: .caption))
                     .foregroundStyle(CedarSkyTheme.secondary).lineLimit(1).minimumScaleFactor(0.8)
-                chance(p).frame(minHeight: 17).padding(.top, 7)
+                OutlookChance(percent: p.chance).frame(minHeight: 17).padding(.top, 7)
                 amounts(p, water).frame(minHeight: 38, alignment: .bottom).padding(.top, 3)
-                Color.clear.frame(height: wave ? Self.waveHeight + 5 : 10)
+                Color.clear.frame(height: wave ? OutlookLook.waveHeight + 5 : 10)
                 if rings {
                     ZStack {
                         Rectangle().fill(CedarSkyTheme.navyDeep.color.opacity(0.72))
@@ -187,36 +175,8 @@ struct NextDayCard: View {
                       comment: "Next 24 hours column: feels-like temperature, short")
     }
 
-    /// The chance, from 10% up. A lower one leaves the space empty: the amount already says Dry.
-    @ViewBuilder private func chance(_ p: DayPart) -> some View {
-        if let value = p.chance, value >= 10 {
-            HStack(spacing: 4) {
-                Image(systemName: "cloud.rain.fill").font(.system(size: 10.5))
-                Text(verbatim: ValueText.percent(value)).font(.inter(12.5, .medium, relativeTo: .caption)).monospacedDigit()
-            }
-        } else if !stacked {
-            Color.clear.frame(width: 1, height: 1)
-        }
-    }
-
     private func amounts(_ p: DayPart, _ water: PrecipDrift.Water) -> some View {
-        VStack(spacing: 2) {
-            if let lines = NextDayAmounts(p, water, unit: units.rain) {
-                if let snow = lines.snow { amount("snowflake", snow, .white) }
-                if let rain = lines.rain { amount("drop.fill", rain, RGB(0x8CC4FF).color) }
-            } else {
-                Text(verbatim: p.total == nil ? ValueText.missing : NextDayAmounts.dry)
-                    .font(.inter(13, .medium, relativeTo: .footnote)).foregroundStyle(CedarSkyTheme.secondary)
-            }
-        }
-    }
-
-    private func amount(_ symbol: String, _ text: String, _ color: Color) -> some View {
-        HStack(spacing: 3) {
-            Image(systemName: symbol).font(.system(size: 10.5, weight: .bold))
-            Text(verbatim: text).font(.inter(13.5, .bold, relativeTo: .footnote)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
-        }
-        .foregroundStyle(color)
+        OutlookAmountLines(amounts: OutlookAmounts(total: p.total, water, unit: units.rain), total: p.total)
     }
 
     @ViewBuilder private func fogLines(_ parts: [DayPart]) -> some View {
@@ -245,9 +205,8 @@ struct NextDayCard: View {
     }
 
     private func spoken(_ p: DayPart, _ water: PrecipDrift.Water) -> String {
-        let lines = NextDayAmounts(p, water, unit: units.rain)
-        return Self.spoken(p, temperature: units.temperature,
-                           amount: lines?.spoken ?? (p.total == nil ? ValueText.missing : NextDayAmounts.dry), fog: fog(p))
+        Self.spoken(p, temperature: units.temperature,
+                    amount: OutlookAmounts.spoken(OutlookAmounts(total: p.total, water, unit: units.rain), total: p.total), fog: fog(p))
     }
 
     /// The tile's VoiceOver label: part, condition word (to-do #98), temperature, amount, chance, then any fog.
@@ -259,26 +218,6 @@ struct NextDayCard: View {
         } ?? String(localized: "\(p.name): \(temp), \(amount), chance \(ValueText.percent(p.chance)).",
                     comment: "VoiceOver, Next 24 hours: part of the day, temperature, amount, chance")
         return fog.isEmpty ? text : text + " " + FogText.spoken(fog)
-    }
-}
-
-/// A part's snow and rain in words. Nil when dry or unknown. Whole numbers, and nothing under 1 cm or 1 mm beside more.
-nonisolated struct NextDayAmounts: Equatable {
-    static let dry = String(localized: "Dry", comment: "Next 24 hours: no precipitation in this part")
-    let snow, rain: String?
-
-    init?(_ part: DayPart, _ water: PrecipDrift.Water, unit: RainUnit) {
-        guard let total = part.total, total >= PrecipDrift.trace, water.total > 0 else { return nil }
-        let least = water.total >= 1 ? 1 : PrecipDrift.trace
-        snow = water.snow >= least ? DayRowText.snowDepth(waterMM: water.snow, unit: unit) : nil
-        rain = water.rain < least ? nil : unit == .inches ? ValueText.precipitation(water.rain, in: unit)
-            : water.rain < 1 ? "<1\u{00A0}mm" : Int(water.rain.rounded()).formatted() + "\u{00A0}mm"
-    }
-
-    var spoken: String {
-        [snow.map { String(localized: "\($0) of snow", comment: "VoiceOver, Next 24 hours: snow depth in this part") },
-         rain.map { String(localized: "\($0) of rain", comment: "VoiceOver, Next 24 hours: rain in this part") }]
-            .compactMap { $0 }.joined(separator: ", ")
     }
 }
 

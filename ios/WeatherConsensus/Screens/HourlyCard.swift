@@ -1,15 +1,25 @@
 import SwiftUI
 
-/// Match the ring design while preserving the hourly feed's model agreement and its explanation.
+/// The next 24 hours, one column each, over one wave (owner, 24 Dec 2026).
 struct HourlyCard: View {
     let forecast: PlaceForecast
     let now: Date
     var showUnverifiedNote = false
     var desktop = false
 
+    @Environment(\.unitChoice) private var units
+
     var body: some View {
-        let entries = HourlyText.nextTwelve(forecast.hourlyStrip, now: now)
+        let entries = HourlyText.nextDay(forecast.hourlyStrip, now: now)
         if !entries.isEmpty {
+            let details = entries.map(agreement)
+            let rings = details.contains { $0 != nil }
+            let waters = entries.map(PrecipDrift.water)
+            // The wave shows how hard, so a 3-hour block counts as its hourly rate.
+            let drift = PrecipDrift(zip(entries, waters).map { entry, water in
+                let hours = Double(max(entry.hours, 1))
+                return [PrecipDrift.Water(rain: water.rain / hours, snow: water.snow / hours)]
+            })
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 8) {
                     Text("Hour by hour").font(.inter(desktop ? 19 : 17, .bold, relativeTo: .headline))
@@ -17,123 +27,56 @@ struct HourlyCard: View {
                     CardInfoButton(info: CardInfo(
                         title: String(localized: "Hour by hour"),
                         accessibilityLabel: String(localized: "About Hour by hour"),
-                        lines: showUnverifiedNote ? [HourlyText.infoBody, UnverifiedInfoText.note] : [HourlyText.infoBody]
+                        lines: HourlyText.info + (showUnverifiedNote ? [UnverifiedInfoText.note] : [])
                     ))
                 }.frame(minHeight: 44)
-                if desktop {
-                    VStack(spacing: 0) { items(entries) }
-                } else {
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 0) { items(entries) }
+                OutlookStrip(drift: drift, rings: rings) {
+                    ForEach(Array(entries.enumerated()), id: \.element.id) { i, entry in
+                        OutlookColumn(count: entries.count, wave: !drift.isDry, rings: rings) {
+                            facts(entry, waters[i])
+                        } ring: {
+                            if let detail = details[i] { AgreementButton(detail: detail) }
+                        }
+                        .background { OutlookLook.light(HourlyText.slot(entry, timeZone: forecast.place.timeZone)) }
+                        .overlay(alignment: .leading) { if i > 0 { ForecastRule(vertical: true) } }
+                        .accessibilityElement(children: .contain)
                     }
-                    .scrollIndicators(.hidden)
-                    .padding(.bottom, 8)
                 }
             }
+            .padding(.bottom, 14)
         }
     }
 
-    private func items(_ entries: [ForecastHour]) -> some View {
-        ForEach(entries) { entry in
-            HourReading(entry: entry, place: forecast.place, sources: forecast.sources, desktop: desktop,
-                        night: Daylight.isNight(entry.time, place: forecast.place))
-                .overlay(alignment: desktop ? .bottom : .trailing) {
-                    if entry.id != entries.last?.id { ForecastRule(vertical: !desktop) }
-                }
+    private func agreement(_ entry: ForecastHour) -> Agreement.Detail? {
+        Agreement.detail(entry, title: HourlyText.agreementTitle(entry, timeZone: forecast.place.timeZone), sources: forecast.sources)
+    }
+
+    private func facts(_ entry: ForecastHour, _ water: PrecipDrift.Water) -> some View {
+        let night = Daylight.isNight(entry.time, place: forecast.place)
+        let amounts = OutlookAmounts(hour: water, unit: units.rain)
+        return VStack(spacing: 0) {
+            Text(verbatim: HourlyText.time(entry, timeZone: forecast.place.timeZone))
+                .font(.inter(13.5, .semibold, relativeTo: .subheadline)).lineLimit(1).minimumScaleFactor(0.8)
+            ConditionIcon(condition: entry.condition, night: night, size: 36, cloudPct: entry.cloudPct, rate: HourlyText.rate(entry))
+                .frame(height: 42).padding(.top, 5)
+            Text(verbatim: ValueText.shortTemperature(entry.temp, in: units.temperature))
+                .font(.inter(24, .bold, relativeTo: .title2)).monospacedDigit().padding(.top, 2)
+            Text(verbatim: entry.feelsLike.map(feels) ?? " ")
+                .font(.inter(12, .regular, relativeTo: .caption)).foregroundStyle(CedarSkyTheme.secondary)
+                .lineLimit(1).minimumScaleFactor(0.8)
+            OutlookChance(percent: entry.precipChance).frame(minHeight: 17).padding(.top, 7)
+            OutlookAmountLines(amounts: amounts, total: entry.precipMM).frame(minHeight: 38, alignment: .bottom).padding(.top, 3)
         }
-    }
-}
-
-private struct HourReading: View {
-    let entry: ForecastHour
-    let place: PlaceForecast.Place
-    let sources: [PlaceForecast.Source]
-    let desktop: Bool
-    /// Worked out once for the hour: the icon, the word and the spoken label all need it.
-    let night: Bool
-    @Environment(\.unitChoice) private var units
-
-    var body: some View {
-        Group {
-            if desktop {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 4) {
-                        time
-                        icon
-                        condition
-                        Spacer(minLength: 0)
-                        temperature
-                        precipitation
-                        ring
-                    }
-                    HStack(spacing: 2) {
-                        VStack { time; icon }
-                        VStack { condition; temperature }
-                        Spacer(minLength: 0)
-                        precipitation
-                        ring
-                    }
-                }
-                .frame(minHeight: 60)
-            } else {
-                VStack(spacing: 3) {
-                    time
-                    icon
-                    HStack(spacing: 1) { temperature; ring }
-                    precipitation.frame(minHeight: 18)
-                }
-                .padding(.horizontal, 10)
-            }
-        }
-        .monospacedDigit()
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(verbatim: spoken))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: [
+            HourlyText.spoken(entry, night: night, unit: units.temperature, timeZone: forecast.place.timeZone),
+            OutlookAmounts.spoken(amounts, total: entry.precipMM) + ".",
+        ].joined(separator: " ")))
     }
 
-    private var time: some View {
-        Text(verbatim: HourlyText.time(entry, timeZone: place.timeZone))
-            .font(.inter(desktop ? 12 : 14, .medium, relativeTo: .subheadline)).fixedSize()
-    }
-
-    private var icon: some View {
-        ConditionIcon(condition: entry.condition, night: night, size: desktop ? 22 : 28,
-                      cloudPct: entry.cloudPct, rate: HourlyText.rate(entry))
-    }
-
-    private var condition: some View {
-        Text(verbatim: entry.condition.map { ConditionText.moment($0, night: night) } ?? "")
-            .font(.inter(12, .medium, relativeTo: .caption))
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var temperature: some View {
-        Text(verbatim: ValueText.shortTemperature(entry.temp, in: units.temperature))
-            .font(.inter(16, .semibold)).fixedSize()
-    }
-
-    private var precipitation: some View {
-        let values = HourlyText.precipitation(entry, unit: units.rain)
-        return Text(verbatim: values.joined(separator: desktop ? "\n" : " · "))
-            .font(.inter(12, .medium, relativeTo: .caption))
-            .foregroundStyle(CedarSkyTheme.secondary)
-            .multilineTextAlignment(.center).fixedSize()
-    }
-
-    @ViewBuilder private var ring: some View {
-        if !place.consensusOnly, let detail = Agreement.detail(entry,
-            title: HourlyText.agreementTitle(entry, timeZone: place.timeZone), sources: sources) {
-            AgreementButton(detail: detail)
-        } else {
-            EmptyRing(lineWidth: 3).frame(width: 28, height: 28)
-                .overlay { NoStationDash(fontSize: 11) }
-                .frame(width: 44, height: 44)
-                .accessibilityLabel(Text("Certainty not available"))
-        }
-    }
-
-    private var spoken: String {
-        [HourlyText.spoken(entry, night: night, unit: units.temperature, timeZone: place.timeZone),
-                HourlyText.amount(entry, unit: units.rain)?.spoken].compactMap { $0 }.joined(separator: " ")
+    private func feels(_ value: Double) -> String {
+        String(localized: "Feels \(ValueText.shortTemperature(value, in: units.temperature))",
+               comment: "Next 24 hours column: feels-like temperature, short")
     }
 }
 
@@ -210,12 +153,26 @@ nonisolated enum HourlyText {
         localized: "Each hour is tuned from the same forecast models as the days, with no habit fix and no Certainty.",
         comment: "Hour by hour info popup: a beta, no accuracy claim"
     )
+    static let info = [
+        infoBody,
+        String(localized: "The wave shows how hard it falls. Blue is rain, white is snow.",
+               comment: "Hour by hour info: what the wave under the columns means"),
+        String(localized: "The ring shows how closely the forecast sources agree on the temperature. Tap it for details."),
+    ]
 
-    static func nextTwelve(_ entries: [ForecastHour], now: Date) -> [ForecastHour] {
+    /// Twenty-four hours, not 24 entries: from 48 hours out an entry covers 3 hours.
+    static func nextDay(_ entries: [ForecastHour], now: Date) -> [ForecastHour] {
         let upcoming = upcoming(entries, now: now)
         guard let first = upcoming.first else { return [] }
-        let end = min(now, first.time).addingTimeInterval(12 * 3600)
-        return Array(upcoming.prefix { $0.time < end }.prefix(12))
+        let end = min(now, first.time).addingTimeInterval(24 * 3600)
+        return Array(upcoming.prefix { $0.time < end }.prefix(24))
+    }
+
+    /// The part of the day an hour is in on the place's clock: 0 night, 1 morning, 2 afternoon, 3 evening.
+    static func slot(_ entry: ForecastHour, timeZone: TimeZone) -> Int {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar.component(.hour, from: entry.time) / 6
     }
 
     /// Entries from the current hour on (an hour or block that has fully passed is dropped).
@@ -339,16 +296,6 @@ nonisolated enum HourlyText {
             return Amount(kind: .rain, text: text,
                           spoken: String(localized: "\(text) of rain.", comment: "VoiceOver, hour tile: amount"))
         }
-    }
-
-    /// Weather uses independent thresholds for probability and amount.
-    static func precipitation(_ entry: ForecastHour, unit: RainUnit) -> [String] {
-        var parts = chanceStands(entry) ? [chance(entry)] : []
-        if let mm = entry.precipMM, mm >= 0.1 {
-            parts.append(entry.condition == .snow ? DayRowText.snowDepth(waterMM: entry.snowCM ?? mm, unit: unit)
-                                                   : ValueText.precipitation(mm, in: unit))
-        }
-        return parts
     }
 
     static func chance(_ entry: ForecastHour) -> String {
