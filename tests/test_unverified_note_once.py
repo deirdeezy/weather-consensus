@@ -57,7 +57,8 @@ def test_unverified_note_only_once_per_weather_page_in_swift():
     )
 
     assert "var showUnverifiedNote = false" in hourly
-    assert "showUnverifiedNote ? [HourlyText.infoBody, UnverifiedInfoText.note]" in hourly
+    assert "HourlyText.info + (showUnverifiedNote ? [UnverifiedInfoText.note] : [])" in hourly
+    assert hourly.count("UnverifiedInfoText.note") == 1
     assert "var showUnverifiedNote = false" in day_rows
     assert "if showUnverifiedNote" in day_rows
     assert "UnverifiedInfoText.section(" in weather
