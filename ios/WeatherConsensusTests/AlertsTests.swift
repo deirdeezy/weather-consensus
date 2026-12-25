@@ -117,6 +117,15 @@ struct AlertsTests {
         #expect(level.text.contrast(with: level.fill) >= 4.5, "\(level): \(level.text.contrast(with: level.fill))")
     }
 
+    /// White words on the tinted card, over the brightest sky, and the triangle on its chip.
+    @Test(arguments: [AlertLevel.yellow, .orange, .red, .other])
+    func tintedCardContrast(level: AlertLevel) {
+        let card = RGB(0xFFFFFF).mixed(with: level.tint, AlertLevel.tintOpacity)
+        #expect(RGB(0xFFFFFF).contrast(with: card) >= 4.5, "\(level): words")
+        #expect(level.accent.contrast(with: level.tint) >= 3, "\(level): edge")
+        #expect(level.chipInk.contrast(with: level.chip) >= 3, "\(level): triangle")
+    }
+
     @Test func levelsFollowEcccColours() {
         #expect(AlertLevel("yellow") == .yellow && AlertLevel("ORANGE") == .orange && AlertLevel("red") == .red)
         #expect(AlertLevel(nil) == .other && AlertLevel("grey") == .other)

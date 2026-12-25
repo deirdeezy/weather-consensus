@@ -79,8 +79,12 @@ struct AlertBanner: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color(event.level.accent))
-                .font(.system(size: 20, weight: .semibold))
+            Image(systemName: "exclamationmark.triangle.fill")
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(event.level.chip.color, event.level.chipInk.color)
+                .font(.system(size: 19, weight: .semibold))
+                .frame(width: 38, height: 38)
+                .background(Circle().fill(event.level.chip.color))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: event.description ?? "")
@@ -105,11 +109,10 @@ struct AlertBanner: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 13)
         .frame(maxWidth: wide ? nil : .infinity, minHeight: 56, alignment: .leading)
-        .background {  // the level's colour down the leading edge, as on the website
-            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(CedarSkyTheme.glass)
-                .overlay(alignment: .leading) { Color(event.level.accent).frame(width: 4) }
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.13)))
+        .background {  // the whole card in the level's colour, as on the website
+            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(event.level.tint.color.opacity(AlertLevel.tintOpacity))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(event.level.accent.color, lineWidth: 1.5))
         }
         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }

@@ -65,6 +65,18 @@ def shift(q, y) -> float:
     return (lo + hi) / 2
 
 
+def stretch(q, y) -> tuple[float, float]:
+    """The a and b of logit(p) = a * logit(q) + b, by maximum likelihood (Newton steps)."""
+    X, y, w = np.column_stack([logit(q), np.ones(len(q))]), np.asarray(y, float), np.array([1.0, 0.0])
+    for _ in range(50):
+        p = 1 / (1 + np.exp(-np.clip(X @ w, -30, 30)))
+        step = np.linalg.solve((X * (p * (1 - p))[:, None]).T @ X + 1e-9 * np.eye(2), X.T @ (y - p))
+        w = w + step
+        if np.abs(step).max() < 1e-9:
+            break
+    return float(w[0]), float(w[1])
+
+
 def truth(cid: str) -> pd.DataFrame:
     old = parse_daily(json.loads((ROOT / "data" / "cache" / f"daily_{cid}.json").read_text()))
     new = parse_daily(json.loads(gzip.decompress((HISTORY / "eccc" / f"daily_{cid}.json.gz").read_bytes())))
@@ -122,7 +134,7 @@ def rows() -> pd.DataFrame:
 def forecast(d: pd.DataFrame) -> pd.DataFrame:
     """Every estimate from days already over when that forecast was made; refitted monthly."""
     d["ym"] = [x.replace(day=1) for x in d.date]
-    for c in ("pG", "pS", *("q" + r for r in RATINGS), *("p" + r for r in RATINGS), *("c" + r for r in RATINGS)):
+    for c in ("pG", "pS", *("q" + r for r in RATINGS), *("p" + r for r in RATINGS), *("s" + r for r in RATINGS), *("c" + r for r in RATINGS)):
         d[c] = np.nan
     for (month, lead), g in d.groupby(["ym", "lead"]):
         past = d[d.date < month - dt.timedelta(days=int(lead) + 1)]
@@ -140,55 +152,70 @@ def forecast(d: pd.DataFrame) -> pd.DataFrame:
             if len(fit) >= MIN_FIT:
                 b = shift(d.loc[fit.index, "q" + r], fit[r])
                 d.loc[g.index, "p" + r] = np.clip(1 / (1 + np.exp(-(logit(q) + b))), 0.01, 0.99)
+                a, b = stretch(d.loc[fit.index, "q" + r], fit[r])
+                d.loc[g.index, "s" + r] = np.clip(1 / (1 + np.exp(-(a * logit(q) + b))), 0.01, 0.99)
             clim = wc.climatology(own, r)
             d.loc[g.index, "c" + r] = np.array([wc.clim_predict(clim, x) for _, x in g.iterrows()], dtype=float)
     return d
 
 
+def judge(g: pd.DataFrame, r: str, col: str) -> tuple[dict, pd.DataFrame]:
+    g = g.dropna(subset=[col + r, "c" + r])
+    t = wc.reliability(g[col + r], g[r]).drop(columns=["judged", "ok"])
+    said, true = g[col + r].mean(), g[r].mean()
+    better = all(wc.brier(x[col + r], x[r]) < wc.brier(x["c" + r], x[r]) for x in (g, *(v for _, v in g.groupby("place"))))
+    seen = t[t.days >= BIN_MIN]
+    out = {"days": len(g), "first": g.date.min(), "last": g.date.max(), "said": said, "came_true": true,
+           "brier": wc.brier(g[col + r], g[r]), "brier_reference": wc.brier(g["c" + r], g[r]),
+           "lowest": g[col + r].min(), "highest": g[col + r].max(),
+           "bins": bool((seen.gap.abs() <= BIN_TOL).all()), "mean": bool(abs(said - true) <= MEAN_TOL), "beats_reference": better}
+    out["result"] = "PASS" if out["bins"] and out["mean"] and better else "FAIL"
+    return out, t
+
+
+def table(f: pd.DataFrame) -> list[str]:
+    return ["| " + " | ".join(f.columns) + " |", "|" + "---|" * len(f.columns)] + \
+        ["| " + " | ".join(str(v) for v in r) + " |" for r in f.itertuples(index=False)]
+
+
 def main() -> None:
-    d = forecast(rows())
-    test = d[d.date >= wc.TEST_START]
-    summary, bins, lines = [], [], []
-    for r in RATINGS:
-        for lead in wc.LEADS:
-            for place in (*STATIONS, "both"):
-                g = test[(test.lead == lead) & ((test.place == place) | (place == "both"))].dropna(subset=["p" + r, "c" + r])
-                summary.append({"rating": r, "lead": lead, "place": place, "days": len(g), "said": g["p" + r].mean(),
-                                "came_true": g[r].mean(), "brier": wc.brier(g["p" + r], g[r]),
-                                "brier_reference": wc.brier(g["c" + r], g[r]), "lowest": g["p" + r].min(),
-                                "highest": g["p" + r].max()})
-                if place == "both":
-                    t = wc.reliability(g["p" + r], g[r]).drop(columns=["judged", "ok"])
-                    bins.append(t.assign(rating=r, lead=lead))
-        s = pd.DataFrame(summary)
-        s = s[(s.rating == r) & (s.lead == 1)].set_index("place")
-        t = bins[-len(wc.LEADS)]
-        judged = t[t.days >= BIN_MIN]
-        checks = {"bins": bool((judged.gap.abs() <= BIN_TOL).all()),
-                  "mean": bool(abs(s.said["both"] - s.came_true["both"]) <= MEAN_TOL),
-                  "brier": bool((s.brier < s.brier_reference).all())}
-        lines.append((r, "PASS" if all(checks.values()) else "FAIL", checks))
-    S, B = pd.DataFrame(summary).round(4), pd.concat(bins).round(4)
-    parts = test[test.lead == 1].groupby("place")[["H", "L", "G", "S"]].mean()
-    parts.loc["both"] = test[test.lead == 1][["H", "L", "G", "S"]].mean()
+    keep = ROOT / "data" / "cache" / "day_certainty_rows.pkl"   # git-ignored; --cached skips the slow rebuild
+    if "--cached" in sys.argv and keep.exists():
+        d = pd.read_pickle(keep)
+    else:
+        d = rows()
+        d.to_pickle(keep)
+    d = forecast(d)
+    y26 = d.date >= wc.TEST_START
+    sets = {"lead 1, 2026": d[y26 & (d.lead == 1)], "A: lead 1, 2025": d[~y26 & (d.lead == 1)],
+            "B: lead 2, 2026": d[y26 & (d.lead == 2)], "C: lead 3, 2026": d[y26 & (d.lead == 3)]}
+    summary, bins = [], []
+    for rule, col in (("first", "p"), ("second", "s")):
+        for r in RATINGS:
+            for name, g in sets.items():
+                if rule == "first" and name != "lead 1, 2026":
+                    continue
+                out, t = judge(g, r, col)
+                summary.append({"rule": rule, "rating": r, "days_judged": name, **out})
+                bins.append(t.assign(rule=rule, rating=r, days_judged=name))
+    S = pd.DataFrame(summary).round(4)
+    B = pd.concat(bins).round(4)[["rule", "rating", "days_judged", "bin", "days", "said", "came_true", "gap"]]
+    one = sets["lead 1, 2026"]
+    parts = one.groupby("place")[["H", "L", "G", "S", *RATINGS]].mean()
+    parts.loc["both"] = one[["H", "L", "G", "S", *RATINGS]].mean()
     OUT.mkdir(parents=True, exist_ok=True)
     S.to_csv(OUT / "summary.csv", index=False)
-    B[["rating", "lead", "bin", "days", "said", "came_true", "gap"]].to_csv(OUT / "reliability.csv", index=False)
-
-    def table(f: pd.DataFrame) -> list[str]:
-        return ["| " + " | ".join(f.columns) + " |", "|" + "---|" * len(f.columns)] + \
-            ["| " + " | ".join(str(v) for v in r) + " |" for r in f.itertuples(index=False)]
+    B.to_csv(OUT / "reliability.csv", index=False)
     md = ["# One percentage for tomorrow's weather: results (run by `backend/scripts/day_certainty.py`)", "",
-          "Pre-registered in `docs/ALGORITHM.md`, 24 Dec 2026. Test days "
-          f"{test.date.min()} to {test.date.max()}. Judged on lead 1.", "", "## Verdict", "",
-          *[f"- {r}: **{v}** ({', '.join(k + (' ok' if x else ' FAILED') for k, x in c.items())})" for r, v, c in lines],
-          "", "## How often each part came true, lead 1", "", *table(parts.round(3).reset_index()),
-          "", "## Lead 1", "", *table(S[S.lead == 1]), "", "## Reliability, lead 1, both stations", "",
-          *table(B[B.lead == 1][["rating", "bin", "days", "said", "came_true", "gap"]]), "",
+          "Pre-registered in `docs/ALGORITHM.md`, 24 Dec 2026. T1 high, low and general weather; T2 high and general "
+          "weather; T3 high, low and exact word; T4 high and exact word. H high, L low, G general weather, S exact word.",
+          "", "## Results", "", *table(S), "", "## How often each came true, lead 1, 2026", "",
+          *table(parts.round(3).reset_index()), "", "## Reliability", "", *table(B), "",
           "Truth: GOES-18 clear sky mask (NOAA open data); station highs, lows and precipitation: Environment and "
           "Climate Change Canada. Forecasts: Weather data by Open-Meteo.com (CC BY 4.0).", ""]
     (OUT / "results.md").write_text("\n".join(md))
-    print("\n".join(md))
+    print(S.drop(columns=["first", "last"]).to_string())
+    print(B[(B.rule == "second") & B.rating.isin(["T1", "T2"])].to_string())
 
 
 if __name__ == "__main__":

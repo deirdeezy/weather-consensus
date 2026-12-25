@@ -924,10 +924,10 @@ export function isAlertCheckGood(alerts, now) {
 
 export function alertLevelStyle(colour) {
   const c = colour?.trim().toLowerCase();
-  if (c === "yellow") return { fill: "#F5C542", accent: "#F5C542", text: "#1A1A1A" };
-  if (c === "orange") return { fill: "#F08A3C", accent: "#F08A3C", text: "#1A1A1A" };
-  if (c === "red") return { fill: "#B3261E", accent: "#FF6259", text: "#FFFFFF" };
-  return { fill: "#3D4F6B", accent: "#C9D6EA", text: "#FFFFFF" };
+  if (c === "yellow") return { fill: "#F5C542", accent: "#F5C542", text: "#1A1A1A", chip: "#F5C542", chipInk: "#1A1A1A" };
+  if (c === "orange") return { fill: "#F08A3C", accent: "#F08A3C", text: "#1A1A1A", chip: "#F08A3C", chipInk: "#1A1A1A" };
+  if (c === "red") return { fill: "#B3261E", accent: "#FF6259", text: "#FFFFFF", chip: "#E0443B", chipInk: "#FFFFFF" };
+  return { fill: "#3D4F6B", accent: "#C9D6EA", text: "#FFFFFF", chip: "#C9D6EA", chipInk: "#1A2A48" };
 }
 
 export function formatAlertTime(date, now, timeZone) {

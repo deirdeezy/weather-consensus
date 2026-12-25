@@ -1274,3 +1274,9 @@ Script `backend/scripts/day_certainty.py`, output `docs/research/day_certainty/`
 - **One change**: logit(p) = a x logit(q) + b, where a and b are both fitted (same 365 days, same monthly refit). A product of parts spreads too far; a below 1 pulls it in. Nothing else changes.
 - **Judged where nobody has looked yet**: (A) lead 1 on every 2025 day that has an estimate, (B) lead 2 in 2026, (C) lead 3 in 2026. Each must pass the same three checks as above. Lead 1 in 2026 is reported again but marked as seen.
 - T1 ships only if A, B and C all pass and lead 1 in 2026 also passes. If not, T2 under the same rule. If neither, no new percentage: the live record decides later.
+
+### Second rule: result (24 Dec 2026)
+- **Neither T1 nor T2 may ship as a percentage that changes day by day.** T1 passed only C; it failed A (40 to 50% bin: said 44.7%, came true 28.0%, 50 days), B (40 to 50% bin: said 45.6%, came true 38.0%, 50 days) and lead 1 in 2026 (50 to 60% bin: said 56.6%, came true 67.7%, 99 days). T2 passed A, B and C, but failed lead 1 in 2026 in one bin (60 to 70%: said 66.1%, came true 75.7%, 74 days), which the rule also requires.
+- **What does hold**: the average. In all four sets, T1's mean said and mean came true are within 1 point (66.9% against 66.2% for lead 1 in 2026), and Brier beats the reference at both stations.
+- Lead 1 in 2026, how often high, low and general weather all came true: Kitimat 70.1% (338 days), Terrace 62.1% (327 days).
+- Not tuned a third time on the same days. Next judgement: the live record.

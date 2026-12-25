@@ -814,6 +814,27 @@ a {
   flex-shrink: 0;
 }
 
+/* Environment Canada's colour tints the whole card (owner's pick, 24 Dec 2026). Same colours as AlertLevel in
+   ios/ForecastShared/Data/EcccAlerts.swift. A statement has no official colour, so it stays grey-blue. */
+.alert-banner.is-tinted {
+  border: 1.5px solid var(--alert-level);
+  background: color-mix(in srgb, color-mix(in srgb, var(--alert-level) 30%, #081430) 92%, transparent);
+}
+
+.alert-banner.is-tinted .alert-icon {
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: var(--alert-ink);
+  background: var(--alert-chip);
+}
+
+.alert-banner.is-tinted .alert-cutout {
+  fill: var(--alert-chip);
+}
+
 .alert-body {
   flex: 1;
   display: flex;

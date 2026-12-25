@@ -345,6 +345,27 @@ nonisolated enum AlertLevel: Equatable, Sendable {
         case .red, .other: RGB(0xFFFFFF)
         }
     }
+
+    /// The tinted card on Weather (owner's pick, 24 Dec 2026): navy with 30% of the level's colour, behind white words.
+    /// Same colours as `.alert-banner.is-tinted` on the website.
+    var tint: RGB { RGB(0x081430).mixed(with: accent, 0.3) }
+    static let tintOpacity = 0.92
+
+    /// The round chip behind the warning triangle, and the triangle on it.
+    var chip: RGB {
+        switch self {
+        case .yellow, .orange, .other: accent
+        case .red: RGB(0xE0443B)
+        }
+    }
+
+    var chipInk: RGB {
+        switch self {
+        case .yellow, .orange: RGB(0x1A1A1A)
+        case .red: RGB(0xFFFFFF)
+        case .other: RGB(0x1A2A48)
+        }
+    }
 }
 
 /// Words around the alerts. ECCC's own descriptions are never built here; they are shown verbatim.

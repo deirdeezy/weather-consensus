@@ -59,3 +59,12 @@ test("a warning in a newer file shows without a reload", async ({ site }) => {
   await site.publish(kitimat, forecast({ issued: 5, alerts: alerts([warning("STORM WARNING", { issued: 4 })], { checked: 5 }) }));
   await expect(site.alerts.getByRole("button", { name: "SAMPLE STORM WARNING" })).toBeVisible();
 });
+
+test("each warning card takes its Environment Canada colour", async ({ site }) => {
+  const names = { yellow: "rgb(245, 197, 66)", orange: "rgb(240, 138, 60)", red: "rgb(255, 98, 89)", none: "rgb(201, 214, 234)" };
+  site.files[kitimat] = forecast({ alerts: alerts(Object.keys(names).map((c) => ({ ...warning(`${c.toUpperCase()} CARD`), colour: c === "none" ? null : c }))) });
+  await site.open();
+  for (const [name, colour] of Object.entries(names)) {
+    await expect(site.alerts.getByRole("button", { name: `SAMPLE ${name.toUpperCase()} CARD` })).toHaveCSS("border-top-color", colour);
+  }
+});

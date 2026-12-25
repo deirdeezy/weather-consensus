@@ -364,8 +364,8 @@ function renderAlertsSection(forecast, now) {
       .map((ev) => {
         const style = alertLevelStyle(ev.colour);
         const until = ev.expiresAt ? `Until ${formatAlertTime(ev.expiresAt, now, tz)}` : null;
-        return `<button type="button" class="alert-banner" style="--alert-level:${style.accent}" data-action="open-alert" data-alert-id="${esc(ev.id)}">
-          <span class="alert-icon">${uiIcon("alert-triangle", 20)}</span>
+        return `<button type="button" class="alert-banner is-tinted" style="--alert-level:${style.accent};--alert-chip:${style.chip};--alert-ink:${style.chipInk}" data-action="open-alert" data-alert-id="${esc(ev.id)}">
+          <span class="alert-icon">${uiIcon("alert-triangle", 22)}</span>
           <span class="alert-body">
             <span class="alert-desc">${esc(ev.description)}</span>
             ${until ? `<span class="alert-meta">${esc(until)}</span>` : ""}
