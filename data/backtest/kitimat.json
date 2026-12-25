@@ -21,7 +21,7 @@
   {
    "lead": 1,
    "high": {
-    "consensus": 1.004,
+    "consensus": 0.964,
     "baseline": 1.424,
     "equal_weights": 1.199,
     "days": 285,
@@ -29,61 +29,61 @@
      {
       "id": "ecmwf_ifs",
       "miss": 1.424,
-      "consensus": 1.004,
+      "consensus": 0.964,
       "days": 285
      },
      {
       "id": "ecmwf_aifs025_single",
       "miss": 1.758,
-      "consensus": 1.004,
+      "consensus": 0.964,
       "days": 285
      },
      {
       "id": "gfs_seamless",
       "miss": 1.476,
-      "consensus": 1.004,
+      "consensus": 0.964,
       "days": 285
      },
      {
       "id": "gem_seamless",
       "miss": 1.049,
-      "consensus": 1.004,
+      "consensus": 0.964,
       "days": 285
      },
      {
       "id": "icon_seamless",
       "miss": 1.34,
-      "consensus": 0.99,
+      "consensus": 0.95,
       "days": 282
      },
      {
       "id": "ukmo_seamless",
       "miss": 1.314,
-      "consensus": 1.039,
+      "consensus": 0.998,
       "days": 251
      },
      {
       "id": "jma_seamless",
       "miss": 1.859,
-      "consensus": 1.004,
+      "consensus": 0.964,
       "days": 285
      },
      {
       "id": "cma_grapes_global",
       "miss": 1.721,
-      "consensus": 0.977,
+      "consensus": 0.938,
       "days": 272
      },
      {
       "id": "meteofrance_seamless",
       "miss": 2.048,
-      "consensus": 1.001,
+      "consensus": 0.96,
       "days": 284
      }
     ]
    },
    "low": {
-    "consensus": 1.008,
+    "consensus": 0.955,
     "baseline": 1.475,
     "equal_weights": 1.201,
     "days": 285,
@@ -91,55 +91,55 @@
      {
       "id": "ecmwf_ifs",
       "miss": 1.475,
-      "consensus": 1.008,
+      "consensus": 0.955,
       "days": 285
      },
      {
       "id": "ecmwf_aifs025_single",
       "miss": 1.106,
-      "consensus": 1.008,
+      "consensus": 0.955,
       "days": 285
      },
      {
       "id": "gfs_seamless",
       "miss": 1.605,
-      "consensus": 1.008,
+      "consensus": 0.955,
       "days": 285
      },
      {
       "id": "gem_seamless",
       "miss": 1.561,
-      "consensus": 1.008,
+      "consensus": 0.955,
       "days": 285
      },
      {
       "id": "icon_seamless",
       "miss": 2.137,
-      "consensus": 0.998,
+      "consensus": 0.947,
       "days": 282
      },
      {
       "id": "ukmo_seamless",
       "miss": 1.392,
-      "consensus": 1.016,
+      "consensus": 0.962,
       "days": 251
      },
      {
       "id": "jma_seamless",
       "miss": 1.568,
-      "consensus": 1.008,
+      "consensus": 0.955,
       "days": 285
      },
      {
       "id": "cma_grapes_global",
       "miss": 2.577,
-      "consensus": 0.988,
+      "consensus": 0.934,
       "days": 272
      },
      {
       "id": "meteofrance_seamless",
       "miss": 3.396,
-      "consensus": 1.004,
+      "consensus": 0.952,
       "days": 284
      }
     ]
@@ -211,7 +211,7 @@
   {
    "lead": 2,
    "high": {
-    "consensus": 1.138,
+    "consensus": 1.091,
     "baseline": 1.463,
     "equal_weights": 1.272,
     "days": 284,
@@ -219,61 +219,61 @@
      {
       "id": "ecmwf_ifs",
       "miss": 1.463,
-      "consensus": 1.138,
+      "consensus": 1.091,
       "days": 284
      },
      {
       "id": "ecmwf_aifs025_single",
       "miss": 1.761,
-      "consensus": 1.138,
+      "consensus": 1.091,
       "days": 284
      },
      {
       "id": "gfs_seamless",
       "miss": 1.525,
-      "consensus": 1.138,
+      "consensus": 1.091,
       "days": 284
      },
      {
       "id": "gem_seamless",
       "miss": 1.48,
-      "consensus": 1.138,
+      "consensus": 1.091,
       "days": 284
      },
      {
       "id": "icon_seamless",
       "miss": 1.44,
-      "consensus": 1.138,
+      "consensus": 1.091,
       "days": 284
      },
      {
       "id": "ukmo_seamless",
       "miss": 1.487,
-      "consensus": 1.138,
+      "consensus": 1.091,
       "days": 284
      },
      {
       "id": "jma_seamless",
       "miss": 1.963,
-      "consensus": 1.138,
+      "consensus": 1.091,
       "days": 284
      },
      {
       "id": "cma_grapes_global",
       "miss": 1.903,
-      "consensus": 1.108,
+      "consensus": 1.06,
       "days": 269
      },
      {
       "id": "meteofrance_seamless",
       "miss": 2.157,
-      "consensus": 1.138,
+      "consensus": 1.091,
       "days": 284
      }
     ]
    },
    "low": {
-    "consensus": 1.031,
+    "consensus": 0.978,
     "baseline": 1.546,
     "equal_weights": 1.227,
     "days": 284,
@@ -281,55 +281,55 @@
      {
       "id": "ecmwf_ifs",
       "miss": 1.546,
-      "consensus": 1.031,
+      "consensus": 0.978,
       "days": 284
      },
      {
       "id": "ecmwf_aifs025_single",
       "miss": 1.135,
-      "consensus": 1.031,
+      "consensus": 0.978,
       "days": 284
      },
      {
       "id": "gfs_seamless",
       "miss": 1.704,
-      "consensus": 1.031,
+      "consensus": 0.978,
       "days": 284
      },
      {
       "id": "gem_seamless",
       "miss": 1.49,
-      "consensus": 1.031,
+      "consensus": 0.978,
       "days": 284
      },
      {
       "id": "icon_seamless",
       "miss": 2.168,
-      "consensus": 1.031,
+      "consensus": 0.978,
       "days": 284
      },
      {
       "id": "ukmo_seamless",
       "miss": 1.532,
-      "consensus": 1.031,
+      "consensus": 0.978,
       "days": 284
      },
      {
       "id": "jma_seamless",
       "miss": 1.703,
-      "consensus": 1.031,
+      "consensus": 0.978,
       "days": 284
      },
      {
       "id": "cma_grapes_global",
       "miss": 2.428,
-      "consensus": 1.007,
+      "consensus": 0.957,
       "days": 269
      },
      {
       "id": "meteofrance_seamless",
       "miss": 3.531,
-      "consensus": 1.031,
+      "consensus": 0.978,
       "days": 284
      }
     ]
@@ -401,7 +401,7 @@
   {
    "lead": 3,
    "high": {
-    "consensus": 1.226,
+    "consensus": 1.19,
     "baseline": 1.578,
     "equal_weights": 1.337,
     "days": 283,
@@ -409,61 +409,61 @@
      {
       "id": "ecmwf_ifs",
       "miss": 1.578,
-      "consensus": 1.226,
+      "consensus": 1.19,
       "days": 283
      },
      {
       "id": "ecmwf_aifs025_single",
       "miss": 1.858,
-      "consensus": 1.226,
+      "consensus": 1.19,
       "days": 283
      },
      {
       "id": "gfs_seamless",
       "miss": 1.715,
-      "consensus": 1.226,
+      "consensus": 1.19,
       "days": 283
      },
      {
       "id": "gem_seamless",
       "miss": 1.629,
-      "consensus": 1.223,
+      "consensus": 1.185,
       "days": 277
      },
      {
       "id": "icon_seamless",
       "miss": 1.539,
-      "consensus": 1.224,
+      "consensus": 1.186,
       "days": 282
      },
      {
       "id": "ukmo_seamless",
       "miss": 1.61,
-      "consensus": 1.217,
+      "consensus": 1.177,
       "days": 248
      },
      {
       "id": "jma_seamless",
       "miss": 1.991,
-      "consensus": 1.226,
+      "consensus": 1.189,
       "days": 269
      },
      {
       "id": "cma_grapes_global",
       "miss": 1.994,
-      "consensus": 1.209,
+      "consensus": 1.171,
       "days": 265
      },
      {
       "id": "meteofrance_seamless",
       "miss": 2.246,
-      "consensus": 1.229,
+      "consensus": 1.192,
       "days": 282
      }
     ]
    },
    "low": {
-    "consensus": 1.088,
+    "consensus": 1.043,
     "baseline": 1.605,
     "equal_weights": 1.375,
     "days": 283,
@@ -471,55 +471,55 @@
      {
       "id": "ecmwf_ifs",
       "miss": 1.605,
-      "consensus": 1.088,
+      "consensus": 1.043,
       "days": 283
      },
      {
       "id": "ecmwf_aifs025_single",
       "miss": 1.197,
-      "consensus": 1.088,
+      "consensus": 1.043,
       "days": 283
      },
      {
       "id": "gfs_seamless",
       "miss": 1.872,
-      "consensus": 1.088,
+      "consensus": 1.043,
       "days": 283
      },
      {
       "id": "gem_seamless",
       "miss": 2.248,
-      "consensus": 1.1,
+      "consensus": 1.054,
       "days": 277
      },
      {
       "id": "icon_seamless",
       "miss": 2.079,
-      "consensus": 1.086,
+      "consensus": 1.042,
       "days": 282
      },
      {
       "id": "ukmo_seamless",
       "miss": 1.758,
-      "consensus": 1.081,
+      "consensus": 1.037,
       "days": 248
      },
      {
       "id": "jma_seamless",
       "miss": 1.859,
-      "consensus": 1.072,
+      "consensus": 1.027,
       "days": 269
      },
      {
       "id": "cma_grapes_global",
       "miss": 2.551,
-      "consensus": 1.071,
+      "consensus": 1.026,
       "days": 265
      },
      {
       "id": "meteofrance_seamless",
       "miss": 3.602,
-      "consensus": 1.085,
+      "consensus": 1.041,
       "days": 282
      }
     ]
@@ -591,7 +591,7 @@
   {
    "lead": 4,
    "high": {
-    "consensus": 1.427,
+    "consensus": 1.416,
     "baseline": 1.723,
     "equal_weights": 1.466,
     "days": 300,
@@ -599,55 +599,55 @@
      {
       "id": "ecmwf_ifs",
       "miss": 1.723,
-      "consensus": 1.427,
+      "consensus": 1.416,
       "days": 300
      },
      {
       "id": "ecmwf_aifs025_single",
       "miss": 1.941,
-      "consensus": 1.413,
+      "consensus": 1.402,
       "days": 286
      },
      {
       "id": "gfs_seamless",
       "miss": 1.952,
-      "consensus": 1.427,
+      "consensus": 1.416,
       "days": 300
      },
      {
       "id": "gem_seamless",
       "miss": 1.812,
-      "consensus": 1.427,
+      "consensus": 1.416,
       "days": 300
      },
      {
       "id": "icon_seamless",
       "miss": 1.747,
-      "consensus": 1.399,
+      "consensus": 1.385,
       "days": 296
      },
      {
       "id": "ukmo_seamless",
       "miss": 1.827,
-      "consensus": 1.365,
+      "consensus": 1.358,
       "days": 263
      },
      {
       "id": "jma_seamless",
       "miss": 2.143,
-      "consensus": 1.421,
+      "consensus": 1.409,
       "days": 286
      },
      {
       "id": "cma_grapes_global",
       "miss": 2.156,
-      "consensus": 1.421,
+      "consensus": 1.412,
       "days": 279
      }
     ]
    },
    "low": {
-    "consensus": 1.268,
+    "consensus": 1.221,
     "baseline": 1.7,
     "equal_weights": 1.378,
     "days": 300,
@@ -655,49 +655,49 @@
      {
       "id": "ecmwf_ifs",
       "miss": 1.7,
-      "consensus": 1.268,
+      "consensus": 1.221,
       "days": 300
      },
      {
       "id": "ecmwf_aifs025_single",
       "miss": 1.299,
-      "consensus": 1.215,
+      "consensus": 1.167,
       "days": 286
      },
      {
       "id": "gfs_seamless",
       "miss": 2.043,
-      "consensus": 1.268,
+      "consensus": 1.221,
       "days": 300
      },
      {
       "id": "gem_seamless",
       "miss": 2.321,
-      "consensus": 1.268,
+      "consensus": 1.221,
       "days": 300
      },
      {
       "id": "icon_seamless",
       "miss": 2.125,
-      "consensus": 1.257,
+      "consensus": 1.211,
       "days": 296
      },
      {
       "id": "ukmo_seamless",
       "miss": 1.873,
-      "consensus": 1.266,
+      "consensus": 1.216,
       "days": 263
      },
      {
       "id": "jma_seamless",
       "miss": 1.952,
-      "consensus": 1.214,
+      "consensus": 1.164,
       "days": 286
      },
      {
       "id": "cma_grapes_global",
       "miss": 2.703,
-      "consensus": 1.267,
+      "consensus": 1.222,
       "days": 279
      }
     ]
@@ -763,7 +763,7 @@
   {
    "lead": 5,
    "high": {
-    "consensus": 1.506,
+    "consensus": 1.51,
     "baseline": 1.839,
     "equal_weights": 1.571,
     "days": 277,
@@ -771,49 +771,49 @@
      {
       "id": "ecmwf_ifs",
       "miss": 1.839,
-      "consensus": 1.506,
+      "consensus": 1.51,
       "days": 277
      },
      {
       "id": "ecmwf_aifs025_single",
       "miss": 2.044,
-      "consensus": 1.502,
+      "consensus": 1.5,
       "days": 263
      },
      {
       "id": "gfs_seamless",
       "miss": 2.188,
-      "consensus": 1.506,
+      "consensus": 1.51,
       "days": 277
      },
      {
       "id": "gem_seamless",
       "miss": 2.008,
-      "consensus": 1.506,
+      "consensus": 1.51,
       "days": 277
      },
      {
       "id": "icon_seamless",
       "miss": 1.919,
-      "consensus": 1.506,
+      "consensus": 1.51,
       "days": 277
      },
      {
       "id": "ukmo_seamless",
       "miss": 2.011,
-      "consensus": 1.538,
+      "consensus": 1.545,
       "days": 227
      },
      {
       "id": "jma_seamless",
       "miss": 2.248,
-      "consensus": 1.501,
+      "consensus": 1.5,
       "days": 264
      }
     ]
    },
    "low": {
-    "consensus": 1.31,
+    "consensus": 1.286,
     "baseline": 1.847,
     "equal_weights": 1.419,
     "days": 277,
@@ -821,43 +821,43 @@
      {
       "id": "ecmwf_ifs",
       "miss": 1.847,
-      "consensus": 1.31,
+      "consensus": 1.286,
       "days": 277
      },
      {
       "id": "ecmwf_aifs025_single",
       "miss": 1.384,
-      "consensus": 1.24,
+      "consensus": 1.217,
       "days": 263
      },
      {
       "id": "gfs_seamless",
       "miss": 2.139,
-      "consensus": 1.31,
+      "consensus": 1.286,
       "days": 277
      },
      {
       "id": "gem_seamless",
       "miss": 2.21,
-      "consensus": 1.31,
+      "consensus": 1.286,
       "days": 277
      },
      {
       "id": "icon_seamless",
       "miss": 2.129,
-      "consensus": 1.31,
+      "consensus": 1.286,
       "days": 277
      },
      {
       "id": "ukmo_seamless",
       "miss": 1.824,
-      "consensus": 1.243,
+      "consensus": 1.215,
       "days": 227
      },
      {
       "id": "jma_seamless",
       "miss": 1.839,
-      "consensus": 1.24,
+      "consensus": 1.217,
       "days": 264
      }
     ]

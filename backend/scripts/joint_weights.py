@@ -16,38 +16,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 from wxc import consensus as cs  # noqa: E402
 
-KEEP = 0.5
 OUT = ROOT / "docs" / "research" / "joint_weights"
 
 
 def joint_consensus(F: pd.DataFrame, obs: pd.Series, lead: int) -> pd.Series:
-    E = F.sub(obs, axis=0)
-    bias = cs._trailing(E, lead, cs.BIAS_DAYS, 10)
-    R, G = (E - bias).to_numpy(float), F - bias
-    w = (1.0 / cs._trailing((E - bias).pow(2), lead, cs.WEIGHT_DAYS, 20)).where(G.notna())
-    w = w.div(w.sum(axis=1), axis=0).to_numpy(float, copy=True)
-    for i in range(len(F)):
-        stop = i - lead                                    # last day known: i - lead - 1
-        use = np.flatnonzero(np.isfinite(w[i]))
-        if stop <= 0 or len(use) < 2:
-            continue
-        P = R[max(0, stop - cs.WEIGHT_DAYS):stop, use]
-        ok = np.isfinite(P)
-        n = ok.T.astype(float) @ ok
-        if n.min() < 20:
-            continue
-        Z = np.where(ok, P, 0.0)
-        C = (Z.T @ Z) / n
-        C = np.where(np.eye(len(use), dtype=bool), C, KEEP * C)
-        try:
-            x = np.linalg.solve(C, np.ones(len(use)))
-        except np.linalg.LinAlgError:
-            continue
-        x = np.clip(x, 0, None)
-        if x.sum() > 0:
-            w[i, use] = x / x.sum()
-    W = cs.apply_guardrails(pd.DataFrame(w, F.index, F.columns))
-    return (G * W).sum(axis=1).where(W.notna().any(axis=1))
+    return cs.temperature_consensus(F, obs, lead, joint=True).consensus
 
 
 def station(cid: str) -> pd.DataFrame:

@@ -49,7 +49,7 @@ def fetch(url: str, tries: int = 3, sleep=time.sleep) -> bytes:
     """GET with the system's curl: it checks certificates against macOS's own list, which has
     the Province's 2026 issuer (the Python build's list does not)."""
     for k in range(tries):
-        r = subprocess.run(["/usr/bin/curl", "--fail", "--silent", "--show-error", "--location",
+        r = subprocess.run(["/usr/bin/curl", "--fail", "--silent", "--show-error", "--location", "--compressed",
                             "--proto", "=https,ftp", "--max-time", "900", "--user-agent", USER_AGENT, url],
                            capture_output=True)
         if r.returncode == 0:

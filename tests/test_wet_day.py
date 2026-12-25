@@ -74,17 +74,17 @@ def test_cutoff_window_ends_exactly_at_issue_minus_one(lead):
     rng = np.random.default_rng(7)
     gauge = pd.Series(np.where(rng.random(220) < 0.4, rng.uniform(1.0, 20.0, 220), 0.0), index=days)
     F = pd.DataFrame({m: gauge * rng.uniform(0.5, 1.5, 220) + rng.uniform(0.3, 2.5, 220) for m in MODELS}, index=days)
-    cut = wd.matched_cutoffs(F, gauge, lead)
+    cut = cs.matched_cutoffs(F, gauge, lead)
     for i in (60, 97, 140, 201):
         flipped = gauge.copy()
         flipped.iloc[i] = 0.0 if gauge.iloc[i] >= 1.0 else 9.0
-        moved = wd.matched_cutoffs(F, flipped, lead)
+        moved = cs.matched_cutoffs(F, flipped, lead)
         first = i + lead + 1                                     # the first forecast made after day i was known
         pd.testing.assert_frame_equal(cut.iloc[:first], moved.iloc[:first])
         assert (cut.iloc[first] != moved.iloc[first]).any()
         wetter = F.copy()
         wetter.iloc[i] += 50.0                                   # one forecast far too wet
-        moved = wd.matched_cutoffs(wetter, gauge, lead)
+        moved = cs.matched_cutoffs(wetter, gauge, lead)
         pd.testing.assert_frame_equal(cut.iloc[:first], moved.iloc[:first])
 
 
@@ -139,7 +139,7 @@ def test_cutoff_is_the_amount_reached_as_often_as_the_gauge_is_wet():
     rng = np.random.default_rng(3)
     gauge = pd.Series(np.where(rng.random(200) < 0.4, rng.uniform(1.0, 20.0, 200), 0.0), index=days)
     F = pd.DataFrame({"triple": 3 * gauge, "drizzle": gauge + 2.2, "low": gauge * 0.1}, index=days)
-    cut = wd.matched_cutoffs(F, gauge, 1)
+    cut = cs.matched_cutoffs(F, gauge, 1)
     assert (cut.iloc[: wd.MATCH_LEAST + 1] == wd.WET_MM).all().all()       # no record yet: the live cut-off
     late = cut.iloc[150:]
     assert late.triple.between(3.0, wd.CUT_HIGH).all()                    # three times the gauge: at least 3 mm

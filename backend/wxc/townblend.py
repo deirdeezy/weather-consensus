@@ -215,14 +215,18 @@ def _as_of(frames: dict, issue: dt.date, lead: int, observed=("A", "T")):
     return out, target
 
 
-def town_consensus(Ft: pd.DataFrame, T: pd.Series, mse_air: pd.DataFrame, lead: int):
+def town_consensus(Ft: pd.DataFrame, T: pd.Series, mse_air: pd.DataFrame, lead: int,
+                   misses_air: pd.DataFrame | None = None):
     """Candidate (c) day by day: town habit fix, airport weights (inverse MSE,
-    guardrails), the same arithmetic as consensus.blend for each row."""
+    guardrails), the same arithmetic as consensus.blend for each row. misses_air:
+    the airport misses after the habit fix, for rule R1 on its days."""
     bias = cs._trailing(Ft.sub(T, axis=0), lead, cs.BIAS_DAYS, 10)
     fbc = Ft - bias
     w = (1.0 / mse_air).where(fbc.notna())
     w = w.where(np.isfinite(w))
     w = w.div(w.sum(axis=1), axis=0)
+    if misses_air is not None and lead in cs.JOINT_LEADS:
+        w = cs.joint_rows(w, misses_air, lead)
     w = cs.apply_guardrails(w)
     has = w.notna().any(axis=1)
     cons = (fbc * w).sum(axis=1).where(has)
@@ -240,10 +244,10 @@ def lead_stats(Fa: pd.DataFrame, Ft: pd.DataFrame, A: pd.Series, T: pd.Series, l
     Ea = Fa.sub(A, axis=0)
     bias_a = cs._trailing(Ea, lead, cs.BIAS_DAYS, 10)
     mse = cs._trailing((Ea - bias_a).pow(2), lead, cs.WEIGHT_DAYS, 20)
-    cons, spread, bias_t = town_consensus(Ft, T, mse, lead)
+    cons, spread, bias_t = town_consensus(Ft, T, mse, lead, Ea - bias_a)
     Et = Ft.sub(T, axis=0)
     ce = cons - T
-    return {"habit_fix": bias_t.loc[target], "mse": mse.loc[target],
+    return {"habit_fix": bias_t.loc[target], "mse": mse.loc[target], "joint": cs.joint_at(Ea - bias_a, lead),
             "consensus_mae": cs.consensus_trailing_mae(cons, T, lead).loc[target],
             "spread_ref": cs.spread_reference(spread, lead).loc[target],
             "mae": cs._trailing(Et.abs(), lead, cs.WEIGHT_DAYS, 20).loc[target],

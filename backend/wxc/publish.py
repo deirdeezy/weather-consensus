@@ -170,11 +170,17 @@ def _mean(values):
     return available.mean(), weights
 
 
-def _temperature(F: pd.Series, st: dict):
+def _joint(scores: dict, lead: int, var: str) -> pd.DataFrame | None:
+    """Rule R1's pair matrix as score.py saved it; None before its first nightly or outside its days."""
+    j = (scores.get("leads", {}).get(str(lead)) or {}).get(var, {}).get("joint")
+    return pd.DataFrame(j["matrix"], j["sources"], j["sources"], dtype=float) if j else None
+
+
+def _temperature(F: pd.Series, st: dict, joint: pd.DataFrame | None = None):
     hf = pd.Series({m: v.get("habit_fix") for m, v in st.items()}, dtype=float)
     mse = pd.Series({m: v.get("mse") for m, v in st.items()}, dtype=float)
     F = F[[m for m in F.index if m in st]]
-    return cs.blend(F, hf, mse)
+    return cs.blend(F, hf, mse, joint=joint)
 
 
 def _add_source_highs(day, values, stats):
@@ -199,9 +205,10 @@ def _chance(F: pd.Series, st: dict) -> float:
     if F.empty:
         return float("nan")
     wet, brier = F >= cs.WET_MM, _stat(st, "brier", F.index)
-    if brier.notna().any():
-        return float(cs.vote_weights(brier, brier.notna())[wet].sum())
-    return float(wet.mean())
+    live = float(cs.vote_weights(brier, brier.notna())[wet].sum()) if brier.notna().any() else float(wet.mean())
+    cut = _stat(st, "cut", F.index)
+    # Rule M: every source votes at its own wet-day cut-off.
+    return cs.matched_chance(F, cut, _stat(st, "cut_brier", F.index), live) if cut.notna().any() else live
 
 
 def _precip(F: pd.Series, st: dict, adaptive: bool = False):
@@ -284,11 +291,11 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             spread = float("nan")
             if tb.scored(place, L, "tmax"):
                 high_stats = _stats(scores, L, "tmax")
-                hi, spread, w = _temperature(highs, high_stats)
+                hi, spread, w = _temperature(highs, high_stats, _joint(scores, L, "tmax"))
             else:
                 hi, w = _mean(row["tmax"])
             if tb.scored(place, L, "tmin"):
-                lo, _, w_lo = _temperature(row["tmin"], _stats(scores, L, "tmin"))
+                lo, _, w_lo = _temperature(row["tmin"], _stats(scores, L, "tmin"), _joint(scores, L, "tmin"))
             else:
                 lo, w_lo = _mean(row["tmin"])
             if tb.scored(place, L, "pcp"):
@@ -300,8 +307,9 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         else:
             highs = _with_normal(row["tmax"], N, T, "tmax", L)
             high_stats = _stats(scores, L, "tmax")
-            hi, spread, w = _temperature(highs, high_stats)
-            lo, _, w_lo = _temperature(_with_normal(row["tmin"], N, T, "tmin", L), _stats(scores, L, "tmin"))
+            hi, spread, w = _temperature(highs, high_stats, _joint(scores, L, "tmax"))
+            lo, _, w_lo = _temperature(_with_normal(row["tmin"], N, T, "tmin", L), _stats(scores, L, "tmin"),
+                                       _joint(scores, L, "tmin"))
             mm, w_pcp = _precip(_with_normal(row["pcp"], N, T, "pcp", L, hz.PCP_NORMAL_FROM_LEAD),
                                 _stats(scores, L, "pcp"), L in cs.ADAPTIVE_RAIN_LEADS)
         used_weights[L] = {"tmax": w, "tmin": w_lo, "pcp": w_pcp}
@@ -339,6 +347,11 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
                     if fitted is not None and 0 <= fitted <= 1:
                         share = fitted
             pop = share * pop + (1 - share) * wet_normal
+
+        # Rule Z: no amount on a day we call dry. The word reads the rounded chance (hourly.day_condition).
+        if any("cut" in v for v in rain.values()) and not math.isnan(pop) and _pct(pop) < 50 and mm > 0:
+            used_weights[L]["precip_before_dry_mm"] = _r(mm, 1)
+            mm = 0.0
 
         # Certainty is about the high: no high, no Certainty (review finding 3).
         c = None

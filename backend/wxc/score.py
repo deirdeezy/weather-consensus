@@ -372,6 +372,16 @@ def fetch_long(place: dict, cfg: dict, store: Path, issue: dt.date, get=om.get_j
 
 # --- habit fixes and weights ------------------------------------------------
 
+def _joint(C: pd.DataFrame | None) -> dict:
+    """{"joint": the pair matrix of rule R1} for scores.json, {} outside its days."""
+    return {} if C is None else {"joint": {"sources": list(C.columns), "matrix": [[_num(v) for v in r] for r in C.to_numpy()]}}
+
+
+def _rain_source(st: dict, m: str) -> dict:
+    return {"mae": _num(st["mae"][m]), "mse": _num(st["mse"][m]), "brier": _num(st["brier"][m]),
+            **({"cut": _num(st["cut"][m]), "cut_brier": _num(st["cut_brier"][m])} if "cut" in st else {})}
+
+
 def build_scores(obs: pd.DataFrame, prev: dict, pool: list[str], issue: dt.date,
                  long: dict | None = None, normal: pd.DataFrame | None = None,
                  rain_chance_mode: str | None = None, *,
@@ -408,19 +418,17 @@ def build_scores(obs: pd.DataFrame, prev: dict, pool: list[str], issue: dt.date,
                      else cs.weights_from_error(st["mae"], guardrails=False))
                 out[var] = {"consensus_mae": _num(st["consensus_mae"]),
                             "consensus_days": _int(st["consensus_days"]),
-                            "sources": {m: {"mae": _num(st["mae"][m]), "mse": _num(st["mse"][m]),
-                                            "brier": _num(st["brier"][m]), "weight": _num(w[m]),
-                                            "days": _int(st["days"][m])}
+                            "sources": {m: {**_rain_source(st, m), "weight": _num(w[m]), "days": _int(st["days"][m])}
                                         for m in names}}
                 if "trim" in st:
                     out[var]["trim"] = st["trim"]
             else:
                 raw[var] = F
                 st = cs.temperature_stats(F, obs[var], lead, issue)
-                w = cs.weights_from_error(st["mse"])
+                w = cs.temperature_weights(st["mse"], st["mse"].notna(), st["joint"])
                 out[var] = {"consensus_mae": _num(st["consensus_mae"]),
                             "consensus_days": _int(st["consensus_days"]),
-                            "spread_ref": _num(st["spread_ref"]),
+                            "spread_ref": _num(st["spread_ref"]), **_joint(st["joint"]),
                             "sources": {m: {"habit_fix": _num(st["habit_fix"][m]),
                                             "mse": _num(st["mse"][m]), "weight": _num(w[m]),
                                             "mae": _num(st["mae"][m]), "days": _int(st["days"][m]),
@@ -497,10 +505,10 @@ def build_town_scores(obs_air: pd.DataFrame, town: pd.DataFrame, prev_air: dict,
             if not len(Ft.index) or not len(town.index) or not len(obs_air.index):
                 continue
             st = tb.lead_stats(Fa, Ft, obs_air[var], town[var], lead, issue)
-            w = cs.weights_from_error(st["mse"])
+            w = cs.temperature_weights(st["mse"], st["mse"].notna(), st["joint"])
             out[var] = {"consensus_mae": _num(st["consensus_mae"]),
                         "consensus_days": _int(st["consensus_days"]),
-                        "spread_ref": _num(st["spread_ref"]),
+                        "spread_ref": _num(st["spread_ref"]), **_joint(st["joint"]),
                         "sources": {m: {"habit_fix": _num(st["habit_fix"][m]),
                                         "mse": _num(st["mse"][m]), "weight": _num(w[m]),
                                         "mae": _num(st["mae"][m]), "days": _int(st["days"][m]),
@@ -511,9 +519,7 @@ def build_town_scores(obs_air: pd.DataFrame, town: pd.DataFrame, prev_air: dict,
         if out and "pcp" in obs_air and len(Fa.index) and len(obs_air.index):
             # The town has no rain gauge: each source's rain record comes from the airport's (23 Dec 2026).
             st = cs.precip_stats(Fa, obs_air["pcp"], lead, issue)
-            out[tb.AIRPORT_RAIN] = {"sources": {m: {"mae": _num(st["mae"][m]), "mse": _num(st["mse"][m]),
-                                                   "brier": _num(st["brier"][m]), "days": _int(st["days"][m])}
-                                                for m in pool}}
+            out[tb.AIRPORT_RAIN] = {"sources": {m: {**_rain_source(st, m), "days": _int(st["days"][m])} for m in pool}}
         if out:
             leads_out[str(lead)] = out
     seen = town[(town.index < issue)].dropna(how="all")

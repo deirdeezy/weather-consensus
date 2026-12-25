@@ -1,6 +1,6 @@
 """Rain or snow on the right days: each model votes at its own wet-day cut-off.
 
-Research candidate, not live. Nothing here changes the app until the owner decides.
+Live since the 25 Dec 2026 method (wxc.consensus.matched_votes, matched_chance); this script is the test.
 
 The live day word is wet when the weighted share of models at 1.0 mm or more is 50% or more
 (rule C1, wxc.consensus). Models rain lightly far more often than a gauge reads 1.0 mm, and they
@@ -47,11 +47,8 @@ from wxc import consensus as cs  # noqa: E402
 # look at four held-back stations, so only days and stations outside the nine can confirm it.
 WET_MM = cs.WET_MM      # a wet day at the gauge, and the live cut-off
 HEAVY_MM = 5.0          # a heavy day, for the missed-day count
-MATCH_DAYS = 120        # window for the cut-off, as rule W's
-MATCH_LEAST = 40        # paired days needed before a model leaves the live 1.0 mm
-CUT_LOW, CUT_HIGH = 0.2, 5.0
-GUARD_MM = 3.0          # heavy-rain guard: this much or more ...
-GUARD_MODELS = 2        # ... in at least this many models keeps a live wet call wet
+MATCH_DAYS, MATCH_LEAST, CUT_LOW, CUT_HIGH = cs.MATCH_DAYS, cs.MATCH_LEAST, cs.CUT_LOW, cs.CUT_HIGH
+GUARD_MM, GUARD_MODELS = cs.GUARD_MM, cs.GUARD_MODELS   # the live values, in wxc.consensus
 DRAWS, SEED = 1000, 0   # bootstrap by whole weeks, as the other studies here
 
 
@@ -110,30 +107,8 @@ def _live(table: dict, gauge: pd.Series, lead: int) -> pd.DataFrame:
 
 # --- rule M ------------------------------------------------------------------
 
-def matched_cutoffs(F: pd.DataFrame, gauge: pd.Series, lead: int) -> pd.DataFrame:
-    """Each model's own wet-day cut-off for every target day, from days up to D - lead - 1 only."""
-    n, o = len(F), gauge.to_numpy(float)
-    out = np.full((n, F.shape[1]), np.nan)
-    pad = np.full(MATCH_DAYS - 1, np.nan)                                # before the record starts
-    rows = np.arange(n)
-    for j, m in enumerate(F.columns):
-        f = F[m].to_numpy(float)
-        both = ~np.isnan(f) & ~np.isnan(o)
-        said = np.lib.stride_tricks.sliding_window_view(np.r_[pad, np.where(both, f, np.nan)], MATCH_DAYS)
-        fell = np.lib.stride_tricks.sliding_window_view(np.r_[np.zeros(MATCH_DAYS - 1), both & (o >= WET_MM)], MATCH_DAYS)
-        pairs, wet_days = (~np.isnan(said)).sum(axis=1), fell.sum(axis=1).astype(int)
-        ranked = np.sort(said, axis=1)                                   # ascending, missing last
-        kth = ranked[rows, np.clip(pairs - wet_days, 0, MATCH_DAYS - 1)]  # the wet_days-th largest
-        cut = np.where(wet_days > 0, kth, np.inf)                         # no wet day: the top of the range
-        cut = np.where(pairs >= MATCH_LEAST, np.clip(cut, CUT_LOW, CUT_HIGH), np.nan)
-        out[lead + 1:, j] = cut[: max(0, n - lead - 1)]                   # window ending at D - lead - 1
-    return pd.DataFrame(out, index=F.index, columns=F.columns).fillna(WET_MM)
-
-
 def _rule_m(F: pd.DataFrame, gauge: pd.Series, lead: int, live_chance: pd.Series) -> pd.DataFrame:
-    vote = (F >= matched_cutoffs(F, gauge, lead)).astype(float).where(F.notna())
-    fell = (gauge >= WET_MM).astype(float).where(gauge.notna())
-    brier = cs._trailing(vote.sub(fell, axis=0).pow(2), lead, cs.WEIGHT_DAYS, 20)
+    _, vote, brier = cs.matched_votes(F, gauge, lead)
     weight = cs.apply_guardrails((1 / (brier + cs.VOTE_PRIOR)).where(F.notna()))
     chance = (vote * weight).sum(axis=1).where(weight.notna().any(axis=1)).fillna(vote.mean(axis=1))
     guard = (live_chance >= 0.5) & ((F >= GUARD_MM).sum(axis=1) >= GUARD_MODELS)

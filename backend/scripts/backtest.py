@@ -162,8 +162,8 @@ def scores(half_cooling=False, valley=False):
                          brier_pop=((ev["pop"] - wet) ** 2).mean(),
                          brier_climatology=((wet.mean() - wet) ** 2).mean())
             else:
-                tc = cs.temperature_consensus(F, o, lead, guardrails=True)
-                tn = cs.temperature_consensus(F, o, lead, guardrails=False)
+                tc = cs.temperature_consensus(F, o, lead, guardrails=True, joint=lead in cs.JOINT_LEADS)
+                tn = cs.temperature_consensus(F, o, lead, guardrails=False, joint=lead in cs.JOINT_LEADS)
                 mae = cs.consensus_trailing_mae(tc.consensus, o, lead)
                 p = cert.certainty(mae, tc.spread, cs.spread_reference(tc.spread, lead))
                 ev = pd.DataFrame({"o": o, "c": tc.consensus, "c_nog": tn.consensus, "e": F["ecmwf_ifs"],

@@ -46,9 +46,50 @@ def apply_guardrails(w: pd.DataFrame, floor: float = FLOOR, cap: float = CAP,
     return w
 
 
+JOINT_LEADS = range(1, 6)  # rule R1 (docs/ALGORITHM.md, 24 Dec 2026): tested on days 1, 2, 3 and 5
+JOINT_KEEP = 0.5           # how much of "these two miss together" is believed
+JOINT_LEAST = 20           # days a pair must share
+
+
+def joint_matrix(R: np.ndarray) -> np.ndarray:
+    """Mean product of every pair of sources' misses over the window's rows (days x sources), NaN for a
+    pair with under JOINT_LEAST shared days. The diagonal is each source's mean squared miss."""
+    ok = np.isfinite(R)
+    n = ok.T.astype(float) @ ok
+    Z = np.where(ok, R, 0.0)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(n >= JOINT_LEAST, (Z.T @ Z) / n, np.nan)
+
+
+def joint_shares(C: np.ndarray) -> np.ndarray | None:
+    """Rule R1: shares with the smallest expected miss when sources that miss together count for less.
+    Never negative. None when a pair is unknown or nothing is left: the caller keeps one over the miss."""
+    if len(C) < 2 or not np.isfinite(C).all():
+        return None
+    C = np.where(np.eye(len(C), dtype=bool), C, JOINT_KEEP * C)
+    try:
+        x = np.clip(np.linalg.solve(C, np.ones(len(C))), 0, None)
+    except np.linalg.LinAlgError:
+        return None
+    return x / x.sum() if np.isfinite(x).all() and x.sum() > 0 else None
+
+
+def joint_rows(w: pd.DataFrame, R: pd.DataFrame, lead: int) -> pd.DataFrame:
+    """Each day's shares by rule R1 from the misses R known at issue time; a day it cannot weigh keeps w."""
+    W, E = w.to_numpy(float, copy=True), R.to_numpy(float)
+    for i in range(lead + 1, len(W)):
+        use = np.flatnonzero(np.isfinite(W[i]))
+        stop = i - lead                                      # the last day known is i - lead - 1
+        x = joint_shares(joint_matrix(E[max(0, stop - WEIGHT_DAYS):stop, use])) if len(use) > 1 else None
+        if x is not None:
+            W[i, use] = x
+    return pd.DataFrame(W, w.index, w.columns)
+
+
 def temperature_consensus(F: pd.DataFrame, obs: pd.Series, lead: int,
-                          guardrails: bool = True, cap_exempt=()) -> pd.DataFrame:
-    """Bias-corrected, inverse-MSE weighted consensus for tmax or tmin.
+                          guardrails: bool = True, cap_exempt=(), joint: bool = False) -> pd.DataFrame:
+    """Bias-corrected, inverse-MSE weighted consensus for tmax or tmin. joint: rule R1, the live
+    method on JOINT_LEADS.
 
     Returns columns: consensus, spread (weighted std of corrected sources),
     n_sources, plus one weight column per source prefixed 'w_'.
@@ -59,6 +100,8 @@ def temperature_consensus(F: pd.DataFrame, obs: pd.Series, lead: int,
     Fbc = F - bias
     w = (1.0 / mse).where(Fbc.notna())
     w = w.div(w.sum(axis=1), axis=0)
+    if joint:
+        w = joint_rows(w, E - bias, lead)
     if guardrails:
         w = apply_guardrails(w, cap_exempt=cap_exempt)
     has = w.notna().any(axis=1)
@@ -110,6 +153,53 @@ def rain_consensus(F: pd.DataFrame, obs: pd.Series, lead: int) -> pd.DataFrame:
                          "n_sources": F.notna().sum(axis=1)})
 
 
+MATCH_LEADS = range(1, 6)  # rules M and Z (docs/ALGORITHM.md, 24 Dec 2026): tested on days 1, 2, 3 and 5
+MATCH_DAYS = 120           # window for each source's own wet-day cut-off
+MATCH_LEAST = 40           # paired days before a source leaves the 1.0 mm cut-off
+CUT_LOW, CUT_HIGH = 0.2, 5.0
+GUARD_MM, GUARD_MODELS = 3.0, 2  # heavy-rain guard: a wet call stays wet when this many show this much
+
+
+def matched_cutoffs(F: pd.DataFrame, gauge: pd.Series, lead: int) -> pd.DataFrame:
+    """Rule M: the amount each source reached as often as the gauge reached WET_MM, over the last
+    MATCH_DAYS days known at issue time (up to D - lead - 1)."""
+    n, o = len(F), gauge.to_numpy(float)
+    out = np.full((n, F.shape[1]), np.nan)
+    pad = np.full(MATCH_DAYS - 1, np.nan)                                # before the record starts
+    rows = np.arange(n)
+    for j, m in enumerate(F.columns):
+        f = F[m].to_numpy(float)
+        both = ~np.isnan(f) & ~np.isnan(o)
+        said = np.lib.stride_tricks.sliding_window_view(np.r_[pad, np.where(both, f, np.nan)], MATCH_DAYS)
+        fell = np.lib.stride_tricks.sliding_window_view(np.r_[np.zeros(MATCH_DAYS - 1), both & (o >= WET_MM)], MATCH_DAYS)
+        pairs, wet_days = (~np.isnan(said)).sum(axis=1), fell.sum(axis=1).astype(int)
+        ranked = np.sort(said, axis=1)                                   # ascending, missing last
+        kth = ranked[rows, np.clip(pairs - wet_days, 0, MATCH_DAYS - 1)]  # the wet_days-th largest
+        cut = np.where(wet_days > 0, kth, np.inf)                        # no wet day: the top of the range
+        cut = np.where(pairs >= MATCH_LEAST, np.clip(cut, CUT_LOW, CUT_HIGH), np.nan)
+        out[lead + 1:, j] = cut[: max(0, n - lead - 1)]                  # window ending at D - lead - 1
+    return pd.DataFrame(out, index=F.index, columns=F.columns).fillna(WET_MM)
+
+
+def matched_votes(F: pd.DataFrame, gauge: pd.Series, lead: int):
+    """Each source's cut-off, its wet or dry vote at it, and its own record with that vote."""
+    cut = matched_cutoffs(F, gauge, lead)
+    vote = (F >= cut).astype(float).where(F.notna())
+    fell = (gauge >= WET_MM).astype(float).where(gauge.notna())
+    return cut, vote, _trailing(vote.sub(fell, axis=0).pow(2), lead, WEIGHT_DAYS, 20)
+
+
+def matched_chance(F: pd.Series, cut: pd.Series, brier: pd.Series, live: float) -> float:
+    """Rule M for one day. live: the chance by rule C1. A wet call by C1 stays wet, shown as 50%,
+    when GUARD_MODELS sources show GUARD_MM or more."""
+    F = F.dropna()
+    vote = F >= cut.reindex(F.index).fillna(WET_MM)
+    known = brier.reindex(F.index)
+    chance = float(vote_weights(known, known.notna())[vote].sum()) if known.notna().any() else float(vote.mean())
+    guard = live >= 0.5 and int((F >= GUARD_MM).sum()) >= GUARD_MODELS
+    return max(chance, 0.5) if guard else chance
+
+
 def _rain_errors(F: pd.DataFrame, obs: pd.Series, lead: int):
     wet = (obs >= WET_MM).astype(float).where(obs.notna())
     vote = (F >= WET_MM).astype(float).where(F.notna())
@@ -141,6 +231,14 @@ def _as_of_frame(F: pd.DataFrame, obs: pd.Series, issue, lead: int):
     return F, obs, target
 
 
+def joint_at(R: pd.DataFrame, lead: int) -> pd.DataFrame | None:
+    """The pair matrix publish needs for the last row of R (the target day), None outside JOINT_LEADS."""
+    if lead not in JOINT_LEADS:
+        return None
+    stop = len(R) - 1 - lead
+    return pd.DataFrame(joint_matrix(R.to_numpy(float)[max(0, stop - WEIGHT_DAYS):max(0, stop)]), R.columns, R.columns)
+
+
 def temperature_stats(F: pd.DataFrame, obs: pd.Series, lead: int, issue) -> dict:
     """Habit fix and mean squared error per source, plus the consensus's own
     recent miss and usual disagreement, as known on the issue date for a
@@ -149,11 +247,11 @@ def temperature_stats(F: pd.DataFrame, obs: pd.Series, lead: int, issue) -> dict
     E = F.sub(obs, axis=0)
     bias = _trailing(E, lead, BIAS_DAYS, 10)
     mse = _trailing((E - bias).pow(2), lead, WEIGHT_DAYS, 20)
-    tc = temperature_consensus(F, obs, lead)
+    tc = temperature_consensus(F, obs, lead, joint=lead in JOINT_LEADS)
     ce = tc.consensus - obs
     # For the track record only (not used by the blend): the raw average miss
     # before the habit fix, and how many days each window holds.
-    return {"habit_fix": bias.loc[target], "mse": mse.loc[target],
+    return {"habit_fix": bias.loc[target], "mse": mse.loc[target], "joint": joint_at(E - bias, lead),
             "consensus_mae": consensus_trailing_mae(tc.consensus, obs, lead).loc[target],
             "spread_ref": spread_reference(tc.spread, lead).loc[target],
             "mae": _trailing(E.abs(), lead, WEIGHT_DAYS, 20).loc[target],
@@ -231,6 +329,9 @@ def precip_stats(F: pd.DataFrame, obs: pd.Series, lead: int, issue, temperature=
     stats = {"mae": mae.loc[target], "mse": mse.loc[target], "brier": brier.loc[target], "days": _trailing_count(E, lead, WEIGHT_DAYS).loc[target],
              "consensus_mae": _trailing(ce.abs(), lead, WEIGHT_DAYS, 20).loc[target],
              "consensus_days": _trailing_count(ce, lead, WEIGHT_DAYS).loc[target]}
+    if lead in MATCH_LEADS:
+        cut, _, own = matched_votes(F, obs, lead)
+        stats |= {"cut": cut.loc[target], "cut_brier": own.loc[target]}
     if temperature is not None:
         stats["trim"] = rain_trim_stats(amount, temperature.reindex(F.index), obs, issue)
     return stats
@@ -249,12 +350,24 @@ def weights_from_error(err: pd.Series, present: pd.Series | None = None,
     return apply_guardrails(w.to_frame().T).iloc[0] if guardrails else w
 
 
+def temperature_weights(mse: pd.Series, present: pd.Series, joint: pd.DataFrame | None = None,
+                        guardrails: bool = True) -> pd.Series:
+    """One over the squared miss, or rule R1 when the pair matrix is given and complete."""
+    w = weights_from_error(mse, present, guardrails)
+    use = list(w.dropna().index)
+    x = None if joint is None else joint_shares(joint.reindex(index=use, columns=use).to_numpy(float))
+    if x is None:
+        return w
+    w = pd.Series(x, use).reindex(w.index)
+    return apply_guardrails(w.to_frame().T).iloc[0] if guardrails else w
+
+
 def blend(forecasts: pd.Series, habit_fix: pd.Series, mse: pd.Series,
-          guardrails: bool = True) -> tuple[float, float, pd.Series]:
+          guardrails: bool = True, joint: pd.DataFrame | None = None) -> tuple[float, float, pd.Series]:
     """Consensus and spread for one day from today's forecasts and the stats.
     Matches temperature_consensus row by row."""
     fbc = forecasts - habit_fix.reindex(forecasts.index)
-    w = weights_from_error(mse.reindex(forecasts.index), fbc.notna(), guardrails)
+    w = temperature_weights(mse.reindex(forecasts.index), fbc.notna(), joint, guardrails)
     if w.notna().sum() == 0:
         return float("nan"), float("nan"), w
     cons = float((fbc * w).sum())

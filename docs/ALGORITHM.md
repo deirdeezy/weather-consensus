@@ -1316,3 +1316,19 @@ Each model votes "wet" at its own cut-off, the amount it reached as often as the
 | Average rain miss | 1.32 mm (0.052 in) | 1.22 mm (0.048 in) | -0.096 (-0.109 to -0.086) |
 
 No station worse over all leads. At Kitimat and Terrace for tomorrow alone the gain is small and not certain: 85.2% to 85.7% (+0.4, -1.1 to +2.2, 460 days). Not in the app yet.
+
+### Rule M also makes the chance of rain more honest, and R1 checked beside the live extras (25 Dec 2026)
+On the same kept-back days, the chance's squared error (Brier score, lower is better) goes from 0.1005 to 0.0892; at Kitimat and Terrace, all days, 0.1267 to 0.0983. When the live chance said about 57% it rained on 36% of days; rule M's 54% came true on 49%. Rule R1 keeps its gain with the valley-lows easing on (Kitimat lows, day 1: 1.054 to 1.022 °C). In the Kitimat year-long backtest: day 1 high 1.004 to 0.964 °C (1.81 to 1.74 °F), day 1 low 1.008 to 0.955 °C (1.81 to 1.72 °F), Certainty as honest as before (all bins within 0.07).
+
+Live since the 25 Dec 2026 method for days 1 to 5 at places with their own record. Day 4 was not in the 12-station test; the Kitimat backtest shows it better too (1.427 to 1.416, 1.268 to 1.221). Days 6 and 7 keep the earlier rules until tested. Searched places use a plain average and do not change.
+
+### Sky word: rule S1 against the word that is really live (25 Dec 2026)
+Correction: the first S1 test used the older shipped word as "before". Since 12 Dec the live word is the equal-weights word after the habit fix. On the same days, against that ([table](research/sky_word/against_live.md), `backend/scripts/sky_word_live.py`): lead 1 68.5% to 73.3%, +4.8 points (+0.0 to +9.3), badly wrong 1.8% to 2.5%: **FAIL**, narrowly. Leads 2 and 3 fail. S1 does not ship; it is saved nightly beside the live word and judged on days that have not happened yet, by the same rule, at 60 scored days.
+
+### Hourly temperature: newest days in the habit fix, and rule R1 for the hours (pre-registered 25 Dec 2026, before any result)
+The nightly hourly habit fix for lead L averages the 30 days ending at issue - (L + 1). Every target up to issue - 1 is already known, so at lead 5 it ignores the newest five days.
+- **H0, live:** window ends at issue - L - 1; weights one over the mean of the source's daily high and low squared misses.
+- **H1:** window ends at issue - 1. Weights as H0.
+- **H2:** H1, with rule R1's shares from the mean of the high's and low's pair matrices.
+
+Data: 12 BC stations, leads 1, 2, 3 and 5, every hour of 1 Nov 2024 to the last archived day. Pass for each step (H1 against H0, H2 against H1): change in average miss entirely below 0 (95%, whole weeks resampled), no station worse by more than 0.05 °C, hours at 0 °C or below not worse. Nothing is tuned.
