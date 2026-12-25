@@ -1346,3 +1346,8 @@ Data: BC airports where a person or sensor reports rain or snow by the hour (cli
 
 ### The live code replayed at Kitimat, old method against new (25 Dec 2026)
 The real scoring and publishing code, issue by issue, 11 Apr to 16 Nov 2026 (not kept back: a check that the live code does what was tested). Day 1: chance of rain Brier 0.095 to 0.067, rain amount 1.61 to 1.55 mm, high 0.87 to 0.85 °C, low 0.94 to 0.91 °C. Day 3: 0.132 to 0.077, 2.14 to 2.01 mm, 1.17 to 1.15 °C, 0.99 to 0.96 °C. Day 5 high level (1.590 to 1.595 °C). Days 6 and 7 unchanged, as intended.
+
+### Rain or snow by the hour: rule P2 (built by Perplexity, GPT-6.3 Astra; pre-registered 25 Dec 2026, before the hidden data was scored)
+Built on 9 airports, Nov 2024 to Apr 2026. A = the wet-bulb after the fading move toward the latest reading, moved the same way toward the wet-bulb the station measured then. v = the models' own mean snow share (snowfall / 0.7 / precipitation) minus 0.5. Snow when A is v °C or colder; rain when A is 1.25 + 0.4 v + 0.25 x min(hours since the reading / 12, 1) °C or warmer; otherwise mixed. No local history needed. Script `backend/scripts/phase_rule.py`, frozen.
+
+Hidden test (`backend/scripts/phase_rule_test.py`, once): the 9 airports from 1 May 2026, and airports 1126146 and 1152105 on every day from 1 Nov 2024; readings 1, 2, 3, 6 and 12 hours old. Pass: average distance from the report falls with the 95% interval (whole weeks) below zero, no station with 100 or more hidden snow hours worse, and snow called rain not higher.
