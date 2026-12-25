@@ -25,19 +25,28 @@ final class MacOutlookTests: XCTestCase {
         let outer = try XCTUnwrap(scrolls.first { ($0.documentView?.frame.height ?? 0) > 1500 })
         let strip = try XCTUnwrap(scrolls.first { ($0.documentView?.frame.width ?? 0) > 1500 }, "24 columns are wider than the window")
 
-        let point = strip.convert(NSPoint(x: strip.bounds.midX, y: strip.bounds.midY), to: nil)
-        let target = try XCTUnwrap(host.hitTest(host.superview!.convert(point, from: nil)))
-        func wheel(_ dy: Int32, _ dx: Int32) throws {
-            let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0))
-            target.scrollWheel(with: try XCTUnwrap(NSEvent(cgEvent: event)))
+        func wheel(_ dy: Int32, _ dx: Int32, at point: NSPoint) async throws {
+            let target = try XCTUnwrap(host.hitTest(XCTUnwrap(host.superview).convert(point, from: nil)))
+            for _ in 0..<5 {
+                let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0))
+                target.scrollWheel(with: try XCTUnwrap(NSEvent(cgEvent: event)))
+            }
+            try await Task.sleep(for: .milliseconds(400))
         }
-        let top = outer.contentView.bounds.origin.y
-        for _ in 0..<5 { try wheel(-40, 0) }
-        try await Task.sleep(for: .milliseconds(400))
-        XCTAssertGreaterThan(abs(outer.contentView.bounds.origin.y - top), 50, "The page did not move")
+        func page() -> CGFloat { outer.contentView.bounds.origin.y }
+
+        // macOS scrolls nothing behind a locked screen, so first see that the empty part of the page moves at all.
+        let start = page()
+        try await wheel(-40, 0, at: NSPoint(x: 250, y: 20))
+        try XCTSkipUnless(abs(page() - start) > 50, "This Mac is not scrolling windows now (is the screen locked?)")
+        try await wheel(40, 0, at: NSPoint(x: 250, y: 20))
+
+        let columns = strip.convert(NSPoint(x: strip.bounds.midX, y: strip.bounds.midY), to: nil)
+        let top = page()
+        try await wheel(-40, 0, at: columns)
+        XCTAssertGreaterThan(abs(page() - top), 50, "The page did not move")
         let left = strip.contentView.bounds.origin.x
-        for _ in 0..<5 { try wheel(0, -40) }
-        try await Task.sleep(for: .milliseconds(400))
+        try await wheel(0, -40, at: strip.convert(NSPoint(x: strip.bounds.midX, y: strip.bounds.midY), to: nil))
         XCTAssertGreaterThan(abs(strip.contentView.bounds.origin.x - left), 50, "The columns did not move")
     }
 
