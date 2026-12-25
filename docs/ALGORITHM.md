@@ -1240,3 +1240,26 @@ Report by place and saved wet bulb. Stop on failure without tuning.
 
 **Rejected.** False alarms exceeded the limit in both snapshots. Keep NOWX.
 See [the replay commands and results](research/NOW_REPLAY.md#nowmiss).
+
+## One percentage for tomorrow's weather (pre-registered 24 Dec 2026, before any result)
+Owner decision, 24 Dec 2026: the percentage beside the adaptive consensus is to cover tomorrow's actual weather, the temperatures and the general weather, not the high alone. Written and committed before any number below was computed. Script to come: `backend/scripts/day_certainty.py`, output `docs/research/day_certainty/`.
+
+**Not fully unseen.** The 11 Dec test of W2 (high and word, Kitimat, weights frozen at the end of 2025) already looked at 2026. This is a second attempt with a different estimate, two stations and the low added, so a pass here must still be watched live.
+
+**What has to come true** (per station and day; leads 1 to 3, judged on lead 1, the only one the percentage beside the consensus uses):
+- H: the high lands less than 2 deg C (3.6 deg F) from our number. L: the low does too. Our numbers are rebuilt with `consensus.temperature_consensus` from Previous Runs.
+- G, the general weather: a wet word (rain, snow or mixed) needs 1.0 mm (0.04 in) or more at the station. A sky word needs less than that, and the satellite's sky at most one step from ours on Sunny, Partly cloudy, Cloudy with sunny breaks, Cloudy.
+- S, the strict word: as W1 above, the exact word.
+- Rain against snow is not tested: the truth here does not split them.
+
+**Ratings.** T1 = H and L and G (the one meant to ship). T2 = H and G. T3 = H and L and S. T4 = H and S.
+
+**Estimate.** Everything uses only days that were over when the forecast was made (day minus lead minus 1 or earlier).
+- pH and pL: today's Certainty formula (`certainty.certainty`), for the high and for the low.
+- pG and pS: the cells of the 11 Dec test (same levels, 20 pseudo-days), refitted at the start of each month on all earlier days of both stations.
+- q = the product of the parts. The published p has logit(p) = logit(q) + b, with b fitted by maximum likelihood on the last 365 days of the same lead, both stations, refitted monthly, 100 days at least. b absorbs parts that go right or wrong together, and slow drift. Kept within 1 to 99%.
+
+**Test.** Kitimat Forest Ave (1064324) and Terrace A (1068134), 1 Jan 2026 to the last day with every truth. Reference: the trailing rate of the same event at the station, lead and calendar month (station and lead if the month has fewer than 20 earlier days).
+- **Pass**, for lead 1: (1) in every 10-point bin with 50 or more test days, both stations together, what came true is within 7 points of what was said; (2) mean said within 3 points of mean came true; (3) Brier score lower than the reference, together and at each station.
+- If T1 fails and T2 passes, T2 may be proposed. T3 and T4 are reported so the owner can see what the exact word costs.
+- Places without a station keep no percentage.
