@@ -1397,3 +1397,5 @@ Today Squamish is tuned to its airport (9.1 km inland) and Burnaby to Vancouver 
 
 ### NBM as one more source: rule N1 (pre-registered 25 Dec 2026, before any result)
 NBM's 12 UTC run of the issue day joins the sources for the high and the low, through the live method unchanged (habit fix, weights, rule R1, 2% and 35% limits). Script `backend/scripts/nbm_source.py`, days 1, 2, 3 and 5, 12 BC stations, 1 Nov 2024 to 20 Dec 2026, nothing tuned. Pass: the average miss falls by 1% or more for the high and for the low, each interval (whole weeks) below zero, at least 9 of 12 stations better for each, none worse by more than 0.05 °C.
+
+**Result (25 Dec 2026): FAIL, NBM is not added.** Highs 1.241 to 1.244 °C (+0.21%, -0.02 to +0.43), lows 1.379 to 1.376 (-0.22%, -0.50 to +0.04); better at 3 and 4 of 12 stations. It gets 12% of the weight and brings nothing our sources lack at BC stations. Worth one more test at US stations, which it is made for. `docs/research/nbm_source/results.md`.
