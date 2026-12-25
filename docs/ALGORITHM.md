@@ -1364,3 +1364,8 @@ Question: is Cedar Sky closer to the station than other published forecasts? Onl
 - NBM's high covers daytime and its low the night, ours the climate day. Days count only when the station's climate-day extreme fell inside NBM's window, the same days for everyone.
 - Live part: every forecast as really published, from now on. This is the number we may quote in public, after 90 days.
 - Scores: average miss for high and low, share within 2 °C, Brier score for a wet day (NBM's 12-hour chances are not the same quantity as ours, so rain is reported but not ranked). 95% intervals by whole weeks. A win needs the interval below zero. Losses are published the same way as wins.
+
+### Highs and lows by weather type: rule T1 (built by Perplexity, Claude Fable 5.2; pre-registered 25 Dec 2026, before the hidden data was scored)
+On top of the live method: each source's habit fades (a day weighs 0.5^(age / 20 days)) instead of a flat 30 days, then a small ridge correction on cloud, wind, humidity, rain, change from the last observed day and source spread. Script `backend/scripts/weather_correction.py`, frozen.
+
+Hidden test (`backend/scripts/weather_correction_test.py`, once): the nine known stations from 1 May 2026, and stations 1018621, 1098941 and 1152105 on every day; days 1, 2, 3 and 5. Pass: average miss falls by 1% or more for the high and for the low, each interval (whole weeks) below zero; at least 9 of 12 stations better for each; no station worse by more than 0.05 °C for either; lows on days below 0 °C not worse.
