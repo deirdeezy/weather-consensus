@@ -211,7 +211,9 @@ struct ParityHourlyTests {
     @Test func feelsLikeAndVectorDirFormulas() {
         let wc = PointHourly.feelsLike(t: -5.0, windKMH: 20.0, rh: 70.0)
         #expect(wc != nil && abs(wc! - (-11.55140381207343)) < 1e-6)
-        #expect(PointHourly.feelsLike(t: 10.0, windKMH: 5.0, rh: 50.0) == 10.0)
+        // Owner, 30 Nov 2026: wind chill from 10 °C down. Same number as wxc.hourly.feels_like.
+        let edge = PointHourly.feelsLike(t: 10.0, windKMH: 5.0, rh: 50.0)
+        #expect(edge != nil && abs(edge! - 9.755115709161835) < 1e-6)
         let hx = PointHourly.feelsLike(t: 30.0, windKMH: 10.0, rh: 70.0)
         #expect(hx != nil && abs(hx! - 41.21748180480476) < 1e-6)
         #expect(PointHourly.feelsLike(t: 25.0, windKMH: 10.0, rh: 10.0) == 25.0)

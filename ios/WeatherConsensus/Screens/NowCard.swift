@@ -937,9 +937,9 @@ nonisolated enum NowText {
     /// The line about feels like behind the i: whose rule it is, and what happens at its edge.
     static func feelsInfo(_ timeZone: TimeZone) -> String {
         PlaceRegion.isUS(timeZone)
-            ? String(localized: "Feels like uses the US National Weather Service heat index and wind chill formulas. Wind chill starts at 10 °C (50 °F). Near the edge of each range the effect fades out.",
+            ? String(localized: "Feels like uses the US National Weather Service heat index and wind chill formulas. Wind chill starts at 10 °C (50 °F). Near the edge of each range the effect fades out.",
                      comment: "Info popup on current conditions, at a place in the US")
-            : String(localized: "Feels like uses Environment Canada's humidex and wind chill formulas. Wind chill starts at 10 °C (50 °F). Near the edge of each range the effect fades out.",
+            : String(localized: "Feels like uses Environment Canada's humidex and wind chill formulas. Wind chill starts at 10 °C (50 °F). Near the edge of each range the effect fades out.",
                      comment: "Info popup on current conditions, at a place outside the US")
     }
 

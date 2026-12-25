@@ -61,4 +61,4 @@ export function feels(temp, windKMH, { rh, dewPoint, us = false } = {}) {
 export const feelsLikeNote = us => (us
   ? "Feels like uses the US National Weather Service heat index and wind chill formulas."
   : "Feels like uses Environment Canada's humidex and wind chill formulas.")
-  + " Wind chill starts at 10 °C (50 °F). Near the edge of each range the effect fades out.";
+  + " Wind chill starts at 10 °C (50 °F). Near the edge of each range the effect fades out.";
