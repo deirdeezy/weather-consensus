@@ -1295,3 +1295,9 @@ Script `backend/scripts/day_certainty.py`, output `docs/research/day_certainty/`
 - A lead passes if: exact word right more often with the interval above zero; no place more than 2 points worse; "Cloudy with sunny breaks" right no less often when said.
 
 **Result (24 Dec 2026, [table](research/sky_word/results.md)): S1 passes for lead 1 only.** 562 dry place-days, 1 May to 3 Dec 2026. Exact word 62.8% to 73.3% (+10.5 points, +4.5 to +16.5), better at all four places; two or more steps wrong 3.0% to 2.5%; right when it says sunny breaks 54.8% to 66.0%. Lead 2 (+2.1, -3.7 to +8.3) and lead 3 (+4.3, -3.7 to +11.9) fail and keep the shipped rule. Not in the app yet.
+
+## Temperature weights that allow for sources missing together (written 24 Dec 2026, before it was scored on these stations)
+- Idea from an outside review (Perplexity, Claude Opus 5.6), found on the no-station study's 22 stations: about 0.03 C closer on highs and lows. Those stations are not proof.
+- **Rule R1**: over the 60 days of habit-fixed misses that feed today's weights, measure how pairs of sources miss together (mean product of misses, pairs with 20 days or more), halve the off-diagonal values, solve for the lowest-error weights, set negatives to zero, then the same 2% and 35% limits. Fewer than 20 days: today's weights.
+- **Test**: the 12 BC stations with full history (Sep 2024 to 19 Dec 2026), leads 1, 2, 3 and 5, leaving out any station in the no-station study. Against `consensus.temperature_consensus`, same rows, 10,000 draws of whole weeks.
+- **Pass**: highs and lows each at least 1% closer, both intervals below zero; three quarters of stations better on each; no station more than 0.05 C (0.09 F) worse; days with a low under 0 C no worse.
