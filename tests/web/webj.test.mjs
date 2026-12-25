@@ -9,7 +9,7 @@ import { buildSkyStyle } from "../../web/js/sky.js";
 import { DEFAULT_SETTINGS, unitsFromSettings } from "../../web/js/settings.js";
 import { uiIcon } from "../../web/icons/weather-icons.js";
 import { NBSP, formatAlertTime } from "../../web/js/format.js";
-import { renderWeightedConsensusWaves, waveLayout, waveLengths } from "../../web/js/waves.js";
+import { renderCertaintyTile, renderForecastHigh, waveLayout, waveLengths } from "../../web/js/waves.js";
 import {
   renderSidebar,
   renderMobileTopBar,
@@ -335,40 +335,39 @@ test("The source lines start at staggered points, about half the room on a wide 
   assert.ok(waveLengths(waveLayout(day), 150).every((v) => v > 119 && v <= 150));
 });
 
-test("5. The waves feed the thinking mind; the tile has the Certainty ring alone, then the logo, Adaptive consensus and its i", () => {
+test("5. The Certainty tile: logo and Adaptive consensus on top, the live globe in a ring of the sources, the number beside it", () => {
   const forecast = decodeForecast(makeSampleForecast());
-  const html = renderWeightedConsensusWaves(forecast.days[0], {
-    title: "Tomorrow’s high",
-    noStation: false,
-    forecast,
-    units: unitsFromSettings(DEFAULT_SETTINGS),
-    infoDay: 1,
-  });
+  const day = forecast.days[0];
+  const units = unitsFromSettings(DEFAULT_SETTINGS);
+  const html = renderCertaintyTile(day, { forecast, units, infoDay: 1 });
 
-  // The thinking mind where the lines meet; the three-circle logo is in the tile (owner, 23 Dec)
-  assert.match(html, /class="source-wave-brand-mark"/);
-  const mind = JSON.parse(html.match(/class="mind-canvas" data-mind="([^"]+)"/)[1].replaceAll("&quot;", '"'));
-  assert.equal(mind.waves.length, forecast.days[0].highBySource.length);
-  assert.deepEqual(mind.waves.map((w) => w.w), forecast.days[0].highBySource.map((h) => h.weight));
-  assert.match(html, /weighted-consensus-logo[^>]*>.*source-wave-brand-mark[\s\S]*Adaptive consensus/);
-  // The meeting point sits at the drawing's vertical centre, so it lines up with the Certainty tile.
-  const [, top, height] = html.match(/viewBox="0 (-?[\d.]+) \d+ ([\d.]+)"/).map(Number);
-  assert.ok(Math.abs(top + height / 2 - mind.y) < 0.02);
-  assert.equal((html.match(/<svg/g) || []).length, 4); // waves, ring, logo, i button
-  assert.match(html, /#FFC531/);
-  assert.match(html, /#FF6B6B/);
-  assert.match(html, /#3FC8F0/);
+  assert.match(html, /certainty-tile-logo[\s\S]*Adaptive consensus[\s\S]*data-action="open-forecast-high-info"[\s\S]*mind-dial[\s\S]*certainty-tile-count">87<\/span><small>%<\/small>[\s\S]*Certainty/);
+  const dial = html.match(/data-share="(\d+)" data-key="[^"]+" data-sources="([^"]+)"/);
+  assert.equal(dial[1], "87");
+  assert.deepEqual(JSON.parse(dial[2].replaceAll("&quot;", '"')).map((s) => s.w), day.highBySource.map((h) => h.weight));
+  assert.doesNotMatch(html, /source-waves-svg|mind-canvas/); // no lines on the main page (owner, 25 Dec 2026)
+  assert.match(html, /role="img" aria-label="Tomorrow’s high[^"]*Certainty 87%/);
 
-  // Beside it: the Certainty ring with "Certainty"; tomorrow's numbers lead the 14-day forecast (owner, 22 Dec)
-  assert.doesNotMatch(html, /weighted-consensus-(day|high)/);
-  assert.match(html, /cert-ring-high/);
-  assert.match(html, /87%/);
-  assert.match(html, /class="weighted-consensus-cert-label">Certainty<\/span>/);
+  // Never a full ring, and an empty one where nothing was measured.
+  assert.match(renderCertaintyTile({ ...day, certainty: 100 }, { forecast, units }), /data-share="99"/);
+  const none = renderCertaintyTile({ ...day, certainty: null }, { forecast, units });
+  assert.match(none, /data-share="0"/);
+  assert.doesNotMatch(none, /<small>%/);
+});
 
-  // Small caption "Adaptive consensus" + i button
-  assert.match(html, /class="weighted-consensus-caption"/);
-  assert.match(html, /Adaptive consensus/);
-  assert.match(html, /data-action="open-forecast-high-info"/);
+test("5b. The Consensus chart runs its lines into the live globe, not the logo", () => {
+  const forecast = decodeForecast(makeSampleForecast());
+  const day = forecast.days[0];
+  let draw = null;
+  const html = renderForecastHigh(day, { title: "Tomorrow’s high", large: true, forecast, units: unitsFromSettings(DEFAULT_SETTINGS), onPlot: (d) => { draw = d; } });
+  for (const drawing of [html, draw(900)]) {
+    assert.doesNotMatch(drawing, /source-wave-brand-mark/);
+    const mind = JSON.parse(drawing.match(/class="mind-canvas" data-mind="([^"]+)"/)[1].replaceAll("&quot;", '"'));
+    assert.deepEqual(mind.waves.map((w) => w.w), day.highBySource.map((h) => h.weight));
+    const [, top, height] = drawing.match(/source-waves-svg[^>]*viewBox="0 (-?[\d.]+) \d+ ([\d.]+)"/).map(Number);
+    assert.ok(Math.abs(top + height / 2 - mind.y) < 0.02);
+  }
+  assert.match(draw(900), /viewBox="0 -?[\d.]+ 900 /);
 });
 
 test("6. 14 days show the weekday with the date under it on every column (e.g. Wed over Dec 23)", () => {

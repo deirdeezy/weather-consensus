@@ -22,7 +22,7 @@ import { NBSP } from "../../web/js/format.js";
 import {
   renderCertaintyRingSvg,
   renderPageSky,
-  renderWeightedConsensusWaves,
+  renderCertaintyTile,
 } from "../../web/js/waves.js";
 import {
   renderSidebar,
@@ -260,20 +260,16 @@ test("Adaptive consensus waves show three-circle mark, Certainty ring only and i
     now,
   };
 
-  const heroWaves = renderWeightedConsensusWaves(forecast.days[0], {
+  const tile = renderCertaintyTile(forecast.days[0], {
     title: "Tomorrow’s high",
     noStation: false,
     forecast,
     units: unitsFromSettings(DEFAULT_SETTINGS),
     infoDay: 1,
   });
-  assert.match(heroWaves, /source-wave-brand-mark/);
-  assert.doesNotMatch(heroWaves, /weighted-consensus-(day|high)/);
-  assert.match(heroWaves, /cert-ring-svg cert-ring-high/);
-  assert.match(heroWaves, /87%/);
-  assert.match(heroWaves, /Certainty/);
-  assert.match(heroWaves, /Adaptive consensus/);
-  assert.match(heroWaves, /data-action="open-forecast-high-info"/);
+  assert.match(tile, /certainty-tile-count">87<\/span>/);
+  assert.match(tile, /Adaptive consensus/);
+  assert.match(tile, /data-action="open-forecast-high-info"/);
 
   const weatherHtml = renderWeatherPage(state, sky);
   assert.match(weatherHtml, /Adaptive consensus/);

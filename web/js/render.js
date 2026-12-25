@@ -20,7 +20,7 @@ import { dayWater, partAmounts, renderDays, renderHours, renderParts } from "./o
 import {
   renderCertaintyRingSvg,
   renderForecastHigh,
-  renderWeightedConsensusWaves,
+  renderCertaintyTile,
   renderSourceWeights,
   waveLayout,
   waveRangeText,
@@ -909,20 +909,17 @@ export function renderWeatherPage(state, sky) {
     ? upcomingDaysFor(forecast, now).find((d) => d.date.raw === tomorrowDate.raw)
     : null;
 
-  const wavesHtml =
+  const tomorrowHtml =
     tomorrow && tomorrow.high != null
-      ? renderWeightedConsensusWaves(tomorrow, {
+      ? renderCertaintyTile(tomorrow, {
           title: "Tomorrow’s high",
           noStation: place.consensusOnly,
           forecast,
           units,
           infoDay: tomorrow.day,
-          compact: state.compact === true,
-          onPlot: (draw) => { state.wavePlots?.push(state.compact === true ? null : draw); },
         })
       : "";
 
-  const tomorrowHtml = wavesHtml ? `<div class="weather-hero-waves">${wavesHtml}</div>` : "";
   const readingsStripHtml = renderNowReadingsStrip(forecast, now, units);
   const alertsHtml = renderAlertsSection(forecast, now);
 
@@ -950,9 +947,9 @@ export function renderWeatherPage(state, sky) {
           ${heroBody}
         </div>
       </div>
-      ${tomorrowHtml}
       ${offlineHtml}
       ${alertsHtml}
+      ${tomorrowHtml}
       ${readingsStripHtml}
     </div>
     <div class="weather-outlook">${outlook}</div>

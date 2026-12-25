@@ -303,7 +303,6 @@ function render({ edited = null } = {}) {
   }
   state.pointChoices = controls.choices();
   const width = window.innerWidth || 1024;
-  state.compact = width < 768;
   const skyShape = width < 768 ? "tall" : "wide";
   const theme = cedarSkyTheme(state.forecast?.place, state.now);
   const sky = skyStyleFor(state.forecast, state.now, state.settings.livingSky, skyShape);

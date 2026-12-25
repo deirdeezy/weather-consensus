@@ -205,7 +205,7 @@ const consensusLogo = (attributes = "") => `<g class="source-wave-brand-mark" ${
 
 let wavePaintCount = 0; // gradient ids stay unique when a page draws several charts
 
-/** Glowing coloured source waves converging on the thinking mind (`brandMark`, js/mind.js) or the three-circle mark. */
+/** Glowing coloured source waves running into the live globe (js/mind.js). */
 export function renderSourceWavesSvg(
   day,
   {
@@ -215,8 +215,6 @@ export function renderSourceWavesSvg(
     tempUnit = "celsius",
     noStation = false,
     large = false,
-    brandMark = false,
-    compact = false,
     width = 0,
   } = {}
 ) {
@@ -225,19 +223,17 @@ export function renderSourceWavesSvg(
 
   // Drawn close to its on-screen size, so strokes, dots and the mark keep the app's weight on a phone.
   // On a wide page the lines run the whole way across at the app's own size (`width`: the room measured there).
-  const wide = brandMark && !compact && width >= 200;
-  const W = wide ? width : brandMark ? (compact ? 210 : 330) : 380;
-  const H = wide ? 166 : brandMark ? (compact ? 82 : 140) : large ? 156 : 96;
-  const mark = brandMark ? (compact ? 52 : wide ? 80 : 60) : 36; // the mind, or the consensus logo
-  const markPad = mark / 2 + (brandMark ? 5 : 8);
-  const rightPad = brandMark ? markPad : 26;
-  const w = Math.max(0, W - rightPad);
-  const endX = brandMark ? W - markPad : w + 10;
+  const wide = width >= 200;
+  const W = wide ? width : 330;
+  const H = wide ? 166 : 140;
+  const mark = wide ? 80 : 60;
+  const markPad = mark / 2 + 5;
+  const endX = W - markPad;
   const endY = H * layout.meeting;
-  // Beside the Certainty tile the drawing is as tall above the logo as below it, so the two centres line up.
+  // As tall above the globe as below it, so the globe sits at the drawing's centre.
   const reach = Math.max(endY, H - endY, markPad);
-  const top = brandMark ? endY - reach : 0;
-  const height = brandMark ? reach * 2 : H;
+  const top = endY - reach;
+  const height = reach * 2;
   const low = (day.certainty ?? 100) < 50;
 
   let bandHtml = "";
@@ -247,8 +243,8 @@ export function renderSourceWavesSvg(
     bandHtml = `<rect x="${(endX - 8).toFixed(2)}" y="${by.toFixed(2)}" width="16" height="${bh.toFixed(2)}" rx="8" class="source-wave-band"/>`;
   }
 
-  const tipX = brandMark ? endX - mark / 2 : endX; // lines stop at the globe's edge
-  const lengths = brandMark ? waveLengths(layout, Math.max(0, tipX - 8)) : null;
+  const tipX = endX - mark / 2; // lines stop at the globe's edge
+  const lengths = waveLengths(layout, Math.max(0, tipX - 8));
   const live = []; // each line's path, colour and weight, for the pulses
   const paintId = `wave-${++wavePaintCount}`;
   const paints = [];
@@ -257,8 +253,8 @@ export function renderSourceWavesSvg(
       const color = sourceColor(row.id);
       const y = H * layout.curve(row).start.y;
       const lift = (i % 2 === 0 ? -1 : 1) * H * (0.06 + 0.018 * (i % 4));
-      const x = lengths ? tipX - lengths[i] : 8;
-      const reachX = lengths ? endX - x : w;
+      const x = tipX - lengths[i];
+      const reachX = endX - x;
       const c1x = x + reachX * 0.36;
       const c1y = y + lift;
       const c2x = x + reachX * 0.53;
@@ -275,13 +271,8 @@ export function renderSourceWavesSvg(
     })
     .join("");
 
-  // Beside the Certainty tile the lines feed the thinking mind (the logo is in the tile); elsewhere they meet in the logo.
-  const meetingMark = brandMark ? "" : `<g class="source-wave-meeting-group source-wave-brand-group" transform="translate(${endX.toFixed(2)} ${endY.toFixed(2)})">
-        <circle cx="0" cy="0" r="${(mark * 0.8).toFixed(1)}" fill="url(#${paintId}-glow)" class="source-wave-halo"/>
-        ${consensusLogo(`transform="scale(${(mark / 604).toFixed(4)}) translate(-512 -510)"`)}
-      </g>`;
   const mind = { x: Number(endX.toFixed(2)), y: Number(endY.toFixed(2)), r: mark / 2, width: W, top: Number(top.toFixed(2)), waves: live };
-  const mindCanvas = brandMark ? `<canvas class="mind-canvas" data-mind="${escHtml(JSON.stringify(mind))}" aria-hidden="true"></canvas>` : "";
+  const mindCanvas = `<canvas class="mind-canvas" data-mind="${escHtml(JSON.stringify(mind))}" aria-hidden="true"></canvas>`;
 
   const label = waveAccessibleLabel(title, day, layout, {
     sources,
@@ -290,71 +281,43 @@ export function renderSourceWavesSvg(
     noStation,
   });
 
-  return `<svg class="source-waves-svg${large ? " is-large" : ""}${brandMark ? " has-brand-mark" : ""}" viewBox="0 ${top.toFixed(2)} ${W} ${height.toFixed(2)}" preserveAspectRatio="${brandMark ? "xMaxYMid" : "xMidYMid"} meet" role="img" aria-label="${escHtml(label)}">
-    <defs>${paints.join("")}<radialGradient id="${paintId}-glow"><stop offset="0.35" stop-color="#FFFFFF" stop-opacity="0.55"/><stop offset="0.65" stop-color="#DCEBFF" stop-opacity="0.2"/><stop offset="1" stop-color="#DCEBFF" stop-opacity="0"/></radialGradient></defs>
+  return `<svg class="source-waves-svg${large ? " is-large" : ""}" viewBox="0 ${top.toFixed(2)} ${W} ${height.toFixed(2)}" preserveAspectRatio="xMaxYMid meet" role="img" aria-label="${escHtml(label)}">
+    <defs>${paints.join("")}</defs>
     ${bandHtml}
     ${curvesHtml}
-    ${meetingMark}
   </svg>${mindCanvas}`;
 }
 
-/** Weather page hero waves: converging lines meeting at the three-circle mark,
- * beside the Certainty ring for tomorrow's high (its numbers lead the 14-day forecast), with a small "Adaptive consensus" caption + i button. */
-export function renderWeightedConsensusWaves(
-  day,
-  {
-    title = "Tomorrow’s high",
-    noStation = false,
-    forecast = null,
-    units,
-    infoDay = null,
-    compact = false,
-    onPlot = null, // given a function (width) that draws the lines for the room they really have
-  } = {}
-) {
-  if (!day || day.high == null) return "";
-  const layout = waveLayout(day);
+/** The Certainty tile above the sun and moon (owner, 25 Dec 2026): the logo and "Adaptive consensus" on top, then the live
+ * globe inside a ring filled to the Certainty of tomorrow's high. The ring's pieces are the sources, each as long as its
+ * weight. The number stands beside it, set like the big temperature. */
+export function renderCertaintyTile(day, { title = "Tomorrow’s high", noStation = false, forecast = null, units, infoDay = null } = {}) {
+  const layout = day?.high != null ? waveLayout(day) : null;
   if (!layout) return "";
-  const tempUnit = units?.temperature ?? "celsius";
-  const dayAttr = infoDay ?? day.day;
-  const emptyRing = noStation || day.certainty == null || day.highScored === false;
-  const ringText = emptyRing ? MISSING : formatPercent(day.certainty);
-
-  const plot = (width) => renderSourceWavesSvg(day, {
-          title,
-          sources: forecast?.sources ?? [],
-          placeName: forecast?.place?.name ?? "",
-          tempUnit,
-          noStation,
-          large: true,
-          brandMark: true,
-          compact,
-          width,
-        });
-  onPlot?.(plot);
-  return `<div class="weighted-consensus-band">
-    <div class="weighted-consensus-main">
-      <div class="weighted-consensus-plot wave-plot">
-        ${plot(0)}
-      </div>
-      <div class="weighted-consensus-summary">
-        <div class="weighted-consensus-cert">
-          <div class="weighted-consensus-ring">
-            ${renderCertaintyRingSvg(day.certainty, day.certaintyTier, 48, 4, emptyRing)}
-            <span class="weighted-consensus-ring-text${emptyRing ? " is-empty" : ""}">${escHtml(ringText)}</span>
-          </div>
-          <span class="weighted-consensus-cert-label">Certainty</span>
-        </div>
-        <div class="weighted-consensus-caption">
-          <svg class="weighted-consensus-logo" width="22" height="22" viewBox="205 215 614 590" aria-hidden="true">${consensusLogo()}</svg>
-          <span class="weighted-consensus-label">Adaptive consensus</span>
-          <button type="button" class="info-icon-btn weighted-consensus-info" data-action="open-forecast-high-info" data-day="${escHtml(dayAttr)}" data-title="${escHtml(title)}" aria-label="About adaptive consensus">
-            ${uiIcon("info", 14)}
-          </button>
-        </div>
+  const empty = noStation || day.certainty == null || day.highScored === false;
+  const share = empty ? 0 : Math.max(0, Math.min(99, Math.round(day.certainty)));
+  const sources = layout.sources.map((row) => ({ c: sourceColor(row.id), w: row.weight }));
+  const label = waveAccessibleLabel(title, day, layout, {
+    sources: forecast?.sources ?? [],
+    placeName: forecast?.place?.name ?? "",
+    tempUnit: units?.temperature ?? "celsius",
+    noStation,
+  });
+  const dayAttr = escHtml(infoDay ?? day.day);
+  return `<section class="certainty-tile readings-panel">
+    <div class="certainty-tile-head">
+      <svg class="certainty-tile-logo" width="24" height="24" viewBox="205 215 614 590" aria-hidden="true">${consensusLogo()}</svg>
+      <h2>Adaptive consensus</h2>
+      <button type="button" class="info-icon-btn" data-action="open-forecast-high-info" data-day="${dayAttr}" data-title="${escHtml(title)}" aria-label="About adaptive consensus">${uiIcon("info", 16)}</button>
+    </div>
+    <div class="certainty-tile-body" role="img" aria-label="${escHtml(label)}">
+      <canvas class="mind-dial" data-share="${share}" data-key="${escHtml(`${forecast?.place?.id ?? ""} ${share}`)}" data-sources="${escHtml(JSON.stringify(sources))}"></canvas>
+      <div class="certainty-tile-words">
+        <div class="certainty-tile-number">${empty ? MISSING : `<span class="certainty-tile-count">${share}</span><small>%</small>`}</div>
+        <div class="certainty-tile-label">Certainty</div>
       </div>
     </div>
-  </div>`;
+  </section>`;
 }
 
 /** ForecastHigh band used on Consensus page and expanded Day detail panel. */
@@ -398,7 +361,6 @@ export function renderForecastHigh(
     tempUnit,
     noStation,
     large,
-    brandMark: true,
     width: width >= 420 ? width : 0, // on a phone the drawing's own shape fits
   });
   if (layout) onPlot?.(plot);
