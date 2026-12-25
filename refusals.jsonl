@@ -3974,3 +3974,5 @@
 {"time": "2026-12-25T10:07:35Z", "place": "ottawa", "source": "jma_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus2 (runner setup record)"}
 {"time": "2026-12-25T10:09:13Z", "place": "yuma", "source": "jma_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus2 (runner setup record)"}
 {"time": "2026-12-25T10:09:43Z", "place": "yuma", "source": "icon_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure westus2 (runner setup record)"}
+{"time": "2026-12-25T10:19:03Z", "place": "kitimat", "source": "cma_grapes_global", "kind": "extra", "detail": "network: try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus (runner setup record)"}
+{"time": "2026-12-25T10:19:33Z", "place": "mk-bay-marina", "source": "jma_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure eastus (runner setup record)"}
