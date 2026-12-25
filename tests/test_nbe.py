@@ -150,3 +150,12 @@ def test_archive_both_file_names_and_damaged_files(tmp_path):
     (tmp_path / "20260111_00.txt.gz").write_bytes(whole)
     with pytest.raises(nbe.BulletinError, match="saved twice"):
         nbe.read_archive(tmp_path, {"CYXT": -6})
+
+
+def test_version_5_files_end_with_one_empty_line():
+    """Every 00, 12 and 18 UTC file since 5 May 2026 ends "...6\\n\\n", without the older line of spaces."""
+    data = (FIXTURES / "20261224_12.txt").read_bytes().rstrip()
+    assert nbe.parse(data + b"\n\n", {"CYXT": -6.0})[1]
+    for cut in (data, data + b"\n", data[:-40], data[:-40] + b"\n"):
+        with pytest.raises(nbe.BulletinError, match="cut off"):
+            nbe.parse(cut, {"CYXT": -6.0})

@@ -127,7 +127,8 @@ def parse(data: bytes, stations: dict[str, float]) -> tuple[datetime, list[tuple
     when = {m.groups()[1:] for m in heads}
     if len(when) != 1:
         raise BulletinError("more than one issue time")
-    if data[data.rstrip(b"\r\n").rfind(b"\n") + 1:].strip():
+    # A whole file ends with a line of spaces, or since version 5 (5 May 2026) with one bare empty line, found nowhere else in it.
+    if data[data.rstrip(b"\r\n").rfind(b"\n") + 1:].strip() and not data.replace(b"\r", b"").endswith(b"\n\n"):
         raise BulletinError("cut off")
     month, day, year, hour = map(int, when.pop())
     try:
