@@ -29,7 +29,9 @@ final class UIJRenderTests: XCTestCase {
             .modifier(ForecastTabAppearance())
             .environment(\.nowOverride, sample.clock)
             let name = night ? "night" : "day"
-            try await capture(tabs, window, name)
+            try await capture(tabs, window, name, wait: 3500) // the Certainty ring has filled
+            if !night { try await capture(tabs.dynamicTypeSize(.accessibility2), window, "day-large-type") }
+            try await capture(tabs, window, name + "-again") // the ring stays full the second time
             let scroll = try XCTUnwrap(verticalScroll(window))
             scroll.setContentOffset(CGPoint(x: 0, y: night ? 570 : 530), animated: false)
             try await Task.sleep(for: .milliseconds(350))
@@ -75,10 +77,10 @@ final class UIJRenderTests: XCTestCase {
         return nil
     }
 
-    @MainActor private func capture(_ view: some View, _ window: UIWindow, _ name: String) async throws {
+    @MainActor private func capture(_ view: some View, _ window: UIWindow, _ name: String, wait: Int = 1200) async throws {
         window.rootViewController = UIHostingController(rootView: view)
         window.isHidden = false
-        try await Task.sleep(for: .milliseconds(1200))
+        try await Task.sleep(for: .milliseconds(wait))
         try save(window, name)
     }
 

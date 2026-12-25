@@ -38,6 +38,13 @@ struct SourceWavesTests {
         #expect(layout.lengths(room: 150).allSatisfy { $0 > 119 && $0 <= 150 })
     }
 
+    /// The Certainty tile never says 100%, and shows no number where nothing was measured.
+    @MainActor @Test func certaintyTileShare() {
+        #expect(CertaintyTile.share(day(certainty: 86), noStation: false) == 86)
+        #expect(CertaintyTile.share(day(certainty: 100), noStation: false) == 99)
+        #expect(CertaintyTile.share(day(certainty: nil), noStation: false) == nil)
+        #expect(CertaintyTile.share(day(certainty: 86), noStation: true) == nil)
+    }
     @Test func mindColoursFollowTheWeights() {
         let weights = [0.35, 0.3, 0.2, 0.1, 0.05]
         var counts = [Int](repeating: 0, count: 5)

@@ -16,9 +16,11 @@ struct ThinkingMind: View {
     let waves: [Wave]
     let center: CGPoint
     let radius: CGFloat
+    /// In the Certainty ring: one small spark along each short path.
+    var dial = false
 
     var body: some View {
-        FrameClock(make: { MindView() }) { $0.scene = MindScene(waves: waves, center: center, radius: radius) }
+        FrameClock(make: { MindView() }) { $0.scene = MindScene(waves: waves, center: center, radius: radius, dial: dial) }
             .padding(-Self.bleed)
             .background {
                 // The glow, then deep blue behind the globe so it reads over bright cloud. Neither moves, so they are drawn once.
@@ -60,6 +62,7 @@ struct MindScene: Equatable {
     let radius: CGFloat
     /// The globe alone, small, with fewer points so it reads at icon size.
     var icon = false
+    var dial = false
 
     private var shape: MindShape { icon ? .icon : .globe }
 
@@ -97,15 +100,15 @@ struct MindScene: Equatable {
 
         for (i, wave) in waves.enumerated() where wave.points.count == 4 {
             let p = wave.points
-            for j in 0..<2 {
-                let dot = spark((7 + wave.weight * 22) * k, wave.color)
+            for j in 0..<(dial ? 1 : 2) {
+                let dot = spark(dial ? R * 0.1 : (7 + wave.weight * 22) * k, wave.color)
                 let seconds = 1 / (0.16 + wave.weight * 1.1), start = (Double(j) / 2 + Self.noise(i)).truncatingRemainder(dividingBy: 1)
                 loop(dot, "position", every: seconds, from: start, steps: 48) { f in
                     let m = 1 - f, a = m * m * m, b = 3 * m * m * f, c = 3 * m * f * f, d = f * f * f
                     return CGPoint(x: a * p[0].x + b * p[1].x + c * p[2].x + d * p[3].x,
                                    y: a * p[0].y + b * p[1].y + c * p[2].y + d * p[3].y)
                 }
-                loop(dot, "opacity", every: seconds, from: start, steps: 8) { min(1, $0 * 8) }
+                loop(dot, "opacity", every: seconds, from: start, steps: 8) { dial ? sin($0 * .pi) : min(1, $0 * 8) }
             }
         }
 

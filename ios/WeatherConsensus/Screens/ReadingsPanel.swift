@@ -248,6 +248,31 @@ private struct ReadingsWideLayout: Layout {
     }
 }
 
+/// The sky's words on the left and a tile above the sun and moon, as wide as they are, both ending at the same line.
+struct SkyColumns: Layout {
+    private static let spacing: CGFloat = 14
+
+    private func widths(_ total: CGFloat, _ count: Int) -> [CGFloat] {
+        guard count == 2 else { return Array(repeating: total, count: count) }
+        let widths = ReadingsText.wideWidths(totalWidth: total, spacing: Self.spacing)
+        return [widths.instruments, widths.sunMoon]
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 852
+        let heights = zip(subviews, widths(width, subviews.count)).map { $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }
+        return CGSize(width: width, height: heights.max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (view, width) in zip(subviews, widths(bounds.width, subviews.count)) {
+            view.place(at: CGPoint(x: x, y: bounds.maxY), anchor: .bottomLeading, proposal: ProposedViewSize(width: width, height: nil))
+            x += width + Self.spacing
+        }
+    }
+}
+
 // MARK: - Shared instrument column & dial palette
 
 private enum ReadingsPalette {

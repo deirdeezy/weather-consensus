@@ -56,14 +56,106 @@ struct ForecastHigh: View {
     let title: String
     let noStation: Bool
     var large = false
-    var strip = false
-    @State private var showsDetails = false
     @Environment(\.unitChoice) private var units
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drawnDay: LocalDate?
 
-    private var explanation: CardInfo {
+    private var heading: some View {
+        HStack(spacing: 7) {
+            Text(verbatim: title).font(.inter(large ? 23 : 20, .extraBold, relativeTo: .title2))
+                .accessibilityHidden(true)
+            CardInfoButton(info: HighDetails(day: day, title: title, noStation: noStation).info(units))
+        }
+    }
+
+    @ViewBuilder private func plot(_ chart: WaveLayout) -> some View {
+        Color.clear
+            .frame(minWidth: 80, maxWidth: .infinity)
+            .frame(height: large ? 166 : 106)
+            .overlay {
+                SourceWaves(layout: chart,
+                            drawn: reduceMotion || drawnDay == day.date, globe: large ? 80 : 52)
+            }
+    }
+
+    var body: some View {
+        let chart = WaveLayout(day)
+        VStack(alignment: .leading, spacing: 6) {
+            heading
+            ViewThatFits(in: .horizontal) {
+                if type < .xxLarge {
+                    HStack(spacing: 6) {
+                        if let chart { plot(chart) }
+                        result
+                    }
+                }
+                VStack(spacing: 6) {
+                    if let chart { plot(chart) }
+                    result
+                }
+            }
+            .frame(maxWidth: .infinity)
+            HighRange(day: day)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 13)
+        .task(id: chart == nil ? nil : day.date) {
+            guard chart != nil, drawnDay != day.date else { return }
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.72)) { drawnDay = day.date }
+        }
+    }
+
+    private var result: some View { HighResult(day: day, title: title, noStation: noStation, large: large) }
+}
+
+/// The high beside its Certainty ring.
+private struct HighResult: View {
+    let day: PlaceForecast.Day
+    let title: String
+    let noStation: Bool
+    var large = false
+    @Environment(\.unitChoice) private var units
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        let stacked = type >= .xxLarge || large
+        let axis = stacked ? AnyLayout(VStackLayout(spacing: 5)) : AnyLayout(HStackLayout(spacing: 10))
+        return axis {
+            Text(verbatim: ValueText.shortTemperature(day.high, in: units.temperature))
+                .font(.inter(large ? 54 : 42, .extraBold, relativeTo: .largeTitle))
+                .fixedSize(horizontal: true, vertical: false)
+            VStack(spacing: 3) {
+                BigCertaintyRing(day: day, size: large ? 72 : 59, fontSize: large ? 18 : 15,
+                                 noStation: noStation || day.certainty == nil)
+                Text("Certainty").font(.inter(13, .bold, relativeTo: .caption))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: WaveText.spoken(title, day: day, unit: units.temperature, noStation: noStation)))
+    }
+}
+
+private struct HighRange: View {
+    let day: PlaceForecast.Day
+    @Environment(\.unitChoice) private var units
+
+    var body: some View {
+        if let range = WaveText.range(day, unit: units.temperature) {
+            Text(verbatim: range).font(.inter(15, .semibold, relativeTo: .subheadline))
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// What the Certainty tile opens: the high, its range, and what the lines and ring mean.
+struct HighDetails: View {
+    let day: PlaceForecast.Day
+    let title: String
+    let noStation: Bool
+    @Environment(\.unitChoice) private var units
+
+    func info(_ units: UnitChoice) -> CardInfo {
         var lines = [String]()
         if WaveLayout(day) != nil {
             lines.append(day.certainty == nil
@@ -80,127 +172,14 @@ struct ForecastHigh: View {
         return CardInfo(title: title, accessibilityLabel: title, lines: lines)
     }
 
-    private var heading: some View {
-        HStack(spacing: 7) {
-            Text(verbatim: title).font(.inter(large ? 23 : 20, .extraBold, relativeTo: .title2))
-                .accessibilityHidden(true)
-            CardInfoButton(info: explanation)
-        }
-    }
-
-    private var result: some View {
-        let stacked = type >= .xxLarge || large
-        let axis = stacked ? AnyLayout(VStackLayout(spacing: 5)) : AnyLayout(HStackLayout(spacing: 10))
-        return axis {
-            Text(verbatim: ValueText.shortTemperature(day.high, in: units.temperature))
-                .font(.inter(large ? 54 : 42, .extraBold, relativeTo: .largeTitle))
-                .fixedSize(horizontal: true, vertical: false)
-            VStack(spacing: 3) {
-                BigCertaintyRing(day: day, size: large ? 72 : 59, fontSize: large ? 18 : 15,
-                                 noStation: noStation || day.certainty == nil)
-                Text("Certainty").font(.inter(13, .bold, relativeTo: .caption))
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: WaveText.spoken(title, day: day, unit: units.temperature, noStation: noStation)))
-    }
-
-    @ViewBuilder private func plot(_ chart: WaveLayout) -> some View {
-        Color.clear
-            .frame(minWidth: 80, maxWidth: .infinity)
-            .frame(height: large ? 166 : strip ? 70 : 106)
-            .overlay {
-                SourceWaves(layout: chart,
-                            drawn: reduceMotion || drawnDay == day.date, globe: large ? 80 : 52)
-            }
-    }
-
     var body: some View {
-        let chart = WaveLayout(day)
-        Group {
-            if strip {
-                weatherStrip(chart)
-            } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    heading
-                    ViewThatFits(in: .horizontal) {
-                        if type < .xxLarge {
-                            HStack(spacing: 6) {
-                                if let chart { plot(chart) }
-                                result
-                            }
-                        }
-                        VStack(spacing: 6) {
-                            if let chart { plot(chart) }
-                            result
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    range
-                }
-                .padding(.horizontal, 14).padding(.vertical, 13)
-            }
-        }
-        .task(id: chart == nil ? nil : day.date) {
-            guard chart != nil, drawnDay != day.date else { return }
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.72)) { drawnDay = day.date }
-        }
-    }
-
-    private var stripResult: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            // Certainty only (owner, 22 Dec): tomorrow's numbers lead the 14-day forecast.
-            HStack(spacing: 8) {
-                BigCertaintyRing(day: day, size: large ? 58 : 48, fontSize: large ? 16 : 14,
-                                 noStation: noStation || day.certainty == nil)
-                Text("Certainty").font(.inter(large ? 18 : 15, .bold, relativeTo: .headline))
-                    .foregroundStyle(.white)
-            }
-            HStack(spacing: large ? 7 : 5) {
-                BrandCircles().frame(width: large ? 22 : 18, height: large ? 22 : 18).accessibilityHidden(true)
-                Text("Adaptive consensus").font(.inter(large ? 13 : 11, .medium, relativeTo: .caption))
-                Image(systemName: "info.circle").font(.footnote)
-            }
-            .foregroundStyle(.white)
-        }
-    }
-
-    private func weatherStrip(_ chart: WaveLayout?) -> some View {
-        let layout = type >= .xxLarge ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
-        return layout {
-            if let chart {
-                // The logo's centre lines up with the Certainty block's centre.
-                plot(chart).alignmentGuide(VerticalAlignment.center) { $0.height * chart.meeting }
-            }
-            Button { showsDetails = true } label: {
-                // Bright cloud passes behind this corner: a glass tile keeps it readable, as on the website.
-                stripResult.fixedSize().padding(.horizontal, large ? 16 : 12).padding(.vertical, large ? 12 : 10)
-                    .readingsGlassPanel().contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(verbatim: WaveText.spoken(title, day: day, unit: units.temperature, noStation: noStation)))
-            .accessibilityHint(Text("Shows tomorrow’s high and how the sources contribute."))
-            .sheet(isPresented: $showsDetails) {
-                InfoSheet {
-                    Text(verbatim: title).font(.inter(22, .bold, relativeTo: .title2))
-                        .accessibilityAddTraits(.isHeader)
-                    result.frame(maxWidth: .infinity)
-                    range
-                    ForEach(explanation.lines, id: \.self) { line in
-                        Text(verbatim: line).font(.inter(16, .regular))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    @ViewBuilder private var range: some View {
-        if let range = WaveText.range(day, unit: units.temperature) {
-            Text(verbatim: range).font(.inter(15, .semibold, relativeTo: .subheadline))
-                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
+        Text(verbatim: title).font(.inter(22, .bold, relativeTo: .title2))
+            .accessibilityAddTraits(.isHeader)
+        HighResult(day: day, title: title, noStation: noStation).frame(maxWidth: .infinity)
+        HighRange(day: day)
+        ForEach(info(units).lines, id: \.self) { line in
+            Text(verbatim: line).font(.inter(16, .regular))
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

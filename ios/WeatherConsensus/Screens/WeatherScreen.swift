@@ -62,9 +62,22 @@ struct WeatherScreen: View {
             VStack(alignment: .leading, spacing: desktop ? 16 : 6) {
                 ForecastMasthead(openSettings: openSettings)
                 if let forecast = model.forecast {
-                    header(style: style, now: now)
-                    WeatherHero(forecast: forecast, now: now, desktop: desktop)
-                    WeatherReadings(forecast: forecast, alerts: model.alerts, now: now)
+                    if desktop {
+                        SkyColumns {
+                            VStack(alignment: .leading, spacing: 16) {
+                                header(style: style, now: now)
+                                WeatherHero(forecast: forecast, now: now, desktop: true)
+                                WeatherWarnings(forecast: forecast, alerts: model.alerts, now: now)
+                            }
+                            TomorrowTile(forecast: forecast, now: now)
+                        }
+                    } else {
+                        header(style: style, now: now)
+                        WeatherHero(forecast: forecast, now: now, desktop: false)
+                        WeatherWarnings(forecast: forecast, alerts: model.alerts, now: now)
+                        TomorrowTile(forecast: forecast, now: now).padding(.vertical, 4)
+                    }
+                    WeatherReadings(forecast: forecast, now: now)
                 }
             }
             .frame(maxWidth: wideLayout ? 1540 : 640, alignment: .leading)
@@ -153,23 +166,13 @@ private struct WeatherHero: View {
     let desktop: Bool
 
     var body: some View {
-        let layout = desktop ? AnyLayout(HStackLayout(alignment: .center, spacing: 16))
-                             : AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-        layout {
-            if let observation = forecast.now {
-                NowCard(observation: observation, place: forecast.place, now: now,
-                        today: forecast.localToday(at: now), fog: forecast.fog, summary: desktop ? nil : forecast)
-                    .frame(maxWidth: desktop ? 282 : .infinity, alignment: .leading)
-            } else {
-                ModelNowCard(forecast: forecast, now: now, summary: desktop ? nil : forecast)
-                    .frame(maxWidth: desktop ? 282 : .infinity, alignment: .leading)
-            }
-            if let tomorrow = forecast.upcomingDays(at: now).first(where: {
-                $0.date == .tomorrow(at: now, in: forecast.place.timeZone)
-            }), tomorrow.high != nil {
-                ForecastHigh(day: tomorrow, title: String(localized: "Tomorrow’s high"),
-                             noStation: forecast.place.consensusOnly, large: desktop, strip: true)
-            }
+        if let observation = forecast.now {
+            NowCard(observation: observation, place: forecast.place, now: now,
+                    today: forecast.localToday(at: now), fog: forecast.fog, summary: desktop ? nil : forecast)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            ModelNowCard(forecast: forecast, now: now, summary: desktop ? nil : forecast)
+                .frame(maxWidth: desktop ? 282 : .infinity, alignment: .leading)
         }
         if desktop, let observation = forecast.now, ObservationAge(observedAt: observation.cardAsOf, now: now).state != .hidden {
             DaySummaryLine(forecast: forecast, now: now, onSky: true).skyShade()
@@ -181,7 +184,22 @@ private struct WeatherHero: View {
     }
 }
 
-private struct WeatherReadings: View {
+/// Tomorrow's Certainty and what it is made of, above the sun and moon (owner, 25 Dec 2026).
+private struct TomorrowTile: View {
+    let forecast: PlaceForecast
+    let now: Date
+
+    var body: some View {
+        if let tomorrow = forecast.upcomingDays(at: now).first(where: {
+            $0.date == .tomorrow(at: now, in: forecast.place.timeZone)
+        }), tomorrow.high != nil {
+            CertaintyTile(day: tomorrow, title: String(localized: "Tomorrow’s high"),
+                          place: forecast.place.id, noStation: forecast.place.consensusOnly)
+        }
+    }
+}
+
+private struct WeatherWarnings: View {
     let forecast: PlaceForecast
     let alerts: EcccAlerts?
     let now: Date
@@ -196,6 +214,14 @@ private struct WeatherReadings: View {
         } else {
             WarningsNotCovered()
         }
+    }
+}
+
+private struct WeatherReadings: View {
+    let forecast: PlaceForecast
+    let now: Date
+
+    var body: some View {
         if let observation = forecast.now {
             NowCard(observation: observation, place: forecast.place, now: now,
                     hour: ModelNowText.current(forecast.hourlyStrip, now: now), readingsOnly: true)

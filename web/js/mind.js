@@ -155,7 +155,7 @@ function paintIcon(canvas, t) {
   drawMind(g, { x: size / 2, y: size / 2, r: size * 0.375, waves: canvas.mindWaves, icon: true }, t);
 }
 
-const DIAL_S = 2.2; // seconds for the ring to fill
+const DIAL_S = 1; // seconds for the ring to fill
 let dialKey = null; // the place and Certainty last shown, so a redraw does not fill the ring again
 let dialFrom = -99;
 
