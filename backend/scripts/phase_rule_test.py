@@ -64,7 +64,8 @@ def main() -> None:
     def row(name, d):
         s, r = d[d.y == 1], d[d.y == 0]
         pct = lambda v: "" if not len(v) else f"{100 * v.mean():.2f}%"
-        return (f"| {name} | {len(d) // len(pr.AGES):,} | {len(s) // len(pr.AGES):,} | {100 * d.a.mean():.2f} | {100 * d.b.mean():.2f} | "
+        k = d.age.nunique()  # each hour is scored once per reading age
+        return (f"| {name} | {len(d) // k:,} | {len(s) // k:,} | {100 * d.a.mean():.2f} | {100 * d.b.mean():.2f} | "
                 f"{pct(s.live == 0)} | {pct(s.new == 0)} | {pct(r.live == 1)} | {pct(r.new == 1)} |")
     md = ["# Rain or snow by the hour: rule P2 on hidden data (run by `backend/scripts/phase_rule_test.py`)", "",
           f"**{'PASS' if ok else 'FAIL'}**: error per 100 hours {100 * c.mean():+.2f} ({lo:+.2f} to {hi:+.2f}).", "",
