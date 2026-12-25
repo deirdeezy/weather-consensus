@@ -7,8 +7,8 @@ of station observations for the same dates.
 Only information known at issue time is used: for lead L, the rolling
 windows end L + 1 days before the target date.
 
-Evidence: Kitimat pilot backtest (see docs/ALGORITHM.md). Day 1 high
-average miss 1.00 deg C vs ECMWF 1.42 and equal weights 1.20.
+Evidence: Kitimat backtest (see docs/ALGORITHM.md). Day 1 high
+average miss 0.96 deg C vs ECMWF 1.42 and equal weights 1.20.
 """
 from __future__ import annotations
 
@@ -237,6 +237,12 @@ def joint_at(R: pd.DataFrame, lead: int) -> pd.DataFrame | None:
         return None
     stop = len(R) - 1 - lead
     return pd.DataFrame(joint_matrix(R.to_numpy(float)[max(0, stop - WEIGHT_DAYS):max(0, stop)]), R.columns, R.columns)
+
+
+def saved_joint(scores: dict, lead: int, var: str) -> pd.DataFrame | None:
+    """Rule R1's pair matrix as score.py saved it; None before its first nightly or outside its days."""
+    j = (scores.get("leads", {}).get(str(lead)) or {}).get(var, {}).get("joint")
+    return pd.DataFrame(j["matrix"], j["sources"], j["sources"], dtype=float) if j else None
 
 
 def temperature_stats(F: pd.DataFrame, obs: pd.Series, lead: int, issue) -> dict:

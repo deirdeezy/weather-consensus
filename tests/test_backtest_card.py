@@ -34,8 +34,8 @@ def test_results_file_is_committed_and_labelled():
     assert [x["lead"] for x in r["leads"]] == list(range(1, 8))
     d1 = r["leads"][0]
     # the numbers docs/ALGORITHM.md reports from the same script
-    assert (d1["high"]["consensus"], d1["high"]["baseline"]) == (1.004, 1.424)
-    assert (d1["low"]["consensus"], d1["low"]["baseline"]) == (1.008, 1.475)
+    assert (d1["high"]["consensus"], d1["high"]["baseline"]) == (0.964, 1.424)
+    assert (d1["low"]["consensus"], d1["low"]["baseline"]) == (0.955, 1.475)
     assert d1["high"]["days"] == 285
     assert d1["rain"]["brier_chance"] == 0.092
 

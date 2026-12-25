@@ -1323,7 +1323,7 @@ On the same kept-back days, the chance's squared error (Brier score, lower is be
 Live since the 25 Dec 2026 method for days 1 to 5 at places with their own record. Day 4 was not in the 12-station test; the Kitimat backtest shows it better too (1.427 to 1.416, 1.268 to 1.221). Days 6 and 7 keep the earlier rules until tested. Searched places use a plain average and do not change.
 
 ### Sky word: rule S1 against the word that is really live (25 Dec 2026)
-Correction: the first S1 test used the older shipped word as "before". Since 12 Dec the live word is the equal-weights word after the habit fix. On the same days, against that ([table](research/sky_word/against_live.md), `backend/scripts/sky_word_live.py`): lead 1 68.5% to 73.3%, +4.8 points (+0.0 to +9.3), badly wrong 1.8% to 2.5%: **FAIL**, narrowly. Leads 2 and 3 fail. S1 does not ship; it is saved nightly beside the live word and judged on days that have not happened yet, by the same rule, at 60 scored days.
+Correction: the first S1 test used the older shipped word as "before". Since 12 Dec the live word is the equal-weights word after the habit fix. On the same days, against that ([table](research/sky_word/against_live.md), `backend/scripts/sky_word_live.py`): lead 1 68.5% to 73.3%, +4.8 points (+0.0 to +9.3), badly wrong 1.8% to 2.5%: **FAIL**, narrowly. Leads 2 and 3 fail. S1 does not ship. It is frozen and gets one more test by the same rule on days that had not happened yet: 4 Dec 2026 on, once 60 dry days are in the archive (about the end of March 2027).
 
 ### Hourly temperature: newest days in the habit fix, and rule R1 for the hours (pre-registered 25 Dec 2026, before any result)
 The nightly hourly habit fix for lead L averages the 30 days ending at issue - (L + 1). Every target up to issue - 1 is already known, so at lead 5 it ignores the newest five days.
@@ -1332,3 +1332,17 @@ The nightly hourly habit fix for lead L averages the 30 days ending at issue - (
 - **H2:** H1, with rule R1's shares from the mean of the high's and low's pair matrices.
 
 Data: 12 BC stations, leads 1, 2, 3 and 5, every hour of 1 Nov 2024 to the last archived day. Pass for each step (H1 against H0, H2 against H1): change in average miss entirely below 0 (95%, whole weeks resampled), no station worse by more than 0.05 °C, hours at 0 °C or below not worse. Nothing is tuned.
+
+**Result (25 Dec 2026, [table](research/hour_window/results.md)): both PASS.** 896,444 station-hours. H1 -0.007 °C (-0.010 to -0.004), H2 a further -0.022 °C (-0.026 to -0.019) and -0.058 °C at 0 °C or below; each better at 12 of 12 stations. Day 1: 1.167 to 1.134 °C (2.10 to 2.04 °F). Both are in the live method.
+
+### Rain or snow in the next hours from the temperature we show (pre-registered 25 Dec 2026, before any result)
+The next hours' temperature is moved toward the station's latest reading, but rain or snow is still decided from the temperature before that move, so the app can show 0 °C and rain when the station already reads colder than forecast.
+- **N0, live:** wet-bulb from the daily-fixed, record-weighted temperature (`wxc.phase.forecast_hour`) and the median humidity.
+- **N1:** the same, plus the same fading move the shown temperature gets: (station minus forecast at the reading) x exp(-hours / 6).
+
+Data: BC airports where a person or sensor reports rain or snow by the hour (climate-hourly weather), every hour from 1 Nov 2024 with rain, drizzle, showers (0), snow (1) or both (0.5), forecasts one day old (the closest archived stand-in for the latest run), the reading taken 1, 2, 3, 6 and 12 hours before. Error = distance between the hour's snow share and the report. Pass: change entirely below 0 (95%, whole weeks resampled), no station with 100 or more snow hours worse, and among hours that really snowed the share called rain not higher. Nothing is tuned.
+
+**Result (25 Dec 2026, [table](research/phase_nudge/results.md)): FAIL, not live.** 151,862 station-hours at 11 airports: error 4.28 to 3.84 per 100 hours (-0.45, -0.72 to -0.18), snow called rain 1.8% to 0.9%, better at 9 of 11. But Terrace, with the most snow hours, is slightly worse (7.74 to 7.98, more rain called snow), which the rule does not allow. Next try, written fresh and judged on hours after 25 Dec 2026: the wet-bulb lines themselves by place.
+
+### The live code replayed at Kitimat, old method against new (25 Dec 2026)
+The real scoring and publishing code, issue by issue, 11 Apr to 16 Nov 2026 (not kept back: a check that the live code does what was tested). Day 1: chance of rain Brier 0.095 to 0.067, rain amount 1.61 to 1.55 mm, high 0.87 to 0.85 °C, low 0.94 to 0.91 °C. Day 3: 0.132 to 0.077, 2.14 to 2.01 mm, 1.17 to 1.15 °C, 0.99 to 0.96 °C. Day 5 high level (1.590 to 1.595 °C). Days 6 and 7 unchanged, as intended.

@@ -64,9 +64,9 @@ def training_stats(forecasts, station, daily_truth):
         for hour, group in errors.groupby(errors.index.hour):
             group = group.copy()
             group.index = (group.index + daily.CLIMATE_DAY_OFFSET_H * HOUR).normalize()
-            # hourly_habit at issue I accepts climate dates through I minus lead minus one.
-            fitted = group.reindex(days).shift(lead + 1).rolling(hourly.HABIT_DAYS,
-                                                                 min_periods=hourly.HABIT_MIN).mean()
+            # hourly_habit at issue I accepts climate dates through I minus one (25 Dec 2026; before, I minus lead minus one).
+            fitted = group.reindex(days).shift(1).rolling(hourly.HABIT_DAYS,
+                                                         min_periods=hourly.HABIT_MIN).mean()
             for issue, values in fitted.iterrows():
                 models = hour_scores.setdefault(issue, {"sources": {}})["sources"]
                 for model, value in values.dropna().items():

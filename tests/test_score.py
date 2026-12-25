@@ -39,7 +39,7 @@ def hourly_series(model, rng):
 
 
 def prev_payload(model):
-    rng = np.random.default_rng(len(model))
+    rng = np.random.default_rng(sum(map(ord, model)))  # its own noise: sources that miss together share their say
     times, vals = hourly_series(model, rng)
     h = {"time": times}
     for L in sc.LEADS:

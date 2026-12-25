@@ -170,12 +170,6 @@ def _mean(values):
     return available.mean(), weights
 
 
-def _joint(scores: dict, lead: int, var: str) -> pd.DataFrame | None:
-    """Rule R1's pair matrix as score.py saved it; None before its first nightly or outside its days."""
-    j = (scores.get("leads", {}).get(str(lead)) or {}).get(var, {}).get("joint")
-    return pd.DataFrame(j["matrix"], j["sources"], j["sources"], dtype=float) if j else None
-
-
 def _temperature(F: pd.Series, st: dict, joint: pd.DataFrame | None = None):
     hf = pd.Series({m: v.get("habit_fix") for m, v in st.items()}, dtype=float)
     mse = pd.Series({m: v.get("mse") for m, v in st.items()}, dtype=float)
@@ -291,11 +285,11 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             spread = float("nan")
             if tb.scored(place, L, "tmax"):
                 high_stats = _stats(scores, L, "tmax")
-                hi, spread, w = _temperature(highs, high_stats, _joint(scores, L, "tmax"))
+                hi, spread, w = _temperature(highs, high_stats, cs.saved_joint(scores, L, "tmax"))
             else:
                 hi, w = _mean(row["tmax"])
             if tb.scored(place, L, "tmin"):
-                lo, _, w_lo = _temperature(row["tmin"], _stats(scores, L, "tmin"), _joint(scores, L, "tmin"))
+                lo, _, w_lo = _temperature(row["tmin"], _stats(scores, L, "tmin"), cs.saved_joint(scores, L, "tmin"))
             else:
                 lo, w_lo = _mean(row["tmin"])
             if tb.scored(place, L, "pcp"):
@@ -307,9 +301,9 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         else:
             highs = _with_normal(row["tmax"], N, T, "tmax", L)
             high_stats = _stats(scores, L, "tmax")
-            hi, spread, w = _temperature(highs, high_stats, _joint(scores, L, "tmax"))
+            hi, spread, w = _temperature(highs, high_stats, cs.saved_joint(scores, L, "tmax"))
             lo, _, w_lo = _temperature(_with_normal(row["tmin"], N, T, "tmin", L), _stats(scores, L, "tmin"),
-                                       _joint(scores, L, "tmin"))
+                                       cs.saved_joint(scores, L, "tmin"))
             mm, w_pcp = _precip(_with_normal(row["pcp"], N, T, "pcp", L, hz.PCP_NORMAL_FROM_LEAD),
                                 _stats(scores, L, "pcp"), L in cs.ADAPTIVE_RAIN_LEADS)
         used_weights[L] = {"tmax": w, "tmin": w_lo, "pcp": w_pcp}

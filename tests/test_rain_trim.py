@@ -43,7 +43,8 @@ def check_replay(obs, prev, issue):
         temp = ((hi + lo) / 2).median(axis=1)
         amount = consensus.rain_consensus(x, obs.pcp, L).consensus
         expected = rain_regime.rule_w(amount, temp, obs.pcp, L)[target]
-        assert doc["days"][L-1]["precip_mm"] == pytest.approx(max(expected, 0), abs=.0501)
+        dry = doc["days"][L-1]["precip_chance"] < 50  # rule Z (25 Dec 2026): no amount on a day called dry
+        assert doc["days"][L-1]["precip_mm"] == pytest.approx(0 if dry else max(expected, 0), abs=.0501)
         changed += int(expected != amount[target])
         trim = stats["leads"][str(L)]["pcp"]["trim"]
         for name, kind, low, high in (("mild", temp > 1, .5, 1), ("cold", temp <= 1, 1, 1.5)):

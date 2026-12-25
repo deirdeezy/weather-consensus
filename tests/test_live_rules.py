@@ -50,7 +50,7 @@ def test_one_live_day_equals_the_tested_temperature_method(lead, seed):
     want = cs.temperature_consensus(G, past, lead, joint=lead in cs.JOINT_LEADS).loc[target]
     scores = saved({"leads": {str(lead): {"tmax": {**sc._joint(st["joint"]), "sources": {
         m: {"habit_fix": sc._num(st["habit_fix"][m]), "mse": sc._num(st["mse"][m])} for m in MODELS}}}}})
-    hi, spread, w = pub._temperature(F.loc[target], pub._stats(scores, lead, "tmax"), pub._joint(scores, lead, "tmax"))
+    hi, spread, w = pub._temperature(F.loc[target], pub._stats(scores, lead, "tmax"), cs.saved_joint(scores, lead, "tmax"))
     assert hi == pytest.approx(want.consensus, abs=.002) and spread == pytest.approx(want.spread, abs=.003)
     assert (st["joint"] is not None) == (lead in cs.JOINT_LEADS)
     assert w.sum() == pytest.approx(1) and w.max() <= cs.CAP + .02
@@ -73,7 +73,7 @@ def test_an_unknown_pair_or_no_matrix_keeps_the_old_weights():
     broken.iloc[0, 1] = broken.iloc[1, 0] = np.nan
     pd.testing.assert_series_equal(cs.temperature_weights(st["mse"], here, broken), old)
     pd.testing.assert_series_equal(cs.temperature_weights(st["mse"], here, st["joint"].drop(columns="a", index="a")), old)
-    assert pub._joint({}, 1, "tmax") is None
+    assert cs.saved_joint({}, 1, "tmax") is None
 
 
 @pytest.mark.parametrize("lead", [1, 3, 5, 6])
@@ -103,3 +103,19 @@ def test_town_weights_use_the_airport_pairs():
     st = tb.lead_stats(F, F + 1, o, o, 2, ISSUE)
     assert st["joint"] is not None and st["joint"].shape == (6, 6)
     assert tb.lead_stats(F, F + 1, o, o, 6, ISSUE)["joint"] is None
+
+
+def test_hours_use_the_same_pairs_and_the_newest_days():
+    from wxc import hourly as hr
+    F, o = temps()
+    st = cs.temperature_stats(F, o, 1, ISSUE)
+    var = {**sc._joint(st["joint"]), "sources": {m: {"mse": float(st["mse"][m])} for m in MODELS}}
+    w = hr._temp_weights({"leads": {"1": {"tmax": var, "tmin": var}}}, 0, MODELS)
+    pd.testing.assert_series_equal(w, cs.temperature_weights(st["mse"], st["mse"].notna(), st["joint"]), check_names=False, atol=1e-3)
+    hours = pd.date_range("2026-05-01", "2026-06-30T23:00", freq="h")
+    issue = dt.date(2026, 6, 20)
+    known = [2.0 if hr.climate_date(t.to_pydatetime()) == issue - dt.timedelta(days=1) else 0.0 for t in hours]
+    prev = {"a": {"hourly": {"time": [t.strftime("%Y-%m-%dT%H:%M") for t in hours], "temperature_2m_previous_day5": known}}}
+    truth = pd.Series(0.0, [t.strftime("%Y-%m-%dT%H:00") for t in hours])
+    cell = hr.hourly_habit(prev, truth, issue, ["a"])["a"]["5"]
+    assert set(cell["n"]) == {30} and set(cell["bias"]) == {round(2 / 30, 2)}      # yesterday counts, at lead 5 too

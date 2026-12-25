@@ -208,8 +208,8 @@ def vector_dir(dirs, speeds):
 
 def hourly_habit(prev: dict, truth: pd.Series, issue: dt.date, pool: list[str]) -> dict:
     """Mean error (forecast minus station) per source, lead day and UTC hour,
-    over the HABIT_DAYS climate days before the issue date (verified at issue
-    time: target before issue date, lead + 1 days back as the daily windows).
+    over the HABIT_DAYS climate days before the issue date, all verified by then
+    (docs/ALGORITHM.md, 25 Dec 2026: up to 24 Dec the window ended lead + 1 days back).
     prev: Previous Runs payloads per source; truth: station temperature by
     UTC hour string 'YYYY-MM-DDTHH:00'."""
     out: dict = {}
@@ -223,7 +223,7 @@ def hourly_habit(prev: dict, truth: pd.Series, issue: dt.date, pool: list[str]) 
             vals = h.get(f"temperature_2m_previous_day{L}")
             if not vals:
                 continue
-            end = issue - dt.timedelta(days=L + 1)     # newest target known at issue time
+            end = issue - dt.timedelta(days=1)         # newest target known at issue time
             start = end - dt.timedelta(days=HABIT_DAYS - 1)
             sums, counts = [0.0] * 24, [0] * 24
             for t, f in zip(times, vals):
@@ -321,7 +321,10 @@ def _temp_weights(scores: dict, L: int, present: list[str]) -> pd.Series:
     mse = {m: e for m in present if (e := daily_error(scores, L, m)) is not None}
     if not mse:
         return pd.Series(dtype=float)
-    return cs.weights_from_error(pd.Series(mse, dtype=float), None)
+    mse = pd.Series(mse, dtype=float)
+    pairs = [cs.saved_joint(scores, max(L, 1), var) for var in ("tmax", "tmin")]  # rule R1 (25 Dec 2026)
+    joint = None if any(p is None for p in pairs) else sum(pairs) / 2
+    return cs.temperature_weights(mse, mse.notna(), joint)
 
 
 def daily_error(scores: dict, L: int, m: str):

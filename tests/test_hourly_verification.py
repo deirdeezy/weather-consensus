@@ -152,6 +152,7 @@ def test_fixed_run_training_matches_daily_engine_and_hourly_cutoff():
     original = hr.hourly_habit(payload, hourly_obs, issue.date(), ["m"])
     assert hour_scores[issue]["sources"]["m"]["1"]["bias"][hour] == original["m"]["1"]["bias"][hour]
     altered = truth.copy()
-    altered.loc[altered.index >= issue, "obs"] += 100
+    # The issue date starts at 06 UTC, when the climate day before it is complete.
+    altered.loc[altered.index >= issue + pd.Timedelta(hours=6), "obs"] += 100
     _, altered_scores = replay.training_stats(raw, altered, daily)
     assert altered_scores[issue] == hour_scores[issue]
