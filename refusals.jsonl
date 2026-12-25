@@ -3928,3 +3928,4 @@
 {"time": "2026-12-25T02:12:30Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus3 (runner setup record)"}
 {"time": "2026-12-25T03:11:22Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure eastus2 (runner setup record)"}
 {"time": "2026-12-25T03:14:44Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure centralus (runner setup record)"}
+{"time": "2026-12-25T04:20:26Z", "place": "powell-river", "source": "eccc_swob_archive", "kind": "network", "detail": "try 1/4: HTTP 502", "runner": "Azure westus2 (runner setup record)"}
