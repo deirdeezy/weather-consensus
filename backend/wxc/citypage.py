@@ -712,6 +712,113 @@ def load_fog(store: Path, place: dict, now: int) -> dict | None:
         return None
 
 
+# --- other weather named in the forecast text (owner, 25 Dec 2026) ------------
+
+# Strongest first: the app shows the first of a day. safety: worth a tag whatever our own word for the day is.
+NAMED = (
+    ("freezing rain", r"freezing rain", True), ("freezing drizzle", r"freezing drizzle", True),
+    ("ice pellets", r"ice pellets?", True), ("thunderstorm", r"(?:thunderstorms?|thundershowers?)", True),
+    ("hail", r"hail", True), ("squalls", r"(?:snow )?squalls?", True), ("blowing snow", r"blowing snow", True),
+    ("smoke", r"smok[ey]", True), ("haze", r"(?:haze|hazy)", True),
+    ("drizzle", r"(?<!freezing )drizzle", False), ("showers", r"(?<!snow )showers?", False),
+    ("flurries", r"(?:flurr(?:y|ies)|snow showers?)", False),
+)
+NAMED_NOTE = ("Weather named in Environment Canada's public forecast for the place, as issued. "
+              "Not checked by Cedar Sky; no accuracy claim.")
+_STEP = re.compile(r"\b(?:then|changing to)\b", re.I)
+
+
+_TIMES = (*ANCHORS, (r"before morning", 29))
+
+
+def _hours(clause: str, start: int, end: int) -> list[int]:
+    """Every local hour a clause points at, in the order written."""
+    found, left = [], clause.lower()
+    for pat, h in _TIMES:  # longest phrases first; a phrase once read is blanked out
+        for m in re.finditer(rf"\b{pat}\b", left):
+            found.append((m.start(), min(max(h, start), end)))
+        left = re.sub(rf"\b{pat}\b", lambda m: "#" * len(m.group()), left)
+    # "late this evening and overnight" reads both; "... and this afternoon" too
+    return [h for _, h in sorted(found)]
+
+
+def named_spans(sentence: str, night: bool, name: str = "") -> list[tuple[str, bool, bool, int, int]]:
+    """(kind, safety, risk, from, to) for each kind a forecast sentence names, local hours from the period's date at 00:00.
+    "X ending T": up to T. "X beginning T": from T. "X changing to Y T": X up to T, Y from T. A time alone: the part of the day
+    that holds it; two times: from the first's part to the last's. No time: the whole period. When in doubt the longer span.
+    risk: the forecast gives it as a risk or a chance."""
+    start, end = (18, 30) if night else (6, 18)
+    if not night and name.lower() == "this afternoon":
+        start = 12
+    marks = list(_STEP.finditer(sentence))
+    cuts = [0, *(m.start() for m in marks), len(sentence)]
+    clauses, now_from = [sentence[a:b] for a, b in zip(cuts, cuts[1:])], start
+    found: dict[tuple[str, bool, bool], list[int]] = {}
+    for i, c in enumerate(clauses):
+        hours, low = _hours(c, start, end), c.lower()
+        changes = i < len(marks) and marks[i].group().lower() == "changing to"
+        ending = re.search(r"\bending\b", low)
+        if changes and not hours:
+            after = _hours(clauses[i + 1], start, end)
+            lo, hi = now_from, after[0] if after else end
+        elif not hours or "becoming mixed" in low:
+            lo, hi = now_from, end
+        elif low.startswith("changing to") or re.search(r"\b(?:beginning|developing)\b", low):
+            lo, hi = hours[0], hours[-1] if ending and len(hours) > 1 else end
+        elif ending:
+            lo, hi = now_from, hours[-1]
+        else:
+            held = [(a, b) for _, a, b in PARTS for h in hours if a <= h < b] or [(now_from, end)]
+            lo, hi = max(min(a for a, _ in held), start), min(max(b for _, b in held), end)
+        if hi <= lo:
+            lo, hi = start, end
+        risk = bool(re.search(r"\b(?:risk|chance|possible)\b", low))
+        for kind, pat, safety in NAMED:
+            if re.search(rf"\b{pat}\b", low):
+                was = found.setdefault((kind, safety, risk), [lo, hi])
+                was[:] = [min(was[0], lo), max(was[1], hi)]
+        if hours:
+            now_from = min(hours[-1], end - 1)
+    return [(*k, *v) for k, v in found.items()]
+
+
+def words_block(saved: dict | None, now: int) -> dict | None:
+    """The published "named_weather" block: every kind in NAMED the forecast names from now on, in forecast order, with the
+    sentence as issued. None when there is no saved forecast or it is more than MAX_AGE_H hours old."""
+    if not saved or not saved.get("issued_at") or saved.get("utc_offset_h") is None:
+        return None
+    issued = dt.datetime.fromisoformat(saved["issued_at"].replace("Z", "+00:00"))
+    if now - issued.timestamp() > MAX_AGE_H * 3600 or issued.timestamp() - now > 3600:
+        return None
+    tz = dt.timezone(dt.timedelta(hours=saved["utc_offset_h"]))
+    periods, mentions = saved.get("periods") or [], []
+    for p, when in zip(periods, period_dates(periods, issued.astimezone(tz).date())):
+        if when is None:
+            continue
+        day, night = when
+        for s in sentences(p.get("text", "")):
+            for kind, safety, risk, lo, hi in named_spans(s, night, p.get("name", "")):
+                if parts := parts_of(day, lo, hi, tz, now):
+                    mentions.append({"date": day.isoformat(), "period": "night" if night else "day",
+                                     "period_name": p.get("name") or p.get("label"), "kind": kind, "safety": safety, "risk": risk,
+                                     "text": s, "parts": [x for x, _, _ in parts],
+                                     "from": iso(int(parts[0][1].timestamp())), "to": iso(int(parts[-1][2].timestamp()))})
+    return {"source": SOURCE, "credit": CREDIT_TEXT, "licence_url": LICENCE_URL, "product": "public city forecast",
+            "site": saved.get("site"), "site_name": saved.get("name"), "issued_at": saved["issued_at"],
+            "fetched_at": saved.get("fetched_at"), "verified": False, "note": NAMED_NOTE, "mentions": mentions}
+
+
+def load_words(store: Path, place: dict, now: int) -> dict | None:
+    """words_block from the saved file, None as in load_fog."""
+    if not place.get("eccc_city_forecast"):
+        return None
+    path = store / place["id"] / SAVED
+    try:
+        return words_block(json.loads(path.read_text()), now) if path.exists() else None
+    except Exception:
+        return None
+
+
 # --- alerts (every event on the city page; owner decision 30 Nov 2026) --------
 
 ALERTS_NOTE = ("Alerts repeated from Environment Canada's public city page for the place, exactly as sent. "

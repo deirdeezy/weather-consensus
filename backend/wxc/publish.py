@@ -225,7 +225,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
           now: int, now_block: dict | None = None, backtest: dict | None = None,
           used_out: dict | None = None, hourly_inputs: dict | None = None,
           station_block: dict | None = None, fog: dict | None = None,
-          alerts: dict | None = None) -> dict:
+          alerts: dict | None = None, words: dict | None = None) -> dict:
     """The public document for one place. Pure: no reading or writing.
     used_out, if given, gets the weights and any pre-trim amount per lead for
     the issue ledger. hourly_inputs ({"sources", "hourly_scores"}, from
@@ -234,7 +234,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
     it the document is as before 28 Nov 2026. station_block: the place's own
     station's block before the blend (backend/wxc/nowblend.py); the hourly
     nudge and today's so-far values use it, so a blended "now" leaves every
-    forecast unchanged. Default: now_block. fog: the "fog" block, alerts: the
+    forecast unchanged. Default: now_block. fog: the "fog" block, words: the
+    "named_weather" block (citypage.words_block), alerts: the
     "alerts" block (backend/wxc/citypage.py), each added as is when given."""
     pool = cfg["deterministic_pool"]
     issue = issue_date_at(now)
@@ -485,6 +486,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
             doc["verification"]["unverified"].append("now.blend")
     if fog is not None:
         doc["fog"] = fog
+    if words is not None:
+        doc["named_weather"] = words
     if alerts is not None:
         doc["alerts"] = alerts
     return doc
@@ -920,7 +923,7 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
                 now_pub, backtest, used_out=used,
                 hourly_inputs={"sources": sources, "hourly_scores": hscores, "store": store, "sky_habit": sky_in,
                                "wind_bias_kmh": hr.wind_bias(hourly_wind_fit, place, now)},
-                station_block=now_station, fog=fog,
+                station_block=now_station, fog=fog, words=citypage.load_words(store, place, now),
                 alerts=geomet_alerts.enrich(citypage.load_alerts(store, place, now), store, place, now))
     if backtest:  # written first, so the pointer never names a file that is not there yet
         path = out_dir / BACKTEST_DIR / f"{pid}.json"

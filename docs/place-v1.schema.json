@@ -160,6 +160,43 @@
         "method": {"type": "string"}
       }
     },
+    "named_weather": {
+      "description": "Optional (added 25 Dec 2026). Other weather that Environment and Climate Change Canada's public city forecast names for the place, repeated as issued (backend/wxc/citypage.py, words_block). Not scored, no accuracy claim (verified is false). Absent when the forecast could not be read or is more than 24 hours old: readers show nothing then. mentions empty: the forecast names none of these kinds. It never says whether a day is wet: days[].condition does.",
+      "type": "object",
+      "required": ["source", "credit", "licence_url", "product", "site", "site_name", "issued_at", "fetched_at", "verified", "note", "mentions"],
+      "properties": {
+        "source": {"type": "string"},
+        "credit": {"type": "string"},
+        "licence_url": {"type": "string", "format": "uri"},
+        "product": {"type": "string"},
+        "site": {"type": ["string", "null"]},
+        "site_name": {"type": ["string", "null"]},
+        "note": {"type": "string"},
+        "issued_at": {"$ref": "#/$defs/utc"},
+        "fetched_at": {"oneOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}]},
+        "verified": {"const": false},
+        "mentions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["date", "period", "period_name", "kind", "safety", "risk", "text", "parts", "from", "to"],
+            "properties": {
+              "date": {"$ref": "#/$defs/date"},
+              "period": {"enum": ["day", "night"]},
+              "period_name": {"type": "string"},
+              "kind": {"type": "string", "description": "freezing rain, freezing drizzle, ice pellets, thunderstorm, hail, squalls, blowing snow, smoke, haze, drizzle, showers or flurries today; readers must accept other values."},
+              "safety": {"type": "boolean", "description": "True: worth a tag whatever our own word for the day is."},
+              "risk": {"type": "boolean", "description": "True: the forecast gives it as a risk or a chance, not as expected."},
+              "text": {"type": "string", "description": "The forecast sentence, exactly as ECCC sent it."},
+              "parts": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["date", "part"],
+                "properties": {"date": {"$ref": "#/$defs/date"}, "part": {"enum": ["night", "morning", "afternoon", "evening"]}}}},
+              "from": {"$ref": "#/$defs/utc"},
+              "to": {"$ref": "#/$defs/utc"}
+            }
+          }
+        }
+      }
+    },
     "fog": {
       "description": "Optional (added 29 Nov 2026). Fog and mist as Environment and Climate Change Canada's public city forecast states them, and ECCC fog advisories for the place, repeated as issued (backend/wxc/citypage.py). Not scored, no accuracy claim (verified is false). Absent when the forecast could not be read or is more than 24 hours old: readers show nothing then. mentions empty: the forecast names no fog or mist.",
       "type": "object",

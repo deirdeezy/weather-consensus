@@ -80,6 +80,13 @@ Where each day's `normal` comes from. Present when the days carry a normal.
 
 Not ECCC's published Canadian Climate Normals table: computed by us from ECCC's daily records (`backend/wxc/horizon.py` `daily_normal`). On 29 Nov 2026 Kitimat's was high 2.0, low -2.3 for 30 Nov; ECCC's city page showed a regional normal of high 2, low -3 that day.
 
+## `named_weather` (optional, added 25 Dec 2026)
+Other weather that Environment and Climate Change Canada's public city forecast names for the place, repeated as issued (`backend/wxc/citypage.py`, `words_block`). Same source, age limit and fields as `fog` below, without `alerts`, plus:
+- `mentions[].kind`: `freezing rain`, `freezing drizzle`, `ice pellets`, `thunderstorm`, `hail`, `squalls`, `blowing snow`, `smoke`, `haze`, `drizzle`, `showers` or `flurries` today; accept other values.
+- `mentions[].safety`: true for the first nine. Show those whatever our own word for the day is. `drizzle`, `showers` and `flurries` may only make our own wet word more exact ("Rain" to "Showers"), never turn a dry day wet.
+- `mentions[].risk`: true when the forecast gives it as a risk or a chance ("Risk of freezing rain").
+- One entry per kind and sentence. Where a sentence's timing is unclear the longer span is given.
+
 ## `fog` (optional, added 29 Nov 2026)
 Fog and mist as Environment and Climate Change Canada's public city forecast for the place states them, and ECCC fog advisories for it, repeated as issued (`backend/wxc/citypage.py`). No Kitimat station measures fog or visibility, so nothing here is scored and no accuracy claim is made (`verified` is always false). Model visibility and model weather codes are not used.
 - Absent: the forecast could not be read, or the newest one read was issued more than 24 hours ago. Readers show nothing about fog then.
