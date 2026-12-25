@@ -47,41 +47,29 @@ def scores(mse=None):
 
 # --- feels like (ECCC rules) ------------------------------------------------------
 
-def test_wind_chill_at_10_or_below_with_wind_5_kmh_or_more():
-    # Our rule from 30 Nov 2026: NWS temperature range, ECCC formula and 5 km/h threshold.
+def test_wind_chill_is_the_official_value_at_freezing_or_below():
+    # 10 deg C or below (owner, 30 Nov 2026); test_feels_like_official.py has ECCC's tables.
     assert hr.feels_like(0.0, 5.0, 80) == pytest.approx(hr.wind_chill(0.0, 5.0))
     assert hr.feels_like(-10.0, 20.0, 80) == pytest.approx(-17.9, abs=0.1)  # ECCC table value
-    assert hr.feels_like(0.5, 30.0, 80) == pytest.approx(hr.wind_chill(0.5, 30.0))
-    assert hr.feels_like(0.5, 30.0, 80) < 0.5
-    assert hr.feels_like(-5.0, 4.9, 80) == -5.0
 
 
-@pytest.mark.parametrize("t, wind, expected", [
-    (2.0, 11.0, -1.2),     # the raw morning of 30 Nov 2026 at Forest Ave
-    (1.0, 22.0, -4.3),
-    (10.0, 5.0, 9.8),      # top of the range
-    (-10.0, 20.0, -17.9),  # unchanged below freezing
-])
-def test_wind_chill_values(t, wind, expected):
-    assert hr.feels_like(t, wind, 80) == pytest.approx(expected, abs=0.05)
-    assert hr.feels_like(t, wind, 80) <= t
+@pytest.mark.parametrize("t, wind", [(0.5, 30.0), (2.0, 11.0), (9.9, 60.0)])
+def test_wind_chill_reaches_10_and_fades_out_by_15(t, wind):
+    assert hr.feels_like(t, wind, 80) == pytest.approx(hr.wind_chill(t, wind))      # owner, 30 Nov 2026
+    assert hr.wind_chill(10.0, wind) < hr.feels_like(12.0, wind, 80) < 12.0
+    assert hr.feels_like(15.0, wind, 80) == 15.0
 
 
-def test_air_temperature_outside_the_wind_chill_range():
-    assert hr.feels_like(10.1, 30.0, 80) == 10.1
-    assert hr.feels_like(5.0, 4.9, 80) == 5.0
-    assert hr.feels_like(5.0, None, 80) == 5.0
+def test_no_wind_no_wind_chill():
+    assert hr.feels_like(-5.0, 0.0, 80) == -5.0
+    assert hr.feels_like(-5.0, None, 80) == -5.0
 
 
-def test_wind_chill_never_above_the_air_temperature():
-    for t in [x / 2 for x in range(-80, 21)]:
-        for wind in (5.0, 6.0, 10.0, 20.0, 40.0, 80.0, 120.0):
-            assert hr.feels_like(t, wind, 80) <= t
-
-
-def test_humidex_uses_the_forecast_threshold_of_25():
-    assert hr.feels_like(24.0, 5.0, 90) == 24.0
-    assert hr.feels_like(30.0, 5.0, 70) == pytest.approx(hr.humidex(30.0, hr.dew_point(30.0, 70)))
+def test_humidex_is_the_official_value_from_20():
+    assert hr.feels_like(15.0, 5.0, 90) == 15.0
+    assert 17.0 < hr.feels_like(17.0, 5.0, 100) < hr.feels_like(20.0, 5.0, 100)
+    for t in (20.0, 24.0, 30.0):
+        assert hr.feels_like(t, 5.0, 70) == pytest.approx(hr.humidex(t, hr.dew_point(t, 70)))
     assert hr.feels_like(30.0, 5.0, 70) > 35
 
 

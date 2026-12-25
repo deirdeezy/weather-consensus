@@ -92,15 +92,15 @@ nonisolated enum PointDays {
         issuedAt: Date,
         latitude: Double? = nil,
         longitude: Double? = nil,
-        skyBreaksK: [String: Int]? = nil
+        skyBreaksK: [String: Int]? = nil,
+        timezone: String? = nil
     ) -> Result {
+        let zone = ClimateDay.zone(timezone)
         let nowUnix = Int(floor(issuedAt.timeIntervalSince1970))
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
 
-        let shifted = Date(timeIntervalSince1970: TimeInterval(nowUnix + ClimateDay.offsetHours * 3600))
-        let issueComponents = calendar.dateComponents([.year, .month, .day], from: shifted)
-        let issueMidnight = calendar.date(from: issueComponents)!
+        let issueDate = ClimateDay.date(at: nowUnix, zone: zone)
 
         let pool = PointRequest.sources.map(\.id)
         var pulls: [Pull] = []
@@ -114,7 +114,8 @@ nonisolated enum PointDays {
                 time: series.time,
                 temp: temp,
                 precip: series.values["precipitation"],
-                hourEndingRain: false
+                hourEndingRain: false,
+                zone: zone
             )
             let byDate = Dictionary(uniqueKeysWithValues: dailyRows.map { ($0.date, $0) })
             let runUnix = runs[id] ?? nowUnix
@@ -136,8 +137,7 @@ nonisolated enum PointDays {
         days.reserveCapacity(leads.count)
 
         for lead in leads {
-            let targetDate = calendar.date(byAdding: .day, value: lead, to: issueMidnight)!
-            let dateString = formatDate(targetDate, calendar: calendar)
+            let dateString = ClimateDay.adding(lead, to: issueDate).description
 
             var tmaxPairs: [(String, Double)] = []
             var tminValues: [Double] = []
@@ -199,7 +199,8 @@ nonisolated enum PointDays {
                 date: dateString,
                 chancePct: chancePct,
                 high: roundedHigh,
-                low: roundedLow
+                low: roundedLow,
+                zone: zone
             )
             var skyBreaks: Bool? = nil
             if lead >= 1 && lead <= SkyBreaks.maxLeadDay,
@@ -211,7 +212,8 @@ nonisolated enum PointDays {
                     day: dateString,
                     lat: lat,
                     lon: lon,
-                    models: pool
+                    models: pool,
+                    zone: zone
                 )
                 if SkyBreaks.sunnyBreaks(condition: dc.conditionClass, n: counts.n, used: counts.used, k: k) {
                     skyBreaks = true
@@ -277,11 +279,6 @@ nonisolated enum PointDays {
     static func pct(_ value: Double?) -> Int? {
         guard let p = roundHalfToEven(value, decimals: 6) else { return nil }
         return Int((100.0 * p).rounded(.toNearestOrEven))
-    }
-
-    private static func formatDate(_ date: Date, calendar: Calendar) -> String {
-        let c = calendar.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
     private static func formatISOUTC(_ unix: Int, calendar: Calendar) -> String {

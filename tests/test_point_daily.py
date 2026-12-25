@@ -23,7 +23,8 @@ def test_daily_expected_files_match_fresh_run():
 
     for reply_path in replies:
         reply = json.loads(reply_path.read_text())
-        fresh = pf.build_daily_expected(reply, cfg)
+        meta = json.loads(pf.meta_path_for(reply_path).read_text())
+        fresh = pf.build_daily_expected(reply, cfg, pf.zone_from(meta))
         expected_path = pf.daily_expected_path_for(reply_path)
         raw = expected_path.read_text()
         assert len(raw.splitlines()) == 1, f"{expected_path.name} must be compact JSON"

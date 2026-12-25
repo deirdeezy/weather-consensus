@@ -55,9 +55,14 @@ nonisolated struct EcccAlerts: Codable, Equatable, Sendable {
         let impact: String?
         let confidence: String?
         let area: String?
+        /// Set for a US National Weather Service warning (`UsWarnings`), never in a place file.
+        var us: UsWarnings.Detail? = nil
+        var usID: String? = nil
 
+        /// When the alert ends, for the card. A US message can run out before the weather does, so only a real end counts.
+        var endsAt: Date? { us == nil ? expiresAt : us?.endsAt }
 
-        var id: String { "\(description ?? "")-\(issuedAt?.timeIntervalSince1970 ?? 0)-\(url ?? "")" }
+        var id: String { usID ?? "\(description ?? "")-\(issuedAt?.timeIntervalSince1970 ?? 0)-\(url ?? "")" }
 
         enum CodingKeys: String, CodingKey {
             case type, priority, colour, description, url, text, impact, confidence, area
@@ -116,6 +121,9 @@ nonisolated struct EcccAlerts: Codable, Equatable, Sendable {
     fileprivate static func isBlank(_ text: String?) -> Bool {
         text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true
     }
+
+    /// From the US National Weather Service, not ECCC.
+    var isUS: Bool { source == UsWarnings.source }
 
     /// Events in effect on the device's clock: a non-blank description, not ended, not expired.
     func active(now: Date) -> [Event] {
@@ -381,6 +389,7 @@ nonisolated enum AlertText {
     }
 
     static func checked(_ alerts: EcccAlerts, now: Date, timeZone: TimeZone) -> String {
+        if alerts.isUS, !alerts.isCheckGood(now: now) { return usNotChecked(alerts, now: now, timeZone: timeZone) }
         guard let at = alerts.checkedAt else {
             return String(localized: "Environment Canada alerts not checked yet",
                           comment: "Weather tab: the backend has never read Environment Canada's alerts for the place")
@@ -391,6 +400,7 @@ nonisolated enum AlertText {
 
     /// Title of the warning shown when the last check is old, missing, incomplete or not verified.
     static func notChecked(_ alerts: EcccAlerts, now: Date, timeZone: TimeZone) -> String {
+        if alerts.isUS { return usNotChecked(alerts, now: now, timeZone: timeZone) }
         if alerts.hasRecentClockCheck(now: now), !alerts.isComplete { return checkIncomplete }
         guard let at = alerts.checkedAt else {
             return String(localized: "Alerts not checked yet",
@@ -409,6 +419,53 @@ nonisolated enum AlertText {
         }
         return String(localized: "Alerts not checked since \(time(at, now: now, timeZone: timeZone))",
                       comment: "Weather tab: the last check of Environment Canada's alerts is old. Value: local time")
+    }
+
+    private static func usNotChecked(_ alerts: EcccAlerts, now: Date, timeZone: TimeZone) -> String {
+        if alerts.checkProblem == UsWarnings.pendingProblem {
+            return String(localized: "Checking US warnings", comment: "Weather tab: waiting for the US National Weather Service's first answer")
+        }
+        if alerts.checkProblem == nil, alerts.unreadableEvents > 0 {
+            return String(localized: "Some US warnings could not be read", comment: "Weather tab: part of the US National Weather Service's answer was damaged")
+        }
+        guard let at = alerts.checkedAt else {
+            return String(localized: "Could not check US warnings", comment: "Weather tab: the US National Weather Service did not answer")
+        }
+        return String(localized: "Could not check US warnings since \(time(at, now: now, timeZone: timeZone))",
+                      comment: "Weather tab: the last good check of US warnings is old, or a later one failed. Value: local time")
+    }
+
+    /// A place with no warnings service in the app. Never worded as "no warnings".
+    static let notCovered = String(localized: "Warnings are not covered here yet",
+                                   comment: "Weather tab: the app has no warnings for this place")
+    static let notCoveredInfo = [
+        String(localized: "Cedar Sky shows warnings for its own list of places in Canada, and for places in the United States.",
+               comment: "Behind the i button next to 'Warnings are not covered here yet'"),
+        String(localized: "For this place, check the official weather service. In Canada, that is weather.gc.ca.",
+               comment: "Behind the i button next to 'Warnings are not covered here yet'"),
+    ]
+
+    /// "NWS Buffalo NY, issued 4:32 AM": the office and issue time on a US warning's card. Nil for ECCC.
+    static func usSource(_ event: EcccAlerts.Event, now: Date, timeZone: TimeZone) -> String? {
+        guard let us = event.us else { return nil }
+        let office = us.office ?? UsWarnings.source
+        guard let issued = event.issuedAt else { return office }
+        return String(localized: "\(office), issued \(time(issued, now: now, timeZone: timeZone))",
+                      comment: "US warning card. Values: the issuing office as sent ('NWS Buffalo NY'), then local time")
+    }
+
+    static func independence(_ alerts: EcccAlerts) -> String {
+        alerts.isUS
+            ? String(localized: "Shown exactly as the US National Weather Service sent it. Cedar Sky is an independent app, not the National Weather Service. The card's colour follows the severity the service gives.",
+                     comment: "US warning details: repeated as sent; no official status or endorsement")
+            : independence
+    }
+
+    static func mayBeInEffect(_ alerts: EcccAlerts) -> String {
+        alerts.isUS
+            ? String(localized: "Warnings may be in effect. Check weather.gov.",
+                     comment: "Weather tab: under 'Could not check US warnings'; plain safety advice")
+            : mayBeInEffect
     }
 
     static let checkIncomplete = String(localized: "Alerts check incomplete",
@@ -465,7 +522,12 @@ nonisolated enum AlertText {
 
     /// VoiceOver: "Environment Canada alert: YELLOW ADVISORY - FOG. Until 12:01 PM. Checked: Terrace."
     static func spoken(_ event: EcccAlerts.Event, area: String? = nil, now: Date, timeZone: TimeZone) -> String {
-        let until = event.expiresAt.map { " " + Self.until($0, now: now, timeZone: timeZone) + "." } ?? ""
+        let until = event.endsAt.map { " " + Self.until($0, now: now, timeZone: timeZone) + "." } ?? ""
+        if event.us != nil {
+            let from = usSource(event, now: now, timeZone: timeZone) ?? UsWarnings.source
+            return String(localized: "US National Weather Service warning: \(event.description ?? ""). \(from).\(until)",
+                          comment: "VoiceOver: a US warning card. Values: its name as sent, 'NWS Buffalo NY, issued 4:32 AM', then ' Until 7:00 AM.' or nothing")
+        }
         let text = String(localized: "Environment Canada alert: \(event.description ?? "").\(until)",
                           comment: "VoiceOver: an alert banner. Values: ECCC's description as sent, then ' Until 12:01 PM.' or nothing")
         return area.map { text + " " + $0 + "." } ?? text

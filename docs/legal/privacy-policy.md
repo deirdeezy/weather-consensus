@@ -66,8 +66,9 @@ The exact hosts that appear in the app's network code are:
    - The app adds no account ID, device ID, cookies, or location coordinates to these requests.
 2. **`api.open-meteo.com`**: iPhone and Mac. Sends the rounded point, hourly weather fields (temperature, precipitation, cloud, snowfall, humidity, wind speed and direction), model names and dates. It also checks when each model last ran.
 3. **`api.weather.gc.ca`**: Sends the station ID, time range and app version to request readings from the nearest weather station.
-4. **Apple Maps (`MKLocalSearch` and MapKit, iPhone and Mac):** Apple Maps receives locality search text when you submit a town search, resolves time zones for rounded points, and supplies the Radar tab's base map on iPhone.
-5. **Radar (iPhone only):** Opening Radar requests scan times and images from ECCC GeoMet (`geo.weather.gc.ca`), which receives your internet address, the map tile areas on screen and the scan time, without your place name, device location or a new permission.
+4. **`api.weather.gov`**: For a place in the United States, sends the place's point (rounded to about 1 km for searches and your location) and the app version to the US National Weather Service, to return its warnings.
+5. **Apple Maps (`MKLocalSearch` and MapKit, iPhone and Mac):** Apple Maps receives locality search text when you submit a town search, resolves time zones for rounded points, and supplies the Radar tab's base map on iPhone.
+6. **Radar (iPhone only):** Opening Radar requests scan times and images from ECCC GeoMet (`geo.weather.gc.ca`), which receives your internet address, the map tile areas on screen and the scan time, without your place name, device location or a new permission.
 
 ### External links
 
@@ -80,13 +81,14 @@ Providers listed below may process data outside Canada.
 - **GitHub Pages (`deirdeezy.github.io`):** Serves the public forecast, catalogue, backtest, station list, and marine JSON files. Visitor IP addresses are logged for security. GitHub's privacy statement gives no fixed log retention period. See the [GitHub General Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) and [GitHub Pages data collection](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).
 - **Open-Meteo (`api.open-meteo.com`):** Receives the rounded ~1 km coordinates, requested forecast parameters, and your device's IP address to return the forecast and operate its service. Logs can hold coordinates and are deleted after 90 days. See [Open-Meteo Terms and Privacy](https://open-meteo.com/en/terms).
 - **Environment and Climate Change Canada (`api.weather.gc.ca` and `geo.weather.gc.ca`):** Receives station IDs, time ranges, map tile areas, scan times, and your device's IP address.
+- **US National Weather Service (`api.weather.gov`):** Receives the place's point and your device's IP address, for places in the United States only.
 - **Apple (MapKit, Location Services, App Store, and TestFlight):** Apple handles Maps requests under its own policy. Apple also provides system Location Services when authorized and handles optional App Store or TestFlight crash and analytics sharing under Apple's policies.
 
 Neither Cedar Sky nor [SELLER NAME] can read or delete server logs held by GitHub, Open-Meteo, ECCC, or Apple. To inquire about their records, contact those providers directly under their privacy policies.
 
 ## Website
 
-The web version has no cookies, ads or analytics. Your browser stores settings, places and forecasts. Older unstarred areas are deleted when a newer one is saved. Town searches and rounded points go to Open-Meteo. Feedback goes to us through Google Forms with your answers, optional first name, place, page, screen size, browser and time. We keep it for 12 months; email [CONTACT EMAIL] to delete it.
+The web version has no cookies, ads or analytics. Your browser stores settings, places and forecasts. Older unstarred areas are deleted when a newer one is saved. Town searches and rounded points go to Open-Meteo. For a place in the United States, its point also goes to the US National Weather Service, for warnings. Feedback goes to us through Google Forms with your answers, optional first name, place, page, screen size, browser and time. We keep it for 12 months; email [CONTACT EMAIL] to delete it.
 
 ## No ads, no tracking, no account
 

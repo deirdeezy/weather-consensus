@@ -337,16 +337,19 @@ def point_models(cfg: dict) -> list[str]:
     return [refresh.api_id(cfg, m) for m in cfg["deterministic_pool"]]
 
 
-def point_url(lat: str, lon: str, issue_date: dt.date, models: list[str]) -> str:
-    """One multi-model live forecast URL for any point (already-rounded lat/lon strings)."""
+def point_url(lat: str, lon: str, issue_date: dt.date, models: list[str], zone: str | None = None) -> str:
+    """One multi-model live forecast URL for any point (already-rounded lat/lon strings):
+    15 of its own days (wxc.placeday) from the issue date."""
+    from .placeday import start_of
+
     end_date = issue_date + dt.timedelta(days=15)
     q = {
         "latitude": lat,
         "longitude": lon,
         "hourly": ",".join(MAIN_VARIABLES),
         "models": ",".join(models),
-        "start_hour": f"{issue_date.isoformat()}T06:00",
-        "end_hour": f"{end_date.isoformat()}T06:00",
+        "start_hour": start_of(issue_date, zone).strftime("%Y-%m-%dT%H:%M"),
+        "end_hour": start_of(end_date, zone).strftime("%Y-%m-%dT%H:%M"),
         "timezone": "GMT",
     }
     return FORECAST + "?" + urllib.parse.urlencode(q)

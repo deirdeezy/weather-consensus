@@ -117,7 +117,7 @@ export const FAQ_GROUPS = [
       {
         id: "warning-source",
         question: "Where do warnings come from?",
-        answer: "Environment and Climate Change Canada (ECCC). We show them as issued, with ECCC's link.",
+        answer: "Environment and Climate Change Canada (ECCC) for our listed places in Canada, and the US National Weather Service for places in the United States. We show them as issued. Other places say that warnings are not covered yet.",
       },
       {
         id: "warning-reliability",
@@ -229,6 +229,7 @@ export const WEB_PRIVACY_SECTIONS = [
     paragraphs: [
       "Typing filters the places list in this browser. Pressing Return or choosing Search Open-Meteo sends your search to Open-Meteo.",
       "For a town outside the catalogue or your current location, Open-Meteo receives a grid point rounded to about 1 km (0.6 mi), hourly weather fields (temperature, precipitation, cloud, snowfall, humidity, wind speed and direction), model names and dates, and the site checks when each model last ran. Open-Meteo logs can hold coordinates and are deleted after 90 days. The browser finds the nearest station and requests readings from Environment and Climate Change Canada by station ID.",
+      "For a place in the United States, the US National Weather Service (api.weather.gov) receives the place's point, rounded to about 1 km (0.6 mi) for searches and your location, to return its warnings.",
       "Follow me checks your location when you return to the website, at most once every 15 minutes. Switch Follow me off under Places to stop new fixes.",
     ],
     links: [{ title: "Open-Meteo privacy", url: "https://open-meteo.com/en/terms" }],
@@ -712,7 +713,13 @@ function renderCreditsScreen(state) {
       ${renderCardLink("ECCC End-use Licence", ABOUT_URLS.ecccLicence)}
     </div>`);
   }
-  if (forecast?.alerts) {
+  if (forecast?.alerts?.network === "NWS") {
+    rows.push(`<div class="credit-row">
+      <div class="credit-row-label">Warnings</div>
+      <p class="set-para">US National Weather Service warnings for the place, shown exactly as sent. Cedar Sky is an independent app.</p>
+      ${renderCardLink("National Weather Service", "https://www.weather.gov/")}
+    </div>`);
+  } else if (forecast?.alerts) {
     rows.push(`<div class="credit-row">
       <div class="credit-row-label">Alerts</div>
       <p class="set-para">Environment Canada's public alerts for the place, shown exactly as sent, with when we last checked them. Cedar Sky is an independent app. Data Source: Environment and Climate Change Canada.</p>

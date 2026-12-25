@@ -17,22 +17,29 @@ SKY = {"cloud": "cloud_cover", "wind": "wind_speed_10m", "rh": "relative_humidit
 
 
 def hourly_to_daily(times, temp, precip=None, offset_h: int = CLIMATE_DAY_OFFSET_H,
-                    min_hours: int = MIN_HOURS, *, hour_ending_rain: bool = False) -> pd.DataFrame:
-    """Return a DataFrame indexed by date with tmax, tmin and (optionally) pcp."""
+                    min_hours: int = MIN_HOURS, *, hour_ending_rain: bool = False,
+                    zone: str | None = None) -> pd.DataFrame:
+    """Return a DataFrame indexed by date with tmax, tmin and (optionally) pcp.
+    zone: a searched place's time zone, for its own day (wxc.placeday) instead of offset_h."""
+    if zone is not None:
+        from .placeday import date_at
+        offset_h = 0
     df = pd.DataFrame({
         "time": pd.to_datetime(times) + pd.Timedelta(hours=offset_h),
         "t": pd.to_numeric(pd.Series(temp, dtype="object"), errors="coerce"),
     })
     if precip is not None:
         df["p"] = pd.to_numeric(pd.Series(precip, dtype="object"), errors="coerce")
-    df["date"] = df["time"].dt.date
+    df["date"] = df["time"].dt.date if zone is None else [date_at(t, zone) for t in df["time"].dt.to_pydatetime()]
     g = df.groupby("date")
     ok = g["t"].count() >= min_hours
     out = pd.DataFrame({"tmax": g["t"].max().where(ok), "tmin": g["t"].min().where(ok)})
     if precip is not None:
         # Precipitation at 06 UTC covers 05:00 to 06:00 of the closing day.
         if hour_ending_rain:
-            rain_date = (df["time"] - pd.Timedelta(hours=1)).dt.date
+            before = df["time"] - pd.Timedelta(hours=1)
+            rain_date = (before.dt.date if zone is None
+                         else pd.Series([date_at(t, zone) for t in before.dt.to_pydatetime()], index=df.index))
             rain = df.groupby(rain_date)["p"].sum(min_count=min_hours)
             out = out.join(rain.rename("pcp"), how="outer")
         else:

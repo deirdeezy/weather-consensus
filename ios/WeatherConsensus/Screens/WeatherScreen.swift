@@ -64,7 +64,7 @@ struct WeatherScreen: View {
                 if let forecast = model.forecast {
                     header(style: style, now: now)
                     WeatherHero(forecast: forecast, now: now, desktop: desktop)
-                    WeatherReadings(forecast: forecast, now: now)
+                    WeatherReadings(forecast: forecast, alerts: model.alerts, now: now)
                 }
             }
             .frame(maxWidth: wideLayout ? 1540 : 640, alignment: .leading)
@@ -183,15 +183,18 @@ private struct WeatherHero: View {
 
 private struct WeatherReadings: View {
     let forecast: PlaceForecast
+    let alerts: EcccAlerts?
     let now: Date
 
     var body: some View {
-        if let alerts = forecast.alerts {
+        if let alerts {
             if AlertsSection.isShown(alerts, now: now) {
                 AlertsSection(alerts: alerts, now: now, timeZone: forecast.place.timeZone)
             }
         } else if let fog = forecast.fog {
             FogAlertCard(fog: fog, now: now, timeZone: forecast.place.timeZone)
+        } else {
+            WarningsNotCovered()
         }
         if let observation = forecast.now {
             NowCard(observation: observation, place: forecast.place, now: now,

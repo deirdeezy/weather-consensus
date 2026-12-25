@@ -1,4 +1,4 @@
-import { HOUR, issueDate, iso, loadSources } from "./core.js";
+import { HOUR, dayDescription, issueDate, iso, loadSources } from "./core.js";
 import { buildDays } from "./days.js";
 import { buildHourly } from "./hourly.js";
 
@@ -27,18 +27,18 @@ export function buildDocument(split, point, elevation, runs, issued, {skyK, now,
   const days = buildDays(active, issued, point, skyK);
   if (!days.sources.length) throw Error("No model values available");
   const km = now?.station.distance_km;
-  const hourly = buildHourly(active, issued, km != null && km <= 10 ? now : null);
+  const hourly = buildHourly(active, issued, km != null && km <= 10 ? now : null, point.timeZone);
   const used = new Set([...days.sources.map(s => s.id), ...Object.keys(hourly.hourly.by_source), ...Object.keys(hourly.blocks.by_source)]);
   const unverified = ["days.condition", "days.snow_share", "days.sky_breaks", "today", "hourly", "blocks"];
   if (now) unverified.push("now.condition");
   return {schema_version: 1, place: {id: point.id, name: point.name, lat: point.lat, lon: point.lon,
     elevation_m: elevation ?? null, timezone: point.timeZone, truth_station: null, consensus_only: true,
     verification_note: "local track record unavailable"},
-    issued_at: iso(issued), issue_date: issueDate(issued), fresh_data_at: iso(fetched), stale: issued-fetched > 6*HOUR,
+    issued_at: iso(issued), issue_date: issueDate(issued, point.timeZone), fresh_data_at: iso(fetched), stale: issued-fetched > 6*HOUR,
     stale_after_hours: 6, weights_as_of: null, scores_computed_at: null,
     units: {temperature: "degC", precipitation: "mm", chance: "percent"}, ...days,
     credits: credits(used, now), ...(now && {now}), ...hourly,
     verification: {verified: [], unverified, conditions_verified: [],
-      day_condition_hours: "the climate day, 06 UTC to 06 UTC, the same 24 hours as the day's high, low and precipitation",
+      day_condition_hours: dayDescription(point.timeZone),
       note: "Beta. Not yet checked against station history. No accuracy claim is made for these values (docs/BUILD_PLAN.md)."}};
 }

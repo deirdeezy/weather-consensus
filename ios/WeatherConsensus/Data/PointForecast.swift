@@ -85,8 +85,8 @@ nonisolated enum PointForecast {
         let locale = Locale(identifier: "en_US_POSIX")
         let lat = String(format: "%.2f", locale: locale, cell.latitude)
         let lon = String(format: "%.2f", locale: locale, cell.longitude)
-        let issueDate = PointDocument.climateIssueDate(for: now)
-        return (cell, PointRequest.url(latitude: lat, longitude: lon, issueDate: issueDate))
+        let issueDate = PointDocument.climateIssueDate(for: now, timezone: cell.timeZoneID)
+        return (cell, PointRequest.url(latitude: lat, longitude: lon, issueDate: issueDate, timezone: cell.timeZoneID))
     }
 
     static func credits(for usedModels: Set<String>) -> [PlaceForecast.Credit] {
@@ -270,7 +270,8 @@ nonisolated enum PointForecast {
                 runs: runs,
                 cache: nowCache,
                 transport: swobTransport,
-                sleep: sleep
+                sleep: sleep,
+                timezone: cell.timeZoneID
             )
         }
 

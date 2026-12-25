@@ -30,6 +30,7 @@ const ALLOWED_CREDIT_HOSTS = new Set([
   "www.fisheries.noaa.gov",
   "gml.noaa.gov",
   "science.nasa.gov",
+  "www.weather.gov",
 ]);
 
 const ALLOWED_XML_NAMESPACES = new Set([
@@ -69,6 +70,7 @@ test("every HTML file in web/ has noindex, nofollow, noarchive meta tag", () => 
 const SERVICE_ENDPOINTS = new Map([
   ["js/feedback.js", "https://docs.google.com/forms/d/e/1FAIpQLSckpMPjrcifK8lqeobNbX-J3ioBWe3wr_gEweLji1DvEJ6OzA/formResponse"],
   ["js/search.js", "https://geocoding-api.open-meteo.com/v1/search?"],
+  ["js/us-warnings.js", "https://api.weather.gov/alerts/active?point="],
   ["js/point/core.js", "https://api.open-meteo.com/v1/forecast?"],
   ["js/point/network.js", "https://api.open-meteo.com/data/"],
   ["js/point/stations.js", "https://api.weather.gc.ca/collections/swob-realtime/items?"],

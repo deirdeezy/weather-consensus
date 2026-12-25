@@ -19,12 +19,13 @@ struct ParityConditionsTests {
         let lon: String
         let issuedAt: String
         let runs: [String: Int]
+        let timezone: String?
         let skyBreaksK: [String: Int]?
 
         enum CodingKeys: String, CodingKey {
             case lat, lon
             case issuedAt = "issued_at"
-            case runs
+            case runs, timezone
             case skyBreaksK = "sky_breaks_k"
         }
     }
@@ -130,9 +131,12 @@ struct ParityConditionsTests {
                 issuedAt: issuedAt,
                 latitude: lat,
                 longitude: lon,
-                skyBreaksK: meta.skyBreaksK
+                skyBreaksK: meta.skyBreaksK,
+                timezone: meta.timezone
             )
-            let hourly = PointHourly.build(sources: splitSources, runs: meta.runs, issuedAt: issuedAt, days: days)
+            let hourly = PointHourly.build(
+                sources: splitSources, runs: meta.runs, issuedAt: issuedAt, days: days, timezone: meta.timezone
+            )
 
             #expect(hourly.hourly.condition == expected.hourly, "\(stem) hourly condition")
             #expect(hourly.blocks?.condition == expected.blocks, "\(stem) blocks condition")
@@ -152,7 +156,8 @@ struct ParityConditionsTests {
                 issuedAt: issuedAt,
                 latitude: lat,
                 longitude: lon,
-                skyBreaksK: nil
+                skyBreaksK: nil,
+                timezone: meta.timezone
             )
             for (actualDay, expectedDay) in zip(daysWithoutK.days, expected.daysWithoutK) {
                 let ctx = "\(stem) no-k day \(expectedDay.day) (\(expectedDay.date))"
@@ -173,7 +178,9 @@ struct ParityConditionsTests {
                 let actualDaylit = SkyBreaks.daylitHours(lat: lat, lon: lon, day: skyRow.date)
                 #expect(actualDaylit == skyRow.daylitHours, "\(ctx) daylit_hours")
 
-                let actualLocal = SkyBreaks.localDayTimes(lat: lat, lon: lon, day: skyRow.date)
+                let actualLocal = SkyBreaks.localDayTimes(
+                    lat: lat, lon: lon, day: skyRow.date, zone: ClimateDay.zone(meta.timezone)
+                )
                     .map(SkyBreaks.hourKey)
                 #expect(actualLocal == skyRow.localDayHours, "\(ctx) local_day_hours")
 
@@ -181,7 +188,8 @@ struct ParityConditionsTests {
                     cloudBySource: cloudBySource,
                     day: skyRow.date,
                     lat: lat,
-                    lon: lon
+                    lon: lon,
+                    zone: ClimateDay.zone(meta.timezone)
                 )
                 #expect(counts.n == skyRow.breaksN, "\(ctx) breaksCount.n")
                 #expect(counts.used == skyRow.breaksUsed, "\(ctx) breaksCount.used")

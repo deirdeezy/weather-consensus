@@ -65,6 +65,13 @@ final class ForecastScreenModel {
 
     typealias PointDocumentLoader = @Sendable (ForecastChoice) async throws -> (data: Data, forecast: PlaceForecast)
 
+    typealias WarningsLoader = @Sendable (_ latitude: Double, _ longitude: Double) async throws -> Data
+
+    /// The last answer from the US National Weather Service, kept in memory only.
+    private var usWarnings: EcccAlerts?
+    private var lastWarningsCheck: Date?
+    private let warningsLoader: WarningsLoader
+
     let point: ForecastChoice?
     private let loader: ForecastLoader
     private let backtests: BacktestLoader?
@@ -76,7 +83,9 @@ final class ForecastScreenModel {
     init(placeID: String, loader: ForecastLoader, backtests: BacktestLoader? = nil,
          point: ForecastChoice? = nil, clock: @escaping () -> Date = { Date() },
          retrySleep: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
-         pointLoader: @escaping PointDocumentLoader = { try await PointForecast.loadDocument($0) }) {
+         pointLoader: @escaping PointDocumentLoader = { try await PointForecast.loadDocument($0) },
+         warningsLoader: @escaping WarningsLoader = { try await UsWarnings.fetch(latitude: $0, longitude: $1) }) {
+        self.warningsLoader = warningsLoader
         self.point = point
         self.placeID = placeID
         self.loader = loader
@@ -88,11 +97,13 @@ final class ForecastScreenModel {
 
     /// A model that already holds a forecast (previews).
     init(placeID: String, forecast: PlaceForecast, loader: ForecastLoader, backtest: Backtest? = nil,
-         point: ForecastChoice? = nil) {
+         point: ForecastChoice? = nil, clock: @escaping () -> Date = { Date() },
+         warningsLoader: @escaping WarningsLoader = { try await UsWarnings.fetch(latitude: $0, longitude: $1) }) {
         self.placeID = placeID
         self.loader = loader
+        self.warningsLoader = warningsLoader
         self.backtests = nil
-        self.clock = { Date() }
+        self.clock = clock
         self.retrySleep = { try await Task.sleep(for: $0) }
         self.pointLoader = { try await PointForecast.loadDocument($0) }
         self.point = point
@@ -159,9 +170,40 @@ final class ForecastScreenModel {
         origin = .savedCopy
     }
 
+    // MARK: Warnings
+
+    /// A US place whose file has no warnings of its own.
+    private var usPlace: PlaceForecast.Place? {
+        guard let forecast, forecast.alerts == nil, PlaceRegion.isUS(forecast.place.timeZone) else { return nil }
+        return forecast.place
+    }
+
+    /// The warnings to show: the place file's (ECCC), or the US National Weather Service's for a place in the US,
+    /// "checking" until it answers. Nil: this place is not covered, and the screen says so.
+    var alerts: EcccAlerts? {
+        if let own = forecast?.alerts { return own }
+        return usPlace == nil ? nil : usWarnings ?? UsWarnings.pending
+    }
+
+    /// Asks the US service if the last try is `gap` old. A failed check keeps the warnings already read and says so.
+    func checkUsWarnings(gap: TimeInterval? = nil) async {
+        guard let place = usPlace else { return }
+        let now = clock()
+        let wait: TimeInterval = gap ?? (usWarnings?.checkProblem == nil ? UsWarnings.recheck : UsWarnings.retry)
+        if let last = lastWarningsCheck, (0..<wait).contains(now.timeIntervalSince(last)) { return }
+        lastWarningsCheck = now
+        do {
+            let data = try await warningsLoader(place.lat, place.lon)
+            usWarnings = try UsWarnings.read(data, checkedAt: now)
+        } catch {
+            usWarnings = UsWarnings.failed(keeping: usWarnings)
+        }
+    }
+
     /// Loads now (pull to refresh). If a load is already running, waits for that one instead of starting
     /// a second request.
     func load() async {
+        Task { await checkUsWarnings(gap: UsWarnings.retry) }
         await attempt(0)
     }
 
@@ -183,6 +225,7 @@ final class ForecastScreenModel {
         inFlight = task
         await task.value
         inFlight = nil
+        Task { await checkUsWarnings() }
         guard let problem else { return }
         RefreshRecovery.record(problem)
         guard index < RefreshRecovery.delays.count else { return }
@@ -197,6 +240,7 @@ final class ForecastScreenModel {
     /// Loads only if `RefreshPolicy` says a newer file is due (launch, back to the foreground, a tab appears).
     func refreshIfDue() async {
         await showNewerSavedCopy()
+        Task { await checkUsWarnings() }
         guard RefreshPolicy.isDue(issuedAt: forecast?.issuedAt, lastAttempt: lastAttempt, now: clock()) else { return }
         await load()
     }
@@ -216,9 +260,11 @@ final class ForecastScreenModel {
                     delay = min(delay, max(untilFile, throttle.timeIntervalSince(clock())))
                 }
             }
+            if usPlace != nil, usWarnings?.checkProblem != nil { delay = min(delay, UsWarnings.retry) }
             do { try await sleep(.seconds(delay)) } catch { return }
             guard !Task.isCancelled else { return }
             await showNewerSavedCopy()
+            Task { await checkUsWarnings() }
             if RefreshPolicy.isDueWhileVisible(issuedAt: forecast?.issuedAt, lastAttempt: lastAttempt ?? shown,
                                                now: clock()) {
                 await load()

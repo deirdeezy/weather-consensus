@@ -25,6 +25,8 @@ import {
   waveLayout,
   waveRangeText,
 } from "./waves.js";
+import { feelsLikeNote } from "./feels.js";
+import { isUS } from "./region.js";
 import {
   NBSP,
   MISSING,
@@ -349,10 +351,13 @@ export function renderComingSoon(page) {
 
 // MARK: Alerts
 
+const US_WARNINGS_URL = "https://www.weather.gov/";
+
 function renderAlertsSection(forecast, now) {
   const tz = forecast.place.timeZone;
   if (forecast.alerts) {
     const alerts = forecast.alerts;
+    const us = alerts.network === "NWS";
     const active = activeAlerts(alerts, now);
     const notChecked = !isAlertCheckGood(alerts, now);
     if (!active.length && !notChecked) return "";
@@ -363,11 +368,15 @@ function renderAlertsSection(forecast, now) {
     const activeHtml = active
       .map((ev) => {
         const style = alertLevelStyle(ev.colour);
-        const until = ev.expiresAt ? `Until ${formatAlertTime(ev.expiresAt, now, tz)}` : null;
+        const ends = us ? ev.endsAt : ev.expiresAt;
+        const until = ends ? `Until ${formatAlertTime(ends, now, tz)}` : null;
+        const issued = us && ev.issuedAt ? `issued ${formatAlertTime(ev.issuedAt, now, tz)}` : null;
+        const source = us ? [ev.office ?? alerts.source, issued].filter(Boolean).join(", ") : null;
         return `<button type="button" class="alert-banner is-tinted" style="--alert-level:${style.accent};--alert-chip:${style.chip};--alert-ink:${style.chipInk}" data-action="open-alert" data-alert-id="${esc(ev.id)}">
           <span class="alert-icon">${uiIcon("alert-triangle", 22)}</span>
           <span class="alert-body">
             <span class="alert-desc">${esc(ev.description)}</span>
+            ${source ? `<span class="alert-meta">${esc(source)}</span>` : ""}
             ${until ? `<span class="alert-meta">${esc(until)}</span>` : ""}
             ${area ? `<span class="alert-meta">${esc(area)}</span>` : ""}
           </span>
@@ -379,17 +388,18 @@ function renderAlertsSection(forecast, now) {
     let notCheckedHtml = "";
     if (notChecked) {
       const title = alertNotCheckedTitle(alerts, now, tz);
-      const link = safeEcccUrl(alerts.pageURL);
+      const link = us ? US_WARNINGS_URL : safeEcccUrl(alerts.pageURL);
+      const site = us ? "weather.gov" : "weather.gc.ca";
       notCheckedHtml = `<div class="alert-not-checked">
         <div class="alert-not-checked-title">
           ${uiIcon("alert-circle", 17)}
           <span>${esc(title)}</span>
         </div>
-        <div class="alert-not-checked-body">Environment Canada alerts may be in effect. Check weather.gc.ca.</div>
+        <div class="alert-not-checked-body">${us ? "Warnings" : "Environment Canada alerts"} may be in effect. Check ${site}.</div>
         ${area ? `<div class="alert-meta">${esc(area)}</div>` : ""}
         ${
           link
-            ? `<a class="alert-eccc-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open weather.gc.ca</a>`
+            ? `<a class="alert-eccc-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open ${site}</a>`
             : ""
         }
       </div>`;
@@ -418,6 +428,12 @@ function renderAlertsSection(forecast, now) {
         .join("")}
       <div class="fog-alert-credit">${esc(forecast.fog.credit)}</div>
     </section>`;
+  }
+  if (!forecast.fog) {
+    return `<section class="alerts-section" aria-label="Weather warnings"><div class="alert-not-covered">
+      <span>Warnings are not covered here yet</span>
+      <button type="button" class="info-icon-btn" data-action="open-warnings-info" aria-label="About warnings here">${uiIcon("info", 15)}</button>
+    </div></section>`;
   }
   return "";
 }
@@ -455,7 +471,7 @@ function renderNowHero(forecast, now, units) {
     </div>`;
   }
 
-  const feels = feelsLikeFrom(obs.temp, obs.windKMH, obs.dewPoint);
+  const feels = feelsLikeFrom(obs.temp, obs.windKMH, obs.dewPoint, forecast.place.timeZone);
   const hasToday = Boolean(today && (today.high != null || today.low != null));
   const hasSoFar = Boolean((obs.highSoFar != null || obs.lowSoFar != null) && obs.soFarSince);
   const hiVal = hasToday ? today.high : hasSoFar ? obs.highSoFar : null;
@@ -996,7 +1012,7 @@ export function renderModal(state) {
       .join("");
   } else if (modal.type === "model-now-info") {
     title = "Model estimate";
-    body = `<p>No station reading is shown here right now. The temperature, feels like and sky are the forecast models' values for this hour, not a measurement.</p><p>High and low are today's forecast.</p>`;
+    body = `<p>No station reading is shown here right now. The temperature, feels like and sky are the forecast models' values for this hour, not a measurement.</p><p>High and low are today's forecast.</p><p>${feelsLikeNote(isUS(forecast?.place?.timeZone))}</p>`;
   } else if (modal.type === "next-day-info") {
     title = "Next 24 hours";
     const note = noteModalType === "next-day-info" ? `<p>${UNVERIFIED_INFO_NOTE}</p>` : "";
@@ -1146,6 +1162,30 @@ export function renderModal(state) {
           : ""
       }
       <p class="modal-muted">Consensus strength shows how closely the forecast sources match each other. It is not a measure of accuracy.</p>`;
+  } else if (modal.type === "warnings-info") {
+    title = "Warnings";
+    body = `<p>Cedar Sky shows warnings for its own list of places in Canada, and for places in the United States.</p><p>For this place, check the official weather service. In Canada, that is weather.gc.ca.</p>`;
+  } else if (modal.type === "alert" && forecast?.alerts?.network === "NWS") {
+    const ev = activeAlerts(forecast.alerts, now).find((e) => e.id === modal.id);
+    if (!ev) return "";
+    const at = (date) => esc(formatAlertTime(date, now, forecast.place.timeZone));
+    const row = (label, value) => (value ? `<div><span class="modal-muted">${label}</span><span>${value}</span></div>` : "");
+    title = "Warning";
+    body = `<div class="alert-detail-head">
+        <span class="alert-detail-bar" style="background:${alertLevelStyle(ev.colour).fill}"></span>
+        <div class="alert-detail-desc">${esc(ev.description)}</div>
+      </div>
+      <div class="alert-detail-rows">
+        ${row("Issued by", ev.office && esc(ev.office))}
+        ${row("Issued", ev.issuedAt && at(ev.issuedAt))}
+        ${row("Ends", ev.endsAt && at(ev.endsAt))}
+        ${row("Severity", ev.severity && esc(ev.severity))}
+        ${row("Area", ev.area && esc(ev.area))}
+      </div>
+      ${[ev.headline, ev.text, ev.instruction].filter(Boolean).map((words) => `<div class="alert-detail-text">${esc(words)}</div>`).join("")}
+      <p class="alert-detail-link-secondary"><a class="inline-link" href="${US_WARNINGS_URL}" target="_blank" rel="noopener noreferrer">${uiIcon("external", 13)} Open weather.gov</a></p>
+      <hr class="modal-hr">
+      <p class="modal-muted">Shown exactly as the US National Weather Service sent it. Cedar Sky is an independent app, not the National Weather Service. The card's colour follows the severity the service gives.</p>`;
   } else if (modal.type === "alert" && forecast?.alerts) {
     const active = activeAlerts(forecast.alerts, now);
     const ev = modal.id == null ? active[modal.index] : active.find((e) => e.id === modal.id);

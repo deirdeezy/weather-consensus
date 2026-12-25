@@ -5,6 +5,8 @@
 
 import { localDateOf, localDateAddDays, capPercent, PRECIP_CONDITIONS } from "./decode.js";
 import { isNight } from "./astronomy.js";
+import { feels, feelsLikeNote } from "./feels.js";
+import { isUS } from "./region.js";
 
 export const NBSP = "\u00A0";
 export const MISSING = "\u2013"; // en dash (same as Swift ValueText.missing)
@@ -306,25 +308,15 @@ export function observationAge(observedAt, now) {
   return { seconds, minutes, hours, state };
 }
 
-export function feelsLikeFrom(temp, windKMH, dewPoint) {
-  if (typeof temp !== "number" || !Number.isFinite(temp)) return null;
-  if (temp <= 10 && typeof windKMH === "number" && windKMH >= 5) {
-    const v = Math.pow(windKMH, 0.16);
-    const wc = 13.12 + 0.6215 * temp - 11.37 * v + 0.3965 * temp * v;
-    return { kind: "windChill", value: Math.min(wc, temp) };
-  }
-  if (temp >= 20 && typeof dewPoint === "number") {
-    const e = 6.11 * Math.exp(5417.753 * (1 / 273.15 - 1 / (dewPoint + 273.15)));
-    const h = temp + 0.5555 * (e - 10.0);
-    if (h - temp >= 1.0) return { kind: "humidex", value: h };
-  }
-  return { kind: "air", value: temp };
+export function feelsLikeFrom(temp, windKMH, dewPoint, timeZone) {
+  return feels(temp, windKMH, { dewPoint, us: isUS(timeZone) });
 }
 
-export function feelsLikeLine(feels, tempUnit = "celsius") {
-  const val = formatShortTemp(feels?.value, tempUnit);
-  if (feels?.kind === "windChill") return `Feels like ${val} · wind chill`;
-  if (feels?.kind === "humidex") return `Feels like ${val} · humidex`;
+export function feelsLikeLine(result, tempUnit = "celsius") {
+  const val = formatShortTemp(result?.value, tempUnit);
+  if (result?.kind === "windChill") return `Feels like ${val} · wind chill`;
+  if (result?.kind === "humidex") return `Feels like ${val} · humidex`;
+  if (result?.kind === "heatIndex") return `Feels like ${val} · heat index`;
   return `Feels like ${val}`;
 }
 
@@ -389,6 +381,7 @@ export function nowInfoLines(obs, now, age, hasTodayForecast, timeZone) {
   } else if (since && (obs.highSoFar != null || obs.lowSoFar != null)) {
     lines.push(`The high and low are what the station has measured since ${since}.`);
   }
+  if (age.state !== "hidden") lines.push(feelsLikeNote(isUS(timeZone)));
   return lines;
 }
 
@@ -945,6 +938,12 @@ export function formatAlertTime(date, now, timeZone) {
 }
 
 export function alertNotCheckedTitle(alerts, now, timeZone) {
+  if (alerts.network === "NWS") {
+    if (alerts.checkProblem === "pending") return "Checking US warnings";
+    if (alerts.checkProblem == null && alerts.unreadableEvents > 0) return "Some US warnings could not be read";
+    const since = alerts.checkedAt ? ` since ${formatAlertTime(alerts.checkedAt, now, timeZone)}` : "";
+    return `Could not check US warnings${since}`;
+  }
   const recentClock =
     alerts.staleAfterMinutes > 0 &&
     alerts.checkedAt &&

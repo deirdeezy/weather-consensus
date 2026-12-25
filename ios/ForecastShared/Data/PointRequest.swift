@@ -44,24 +44,23 @@ nonisolated enum PointRequest {
         value.addingPercentEncoding(withAllowedCharacters: queryValueAllowed) ?? value
     }
 
-    private static func addingDays(_ days: Int, to date: LocalDate) -> LocalDate {
-        guard let start = date.utcMidnight else { return date }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .gmt
-        guard let shifted = calendar.date(byAdding: .day, value: days, to: start) else { return date }
-        return LocalDate.of(shifted, in: .gmt)
+    /// `YYYY-MM-DDTHH:00` in UTC.
+    private static func hour(_ unix: Int) -> String {
+        SkyBreaks.hourKey(Date(timeIntervalSince1970: TimeInterval(unix)))
     }
 
-    /// Build the single multi-model live forecast URL for already-rounded 2-decimal coordinate strings.
-    static func url(latitude: String, longitude: String, issueDate: LocalDate) -> URL {
-        let endDate = addingDays(15, to: issueDate)
+    /// Build the single multi-model live forecast URL for already-rounded 2-decimal coordinate strings:
+    /// 15 of the place's own days (`ClimateDay`) from the issue date.
+    static func url(latitude: String, longitude: String, issueDate: LocalDate, timezone: String? = nil) -> URL {
+        let zone = ClimateDay.zone(timezone)
+        let endDate = ClimateDay.adding(15, to: issueDate)
         let pairs: [(String, String)] = [
             ("latitude", latitude),
             ("longitude", longitude),
             ("hourly", variables.joined(separator: ",")),
             ("models", sources.map(\.model).joined(separator: ",")),
-            ("start_hour", "\(issueDate.description)T06:00"),
-            ("end_hour", "\(endDate.description)T06:00"),
+            ("start_hour", hour(ClimateDay.start(of: issueDate, zone: zone))),
+            ("end_hour", hour(ClimateDay.start(of: endDate, zone: zone))),
             ("timezone", "GMT"),
         ]
         let query = pairs

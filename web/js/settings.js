@@ -1,6 +1,7 @@
 // Web settings store and unit definitions.
 // Mirrors ios/ForecastShared/Data/AppSettings.swift.
 // Stored only in this browser's localStorage; never sent anywhere.
+import { isUS } from "./region.js";
 
 export const STORAGE_SETTINGS = "wxc_settings_v1";
 
@@ -25,23 +26,37 @@ export const DEFAULT_SETTINGS = Object.freeze({
   expandedPlaces: true,
 });
 
-export function normalizeSettings(raw) {
+const UK_ZONES = new Set(["Europe/London", "Europe/Belfast", "Europe/Jersey", "Europe/Guernsey", "Europe/Isle_of_Man", "GB", "GB-Eire"]);
+const deviceTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/**
+ * What the settings start as, before any choice: US units in the US, miles per hour with °C in the UK, else metric.
+ * The region comes from the device's time zone. The browser's language cannot say: en-US is common everywhere.
+ */
+export function regionalSettings(timeZone) {
+  if (isUS(timeZone)) {
+    return { ...DEFAULT_SETTINGS, temperatureUnit: "fahrenheit", rainUnit: "inches", windUnit: "milesPerHour", pressureUnit: "inchesOfMercury" };
+  }
+  return UK_ZONES.has(timeZone) ? { ...DEFAULT_SETTINGS, windUnit: "milesPerHour" } : { ...DEFAULT_SETTINGS };
+}
+
+export function normalizeSettings(raw, defaults = DEFAULT_SETTINGS) {
   const src = raw && typeof raw === "object" ? raw : {};
   return {
     temperatureUnit: TEMPERATURE_UNITS.includes(src.temperatureUnit)
       ? src.temperatureUnit
-      : DEFAULT_SETTINGS.temperatureUnit,
+      : defaults.temperatureUnit,
     rainUnit: RAIN_UNITS.includes(src.rainUnit)
       ? src.rainUnit
-      : DEFAULT_SETTINGS.rainUnit,
+      : defaults.rainUnit,
     windUnit: WIND_UNITS.includes(src.windUnit)
       ? src.windUnit
-      : DEFAULT_SETTINGS.windUnit,
+      : defaults.windUnit,
     pressureUnit: PRESSURE_UNITS.includes(src.pressureUnit)
       ? src.pressureUnit
-      : DEFAULT_SETTINGS.pressureUnit,
+      : defaults.pressureUnit,
     expandedPlaces: src.expandedPlaces !== false,
-    livingSky: typeof src.livingSky === "boolean" ? src.livingSky : DEFAULT_SETTINGS.livingSky,
+    livingSky: typeof src.livingSky === "boolean" ? src.livingSky : defaults.livingSky,
   };
 }
 
@@ -55,14 +70,16 @@ export function unitsFromSettings(settings) {
   };
 }
 
-export function loadSettings(storage = globalThis.localStorage) {
+/** What the visitor saved. Anything not saved yet starts as the region's default, and is not written. */
+export function loadSettings(storage = globalThis.localStorage, timeZone = deviceTimeZone()) {
+  const defaults = regionalSettings(timeZone);
   try {
-    if (!storage) return { ...DEFAULT_SETTINGS };
+    if (!storage) return defaults;
     const raw = storage.getItem(STORAGE_SETTINGS);
-    if (!raw) return { ...DEFAULT_SETTINGS };
-    return normalizeSettings(JSON.parse(raw));
+    if (!raw) return defaults;
+    return normalizeSettings(JSON.parse(raw), defaults);
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return defaults;
   }
 }
 

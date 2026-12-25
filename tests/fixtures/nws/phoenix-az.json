@@ -1,0 +1,155 @@
+{
+    "@context": [
+        "https://geojson.org/geojson-ld/geojson-context.jsonld",
+        {
+            "@version": "1.1",
+            "wx": "https://api.weather.gov/ontology#",
+            "@vocab": "https://api.weather.gov/ontology#"
+        }
+    ],
+    "type": "FeatureCollection",
+    "features": [
+        {
+            "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.f15afc35ae80ce5dd7c7721cbbc9579fe4e17852.001.1",
+            "type": "Feature",
+            "geometry": null,
+            "properties": {
+                "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.f15afc35ae80ce5dd7c7721cbbc9579fe4e17852.001.1",
+                "@type": "wx:Alert",
+                "id": "urn:oid:2.49.0.1.840.0.f15afc35ae80ce5dd7c7721cbbc9579fe4e17852.001.1",
+                "areaDesc": "Maricopa, AZ",
+                "geocode": {
+                    "SAME": [
+                        "004013"
+                    ],
+                    "UGC": [
+                        "AZC013"
+                    ]
+                },
+                "affectedZones": [
+                    "https://api.weather.gov/zones/county/AZC013"
+                ],
+                "references": [],
+                "sent": "2026-12-25T09:48:00-07:00",
+                "effective": "2026-12-25T09:48:00-07:00",
+                "onset": "2026-12-25T09:48:00-07:00",
+                "expires": "2026-12-25T21:00:00-07:00",
+                "ends": null,
+                "status": "Actual",
+                "messageType": "Alert",
+                "category": "Met",
+                "severity": "Unknown",
+                "certainty": "Unknown",
+                "urgency": "Unknown",
+                "event": "Air Quality Alert",
+                "sender": "w-nws.webmaster@noaa.gov",
+                "senderName": "NWS Phoenix AZ",
+                "headline": "Air Quality Alert issued December 25 at 9:48AM MST by NWS Phoenix AZ",
+                "description": "AQAPSR\n\nThe Arizona Department of Environmental Quality (ADEQ) has issued a\nPM-2.5 High Pollution Advisory for the Phoenix Metro Area for today.\n\nThis means that ongoing stagnant weather conditions combined with\nexisting airborne fine particulate levels may result in local fine\nparticulate concentrations that pose a health risk. Adverse health\neffects increase as air quality deteriorates.\n\nFine particulate matter - also known as PM-2.5 - is an air\ncontaminant that can aggravate heart and lung disease conditions,\nespecially in older adults, children, and those with asthma. A\ndecrease in physical activity is recommended.\n\nConsolidate your travel, reduce or eliminate fireplace use, refrain\nfrom outdoor burning, and avoid using gas-powered lawn equipment.\n\nFor details on this High Pollution Advisory, visit the ADEQ internet\nsite at www.azdeq.gov/forecast/phoenix or call 602-771-2300.",
+                "instruction": null,
+                "response": "Monitor",
+                "note": "Non-Weather Emergency Message. Not sent to IPAWS.",
+                "parameters": {
+                    "AWIPSidentifier": [
+                        "AQAPSR"
+                    ],
+                    "WMOidentifier": [
+                        "AEUS75 KPSR 251648"
+                    ],
+                    "NWSheadline": [
+                        "PM-2.5 HIGH POLLUTION ADVISORY FOR MARICOPA COUNTY INCLUDING THE PHOENIX METRO AREA TODAY"
+                    ],
+                    "BLOCKCHANNEL": [
+                        "EAS",
+                        "NWEM",
+                        "CMAS"
+                    ]
+                },
+                "scope": "Public",
+                "code": "IPAWSv1.0",
+                "language": "en-US",
+                "web": "http://www.weather.gov",
+                "eventCode": {
+                    "SAME": [
+                        "NWS"
+                    ],
+                    "NationalWeatherService": [
+                        "AQA"
+                    ]
+                }
+            }
+        },
+        {
+            "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.86876b6b4d1ed05c89df28a4d87a851896d1b864.001.1",
+            "type": "Feature",
+            "geometry": null,
+            "properties": {
+                "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.86876b6b4d1ed05c89df28a4d87a851896d1b864.001.1",
+                "@type": "wx:Alert",
+                "id": "urn:oid:2.49.0.1.840.0.86876b6b4d1ed05c89df28a4d87a851896d1b864.001.1",
+                "areaDesc": "Maricopa, AZ",
+                "geocode": {
+                    "SAME": [
+                        "004013"
+                    ],
+                    "UGC": [
+                        "AZC013"
+                    ]
+                },
+                "affectedZones": [
+                    "https://api.weather.gov/zones/county/AZC013"
+                ],
+                "references": [],
+                "sent": "2026-12-23T09:25:00-07:00",
+                "effective": "2026-12-23T09:25:00-07:00",
+                "onset": "2026-12-23T09:25:00-07:00",
+                "expires": "2026-12-25T21:00:00-07:00",
+                "ends": null,
+                "status": "Actual",
+                "messageType": "Alert",
+                "category": "Met",
+                "severity": "Unknown",
+                "certainty": "Unknown",
+                "urgency": "Unknown",
+                "event": "Air Quality Alert",
+                "sender": "w-nws.webmaster@noaa.gov",
+                "senderName": "NWS Phoenix AZ",
+                "headline": "Air Quality Alert issued December 23 at 9:25AM MST by NWS Phoenix AZ",
+                "description": "AQAPSR\n\nThe Arizona Department of Environmental Quality (ADEQ) has issued a\nPM-2.5 High Pollution Advisory for the Phoenix Metro Area for Thursday\nand Friday.\n\nThis means that ongoing stagnant weather conditions combined with\nexisting airborne fine particulate levels may result in local fine\nparticulate concentrations that pose a health risk. Adverse health\neffects increase as air quality deteriorates.\n\nFine particulate matter - also known as PM-2.5 - is an air\ncontaminant that can aggravate heart and lung disease conditions,\nespecially in older adults, children, and those with asthma. A\ndecrease in physical activity is recommended.\n\nConsolidate your travel, reduce or eliminate fireplace use, refrain\nfrom outdoor burning, and avoid using gas-powered lawn equipment.\n\nFor details on this High Pollution Advisory, visit the ADEQ internet\nsite at www.azdeq.gov/forecast/phoenix or call 602-771-2300.",
+                "instruction": null,
+                "response": "Monitor",
+                "note": "Non-Weather Emergency Message. Not sent to IPAWS.",
+                "parameters": {
+                    "AWIPSidentifier": [
+                        "AQAPSR"
+                    ],
+                    "WMOidentifier": [
+                        "AEUS75 KPSR 231625"
+                    ],
+                    "NWSheadline": [
+                        "PM-2.5 HIGH POLLUTION ADVISORY FOR MARICOPA COUNTY INCLUDING THE PHOENIX METRO AREA THURSDAY AND FRIDAY"
+                    ],
+                    "BLOCKCHANNEL": [
+                        "EAS",
+                        "NWEM",
+                        "CMAS"
+                    ]
+                },
+                "scope": "Public",
+                "code": "IPAWSv1.0",
+                "language": "en-US",
+                "web": "http://www.weather.gov",
+                "eventCode": {
+                    "SAME": [
+                        "NWS"
+                    ],
+                    "NationalWeatherService": [
+                        "AQA"
+                    ]
+                }
+            }
+        }
+    ],
+    "title": "Current watches, warnings, and advisories for 33.45 N, 112.07 W",
+    "updated": "2026-12-25T17:59:14+00:00"
+}

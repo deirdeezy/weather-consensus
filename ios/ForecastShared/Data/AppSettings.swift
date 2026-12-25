@@ -29,8 +29,21 @@ nonisolated struct UnitChoice: Equatable, Sendable {
     var wind: WindUnit = .kilometresPerHour
     var pressure: PressureUnit = .kilopascals
 
-    /// The defaults: deg C, mm, km/h and kPa.
+    /// Deg C, mm, km/h and kPa.
     static let metric = UnitChoice()
+
+    private static let usRegions: Set<String> = ["US", "AS", "GU", "MP", "PR", "UM", "VI"]
+
+    /// What the units start as, before any choice: US units in the US, miles per hour with deg C in the UK,
+    /// else metric. The region is the one in the device's Settings. Mirrors `regionalSettings()` in
+    /// `web/js/settings.js`, which only has the device's time zone to go by.
+    static func regional(_ region: Locale.Region?) -> UnitChoice {
+        guard let code = region?.identifier else { return .metric }
+        if usRegions.contains(code) {
+            return UnitChoice(temperature: .fahrenheit, rain: .inches, wind: .milesPerHour, pressure: .inchesOfMercury)
+        }
+        return code == "GB" ? UnitChoice(wind: .milesPerHour) : .metric
+    }
 }
 
 extension EnvironmentValues {
@@ -41,7 +54,7 @@ extension EnvironmentValues {
 }
 
 /// The app's settings. Stored on this phone only, in the app's own `UserDefaults`: never synced,
-/// never sent anywhere (no iCloud key-value store, no network). Defaults: deg C, mm, km/h, kPa, living sky on.
+/// never sent anywhere (no iCloud key-value store, no network). Defaults: the region's units, living sky on.
 @Observable
 final class AppSettings {
     enum Key {
@@ -75,13 +88,15 @@ final class AppSettings {
         didSet { defaults.set(livingSky, forKey: Key.livingSky) }
     }
 
-    /// Reads what was saved; anything missing or unreadable falls back to the default.
-    init(defaults: UserDefaults = .standard) {
+    /// Reads what was saved; anything missing or unreadable falls back to the region's default, which is not
+    /// written, so only a choice the person made is ever stored.
+    init(defaults: UserDefaults = .standard, region: Locale.Region? = Locale.current.region) {
+        let start = UnitChoice.regional(region)
         self.defaults = defaults
-        temperatureUnit = defaults.string(forKey: Key.temperatureUnit).flatMap(TemperatureUnit.init(rawValue:)) ?? .celsius
-        rainUnit = defaults.string(forKey: Key.rainUnit).flatMap(RainUnit.init(rawValue:)) ?? .millimetres
-        windUnit = defaults.string(forKey: Key.windUnit).flatMap(WindUnit.init(rawValue:)) ?? .kilometresPerHour
-        pressureUnit = defaults.string(forKey: Key.pressureUnit).flatMap(PressureUnit.init(rawValue:)) ?? .kilopascals
+        temperatureUnit = defaults.string(forKey: Key.temperatureUnit).flatMap(TemperatureUnit.init(rawValue:)) ?? start.temperature
+        rainUnit = defaults.string(forKey: Key.rainUnit).flatMap(RainUnit.init(rawValue:)) ?? start.rain
+        windUnit = defaults.string(forKey: Key.windUnit).flatMap(WindUnit.init(rawValue:)) ?? start.wind
+        pressureUnit = defaults.string(forKey: Key.pressureUnit).flatMap(PressureUnit.init(rawValue:)) ?? start.pressure
         livingSky = defaults.object(forKey: Key.livingSky) == nil ? true : defaults.bool(forKey: Key.livingSky)
     }
 

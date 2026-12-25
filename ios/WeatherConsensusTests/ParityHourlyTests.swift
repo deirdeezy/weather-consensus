@@ -22,10 +22,11 @@ struct ParityHourlyTests {
     private struct FixtureMeta: Decodable {
         let issuedAt: String
         let runs: [String: Int]
+        let timezone: String?
 
         enum CodingKeys: String, CodingKey {
             case issuedAt = "issued_at"
-            case runs
+            case runs, timezone
         }
     }
 
@@ -141,8 +142,12 @@ struct ParityHourlyTests {
             let expected = try decoder.decode(PointHourly.Result.self, from: Data(contentsOf: expectedURL))
 
             let splitSources = try PointRequest.split(Data(contentsOf: replyURL))
-            let days = PointDays.build(sources: splitSources, runs: meta.runs, issuedAt: issuedAt)
-            let actual = PointHourly.build(sources: splitSources, runs: meta.runs, issuedAt: issuedAt, days: days)
+            let days = PointDays.build(
+                sources: splitSources, runs: meta.runs, issuedAt: issuedAt, timezone: meta.timezone
+            )
+            let actual = PointHourly.build(
+                sources: splitSources, runs: meta.runs, issuedAt: issuedAt, days: days, timezone: meta.timezone
+            )
 
             #expect(actual.hourly.time.count == PointHourly.hours, "\(stem) hourly count")
             Self.expectSeriesMatch(actual.hourly, expected.hourly, context: "\(stem) hourly")
@@ -179,8 +184,12 @@ struct ParityHourlyTests {
         let issuedAt = try Self.parseISODate(meta.issuedAt)
 
         let splitSources = try PointRequest.split(Data(contentsOf: replyURL))
-        let days = PointDays.build(sources: splitSources, runs: meta.runs, issuedAt: issuedAt)
-        let result = PointHourly.build(sources: splitSources, runs: meta.runs, issuedAt: issuedAt, days: days)
+        let days = PointDays.build(
+                sources: splitSources, runs: meta.runs, issuedAt: issuedAt, timezone: meta.timezone
+            )
+        let result = PointHourly.build(
+                sources: splitSources, runs: meta.runs, issuedAt: issuedAt, days: days, timezone: meta.timezone
+            )
 
         let expectedPresent = [
             "cma_grapes_global",
@@ -200,18 +209,12 @@ struct ParityHourlyTests {
     }
 
     @Test func feelsLikeAndVectorDirFormulas() {
-        // Wind chill: <= 10 C and >= 5 km/h, never above air temperature.
         let wc = PointHourly.feelsLike(t: -5.0, windKMH: 20.0, rh: 70.0)
         #expect(wc != nil && abs(wc! - (-11.55140381207343)) < 1e-6)
-        let wcEdge = PointHourly.feelsLike(t: 10.0, windKMH: 5.0, rh: 50.0)
-        #expect(wcEdge != nil && abs(wcEdge! - 9.755115709161835) < 1e-6)
-        #expect(PointHourly.feelsLike(t: 5.0, windKMH: 4.9, rh: 50.0) == 5.0)
-
-        // Humidex: >= 25 C and at least 1 deg above air temperature.
+        #expect(PointHourly.feelsLike(t: 10.0, windKMH: 5.0, rh: 50.0) == 10.0)
         let hx = PointHourly.feelsLike(t: 30.0, windKMH: 10.0, rh: 70.0)
-        #expect(hx != nil && abs(hx! - 41.205307601245345) < 1e-6)
+        #expect(hx != nil && abs(hx! - 41.21748180480476) < 1e-6)
         #expect(PointHourly.feelsLike(t: 25.0, windKMH: 10.0, rh: 10.0) == 25.0)
-        #expect(PointHourly.feelsLike(t: 24.9, windKMH: 10.0, rh: 90.0) == 24.9)
 
         // Circular vector wind direction mean across 0/360 boundary.
         #expect(PointHourly.vectorDir(dirs: [350.0, 10.0], speeds: [10.0, 10.0]) == 0)

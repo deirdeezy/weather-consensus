@@ -39,20 +39,24 @@ Methods:
   0.8 or more snow, 0.2 or less rain, between mixed; no snowfall data:
   temperature 0 deg C or below snow, 2.0 or above rain, between mixed);
   otherwise from cloud: under 30% clear, 30 to 70% partly, over 70% cloudy.
-- Feels like: wind chill at 10 deg C (50 deg F) or below with wind 5 km/h
-  (3 mph) or more, never above the air temperature (owner decision, 30 Nov
-  2026). Our own rule: the temperature range is the NWS one (wind chill for
-  50 deg F or below, https://www.weather.gov/safety/cold-wind-chill-chart),
-  the formula and the 5 km/h wind threshold are ECCC's. ECCC itself shows
-  wind chill only at 0 deg C or below
-  (https://www.canada.ca/en/services/environment/weather/severeweather/wind-chill-index.html);
-  humidex at 25 deg C or more when at least 1 degree above the temperature,
-  the forecast rule (https://www.canada.ca/en/services/environment/weather/severeweather/humidex.html:
-  "For 24-hour forecasts: when the temperature reaches 25°C or higher and the
-  Humidex is at least one degree higher"; current conditions use 20 deg C).
-  Humidex page checked 28 Nov 2026, wind chill pages 30 Nov 2026. Otherwise
-  the temperature. Wind chill uses the
-  models' 10 m wind, which runs high at a sheltered station (unverified).
+- Feels like (25 Dec 2026): each country's own official formulas.
+  Canada, and places outside the US: wind chill at 10 deg C (50 deg F) or below
+  (owner decision, 30 Nov 2026: the NWS range with ECCC's two equations, 5 km/h
+  or more and under 5 km/h; ECCC itself shows it only at 0 deg C or below) and
+  humidex at 20 deg C (68 deg F) or above
+  (https://climate.weather.gc.ca/glossary_e.html,
+  https://www.canada.ca/en/services/environment/weather/severeweather/humidex.html,
+  https://www.canada.ca/en/services/environment/weather/severeweather/wind-chill-index.html).
+  US: wind chill at 50 deg F (10 deg C) or below with wind over 3 mph (4.8 km/h)
+  (https://www.weather.gov/safety/cold-wind-chill-chart) and the heat index at
+  80 deg F (26.7 deg C) or above
+  (https://www.wpc.ncep.noaa.gov/html/heatindex_equation.shtml). Pages checked
+  25 Dec 2026. Neither service says what to show just past the edge, and stopping
+  there made the number jump, so our own rule fades the edge's difference from the
+  air temperature to nothing over the next 5 deg C (9 deg F). Inside a range the
+  value is the official one, except that wind never makes it warmer and humidity
+  never makes it cooler than the air. Wind chill uses the models' 10 m wind,
+  which runs high at a sheltered station (unverified).
 - Day condition: over the climate day (the same 24 hours as the high, low and
   precipitation): rain, snow or mixed when the day's chance of 1 mm or more is
   50% or more (P1 weighted hour shares, else median share of wet sources;
@@ -76,6 +80,7 @@ from . import consensus as cs
 from . import phase
 from .daily import CLIMATE_DAY_OFFSET_H
 from .nowcast import hour_key, sky_class
+from .placeday import hours_of, start_of
 from .refresh import _write_json, iso
 from .townblend import AIRPORT_RAIN
 
@@ -128,12 +133,22 @@ def phase_from_share(share, temp=None) -> str | None:
     return "snow" if temp <= 0 else "rain" if temp >= 2.0 else "mixed"
 
 
-WIND_CHILL_MAX_T = 10.0  # deg C; wind chill at or below this air temperature
-WIND_CHILL_MIN_WIND = 5.0  # km/h; ... and at or above this wind
+FADE_C = 5.0             # past the edge of an official range its effect fades out over this
+KMH_PER_MPH = 1.609344
+CA_CHILL_MAX_C, CA_CHILL_MIN_KMH = 10.0, 5.0  # wind chill to 10 deg C: owner decision, 30 Nov 2026
+CA_HUMIDEX_MIN_C = 20.0
+US_CHILL_MAX_F, US_CHILL_MIN_MPH = 50.0, 3.0
+US_HEAT_MIN_F = 80.0
 
 
 def wind_chill(t, v):
+    """ECCC, for 5 km/h or more."""
     return 13.12 + 0.6215 * t - 11.37 * v ** 0.16 + 0.3965 * t * v ** 0.16
+
+
+def us_wind_chill(f, mph):
+    """NWS, deg F, for more than 3 mph."""
+    return 35.74 + 0.6215 * f - 35.75 * mph ** 0.16 + 0.4275 * f * mph ** 0.16
 
 
 def dew_point(t, rh):
@@ -145,23 +160,63 @@ def dew_point(t, rh):
 
 
 def humidex(t, td):
-    e = 6.11 * math.exp(5417.7530 * (1 / 273.16 - 1 / (273.15 + td)))
+    e = 6.11 * math.exp(5417.7530 * (1 / 273.15 - 1 / (273.15 + td)))
     return t + 0.5555 * (e - 10.0)
 
 
-def feels_like(t, wind_kmh, rh):
-    """Wind chill from 10 deg C down, humidex from 25 deg C up (module docstring)."""
+def heat_index(f, rh):
+    """NWS, deg F: Steadman's simple form averaged with the temperature, or from 80 the Rothfusz regression."""
+    simple = (0.5 * (f + 61.0 + (f - 68.0) * 1.2 + rh * 0.094) + f) / 2
+    if simple < 80:
+        return simple
+    hi = (-42.379 + 2.04901523 * f + 10.14333127 * rh - 0.22475541 * f * rh - 0.00683783 * f * f
+          - 0.05481717 * rh * rh + 0.00122874 * f * f * rh + 0.00085282 * f * rh * rh
+          - 0.00000199 * f * f * rh * rh)
+    if rh < 13 and 80 <= f <= 112:
+        hi -= (13 - rh) / 4 * math.sqrt((17 - abs(f - 95)) / 17)
+    elif rh > 85 and 80 <= f <= 87:
+        hi += (rh - 85) / 10 * (87 - f) / 5
+    return hi
+
+
+def _fade(past_edge):
+    return min(1.0, max(0.0, 1 - past_edge / FADE_C))
+
+
+def _chill_effect(t, wind, us):
+    """Degrees C the wind takes off, 0 or less."""
+    if wind is None or wind <= 0:
+        return 0.0
+    if us:
+        f, mph = t * 1.8 + 32, wind / KMH_PER_MPH
+        at, v = min(f, US_CHILL_MAX_F), max(mph, US_CHILL_MIN_MPH)
+        effect = (us_wind_chill(at, v) - at) / 1.8 * min(1.0, mph / US_CHILL_MIN_MPH)
+        past = (f - US_CHILL_MAX_F) / 1.8
+    else:
+        at = min(t, CA_CHILL_MAX_C)
+        effect = (wind_chill(at, wind) - at if wind >= CA_CHILL_MIN_KMH
+                  else (-1.59 + 0.1345 * at) / 5 * wind)
+        past = t - CA_CHILL_MAX_C
+    return min(0.0, effect) * _fade(past)
+
+
+def _heat_effect(t, rh, us):
+    """Degrees C the humidity adds, 0 or more."""
+    if us:
+        if rh is None or rh <= 0:
+            return 0.0
+        f = t * 1.8 + 32
+        at = max(f, US_HEAT_MIN_F)
+        return max(0.0, (heat_index(at, min(rh, 100.0)) - at) / 1.8) * _fade((US_HEAT_MIN_F - f) / 1.8)
+    td = dew_point(t, rh)
+    return 0.0 if td is None else max(0.0, humidex(t, td) - t) * _fade(CA_HUMIDEX_MIN_C - t)
+
+
+def feels_like(t, wind_kmh, rh, us=False):
+    """The air temperature with the wind's or the humidity's effect (module docstring)."""
     if t is None:
         return None
-    if t <= WIND_CHILL_MAX_T and wind_kmh is not None and wind_kmh >= WIND_CHILL_MIN_WIND:
-        return min(wind_chill(t, wind_kmh), t)
-    if t >= 25:
-        td = dew_point(t, rh)
-        if td is not None:
-            h = humidex(t, td)
-            if h - t >= 1:
-                return h
-    return t
+    return t + (_chill_effect(t, wind_kmh, us) or _heat_effect(t, rh, us))
 
 
 WIND_MIN_HOURS = 12
@@ -532,7 +587,7 @@ def _snow(vs: list[dict]) -> dict:
             "snow_cm": _r(sum(phase.snow_water(*h) for h in wet))}
 
 
-def _hour_entry(v: dict, t, offset, obs_t, wind_bias_kmh=None):
+def _hour_entry(v: dict, t, offset, obs_t, wind_bias_kmh=None, us=False):
     temp = nudged(v["temp"], t, offset, obs_t)
     # Each model gets the same nudge as the blend, so the nudge never changes Agreement.
     src_temps = {m: _r(nudged(x, t, offset, obs_t)) for m, x in v["temp_by_source"].items()}
@@ -541,7 +596,7 @@ def _hour_entry(v: dict, t, offset, obs_t, wind_bias_kmh=None):
         "time": t.strftime("%Y-%m-%dT%H:00:00Z"),
         "condition": condition_of(v["chance"], v["snow_share"], temp, v["cloud"]),
         "temp": _r(temp),
-        "feels_like": _r(feels_like(temp, corrected_wind(v["wind"], None if v.get("wind_matched") else wind_bias_kmh), v["rh"])),
+        "feels_like": _r(feels_like(temp, corrected_wind(v["wind"], None if v.get("wind_matched") else wind_bias_kmh), v["rh"], us)),
         "precip_chance": None if v["chance"] is None else int(round(100 * v["chance"])),
         "precip_mm": None if v["precip_mm"] is None else _r(max(v["precip_mm"], 0.0)),
         "cloud_pct": None if v["cloud"] is None else int(round(v["cloud"])),
@@ -565,9 +620,10 @@ def _columns(entries: list[dict]) -> dict:
 
 def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
           now_block: dict | None, days: list[dict], wind_bias_kmh=None, phase_scores=None,
-          rain_factors=None) -> dict:
+          rain_factors=None, us=False, zone=None) -> dict:
     """{"hourly", "blocks", "today", "day_conditions"} for publish.build.
-    days: the published days (for the chance and high/low of each day)."""
+    days: the published days (for the chance and high/low of each day). us: feels like by the US rules.
+    zone: a searched place's own day (wxc.placeday); None is the climate day."""
     _WEIGHTS.clear()
     base = dt.datetime.fromtimestamp(now - now % 3600, dt.timezone.utc).replace(tzinfo=None)
     offset, obs_t = nudge_offset(now_block, sources, issue, scores, hscores)
@@ -579,7 +635,7 @@ def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
         if rain_factors and vals[t]["precip_mm"] is not None:
             vals[t]["precip_mm"] *= rain_factors.get(_lead(t, issue), 1.)
 
-    hourly = [_hour_entry(vals[base + dt.timedelta(hours=k)], base + dt.timedelta(hours=k), offset, obs_t, wind_bias_kmh)
+    hourly = [_hour_entry(vals[base + dt.timedelta(hours=k)], base + dt.timedelta(hours=k), offset, obs_t, wind_bias_kmh, us)
               for k in range(HOURS)]
 
     blocks = []
@@ -616,7 +672,7 @@ def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
             "time": ts[0].strftime("%Y-%m-%dT%H:00:00Z"),
             "condition": condition_of(chance, _period_share([v["p1"] for v in vs], shares), temp, cloud),
             "temp": _r(temp),
-            "feels_like": _r(feels_like(temp, corrected_wind(mid["wind"], None if mid.get("wind_matched") else wind_bias_kmh), mid["rh"])),
+            "feels_like": _r(feels_like(temp, corrected_wind(mid["wind"], None if mid.get("wind_matched") else wind_bias_kmh), mid["rh"], us)),
             "precip_chance": None if chance is None else int(round(100 * chance)),
             "precip_mm": _r(max(sum(amounts), 0.0)) if len(amounts) == BLOCK_H else None,
             "cloud_pct": None if cloud is None else int(round(cloud)),
@@ -629,7 +685,7 @@ def build(sources: dict, scores: dict, hscores: dict, now: int, issue: dt.date,
         })
 
     return {"hourly": hourly, "blocks": blocks,
-            "today": today_block(sources, scores, hscores, now, issue, now_block, offset, obs_t, phase_scores),
+            "today": today_block(sources, scores, hscores, now, issue, now_block, offset, obs_t, phase_scores, zone),
             "nudge": {"offset": _r(offset, 2), "observed_at": None if obs_t is None else obs_t.strftime("%Y-%m-%dT%H:%M:%SZ")}}
 
 
@@ -655,10 +711,10 @@ def observed_through(now_block: dict | None, start: dt.datetime) -> dt.datetime 
     return (dt.datetime.strptime(at, "%Y-%m-%dT%H:%M:%SZ") + dt.timedelta(minutes=10)).replace(minute=0, second=0)
 
 
-def today_from(now_block: dict | None, now: int, issue: dt.date) -> dt.datetime:
+def today_from(now_block: dict | None, now: int, issue: dt.date, zone=None) -> dt.datetime:
     """The first hour today's high and low need from the forecast: the current hour while the
     station is up to date, the hour after its last record when it stopped, else the day's start."""
-    start = dt.datetime.combine(issue, dt.time(0)) - dt.timedelta(hours=CLIMATE_DAY_OFFSET_H)
+    start = start_of(issue, zone)
     hour0 = dt.datetime.fromtimestamp(now - now % 3600, dt.timezone.utc).replace(tzinfo=None)
     seen = observed_through(now_block, start)
     if seen is None or now_block.get("high_so_far") is None or now_block.get("low_so_far") is None:
@@ -666,13 +722,12 @@ def today_from(now_block: dict | None, now: int, issue: dt.date) -> dt.datetime:
     return min(hour0, seen + dt.timedelta(hours=1))
 
 
-def today_block(sources, scores, hscores, now, issue, now_block, offset, obs_t, phase_scores=None) -> dict:
-    start = dt.datetime.combine(issue, dt.time(0)) - dt.timedelta(hours=CLIMATE_DAY_OFFSET_H)
-    end = start + dt.timedelta(hours=24)
+def today_block(sources, scores, hscores, now, issue, now_block, offset, obs_t, phase_scores=None, zone=None) -> dict:
+    start, end = start_of(issue, zone), start_of(issue + dt.timedelta(days=1), zone)
     hour0 = dt.datetime.fromtimestamp(now - now % 3600, dt.timezone.utc).replace(tzinfo=None)
     # No station, so no "so far": the high and low span the whole climate day from the forecast
     # (to-do #75; publish fills the day's earlier hours from the day before's saved pulls).
-    t = start if is_plain(scores) else today_from(now_block, now, issue)
+    t = start if is_plain(scores) else today_from(now_block, now, issue, zone)
     rest, totals, snows, phases = [], {}, {}, []
     while t < end:
         v = hour_values(sources, t, issue, scores, hscores, phase_scores)
@@ -729,10 +784,9 @@ def today_block(sources, scores, hscores, now, issue, now_block, offset, obs_t, 
     }
 
 
-def day_condition(sources: dict, date: dt.date, chance_pct, high, low, fixes=None, precip_mm=None) -> dict:
-    """The day's general weather over its climate day (module docstring)."""
-    start = dt.datetime.combine(date, dt.time(0)) - dt.timedelta(hours=CLIMATE_DAY_OFFSET_H)
-    keys = [hour_key(start + dt.timedelta(hours=k)) for k in range(24)]
+def day_condition(sources: dict, date: dt.date, chance_pct, high, low, fixes=None, precip_mm=None, zone=None) -> dict:
+    """The day's general weather over its climate day (module docstring), or a searched place's own day."""
+    keys = [hour_key(t) for t in hours_of(date, zone)]
     clouds, shares = [], []
     for s in sources.values():
         cs_ = [s["cloud"][k] for k in keys if k in s["cloud"]]

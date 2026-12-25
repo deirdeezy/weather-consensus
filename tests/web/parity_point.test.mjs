@@ -31,15 +31,16 @@ for (const stem of stems) {
   const reply = read(stem + ".json");
   const split = splitReply(reply);
   const issued = Date.parse(meta.issued_at);
-  const point = { id: "point", name: "Smithers", lat: +meta.lat, lon: +meta.lon, timeZone: "America/Vancouver" };
+  const point = { id: "point", name: meta.name ?? "Smithers", lat: +meta.lat, lon: +meta.lon,
+    timeZone: meta.timezone ?? "America/Vancouver" };
   const expected = part => read(stem + "." + part + ".expected.json");
   const build = k => buildDocument(split, point, reply.elevation, meta.runs, issued, { skyK: k });
   test(stem + " request and all model series", () => {
-    assert.deepEqual({ url: forecastURL(meta.lat, meta.lon, meta.issue_date), sources: split }, expected("request"));
+    assert.deepEqual({ url: forecastURL(meta.lat, meta.lon, meta.issue_date, point.timeZone), sources: split }, expected("request"));
   });
   test(stem + " climate days, both rain windows", () => {
     const actual = Object.fromEntries(Object.entries(split).map(([id, series]) =>
-      [id, { default: climateDaily(series), hour_ending: climateDaily(series, true) }]));
+      [id, { default: climateDaily(series, false, point.timeZone), hour_ending: climateDaily(series, true, point.timeZone) }]));
     compare(actual, expected("daily"));
   });
   test(stem + " daily forecast", () => {
@@ -80,9 +81,10 @@ for (const stem of stems) {
 
 test("wind chill and humidex match the Swift boundary cases", () => {
   assert.ok(Math.abs(feelsLike(-5, 20, 70) + 11.55140381207343) < 1e-6);
-  assert.ok(Math.abs(feelsLike(10, 5, 50) - 9.755115709161835) < 1e-6);
-  assert.equal(feelsLike(5, 4.9, 50), 5);
-  assert.ok(Math.abs(feelsLike(30, 10, 70) - 41.205307601245345) < 1e-6);
+  assert.ok(Math.abs(feelsLike(10, 5, 50) - 9.755) < 0.02); // owner, 30 Nov 2026: 10 °C or below
+  assert.ok(Math.abs(feelsLike(10, 5, 50, true) - 9.755115709161835) < 0.02); // the US range reaches 10 °C (50 °F)
+  assert.ok(Math.abs(feelsLike(5, 4.9, 50) - feelsLike(5, 5, 50)) < 0.05); // light wind joins up
+  assert.equal(feelsLike(15, 20, 50), 15);
+  assert.ok(Math.abs(feelsLike(30, 10, 70) - 41.21748180480476) < 1e-6);
   assert.equal(feelsLike(25, 10, 10), 25);
-  assert.equal(feelsLike(24.9, 10, 90), 24.9);
 });

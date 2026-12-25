@@ -365,6 +365,13 @@ private struct SourcesCard: View {
                     CardLink(title: AboutText.ecccLicenceTitle, url: AboutText.ecccLicenceURL)
                 }
             }
+            if model.alerts?.isUS == true {
+                RowDivider()
+                creditRow(String(localized: "Warnings", comment: "About, Data and credits: label for US warnings")) {
+                    Paragraph(text: AboutText.usWarnings)
+                    CardLink(title: AboutText.usWarningsTitle, url: UsWarnings.site)
+                }
+            }
             if forecast?.alerts != nil {
                 RowDivider()
                 creditRow(String(localized: "Alerts", comment: "About, Data and credits: label for Environment Canada's alerts")) {
@@ -520,6 +527,9 @@ nonisolated enum AboutText {
     /// without changing content or intent; no official status or endorsement implied).
     static let alerts = String(localized: "Environment Canada's public alerts for the place, shown exactly as sent, with when we last checked them. Cedar Sky is an independent app. Data Source: Environment and Climate Change Canada.",
                                comment: "About, Data and credits: the alert banners. Keep 'Data Source: Environment and Climate Change Canada' exact.")
+    static let usWarnings = String(localized: "US National Weather Service warnings for the place, shown exactly as sent. Cedar Sky is an independent app.",
+                                   comment: "About, Data and credits: warnings for a place in the United States")
+    static let usWarningsTitle = String(localized: "National Weather Service")
     static let ecccLicenceTitle = String(localized: "ECCC End-use Licence")
     static let ecccLicenceURL = URL(string: "https://eccc-msc.github.io/open-data/licence/readme_en/")!
     /// The Open Government Licence – British Columbia's own attribution statement (licence page, checked 28 Nov 2026:

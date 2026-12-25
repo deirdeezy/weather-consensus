@@ -122,9 +122,9 @@ test("decodes places.json catalogue", () => {
 });
 
 test("feels like computes wind chill and humidex", () => {
-  const wc = feelsLikeFrom(2, 20, 0);
+  const wc = feelsLikeFrom(-2, 20, -4);
   assert.equal(wc.kind, "windChill");
-  assert.ok(wc.value < 2);
+  assert.ok(wc.value < -2);
   assert.ok(feelsLikeLine(wc).includes("wind chill"));
 
   const hx = feelsLikeFrom(28, 5, 22);
@@ -132,7 +132,7 @@ test("feels like computes wind chill and humidex", () => {
   assert.ok(hx.value > 28);
   assert.ok(feelsLikeLine(hx).includes("humidex"));
 
-  const air = feelsLikeFrom(15, 10, 8);
+  const air = feelsLikeFrom(15, 10, 6);
   assert.equal(air.kind, "air");
   assert.equal(air.value, 15);
 });

@@ -1,9 +1,51 @@
-// Open-Meteo request, model pool and 06 UTC climate day, shared by the point stages.
+// Open-Meteo request, model pool and the place's own day, shared by the point stages.
+import { isBC, isUS } from "../region.js";
+
 export const HOUR = 3_600_000;
 export const DAY = 24 * HOUR;
 export const iso = ms => new Date(Math.floor(ms / 1000) * 1000).toISOString().replace(".000Z", "Z");
-export const issueDate = ms => iso(ms - 6 * HOUR).slice(0, 10);
-export const dayStart = ms => Date.parse(issueDate(ms) + "T06:00Z");
+
+// The day a place's high, low and rain belong to. Mirrors wxc.placeday (sources there) and ClimateDay.swift;
+// tests/fixtures/region/days.json keeps the three equal.
+// BC: ECCC's climate day, 06 UTC to 06 UTC. US: midnight to midnight local standard time, all year.
+// Everywhere else: the place's calendar day, 23 or 25 hours long when its clocks change.
+const offsets = new Map(), starts = new Map();
+function offset(timeZone, ms) {
+  if (!offsets.has(timeZone)) offsets.set(timeZone, new Intl.DateTimeFormat("en-US", {timeZone, hourCycle: "h23",
+    year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric"}));
+  const p = Object.fromEntries(offsets.get(timeZone).formatToParts(ms).map(({type, value}) => [type, +value]));
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
+}
+const standard = new Map();
+function standardOffset(timeZone, year) {
+  const key = timeZone + year;
+  if (!standard.has(key)) standard.set(key, Math.min(offset(timeZone, Date.UTC(year, 0, 1)), offset(timeZone, Date.UTC(year, 6, 1))));
+  return standard.get(key);
+}
+export function issueDate(ms, timeZone) {
+  const shift = !timeZone || isBC(timeZone) ? -6 * HOUR
+    : isUS(timeZone) ? standardOffset(timeZone, new Date(ms).getUTCFullYear()) : offset(timeZone, ms);
+  return iso(ms + shift).slice(0, 10);
+}
+export const addDays = (date, n) => iso(Date.parse(date + "T00:00Z") + n * DAY).slice(0, 10);
+/** The first whole UTC hour of that day. Zones run from UTC-12 to UTC+14. */
+export function startOf(date, timeZone) {
+  const key = date + timeZone;
+  if (!starts.has(key)) {
+    let t = Date.parse(date + "T00:00Z") - 15 * HOUR;
+    while (issueDate(t, timeZone) < date) t += HOUR;
+    starts.set(key, t);
+  }
+  return starts.get(key);
+}
+export const dayStart = (ms, timeZone) => startOf(issueDate(ms, timeZone), timeZone);
+export function hoursOf(date, timeZone) {
+  const start = startOf(date, timeZone);
+  return Array.from({length: (startOf(addDays(date, 1), timeZone) - start) / HOUR}, (_, i) => start + i * HOUR);
+}
+export const dayDescription = timeZone => !timeZone || isBC(timeZone)
+  ? "the climate day, 06 UTC to 06 UTC, the same 24 hours as the day's high, low and precipitation"
+  : `the place's own day, midnight to midnight ${isUS(timeZone) ? "local standard time" : "local time"}, the same hours as the day's high, low and precipitation`;
 export const sum = xs => xs.reduce((a, b) => a + b, 0);
 export const mean = xs => xs.length ? sum(xs) / xs.length : null;
 export function median(values) {
@@ -38,10 +80,10 @@ export const models = [
   ["meteofrance_seamless", "meteofrance_seamless", "Meteo-France", ["meteofrance_arpege_world025"]],
 ];
 
-export function forecastURL(latitude, longitude, date) {
-  const end = iso(Date.parse(date + "T00:00Z") + 15 * DAY).slice(0, 10);
+export function forecastURL(latitude, longitude, date, timeZone) {
+  const hour = day => iso(startOf(day, timeZone)).slice(0, 16);
   const query = new URLSearchParams({ latitude, longitude, hourly: variables.join(","),
-    models: models.map(m => m[1]).join(","), start_hour: date + "T06:00", end_hour: end + "T06:00", timezone: "GMT" });
+    models: models.map(m => m[1]).join(","), start_hour: hour(date), end_hour: hour(addDays(date, 15)), timezone: "GMT" });
   return "https://api.open-meteo.com/v1/forecast?" + query;
 }
 
@@ -61,7 +103,7 @@ export function splitReply({ hourly }) {
   return result;
 }
 
-export function climateDaily(series, hourEnding = false) {
+export function climateDaily(series, hourEnding = false, timeZone) {
   const groups = new Map();
   function group(date) {
     if (!groups.has(date)) groups.set(date, { temps: [], rain: [] });
@@ -70,10 +112,10 @@ export function climateDaily(series, hourEnding = false) {
   series.time.forEach((time, i) => {
     const ms = Date.parse(time.slice(0, 16) + "Z");
     if (!Number.isFinite(ms)) return;
-    const t = group(issueDate(ms));
+    const t = group(issueDate(ms, timeZone));
     if (Number.isFinite(series.temperature_2m[i])) t.temps.push(series.temperature_2m[i]);
     if (series.precipitation) {
-      const p = group(issueDate(ms - (hourEnding ? HOUR : 0)));
+      const p = group(issueDate(ms - (hourEnding ? HOUR : 0), timeZone));
       if (Number.isFinite(series.precipitation[i])) p.rain.push(series.precipitation[i]);
     }
   });

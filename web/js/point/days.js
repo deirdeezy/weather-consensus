@@ -1,4 +1,5 @@
-import { DAY, HOUR, iso, sum, mean, median, round, dayStart, climateDaily, models, phase, skyClass } from "./core.js";
+import { DAY, HOUR, iso, sum, mean, median, round, addDays, hoursOf, issueDate, climateDaily, models, phase, skyClass } from "./core.js";
+import { isBC } from "../region.js";
 
 function solarElevation(ms, lat, lon) {
   const date = new Date(ms);
@@ -14,21 +15,21 @@ function solarElevation(ms, lat, lon) {
   return 90 - acos(Math.min(1, Math.max(-1, sin(la)*sin(dec) + cos(la)*cos(dec)*cos(ha)))) * 180/PI;
 }
 
-export function skyHours(sources, date, {lat, lon}) {
+export function skyHours(sources, date, {lat, lon, timeZone}) {
   const midnight = Date.parse(date + "T00:00Z");
-  const hours = offset => Array.from({length: 24}, (_, i) => midnight + (offset + i) * HOUR)
-    .filter(t => solarElevation(t + 300_000, lat, lon) >= 5);
-  const daylight = hours(8);
+  const from = start => Array.from({length: 24}, (_, i) => start + i * HOUR);
+  const lit = hours => hours.filter(t => solarElevation(t + 300_000, lat, lon) >= 5);
+  const daylight = lit(!timeZone || isBC(timeZone) ? from(midnight + 8 * HOUR) : hoursOf(date, timeZone)); // BC: standard time
   const means = sources.map(s => daylight.map(t => s.value("cloud_cover", t)).filter(Number.isFinite))
     .filter(xs => xs.length && xs.length * 2 >= daylight.length).map(mean);
-  return {daylit_hours: hours(0).map(t => new Date(t).getUTCHours()), local_day_hours: daylight.map(t => iso(t).slice(0, 16)),
+  return {daylit_hours: lit(from(midnight)).map(t => new Date(t).getUTCHours()), local_day_hours: daylight.map(t => iso(t).slice(0, 16)),
     breaks_n: means.filter(v => v <= 70).length, breaks_used: means.length};
 }
 
-function dayCondition(sources, start, chance, high, low) {
+function dayCondition(sources, hours, chance, high, low) {
   const clouds = [], shares = [];
   for (const s of sources) {
-    const values = key => Array.from({length: 24}, (_, h) => s.value(key, start + h * HOUR)).filter(Number.isFinite);
+    const values = key => hours.map(t => s.value(key, t)).filter(Number.isFinite);
     const cloud = values("cloud_cover"), rain = values("precipitation"), snow = values("snowfall");
     if (cloud.length >= 20) clouds.push(mean(cloud));
     if (rain.length >= 20 && snow.length >= 20 && sum(rain) >= 1) shares.push(Math.min(1, sum(snow) / 0.7 / sum(rain)));
@@ -39,16 +40,16 @@ function dayCondition(sources, start, chance, high, low) {
 }
 
 export function buildDays(active, issued, point, skyK) {
-  const daily = active.map(s => ({id: s.id, rows: new Map(climateDaily(s.series).map(r => [r.date, r]))}));
+  const daily = active.map(s => ({id: s.id, rows: new Map(climateDaily(s.series, false, point.timeZone).map(r => [r.date, r]))}));
   const shown = new Set();
   const days = Array.from({length: 14}, (_, i) => {
-    const day = i + 1, start = dayStart(issued) + day * DAY, date = iso(start).slice(0, 10);
+    const day = i + 1, date = addDays(issueDate(issued, point.timeZone), day);
     const rows = daily.map(s => ({id: s.id, ...s.rows.get(date)}));
     const highs = rows.filter(r => Number.isFinite(r.tmax)), lows = rows.map(r => r.tmin).filter(Number.isFinite);
     const rain = rows.map(r => r.pcp).filter(Number.isFinite);
     const high = round(mean(highs.map(r => r.tmax)), 1), low = round(mean(lows), 1);
     const chance = rain.length ? round(100 * round(rain.filter(p => p >= 1).length / rain.length, 6)) : null;
-    const conditions = dayCondition(active, start, chance, high, low);
+    const conditions = dayCondition(active, hoursOf(date, point.timeZone), chance, high, low);
     if (day <= 3 && conditions.condition === "cloudy" && skyK?.[day] != null) {
       const counts = skyHours(active, date, point);
       if (counts.breaks_used >= 5 && counts.breaks_n >= skyK[day]) conditions.sky_breaks = true;

@@ -68,11 +68,12 @@ from . import eccc
 from . import horizon as hz
 from . import hourly as hr
 from . import noaa, noaa_obs
-from . import bcair, citypage, geomet_alerts, nowblend, nowcast, obs, sky
+from . import bcair, citypage, geomet_alerts, nowblend, nowcast, obs, placeday, sky
 from . import sky_habit as sh
 from . import sky_store
 from . import townblend as tb
 from .daily import CLIMATE_DAY_OFFSET_H, SKY, hourly_means
+from .region import is_us
 from .refresh import _write_json, iso, load_state, refusal_logger
 from .score import ALL_LEADS, LEDGER, LIVE_MIN_DAYS, NORMAL, WEATHER_SLOPES, _daily_from_pull, _read
 
@@ -102,9 +103,8 @@ NOAA = {"text": noaa.CREDIT,
         "licence_url": "https://www.noaa.gov/disclaimer"}
 
 
-def issue_date_at(now: int) -> dt.date:
-    t = dt.datetime.fromtimestamp(now, dt.timezone.utc)
-    return (t + dt.timedelta(hours=CLIMATE_DAY_OFFSET_H)).date()
+def issue_date_at(now: int, zone: str | None = None) -> dt.date:
+    return placeday.date_at(dt.datetime.fromtimestamp(now, dt.timezone.utc).replace(tzinfo=None), zone)
 
 
 def _r(x, nd: int):
@@ -272,7 +272,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
     "alerts" block (backend/wxc/citypage.py), each added as is when given.
     slopes: weather_slopes.json (score.pool_weather) for rule T1's weather-day correction."""
     pool = cfg["deterministic_pool"]
-    issue = issue_date_at(now)
+    zone = placeday.zone_of(place)
+    issue = issue_date_at(now, zone)
     newest_run = max((p["run_unix"] for p in pulls.values()), default=None)
     used = {m: p for m, p in pulls.items()
             if newest_run is not None and newest_run - p["run_unix"] <= LATE_RUN_H * 3600}
@@ -535,7 +536,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         inputs = {**hourly_inputs, "hourly_scores": {}} if plain_hours else hourly_inputs
         station = station_block if station_block is not None else now_block
         hour0 = dt.datetime.fromtimestamp(now - now % 3600, dt.timezone.utc).replace(tzinfo=None)
-        if ((unverified or partial or hr.today_from(station, now, issue) < hour0)
+        if ((unverified or partial or hr.today_from(station, now, issue, zone) < hour0)
                 and hourly_inputs.get("store") is not None):
             nowcast.fill_earlier_hours(hourly_inputs["store"], place["id"], inputs["sources"], now)
         # A town or light place can have daily phase fixes even with plain hourly temperatures.
@@ -563,11 +564,12 @@ def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, no
              rain_factors=None) -> None:
     """Additive beta fields (28 Nov 2026), all unverified."""
     srcs = inputs["sources"]
+    zone = placeday.zone_of(doc["place"])
     if phase_scores is None:
         phase_scores = scores
     b = hr.build(srcs, scores, inputs.get("hourly_scores") or {}, now, issue, now_block, doc["days"],
                  wind_bias_kmh=inputs.get("wind_bias_kmh"), phase_scores=phase_scores,
-                 rain_factors=rain_factors)
+                 rain_factors=rain_factors, us=is_us(doc["place"].get("timezone")), zone=zone)
     k_by_lead = (place or {}).get("sky_breaks_k") or {}
     models = (cfg or {}).get("deterministic_pool") or []
     lat, lon = doc["place"]["lat"], doc["place"]["lon"]
@@ -578,7 +580,7 @@ def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, no
         day = dt.date.fromisoformat(d["date"])
         fixes = hr.phase_fixes(srcs, phase_scores, d["day"])
         dc = hr.day_condition(srcs, day, d["precip_chance"], d["high"], d["low"], fixes=fixes,
-                              precip_mm=d.get("precip_mm"))
+                              precip_mm=d.get("precip_mm"), zone=zone)
         d["condition"] = dc["class"]
         if dc.get("snow_share") is not None:
             d["snow_share"] = dc["snow_share"]
@@ -586,7 +588,7 @@ def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, no
             d["snow_cm"] = dc["snow_cm"]
         k = k_by_lead.get(str(d["day"]))
         if 1 <= d["day"] <= 3 and k is not None and models:
-            n_brk, used = sky.breaks_count(srcs, day, lat, lon, models)
+            n_brk, used = sky.breaks_count(srcs, day, lat, lon, models, zone)
             if sky.sunny_breaks(d["condition"], n_brk, used, k):
                 d["sky_breaks"] = True
         if sky_in and 1 <= d["day"] <= 3:
@@ -599,7 +601,7 @@ def add_beta(doc: dict, inputs: dict, scores: dict, now: int, issue: dt.date, no
     doc["verification"] = {
         "verified": [], "unverified": [x for x in BETA_BLOCKS if x != "now.condition" or now_block],
         "conditions_verified": [],
-        "day_condition_hours": "the climate day, 06 UTC to 06 UTC, the same 24 hours as the day's high, low and precipitation",
+        "day_condition_hours": placeday.described(zone),
         "note": VERIFICATION_NOTE,
     }
     if any("snow_cm" in d for d in doc["days"]):

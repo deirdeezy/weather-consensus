@@ -4,8 +4,8 @@ import Foundation
 /// without a station or station scores (`scores = hr.PLAIN`, `hscores = {}`, `now_block = nil`,
 /// `wind_bias_kmh = nil`).
 ///
-/// Mirrors `build()`, `hour_values()`, `feels_like()`, `wind_chill()`, `dew_point()`,
-/// `humidex()`, `vector_dir()`, `agreement()`, `by_source()`, `_columns()` and
+/// Mirrors `build()`, `hour_values()`,
+/// `vector_dir()`, `agreement()`, `by_source()`, `_columns()` and
 /// `today_block()` in `backend/wxc/hourly.py`, and `load_sources()` in `backend/wxc/nowcast.py`.
 nonisolated enum PointHourly {
     static let hours = 48
@@ -17,8 +17,6 @@ nonisolated enum PointHourly {
     static let lateRunHours = 24
     static let plainMethod = "plain_average_beta_v1"
 
-    static let windChillMaxT = 10.0
-    static let windChillMinWind = 5.0
     static let agreeWithinC = 2.0
     static let agreeMinModels = 3
     static let agreeMaxPct = 99
@@ -157,18 +155,17 @@ nonisolated enum PointHourly {
         runs: [String: Int],
         issuedAt: Date,
         days: PointDays.Result,
-        nowBlock: PointNow.NowPayload? = nil
+        nowBlock: PointNow.NowPayload? = nil,
+        timezone: String? = nil
     ) -> Result {
         _ = days
+        let us = PlaceRegion.isUS(timezone)
         let nowUnix = Int(floor(issuedAt.timeIntervalSince1970))
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
 
-        let shifted = Date(timeIntervalSince1970: TimeInterval(nowUnix + ClimateDay.offsetHours * 3600))
-        let issueComponents = calendar.dateComponents([.year, .month, .day], from: shifted)
-        let issueMidnight = calendar.date(from: issueComponents)!
-        let issueDateString = formatDate(issueMidnight, calendar: calendar)
-        let issueMidnightUnix = Int(issueMidnight.timeIntervalSince1970)
+        let zone = ClimateDay.zone(timezone)
+        let issueDate = ClimateDay.date(at: nowUnix, zone: zone)
 
         let loaded = loadSources(sources: sources, runs: runs, nowUnix: nowUnix)
         let baseUnix = floorToHour(nowUnix)
@@ -187,14 +184,14 @@ nonisolated enum PointHourly {
         for k in 0..<hours {
             let tUnix = baseUnix + k * 3600
             let v = vals[tUnix]!
-            hourlyEntries.append(makeHourEntry(v: v, tUnix: tUnix, offset: offset, obsUnix: obsUnix, calendar: calendar))
+            hourlyEntries.append(makeHourEntry(v: v, tUnix: tUnix, offset: offset, obsUnix: obsUnix, calendar: calendar, us: us))
         }
 
         var blockEntries: [Entry] = []
         for k in stride(from: hours, to: blocksToHours, by: blockHours) {
             let ts = (0..<blockHours).map { baseUnix + (k + $0) * 3600 }
             let vs = ts.map { vals[$0]! }
-            blockEntries.append(makeBlockEntry(ts: ts, vs: vs, offset: offset, obsUnix: obsUnix, calendar: calendar))
+            blockEntries.append(makeBlockEntry(ts: ts, vs: vs, offset: offset, obsUnix: obsUnix, calendar: calendar, us: us))
         }
 
         let hourlySeries = makeSeries(entries: hourlyEntries, stepH: 1)
@@ -203,8 +200,8 @@ nonisolated enum PointHourly {
             sources: loaded,
             nowUnix: nowUnix,
             hour0Unix: baseUnix,
-            issueDateString: issueDateString,
-            issueMidnightUnix: issueMidnightUnix,
+            issueDate: issueDate,
+            zone: zone,
             nowBlock: nowBlock,
             offset: offset,
             obsUnix: obsUnix,
@@ -266,34 +263,8 @@ nonisolated enum PointHourly {
 
     // MARK: - Formulas (matching backend/wxc/hourly.py)
 
-    static func windChill(t: Double, v: Double) -> Double {
-        let vPow = pow(v, 0.16)
-        return 13.12 + 0.6215 * t - 11.37 * vPow + 0.3965 * t * vPow
-    }
-
-    static func dewPoint(t: Double, rh: Double?) -> Double? {
-        guard let rh, rh > 0 else { return nil }
-        let g = log(rh / 100.0) + 17.625 * t / (243.04 + t)
-        return 243.04 * g / (17.625 - g)
-    }
-
-    static func humidex(t: Double, td: Double) -> Double {
-        let e = 6.11 * exp(5417.7530 * (1.0 / 273.16 - 1.0 / (273.15 + td)))
-        return t + 0.5555 * (e - 10.0)
-    }
-
-    static func feelsLike(t: Double?, windKMH: Double?, rh: Double?) -> Double? {
-        guard let t else { return nil }
-        if t <= windChillMaxT, let windKMH, windKMH >= windChillMinWind {
-            return min(windChill(t: t, v: windKMH), t)
-        }
-        if t >= 25.0, let td = dewPoint(t: t, rh: rh) {
-            let h = humidex(t: t, td: td)
-            if h - t >= 1.0 {
-                return h
-            }
-        }
-        return t
+    static func feelsLike(t: Double?, windKMH: Double?, rh: Double?, us: Bool = false) -> Double? {
+        FeelsLike.from(temp: t, windKMH: windKMH, humidity: rh, us: us)?.value
     }
 
     static func vectorDir(dirs: [Double?], speeds: [Double?]) -> Int? {
@@ -476,7 +447,8 @@ nonisolated enum PointHourly {
         tUnix: Int,
         offset: Double,
         obsUnix: Int?,
-        calendar: Calendar
+        calendar: Calendar,
+        us: Bool
     ) -> Entry {
         let temp = nudged(v.temp, tUnix: tUnix, offset: offset, obsUnix: obsUnix)
         let roundedTemp = PointDays.roundHalfToEven(temp, decimals: 1)
@@ -506,7 +478,7 @@ nonisolated enum PointHourly {
                 cloud: v.cloud
             ),
             temp: roundedTemp,
-            feelsLike: PointDays.roundHalfToEven(feelsLike(t: temp, windKMH: v.wind, rh: v.rh), decimals: 1),
+            feelsLike: PointDays.roundHalfToEven(feelsLike(t: temp, windKMH: v.wind, rh: v.rh, us: us), decimals: 1),
             precipChance: v.chance.map { Int((100.0 * $0).rounded(.toNearestOrEven)) },
             precipMM: v.precipMM.flatMap { PointDays.roundHalfToEven(max($0, 0.0), decimals: 1) },
             cloudPct: v.cloud.map { Int($0.rounded(.toNearestOrEven)) },
@@ -522,7 +494,8 @@ nonisolated enum PointHourly {
         vs: [HourValues],
         offset: Double,
         obsUnix: Int?,
-        calendar: Calendar
+        calendar: Calendar,
+        us: Bool
     ) -> Entry {
         let temps = zip(vs, ts).compactMap { nudged($0.0.temp, tUnix: $0.1, offset: offset, obsUnix: obsUnix) }
         let temp: Double? = temps.isEmpty ? nil : temps.reduce(0.0, +) / Double(temps.count)
@@ -592,7 +565,7 @@ nonisolated enum PointHourly {
                 cloud: cloud
             ),
             temp: roundedTemp,
-            feelsLike: PointDays.roundHalfToEven(feelsLike(t: temp, windKMH: mid.wind, rh: mid.rh), decimals: 1),
+            feelsLike: PointDays.roundHalfToEven(feelsLike(t: temp, windKMH: mid.wind, rh: mid.rh, us: us), decimals: 1),
             precipChance: chance.map { Int((100.0 * $0).rounded(.toNearestOrEven)) },
             precipMM: precipMM,
             cloudPct: cloud.map { Int($0.rounded(.toNearestOrEven)) },
@@ -638,16 +611,15 @@ nonisolated enum PointHourly {
         sources: [LoadedSource],
         nowUnix: Int,
         hour0Unix: Int,
-        issueDateString: String,
-        issueMidnightUnix: Int,
+        issueDate: LocalDate,
+        zone: TimeZone?,
         nowBlock: PointNow.NowPayload?,
         offset: Double,
         obsUnix: Int?,
         calendar: Calendar
     ) -> Today {
-        // Climate day: 06 UTC of issue_date to 06 UTC next day (CLIMATE_DAY_OFFSET_H = -6).
-        let startUnix = issueMidnightUnix - ClimateDay.offsetHours * 3600
-        let endUnix = startUnix + 24 * 3600
+        let startUnix = ClimateDay.start(of: issueDate, zone: zone)
+        let endUnix = ClimateDay.start(of: ClimateDay.adding(1, to: issueDate), zone: zone)
 
         var temps: [Double] = []
         var restAmounts: [Double] = []
@@ -692,7 +664,7 @@ nonisolated enum PointHourly {
         let soFar = sameDay ? nowBlock?.precipSoFarMM : nil
 
         if let nowBlock, soFar != nil, let seen = observedThrough(nowBlock) {
-            // Both are hour-ending: only the hours after the station's last one, up to 06 UTC, so none counts twice.
+            // Both are hour-ending: only the hours after the station's last one, up to the day's end, so none counts twice.
             restAmounts = stride(from: seen + 3600, through: endUnix, by: 3600).compactMap {
                 hourValues(sources: sources, key: hourKey($0, calendar: calendar)).precipMM
             }
@@ -723,7 +695,7 @@ nonisolated enum PointHourly {
         }
 
         return Today(
-            date: issueDateString,
+            date: issueDate.description,
             hours: TodayHours(
                 from: startISO,
                 to: isoHour(endUnix, calendar: calendar)
@@ -750,11 +722,6 @@ nonisolated enum PointHourly {
     private static func floorToHour(_ unix: Int) -> Int {
         let rem = ((unix % 3600) + 3600) % 3600
         return unix - rem
-    }
-
-    private static func formatDate(_ date: Date, calendar: Calendar) -> String {
-        let c = calendar.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
     private static func hourKey(_ unix: Int, calendar: Calendar) -> String {

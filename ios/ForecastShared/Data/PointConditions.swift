@@ -62,23 +62,22 @@ nonisolated enum PointConditions {
         return skyClass(cloud)
     }
 
-    /// General weather over a climate day (06 UTC to 06 UTC), matching `hourly.day_condition()`.
+    /// General weather over the place's day (`ClimateDay`), matching `hourly.day_condition()`.
     static func dayCondition(
         sources: [SourceHourly],
         date: String,
         chancePct: Int?,
         high: Double?,
-        low: Double?
+        low: Double?,
+        zone: TimeZone? = nil
     ) -> DayCondition {
-        guard let midnightUnix = parseUTCDateMidnight(date) else {
+        guard let day = LocalDate(date) else {
             return DayCondition(conditionClass: nil, cloudPct: nil, sources: 0, snowShare: nil)
         }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
 
-        // Climate day start: date 00:00 UTC - CLIMATE_DAY_OFFSET_H (-6h) = date 06:00 UTC.
-        let startUnix = midnightUnix - ClimateDay.offsetHours * 3600
-        let keys = (0..<24).map { hourKey(startUnix + $0 * 3600, calendar: calendar) }
+        let keys = ClimateDay.hours(of: day, zone: zone).map { hourKey($0, calendar: calendar) }
 
         var clouds: [Double] = []
         var shares: [Double] = []

@@ -1,7 +1,7 @@
 // Cedar Sky web app entry point.
 // Fetches ../places.json, ../<place>.json, ../backtest/<place>.json and ../marine/<area>.json
 // over relative same-origin URLs. Searched places and current location (W3) are handled
-// by place-controls, which calls Open-Meteo and ECCC GeoMet. No cookies, no analytics.
+// by place-controls, which calls Open-Meteo and ECCC GeoMet. us-warnings.js calls the US National Weather Service. No cookies, no analytics.
 
 import {
   decodeForecast,
@@ -14,6 +14,8 @@ import { skyStyleFor, cedarSkyTheme } from "./sky.js";
 import { renderPageSky } from "./waves.js";
 import { startMind } from "./mind.js";
 import { startMoon } from "./moon.js";
+import { isUS } from "./region.js";
+import { createUsWarnings } from "./us-warnings.js";
 import { activeAlerts } from "./format.js";
 import { feedbackProgress, feedbackSteps, renderFeedback, sendFeedback } from "./feedback.js";
 import { loadSettings, saveSettings, unitsFromSettings } from "./settings.js";
@@ -198,6 +200,20 @@ let lastAttempt = null; // when the last forecast load started, in ms
 let marineRequest = null;
 let lastMarineAttempt = null;
 
+const usWarnings = createUsWarnings();
+
+/** The place whose warnings come from the US National Weather Service, or null: its file has none of its own. */
+function usWarningsPlace() {
+  const place = state.forecast?.place;
+  const own = state.forecast?.alerts && state.forecast.alerts.network !== "NWS";
+  return place && !own && isUS(place.timeZone) ? place : null;
+}
+
+function checkUsWarnings() {
+  const place = usWarningsPlace();
+  if (place && usWarnings.due(place.id, resolveClock())) usWarnings.check(place, resolveClock()).then(() => render());
+}
+
 // Reflow only the charts so changing the window width leaves the trip pickers alone.
 const marineCharts = [];
 function marineChart(hours, zone, markers) {
@@ -278,6 +294,8 @@ function redrawAround(root, html, kept) {
 
 /** `edited`: the date field that just changed. While the cursor moves on inside it, the browser says nothing has focus. */
 function render({ edited = null } = {}) {
+  const usPlace = usWarningsPlace();
+  if (usPlace) state.forecast.alerts = usWarnings.current(usPlace.id);
   // The sheet stays with its own alert: closed once that alert has ended, never swapped for another.
   if (state.modal?.type === "alert" && !activeAlerts(state.forecast?.alerts, state.now).some((e) => e.id === state.modal.id)) {
     state.modal = null;
@@ -510,6 +528,7 @@ async function loadPlace(placeId, { silent = false } = {}) {
       }
     }
     state.loading = !state.forecast;
+    checkUsWarnings();
     controls.savePoints();
     writeStorageJson(STORAGE_SELECTED, placeId);
 
@@ -573,6 +592,7 @@ async function loadPlace(placeId, { silent = false } = {}) {
     state.loading = false;
     state.error = null;
     render();
+    checkUsWarnings();
     if (state.forecast.backtestFile) {
       loadBacktest(placeId, state.forecast.backtestFile);
     } else {
@@ -617,7 +637,8 @@ function refreshMarineIfDue() {
 function refreshIfDue() {
   if (document.visibilityState === "hidden") return;
   if (state.page === "marine") refreshMarineIfDue();
-  // A slow request is left to finish; a searched place has no warnings, so Open-Meteo is asked once an hour at most.
+  checkUsWarnings();
+  // A slow request is left to finish; a searched place's warnings are asked for above, so Open-Meteo is asked once an hour at most.
   if (!state.selectedId || (forecastRequest && Date.now() - lastAttempt < RECHECK_MS)) return;
   if (state.forecast?.isPointForecast && state.now - state.forecast.issuedAt < 3600_000) return;
   if (refreshDue(state.forecast?.issuedAt, lastAttempt, new Date())) loadPlace(state.selectedId, { silent: true });
@@ -1003,6 +1024,10 @@ document.addEventListener("click", (event) => {
       }
       break;
     }
+    case "open-warnings-info":
+      state.modal = { type: "warnings-info" };
+      render();
+      break;
     case "open-alert": {
       state.modal = { type: "alert", id: target.dataset.alertId };
       render();

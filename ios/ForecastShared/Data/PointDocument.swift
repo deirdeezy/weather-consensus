@@ -18,14 +18,11 @@ nonisolated enum PointDocument {
         "hourly",
         "blocks",
     ]
-    static let dayConditionHours = "the climate day, 06 UTC to 06 UTC, the same 24 hours as the day's high, low and precipitation"
     static let betaVerificationNote = "Beta. Not yet checked against station history. No accuracy claim is made for these values (docs/BUILD_PLAN.md)."
 
-    /// ECCC climate issue date (UTC minus 6 hours) for a moment in time, matching `publish.issue_date_at()`.
-    static func climateIssueDate(for date: Date) -> LocalDate {
-        let nowUnix = Int(floor(date.timeIntervalSince1970))
-        let shifted = Date(timeIntervalSince1970: TimeInterval(nowUnix + ClimateDay.offsetHours * 3600))
-        return LocalDate.of(shifted, in: .gmt)
+    /// The issue date: the place's own day (`ClimateDay`) at a moment, matching `publish.issue_date_at()`.
+    static func climateIssueDate(for date: Date, timezone: String? = nil) -> LocalDate {
+        ClimateDay.date(at: Int(floor(date.timeIntervalSince1970)), zone: ClimateDay.zone(timezone))
     }
 
     static let ecccCredit = PlaceForecast.Credit(
@@ -120,7 +117,8 @@ nonisolated enum PointDocument {
             issuedAt: issuedAt,
             latitude: latitude,
             longitude: longitude,
-            skyBreaksK: skyBreaksK
+            skyBreaksK: skyBreaksK,
+            timezone: timezone
         )
         guard !daysResult.sources.isEmpty else {
             throw LoadProblem.unreadable("No model values available")
@@ -132,7 +130,8 @@ nonisolated enum PointDocument {
             runs: runs,
             issuedAt: issuedAt,
             days: daysResult,
-            nowBlock: hourlyNow
+            nowBlock: hourlyNow,
+            timezone: timezone
         )
 
         let nowUnix = Int(floor(issuedAt.timeIntervalSince1970))
@@ -163,7 +162,7 @@ nonisolated enum PointDocument {
                 verificationNote: verificationNote
             ),
             issuedAt: formatISOUTC(nowUnix, calendar: calendar),
-            issueDate: climateIssueDate(for: issuedAt).description,
+            issueDate: climateIssueDate(for: issuedAt, timezone: timezone).description,
             newestRunAt: daysResult.newestRunAt,
             freshDataAt: freshUnix.map { formatISOUTC($0, calendar: calendar) },
             stale: stale,
@@ -180,7 +179,7 @@ nonisolated enum PointDocument {
                 verified: [],
                 unverified: unverified,
                 conditionsVerified: [],
-                dayConditionHours: dayConditionHours,
+                dayConditionHours: ClimateDay.described(zone: ClimateDay.zone(timezone)),
                 note: betaVerificationNote
             )
         )

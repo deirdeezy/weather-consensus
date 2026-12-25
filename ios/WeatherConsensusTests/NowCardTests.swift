@@ -382,49 +382,80 @@ struct NowCardTilesTests {
     }
 }
 
-@Suite("Feels like (wind chill from 10 °C down, humidex)")
+@Suite("Feels like (official rules for Canada and the US)")
 struct FeelsLikeTests {
+    private struct SharedCase: Decodable {
+        let us: Bool
+        let temp: Double
+        let wind_kmh: Double?
+        let rh: Double?
+        let feels_like: Double
+    }
+
+    private struct Zones: Decodable {
+        let us: [String]
+        let not_us: [String]
+    }
+
+    private static func fixture<T: Decodable>(_ path: String, as type: T.Type) throws -> T {
+        let url = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "tests/fixtures/\(path)")
+        return try JSONDecoder().decode(type, from: Data(contentsOf: url))
+    }
+
+    @Test func everySharedCaseMatchesThePythonRule() throws {
+        let cases = try Self.fixture("feels_like/cases.json", as: [SharedCase].self)
+        #expect(cases.count > 300)
+        for c in cases {
+            let value = try #require(PointHourly.feelsLike(t: c.temp, windKMH: c.wind_kmh, rh: c.rh, us: c.us))
+            #expect(abs(value - c.feels_like) < 1e-5, "us \(c.us), \(c.temp) °C")
+        }
+    }
+
+    @Test func timeZonesInTheUnitedStates() throws {
+        let zones = try Self.fixture("region/zones.json", as: Zones.self)
+        for zone in zones.us { #expect(PlaceRegion.isUS(zone), "\(zone)") }
+        for zone in zones.not_us { #expect(!PlaceRegion.isUS(zone), "\(zone)") }
+        #expect(!PlaceRegion.isUS(String?.none))
+    }
+
+    @Test func noJumpAtTwentyFiveDegrees() throws {
+        let below = try #require(PointHourly.feelsLike(t: 24.9, windKMH: 10, rh: 90))
+        let above = try #require(PointHourly.feelsLike(t: 25.0, windKMH: 10, rh: 90))
+        #expect(abs(above - below) < 0.5)
+    }
+
     @Test func windChillFormula() {
         // ECCC wind chill formula at −10 °C and 20 km/h: −17.9 (ECCC's chart shows −18).
         #expect(abs(FeelsLike.windChill(temp: -10, windKMH: 20) - (-17.86)) < 0.01)
         #expect(ValueText.shortTemperature(FeelsLike.windChill(temp: -10, windKMH: 20)) == "\u{2212}18°")
+        // NWS: "If the temperature is 0°F and the wind is blowing at 15 mph, the wind chill is -19°F."
+        #expect(FeelsLike.usWindChill(fahrenheit: 0, mph: 15).rounded() == -19)
     }
 
-    @Test func windChillOnlyAtTenOrBelowWithFiveKilometresAnHour() {
+    @Test func windChillIsNamedOnlyInItsOfficialRange() throws {
         #expect(FeelsLike.from(temp: 0, windKMH: 5, dewPoint: -3) == .windChill(FeelsLike.windChill(temp: 0, windKMH: 5)))
-        #expect(FeelsLike.from(temp: 0.1, windKMH: 30, dewPoint: -3) == .windChill(FeelsLike.windChill(temp: 0.1, windKMH: 30)))
-        #expect(FeelsLike.from(temp: 10.1, windKMH: 30, dewPoint: 5) == .air(10.1))
-        #expect(FeelsLike.from(temp: 5, windKMH: 4.9, dewPoint: 0) == .air(5))
-        #expect(FeelsLike.from(temp: -5, windKMH: 4.9, dewPoint: -8) == .air(-5))
         #expect(FeelsLike.from(temp: -5, windKMH: nil, dewPoint: -8) == .air(-5))
+        // Owner, 30 Nov 2026: 10 °C or below, then faded out by 15 °C.
+        #expect(FeelsLike.from(temp: 5, windKMH: 30, dewPoint: 0) == .windChill(FeelsLike.windChill(temp: 5, windKMH: 30)))
+        #expect(FeelsLike.from(temp: 15, windKMH: 30, dewPoint: 0) == .air(15))
+        let above = try #require(FeelsLike.from(temp: 12, windKMH: 11, dewPoint: -2))
+        #expect(above == .eased(above.value))
+        #expect(above.value < 12)
+        let us = try #require(FeelsLike.from(temp: 5, windKMH: 30, dewPoint: 0, us: true))
+        #expect(us == .windChill(us.value))
     }
 
-    /// Owner's cases (30 Nov 2026): (air °C, wind km/h, expected wind chill to one decimal).
-    @Test(arguments: [(2.0, 11.0, -1.2), (1.0, 22.0, -4.3), (10.0, 5.0, 9.8), (-10.0, 20.0, -17.9)])
-    func windChillValues(temp: Double, wind: Double, expected: Double) throws {
-        let feels = try #require(FeelsLike.from(temp: temp, windKMH: wind, dewPoint: nil))
-        guard case .windChill(let value) = feels else {
-            Issue.record("expected wind chill, got \(feels)")
-            return
-        }
-        #expect(abs(value - expected) < 0.05)
-        #expect(value <= temp)
-    }
-
-    @Test func windChillNeverAboveTheAirTemperature() {
-        for half in -80...20 {
+    @Test func windNeverMakesItWarmer() {
+        for half in -80...30 {
             let temp = Double(half) / 2
-            for wind in [5.0, 6, 10, 20, 40, 80, 120] {
-                let value = FeelsLike.from(temp: temp, windKMH: wind, dewPoint: nil)?.value
-                #expect(value.map { $0 <= temp } == true)
+            for wind in [1.0, 5, 6, 10, 20, 40, 80, 120] {
+                for us in [false, true] {
+                    let value = FeelsLike.from(temp: temp, windKMH: wind, dewPoint: nil, us: us)?.value
+                    #expect(value.map { $0 <= temp } == true)
+                }
             }
         }
-    }
-
-    @Test func rawMorningAboveFreezingShowsWindChill() {
-        // +1.9 °C, N 11 km/h at Forest Ave on 30 Nov 2026: was "Feels like 2°".
-        let feels = FeelsLike.from(temp: 1.9, windKMH: 11, dewPoint: -2)
-        #expect(NowText.feelsLine(feels, unit: .celsius) == "Feels like \u{2212}1° · wind chill")
     }
 
     @Test func humidexFormula() {
@@ -432,13 +463,20 @@ struct FeelsLikeTests {
         #expect(abs(FeelsLike.humidex(temp: 30, dewPoint: 15) - 33.98) < 0.01)
     }
 
-    @Test func humidexOnlyAtTwentyOrAboveAndAtLeastOneDegreeHigher() {
-        #expect(FeelsLike.from(temp: 30, windKMH: 10, dewPoint: 15) == .humidex(FeelsLike.humidex(temp: 30, dewPoint: 15)))
-        #expect(FeelsLike.from(temp: 19.9, windKMH: 10, dewPoint: 19) == .air(19.9))
-        // Dry air: humidex less than 1 degree above the temperature.
-        #expect(FeelsLike.humidex(temp: 20, dewPoint: 0) - 20 < 1)
+    @Test func humidexAndHeatIndexAreNamedOnlyInTheirOfficialRange() throws {
+        let humidex = try #require(FeelsLike.from(temp: 30, windKMH: 10, dewPoint: 15))
+        #expect(humidex == .humidex(humidex.value))
+        #expect(abs(humidex.value - 33.98) < 0.01)
+        let eased = try #require(FeelsLike.from(temp: 18, windKMH: 10, dewPoint: 17))
+        #expect(eased == .eased(eased.value))
         #expect(FeelsLike.from(temp: 20, windKMH: 0, dewPoint: 0) == .air(20))
         #expect(FeelsLike.from(temp: 25, windKMH: 0, dewPoint: nil) == .air(25))
+        // NWS: "if the air temperature is 96°F and the relative humidity is 65%, the heat index is 121°F".
+        #expect(FeelsLike.heatIndex(fahrenheit: 96, humidity: 65).rounded() == 121)
+        let us = try #require(FeelsLike.from(temp: 32, windKMH: 5, dewPoint: 24, us: true))
+        #expect(us == .heatIndex(us.value))
+        // Very dry heat: never cooler than the air.
+        #expect(FeelsLike.from(temp: 43, windKMH: 5, dewPoint: 2, us: true) == .air(43))
     }
 
     @Test func noTemperatureNoFeelsLike() {
@@ -450,6 +488,8 @@ struct FeelsLikeTests {
     @Test func notesAndUnits() {
         #expect(NowText.feelsNote(.windChill(-18)) == "Wind chill")
         #expect(NowText.feelsNote(.humidex(34)) == "Humidex")
+        #expect(NowText.feelsNote(.heatIndex(34)) == "Heat index")
+        #expect(NowText.feelsNote(.eased(3)) == nil)
         #expect(NowText.feelsNote(.air(3.5)) == "Air temperature")
         #expect(NowText.feelsValue(.windChill(-17.86), unit: .fahrenheit) == "0°")   // −0.15 °F, never "−0"
         #expect(NowText.feelsValue(.humidex(33.98), unit: .celsius) == "34°")
@@ -459,6 +499,8 @@ struct FeelsLikeTests {
         #expect(NowText.feelsLine(.air(3.5), unit: .celsius) == "Feels like 4°")
         #expect(NowText.feelsLine(.windChill(-6.2), unit: .celsius) == "Feels like −6° · wind chill")
         #expect(NowText.feelsLine(.humidex(34), unit: .celsius) == "Feels like 34° · humidex")
+        #expect(NowText.feelsLine(.heatIndex(34), unit: .fahrenheit) == "Feels like 93° · heat index")
+        #expect(NowText.feelsLine(.eased(3.2), unit: .celsius) == "Feels like 3°")
         #expect(NowText.feelsLine(nil, unit: .celsius) == "Feels like \(ValueText.missing)")
     }
 }

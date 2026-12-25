@@ -27,6 +27,8 @@ Warning notifications are best effort. They travel through iCloud and Apple's pu
 - **On iPhone:** Tap the menu button on the Weather tab to open **Settings**, then choose your units under **Units** (Temperature: °C or °F; Rain: mm or in; Wind: km/h or mph; Pressure: kPa or inHg).
 - **On Mac:** Open **Cedar Sky > Settings** (Command-Comma) and select your units under **Units**.
 
+Units start in the ones your region uses: °F, inches, mph and inHg in the United States; °C with mph in the United Kingdom; °C, mm, km/h and kPa elsewhere. Your own choice always wins and is kept.
+
 Certainty always measures the chance that the day's high lands within 2 °C (3.6 °F) of the Consensus high and displays that band in your chosen temperature unit.
 
 ### How do places work?

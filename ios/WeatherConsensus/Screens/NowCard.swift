@@ -57,7 +57,8 @@ struct NowCard: View {
                             .font(.inter(hero ? 46 : 36, .bold, relativeTo: .largeTitle))
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    let feels = FeelsLike.from(temp: observation.temp, windKMH: observation.windKMH, dewPoint: observation.dewPoint)
+                    let feels = FeelsLike.from(temp: observation.temp, windKMH: observation.windKMH, dewPoint: observation.dewPoint,
+                                               us: PlaceRegion.isUS(placeTimeZone))
                     VStack(alignment: .leading, spacing: 5) {
                         axis {
                             Text(verbatim: NowText.feelsLine(feels, unit: units.temperature))
@@ -423,7 +424,7 @@ struct ModelNowCard: View {
                     Text(verbatim: ModelNowText.infoTitle)
                         .font(.inter(17, .extraBold, relativeTo: .headline))
                         .accessibilityAddTraits(.isHeader)
-                    ForEach(ModelNowText.infoLines, id: \.self) { line in
+                    ForEach(ModelNowText.infoLines + [NowText.feelsInfo(place.timeZone)], id: \.self) { line in
                         Text(verbatim: line)
                             .font(.inter(15, .regular, relativeTo: .body))
                             .foregroundStyle(ForecastInk())
@@ -719,6 +720,7 @@ nonisolated enum NowText {
             lines.append(String(localized: "The high and low are what the station has measured since \(since).",
                                 comment: "Now card info popup: observed high and low so far. Value: start of the station's day"))
         }
+        if age.state != .hidden { lines.append(feelsInfo(timeZone)) }
         return lines
     }
 
@@ -932,6 +934,15 @@ nonisolated enum NowText {
 
     // Feels like
 
+    /// The line about feels like behind the i: whose rule it is, and what happens at its edge.
+    static func feelsInfo(_ timeZone: TimeZone) -> String {
+        PlaceRegion.isUS(timeZone)
+            ? String(localized: "Feels like uses the US National Weather Service heat index and wind chill formulas. Wind chill starts at 10 °C (50 °F). Near the edge of each range the effect fades out.",
+                     comment: "Info popup on current conditions, at a place in the US")
+            : String(localized: "Feels like uses Environment Canada's humidex and wind chill formulas. Wind chill starts at 10 °C (50 °F). Near the edge of each range the effect fades out.",
+                     comment: "Info popup on current conditions, at a place outside the US")
+    }
+
     static func feelsValue(_ feels: FeelsLike?, unit: TemperatureUnit) -> String {
         ValueText.shortTemperature(feels?.value, in: unit)
     }
@@ -940,7 +951,9 @@ nonisolated enum NowText {
         switch feels {
         case .windChill: String(localized: "Wind chill")
         case .humidex: String(localized: "Humidex")
-        case .air: String(localized: "Air temperature", comment: "Feels like: no wind chill or humidex, so the air temperature")
+        case .heatIndex: String(localized: "Heat index", comment: "Feels like at a place in the US: the National Weather Service heat index")
+        case .eased: nil
+        case .air: String(localized: "Air temperature", comment: "Feels like: no wind chill, humidex or heat index, so the air temperature")
         case nil: nil
         }
     }
@@ -954,7 +967,9 @@ nonisolated enum NowText {
             return String(localized: "Feels like \(value) · wind chill", comment: "Now card, under the temperature. Value: temperature")
         case .humidex:
             return String(localized: "Feels like \(value) · humidex", comment: "Now card, under the temperature. Value: temperature")
-        case .air, nil:
+        case .heatIndex:
+            return String(localized: "Feels like \(value) · heat index", comment: "Now card, under the temperature, at a place in the US. Value: temperature")
+        case .eased, .air, nil:
             return String(localized: "Feels like \(value)", comment: "Now card, under the temperature. Value: temperature")
         }
     }

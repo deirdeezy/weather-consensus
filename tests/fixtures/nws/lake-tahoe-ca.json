@@ -1,0 +1,287 @@
+{
+    "@context": [
+        "https://geojson.org/geojson-ld/geojson-context.jsonld",
+        {
+            "@version": "1.1",
+            "wx": "https://api.weather.gov/ontology#",
+            "@vocab": "https://api.weather.gov/ontology#"
+        }
+    ],
+    "type": "FeatureCollection",
+    "features": [
+        {
+            "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.8d303266cd697a5900958e5f146b8e404d73b812.001.1",
+            "type": "Feature",
+            "geometry": null,
+            "properties": {
+                "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.8d303266cd697a5900958e5f146b8e404d73b812.001.1",
+                "@type": "wx:Alert",
+                "id": "urn:oid:2.49.0.1.840.0.8d303266cd697a5900958e5f146b8e404d73b812.001.1",
+                "areaDesc": "Greater Lake Tahoe Area; Greater Lake Tahoe Area",
+                "geocode": {
+                    "SAME": [
+                        "006003",
+                        "006017",
+                        "006057",
+                        "006061",
+                        "032005",
+                        "032031",
+                        "032510"
+                    ],
+                    "UGC": [
+                        "CAZ072",
+                        "NVZ002"
+                    ]
+                },
+                "affectedZones": [
+                    "https://api.weather.gov/zones/forecast/CAZ072",
+                    "https://api.weather.gov/zones/forecast/NVZ002"
+                ],
+                "references": [],
+                "sent": "2026-12-25T05:43:00-08:00",
+                "effective": "2026-12-25T05:43:00-08:00",
+                "onset": "2026-12-25T05:43:00-08:00",
+                "expires": "2026-12-26T05:45:00-08:00",
+                "ends": null,
+                "status": "Actual",
+                "messageType": "Alert",
+                "category": "Met",
+                "severity": "Unknown",
+                "certainty": "Unknown",
+                "urgency": "Unknown",
+                "event": "Avalanche Watch",
+                "sender": "w-nws.webmaster@noaa.gov",
+                "senderName": "NWS Reno NV",
+                "headline": "Avalanche Watch issued December 25 at 5:43AM PST by NWS Reno NV",
+                "description": "AVAREV\n\nThe following message is transmitted at the request of the U.S.\nForest Service Sierra Avalanche Center.\n\nBACKCOUNTRY AVALANCHE WATCH\n\nIMMEDIATE BROADCAST REQUESTED\n\n05:45 PST Fri Dec 25 2026\n\nThe Sierra Avalanche Center in Truckee has issued a BACKCOUNTRY\nAVALANCHE WATCH for the following areas:\nNWS Reno NV - NVZ002 (Greater Lake Tahoe)...CAZ072 (Greater Lake Tahoe (CA))\n\n* WHAT...HIGH avalanche danger is anticipated in the backcountry\nSaturday into Saturday night.\n\n* WHERE...Central Sierra Nevada Mountains between Yuba Pass (Hwy\n49) on the north and Ebbetts Pass(Hwy 4) on the south,\nincluding the greater Lake Tahoe area. This applies only to\nbackcountry areas, not to ski areas and highways where avalanche\nmitigation programs exist.\n\n* WHEN...In effect from Fri 05:45 PST to Sat 05:00 PST.\n\n* IMPACTS...High intensity snowfall combined with gale force winds\nmay lead to widespread avalanche activity in the mountains.\nLarge avalanches capable of burying or injuring people could\noccur in backcountry areas.\n\n* PRECAUTIONARY / PREPAREDNESS ACTIONS...Very dangerous avalanche\nconditions could occur in the backcountry. Traveling in, near,\nor below backcountry avalanche terrain during HIGH avalanche\ndanger is not recommended.\n\nConsult https://www.sierraavalanchecenter.org/ or\nwww.avalanche.org for more detailed information.\n\nSimilar avalanche danger may exist at locations outside\nthe coverage area of this or any avalanche center.",
+                "instruction": null,
+                "response": "Monitor",
+                "note": "Non-Weather Emergency Message. Not sent to IPAWS.",
+                "parameters": {
+                    "AWIPSidentifier": [
+                        "AVAREV"
+                    ],
+                    "WMOidentifier": [
+                        "WOUS45 KREV 251343"
+                    ],
+                    "BLOCKCHANNEL": [
+                        "EAS",
+                        "NWEM",
+                        "CMAS"
+                    ],
+                    "EAS-ORG": [
+                        "CIV"
+                    ]
+                },
+                "scope": "Public",
+                "code": "IPAWSv1.0",
+                "language": "en-US",
+                "web": "http://www.weather.gov",
+                "eventCode": {
+                    "SAME": [
+                        "AVA"
+                    ],
+                    "NationalWeatherService": [
+                        "AVA"
+                    ]
+                }
+            }
+        },
+        {
+            "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.7bfac22c96715b48ee099d2f8bdf27d3992e0987.002.1",
+            "type": "Feature",
+            "geometry": null,
+            "properties": {
+                "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.7bfac22c96715b48ee099d2f8bdf27d3992e0987.002.1",
+                "@type": "wx:Alert",
+                "id": "urn:oid:2.49.0.1.840.0.7bfac22c96715b48ee099d2f8bdf27d3992e0987.002.1",
+                "areaDesc": "Greater Lake Tahoe Area; Greater Lake Tahoe Area",
+                "geocode": {
+                    "SAME": [
+                        "006003",
+                        "006017",
+                        "006057",
+                        "006061",
+                        "032005",
+                        "032031",
+                        "032510"
+                    ],
+                    "UGC": [
+                        "CAZ072",
+                        "NVZ002"
+                    ]
+                },
+                "affectedZones": [
+                    "https://api.weather.gov/zones/forecast/CAZ072",
+                    "https://api.weather.gov/zones/forecast/NVZ002"
+                ],
+                "references": [
+                    {
+                        "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.3370001d4cb62708d17f4510c2519735b1a00156.002.2",
+                        "identifier": "urn:oid:2.49.0.1.840.0.3370001d4cb62708d17f4510c2519735b1a00156.002.2",
+                        "sender": "w-nws.webmaster@noaa.gov",
+                        "sent": "2026-12-24T10:54:00-08:00"
+                    }
+                ],
+                "sent": "2026-12-25T01:44:00-08:00",
+                "effective": "2026-12-25T01:44:00-08:00",
+                "onset": "2026-12-26T04:00:00-08:00",
+                "expires": "2026-12-26T01:45:00-08:00",
+                "ends": "2026-12-26T22:00:00-08:00",
+                "status": "Actual",
+                "messageType": "Update",
+                "category": "Met",
+                "severity": "Severe",
+                "certainty": "Likely",
+                "urgency": "Expected",
+                "event": "Winter Storm Warning",
+                "sender": "w-nws.webmaster@noaa.gov",
+                "senderName": "NWS Reno NV",
+                "headline": "Winter Storm Warning issued December 25 at 1:44AM PST until December 26 at 10:00PM PST by NWS Reno NV",
+                "description": "...SNOW, GUSTY WINDS AND TRAVEL IMPACTS CONTINUE FOR THE CHRISTMAS\nHOLIDAY WEEKEND...\n\n* CHANGES...Higher Sierra crest winds for the Winter Weather Advisory\nand the Winter Storm Warning.\n\n* WHAT...For the Winter Weather Advisory, snow. Snow accumulations\nbetween 2 to 6 inches, with 6 to 10 inches above 7000 feet and\nlocally up to 12 inches along the Sierra crest. For the Winter\nStorm Warning, heavy snow. Snow accumulations between 3 to 10\ninches, with 10 to 20 inches above 7000 feet and locally up to 2\nfeet along the Sierra crest. Winds gusting as high as 50-55 mph\nwith ridge top gusts to 110 mph, and wave heights 2 to 5 feet on\nLake Tahoe for the advisory and the warning.\n\n* WHERE...Greater Lake Tahoe Area.\n\n* WHEN...For the Winter Weather Advisory, until 10 AM PST this\nmorning. For the Winter Storm Warning, from 4 AM to 10 PM PST\nSaturday.\n\n* IMPACTS...Travel could be very difficult, with hazardous conditions\nimpacting travel this evening into Christmas morning and again on\nSaturday. Strong winds could cause damage to trees and power lines.\nRough waves on Lake Tahoe will create hazardous conditions for\nsmall craft during both storms.\n\n* ADDITIONAL DETAILS...The best opportunity to travel will be through\nthis afternoon and again Sunday.",
+                "instruction": "If you must travel, keep an extra flashlight, food, and water in your\nvehicle in case of an emergency. The latest road conditions for the\nstate you are calling from can be obtained by calling 5 1 1.",
+                "response": "Prepare",
+                "note": null,
+                "parameters": {
+                    "AWIPSidentifier": [
+                        "WSWREV"
+                    ],
+                    "WMOidentifier": [
+                        "WWUS45 KREV 250944"
+                    ],
+                    "NWSheadline": [
+                        "WINTER STORM WARNING REMAINS IN EFFECT FROM 4 AM TO 10 PM PST SATURDAY... ...WINTER WEATHER ADVISORY REMAINS IN EFFECT UNTIL 10 AM PST THIS MORNING"
+                    ],
+                    "BLOCKCHANNEL": [
+                        "EAS",
+                        "NWEM",
+                        "CMAS"
+                    ],
+                    "EAS-ORG": [
+                        "WXR"
+                    ],
+                    "VTEC": [
+                        "/O.CON.KREV.WS.W.0007.261226T1200Z-261227T0600Z/"
+                    ],
+                    "eventEndingTime": [
+                        "2026-12-26T22:00:00-08:00"
+                    ]
+                },
+                "scope": "Public",
+                "code": "IPAWSv1.0",
+                "language": "en-US",
+                "web": "http://www.weather.gov",
+                "eventCode": {
+                    "SAME": [
+                        "WSW"
+                    ],
+                    "NationalWeatherService": [
+                        "WSW"
+                    ]
+                }
+            }
+        },
+        {
+            "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.7bfac22c96715b48ee099d2f8bdf27d3992e0987.002.2",
+            "type": "Feature",
+            "geometry": null,
+            "properties": {
+                "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.7bfac22c96715b48ee099d2f8bdf27d3992e0987.002.2",
+                "@type": "wx:Alert",
+                "id": "urn:oid:2.49.0.1.840.0.7bfac22c96715b48ee099d2f8bdf27d3992e0987.002.2",
+                "areaDesc": "Greater Lake Tahoe Area; Greater Lake Tahoe Area",
+                "geocode": {
+                    "SAME": [
+                        "006003",
+                        "006017",
+                        "006057",
+                        "006061",
+                        "032005",
+                        "032031",
+                        "032510"
+                    ],
+                    "UGC": [
+                        "CAZ072",
+                        "NVZ002"
+                    ]
+                },
+                "affectedZones": [
+                    "https://api.weather.gov/zones/forecast/CAZ072",
+                    "https://api.weather.gov/zones/forecast/NVZ002"
+                ],
+                "references": [
+                    {
+                        "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.ada3ba24871afe7592079fcfd15fbd74a66f0906.002.1",
+                        "identifier": "urn:oid:2.49.0.1.840.0.ada3ba24871afe7592079fcfd15fbd74a66f0906.002.1",
+                        "sender": "w-nws.webmaster@noaa.gov",
+                        "sent": "2026-12-24T02:03:00-08:00"
+                    },
+                    {
+                        "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.3370001d4cb62708d17f4510c2519735b1a00156.002.3",
+                        "identifier": "urn:oid:2.49.0.1.840.0.3370001d4cb62708d17f4510c2519735b1a00156.002.3",
+                        "sender": "w-nws.webmaster@noaa.gov",
+                        "sent": "2026-12-24T10:54:00-08:00"
+                    }
+                ],
+                "sent": "2026-12-25T01:44:00-08:00",
+                "effective": "2026-12-25T01:44:00-08:00",
+                "onset": "2026-12-25T01:44:00-08:00",
+                "expires": "2026-12-26T01:45:00-08:00",
+                "ends": "2026-12-25T10:00:00-08:00",
+                "status": "Actual",
+                "messageType": "Update",
+                "category": "Met",
+                "severity": "Moderate",
+                "certainty": "Likely",
+                "urgency": "Expected",
+                "event": "Winter Weather Advisory",
+                "sender": "w-nws.webmaster@noaa.gov",
+                "senderName": "NWS Reno NV",
+                "headline": "Winter Weather Advisory issued December 25 at 1:44AM PST until December 25 at 10:00AM PST by NWS Reno NV",
+                "description": "...SNOW, GUSTY WINDS AND TRAVEL IMPACTS CONTINUE FOR THE CHRISTMAS\nHOLIDAY WEEKEND...\n\n* CHANGES...Higher Sierra crest winds for the Winter Weather Advisory\nand the Winter Storm Warning.\n\n* WHAT...For the Winter Weather Advisory, snow. Snow accumulations\nbetween 2 to 6 inches, with 6 to 10 inches above 7000 feet and\nlocally up to 12 inches along the Sierra crest. For the Winter\nStorm Warning, heavy snow. Snow accumulations between 3 to 10\ninches, with 10 to 20 inches above 7000 feet and locally up to 2\nfeet along the Sierra crest. Winds gusting as high as 50-55 mph\nwith ridge top gusts to 110 mph, and wave heights 2 to 5 feet on\nLake Tahoe for the advisory and the warning.\n\n* WHERE...Greater Lake Tahoe Area.\n\n* WHEN...For the Winter Weather Advisory, until 10 AM PST this\nmorning. For the Winter Storm Warning, from 4 AM to 10 PM PST\nSaturday.\n\n* IMPACTS...Travel could be very difficult, with hazardous conditions\nimpacting travel this evening into Christmas morning and again on\nSaturday. Strong winds could cause damage to trees and power lines.\nRough waves on Lake Tahoe will create hazardous conditions for\nsmall craft during both storms.\n\n* ADDITIONAL DETAILS...The best opportunity to travel will be through\nthis afternoon and again Sunday.",
+                "instruction": "If you must travel, keep an extra flashlight, food, and water in your\nvehicle in case of an emergency. The latest road conditions for the\nstate you are calling from can be obtained by calling 5 1 1.",
+                "response": "Execute",
+                "note": null,
+                "parameters": {
+                    "AWIPSidentifier": [
+                        "WSWREV"
+                    ],
+                    "WMOidentifier": [
+                        "WWUS45 KREV 250944"
+                    ],
+                    "NWSheadline": [
+                        "WINTER STORM WARNING REMAINS IN EFFECT FROM 4 AM TO 10 PM PST SATURDAY... ...WINTER WEATHER ADVISORY REMAINS IN EFFECT UNTIL 10 AM PST THIS MORNING"
+                    ],
+                    "BLOCKCHANNEL": [
+                        "EAS",
+                        "NWEM",
+                        "CMAS"
+                    ],
+                    "VTEC": [
+                        "/O.CON.KREV.WW.Y.0016.000000T0000Z-261225T1800Z/"
+                    ],
+                    "eventEndingTime": [
+                        "2026-12-25T10:00:00-08:00"
+                    ],
+                    "expiredReferences": [
+                        "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.fac68b0bcbaf60983e76e505bb00be9e6d3e1178.002.2,2026-12-23T10:31:00-08:00"
+                    ]
+                },
+                "scope": "Public",
+                "code": "IPAWSv1.0",
+                "language": "en-US",
+                "web": "http://www.weather.gov",
+                "eventCode": {
+                    "SAME": [
+                        "NWS"
+                    ],
+                    "NationalWeatherService": [
+                        "WWY"
+                    ]
+                }
+            }
+        }
+    ],
+    "title": "Current watches, warnings, and advisories for 38.94 N, 119.98 W",
+    "updated": "2026-12-25T17:59:14+00:00"
+}

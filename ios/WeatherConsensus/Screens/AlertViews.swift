@@ -90,8 +90,13 @@ struct AlertBanner: View {
                 Text(verbatim: event.description ?? "")
                     .font(.inter(15.5, .extraBold, relativeTo: .headline))
                     .fixedSize(horizontal: false, vertical: true)
-                if let expires = event.expiresAt {
-                    Text(verbatim: AlertText.until(expires, now: now, timeZone: timeZone))
+                if let from = AlertText.usSource(event, now: now, timeZone: timeZone) {
+                    Text(verbatim: from)
+                        .font(.inter(13, .semibold, relativeTo: .footnote))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let ends = event.endsAt {
+                    Text(verbatim: AlertText.until(ends, now: now, timeZone: timeZone))
                         .font(.inter(13, .semibold, relativeTo: .footnote))
                 }
                 if let area {
@@ -134,14 +139,16 @@ struct NotCheckedBanner: View {
             } icon: {
                 Image(systemName: "exclamationmark.circle.fill")
             }
-            Text(verbatim: AlertText.mayBeInEffect)
+            Text(verbatim: AlertText.mayBeInEffect(alerts))
                 .font(.inter(13.5, .medium, relativeTo: .footnote))
                 .fixedSize(horizontal: false, vertical: true)
             if let area = AlertText.area(alerts, now: now) {
                 Text(verbatim: area)
                     .font(.inter(13, .semibold, relativeTo: .footnote))
             }
-            if let link = EcccLink.page(alerts.pageURL) {
+            if alerts.isUS {
+                UsWarningsLink()
+            } else if let link = EcccLink.page(alerts.pageURL) {
                 Link(destination: link) {
                     Text("Open weather.gc.ca", comment: "Alerts not checked: opens Environment Canada's page for the place")
                         .font(.inter(13.5, .bold, relativeTo: .footnote))
@@ -154,11 +161,40 @@ struct NotCheckedBanner: View {
         .tint(.white)
         .padding(.horizontal, 16)
         .padding(.top, 13)
-        .padding(.bottom, EcccLink.page(alerts.pageURL) == nil ? 13 : 2)
+        .padding(.bottom, !alerts.isUS && EcccLink.page(alerts.pageURL) == nil ? 13 : 2)
         .frame(maxWidth: wide ? nil : .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(CedarSkyTheme.glass))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.35)))
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// Opens the US National Weather Service's site.
+struct UsWarningsLink: View {
+    var body: some View {
+        Link(destination: UsWarnings.site) {
+            Text("Open weather.gov", comment: "US warnings: opens the US National Weather Service's site")
+                .font(.inter(13.5, .bold, relativeTo: .footnote))
+                .underline()
+                .frame(minHeight: 44, alignment: .leading)
+        }
+    }
+}
+
+/// The app has no warnings for this place: one quiet line, with the reason behind the i button.
+struct WarningsNotCovered: View {
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(verbatim: AlertText.notCovered)
+                .font(.inter(13.5, .semibold, relativeTo: .footnote))
+                .fixedSize(horizontal: false, vertical: true)
+            CardInfoButton(info: CardInfo(
+                title: String(localized: "Warnings", comment: "Title of the popover about a place without warnings"),
+                accessibilityLabel: String(localized: "About warnings here", comment: "VoiceOver: the i button next to 'Warnings are not covered here yet'"),
+                lines: AlertText.notCoveredInfo
+            ))
+        }
+        .foregroundStyle(.white)
     }
 }
 
@@ -185,19 +221,40 @@ struct AlertDetailSheet: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     VStack(alignment: .leading, spacing: 8) {
-                        if let type = event.type?.trimmingCharacters(in: .whitespacesAndNewlines), !type.isEmpty {
+                        if let us = event.us {
+                            if let office = us.office {
+                                row(String(localized: "Issued by", comment: "US warning details: the issuing office"), office)
+                            }
+                        } else if let type = event.type?.trimmingCharacters(in: .whitespacesAndNewlines), !type.isEmpty {
                             row(String(localized: "Type", comment: "Alert details: ECCC's alert type, as sent (warning, watch, advisory, statement)"), type)
                         }
                         if let issued = event.issuedAt {
                             row(String(localized: "Issued", comment: "Alert details: when ECCC issued the alert"),
                                 AlertText.issued(issued, now: now, timeZone: timeZone))
                         }
-                        if let expires = event.expiresAt {
+                        if let us = event.us {
+                            if let ends = us.endsAt {
+                                row(String(localized: "Ends", comment: "US warning details: when the weather ends"),
+                                    AlertText.issued(ends, now: now, timeZone: timeZone))
+                            }
+                            if let severity = us.severity {
+                                row(String(localized: "Severity", comment: "US warning details: the service's own word, as sent"), severity)
+                            }
+                        } else if let expires = event.expiresAt {
                             row(String(localized: "Expires", comment: "Alert details: when ECCC's alert expires"),
                                 AlertText.issued(expires, now: now, timeZone: timeZone))
                         }
                     }
-                    if let text = event.text, !text.isEmpty {
+                    if let us = event.us {
+                        if let area = event.area { row(String(localized: "Area"), area) }
+                        ForEach([us.headline, event.text, us.instruction].compactMap { $0 }, id: \.self) { words in
+                            Text(verbatim: words)
+                                .font(.inter(15, .regular, relativeTo: .body))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .textSelection(.enabled)
+                        }
+                        UsWarningsLink()
+                    } else if let text = event.text, !text.isEmpty {
                         if let impact = event.impact { row(String(localized: "Impact"), impact) }
                         if let confidence = event.confidence { row(String(localized: "Confidence"), confidence) }
                         if let area = event.area { row(String(localized: "Area"), area) }
@@ -210,7 +267,7 @@ struct AlertDetailSheet: View {
                             .font(.inter(14, .regular, relativeTo: .callout))
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    if let link = EcccLink.page(event.url) ?? EcccLink.page(alerts.pageURL) {
+                    if !alerts.isUS, let link = EcccLink.page(event.url) ?? EcccLink.page(alerts.pageURL) {
                         Link(destination: link) {
                             Label {
                                 Text("Read the full alert on weather.gc.ca", comment: "Alert details: opens ECCC's page for the alert")
@@ -223,11 +280,11 @@ struct AlertDetailSheet: View {
                     }
                     Divider()
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(verbatim: AlertText.independence)
+                        Text(verbatim: AlertText.independence(alerts))
                         Text(verbatim: alerts.credit)
                         Text(verbatim: [AlertText.checked(alerts, now: now, timeZone: timeZone),
                                         AlertText.area(alerts, now: now, plain: true),
-                                        alerts.isCheckGood(now: now) ? nil : AlertText.mayBeInEffect]
+                                        alerts.isCheckGood(now: now) ? nil : AlertText.mayBeInEffect(alerts)]
                             .compactMap { $0 }.joined(separator: " · "))
                     }
                     .font(.inter(12.5, .regular, relativeTo: .caption))

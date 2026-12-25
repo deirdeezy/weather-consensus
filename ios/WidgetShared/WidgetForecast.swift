@@ -204,6 +204,7 @@ nonisolated struct WidgetForecast: TimelineEntry {
         let warning = activeWarnings.first
         alert = warning
         checkNote = f?.alerts.flatMap { Self.checkNote($0, layout: layout, warning: warning, at: date, zone: placeZone) }
+            ?? f.flatMap { Self.usNote($0, layout: layout) }
         route = place.id.map(WidgetRoute.init(placeID:))
 
         let todayDate = LocalDate.of(date, in: placeZone)
@@ -216,7 +217,8 @@ nonisolated struct WidgetForecast: TimelineEntry {
         current = layout.accessory ? measured : usableBlend ?? measured ?? hour?.temp
         if let obs {
             let baseTemp = usableBlend ?? measured
-            feelsLike = layout.accessory ? nil : FeelsLike.from(temp: baseTemp, windKMH: obs.windKMH, dewPoint: obs.dewPoint)?.value
+            feelsLike = layout.accessory ? nil : FeelsLike.from(temp: baseTemp, windKMH: obs.windKMH, dewPoint: obs.dewPoint,
+                                                                    us: PlaceRegion.isUS(placeZone))?.value
         } else {
             feelsLike = layout.accessory ? nil : hour?.feelsLike
         }
@@ -348,6 +350,14 @@ nonisolated struct WidgetForecast: TimelineEntry {
         return WidgetCheckNote(full: recent ? AlertText.checkIncomplete : AlertText.notChecked(alerts, now: date, timeZone: zone),
                                compact: AlertText.notCheckedCompact(alerts, now: date),
                                short: AlertText.notCheckedShort(alerts, now: date))
+    }
+
+    /// Widgets read only our own files, which have no US warnings: point to the app, which asks for them.
+    static func usNote(_ forecast: PlaceForecast, layout: ForecastLayout) -> WidgetCheckNote? {
+        guard forecast.alerts == nil, PlaceRegion.isUS(forecast.place.timeZone), !layout.noRoomForCheckNote else { return nil }
+        return WidgetCheckNote(full: String(localized: "Open the app for warnings", comment: "Widget: a US place, whose warnings only the app reads"),
+                               compact: String(localized: "Warnings: open app", comment: "Widget with little room: a US place, whose warnings only the app reads"),
+                               short: String(localized: "Open app", comment: "Lock Screen widget: a US place, whose warnings only the app reads"))
     }
 
     /// Active events in effect in the saved file on the device's clock, most serious warning first:

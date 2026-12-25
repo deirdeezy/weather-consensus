@@ -159,7 +159,7 @@ test("unit conversion matches Swift ValueText and SettingsTests", () => {
 
 test("settings defaults, persistence and invalid value fallback", () => {
   const storage = makeMemoryStorage();
-  const initial = loadSettings(storage);
+  const initial = loadSettings(storage, "America/Vancouver");
   assert.deepEqual(initial, DEFAULT_SETTINGS);
   assert.deepEqual(unitsFromSettings(initial), {
     temperature: "celsius",
@@ -178,7 +178,7 @@ test("settings defaults, persistence and invalid value fallback", () => {
     },
     storage
   );
-  const reloaded = loadSettings(storage);
+  const reloaded = loadSettings(storage, "America/Vancouver");
   assert.equal(reloaded.temperatureUnit, "fahrenheit");
   assert.equal(reloaded.rainUnit, "inches");
   assert.equal(reloaded.windUnit, "milesPerHour");

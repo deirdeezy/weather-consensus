@@ -1,0 +1,58 @@
+{
+ "southern-erie-ny": [
+  {
+   "id": "urn:oid:2.49.0.1.840.0.f705a5f2c91b7c5a9edfd9330700fc762c149815.002.1",
+   "colour": "red",
+   "issued_at": "2026-12-25T09:32:00Z",
+   "ends_at": "2026-12-26T12:00:00Z",
+   "expires_at": "2026-12-26T12:00:00Z"
+  },
+  {
+   "id": "urn:oid:2.49.0.1.840.0.841b4f57aa7582753ab61159a6280629b5bc347e.001.1",
+   "colour": null,
+   "issued_at": "2026-12-25T09:29:00Z",
+   "ends_at": "2026-12-26T12:00:00Z",
+   "expires_at": "2026-12-26T12:00:00Z"
+  }
+ ],
+ "lake-tahoe-ca": [
+  {
+   "id": "urn:oid:2.49.0.1.840.0.7bfac22c96715b48ee099d2f8bdf27d3992e0987.002.1",
+   "colour": "orange",
+   "issued_at": "2026-12-25T09:44:00Z",
+   "ends_at": "2026-12-27T06:00:00Z",
+   "expires_at": "2026-12-27T06:00:00Z"
+  },
+  {
+   "id": "urn:oid:2.49.0.1.840.0.7bfac22c96715b48ee099d2f8bdf27d3992e0987.002.2",
+   "colour": "yellow",
+   "issued_at": "2026-12-25T09:44:00Z",
+   "ends_at": "2026-12-25T18:00:00Z",
+   "expires_at": "2026-12-26T09:45:00Z"
+  },
+  {
+   "id": "urn:oid:2.49.0.1.840.0.8d303266cd697a5900958e5f146b8e404d73b812.001.1",
+   "colour": null,
+   "issued_at": "2026-12-25T13:43:00Z",
+   "ends_at": null,
+   "expires_at": "2026-12-26T13:45:00Z"
+  }
+ ],
+ "phoenix-az": [
+  {
+   "id": "urn:oid:2.49.0.1.840.0.f15afc35ae80ce5dd7c7721cbbc9579fe4e17852.001.1",
+   "colour": null,
+   "issued_at": "2026-12-25T16:48:00Z",
+   "ends_at": null,
+   "expires_at": "2026-12-26T04:00:00Z"
+  },
+  {
+   "id": "urn:oid:2.49.0.1.840.0.86876b6b4d1ed05c89df28a4d87a851896d1b864.001.1",
+   "colour": null,
+   "issued_at": "2026-12-23T16:25:00Z",
+   "ends_at": null,
+   "expires_at": "2026-12-26T04:00:00Z"
+  }
+ ],
+ "none-new-york": []
+}

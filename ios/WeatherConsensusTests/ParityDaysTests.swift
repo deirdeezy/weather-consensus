@@ -20,10 +20,11 @@ struct ParityDaysTests {
     private struct FixtureMeta: Decodable {
         let issuedAt: String
         let runs: [String: Int]
+        let timezone: String?
 
         enum CodingKeys: String, CodingKey {
             case issuedAt = "issued_at"
-            case runs
+            case runs, timezone
         }
     }
 
@@ -77,7 +78,7 @@ struct ParityDaysTests {
             let expected = try decoder.decode(PointDays.Result.self, from: Data(contentsOf: expectedURL))
 
             let splitSources = try PointRequest.split(Data(contentsOf: replyURL))
-            let actual = PointDays.build(sources: splitSources, runs: meta.runs, issuedAt: issuedAt)
+            let actual = PointDays.build(sources: splitSources, runs: meta.runs, issuedAt: issuedAt, timezone: meta.timezone)
 
             #expect(actual.newestRunAt == expected.newestRunAt, "newest_run_at mismatch for \(stem)")
             #expect(actual.sources == expected.sources, "sources mismatch for \(stem)")
@@ -129,7 +130,7 @@ struct ParityDaysTests {
         let issuedAt = try Self.parseISODate(meta.issuedAt)
 
         let splitSources = try PointRequest.split(Data(contentsOf: replyURL))
-        let result = PointDays.build(sources: splitSources, runs: meta.runs, issuedAt: issuedAt)
+        let result = PointDays.build(sources: splitSources, runs: meta.runs, issuedAt: issuedAt, timezone: meta.timezone)
 
         let sourceIDs = result.sources.map(\.id)
         for dropped in ["ecmwf_aifs025_single", "ukmo_seamless", "jma_seamless"] {

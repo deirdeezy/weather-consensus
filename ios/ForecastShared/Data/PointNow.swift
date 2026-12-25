@@ -265,20 +265,17 @@ nonisolated enum PointNow {
 
     // MARK: - Query URLs (exact port of obs.query_url / obs.minute_query_url)
 
-    /// Start of the ECCC climate day (06 UTC) containing `now`, matching `obs.day_start()`.
-    static func dayStart(now: Date) -> Date {
+    /// Start of the place's day (`ClimateDay`) containing `now`: 06 UTC in BC, matching `obs.day_start()`.
+    static func dayStart(now: Date, timezone: String? = nil) -> Date {
+        let zone = ClimateDay.zone(timezone)
         let nowUnix = Int(floor(now.timeIntervalSince1970))
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .gmt
-        let shifted = Date(timeIntervalSince1970: TimeInterval(nowUnix + ClimateDay.offsetHours * 3600))
-        let comps = calendar.dateComponents([.year, .month, .day], from: shifted)
-        let midnight = calendar.date(from: comps)!
-        return midnight.addingTimeInterval(TimeInterval(-ClimateDay.offsetHours * 3600))
+        let start = ClimateDay.start(of: ClimateDay.date(at: nowUnix, zone: zone), zone: zone)
+        return Date(timeIntervalSince1970: TimeInterval(start))
     }
 
     /// Lower bound for SWOB queries: `min(dayStart(now), now - 13h)`, matching `obs.fetch_now()`.
-    static func querySince(now: Date) -> Date {
-        let start = dayStart(now: now)
+    static func querySince(now: Date, timezone: String? = nil) -> Date {
+        let start = dayStart(now: now, timezone: timezone)
         let lookback = Date(timeIntervalSince1970: floor(now.timeIntervalSince1970) - TimeInterval(lookbackHours * 3600))
         return min(start, lookback)
     }
@@ -369,7 +366,8 @@ nonisolated enum PointNow {
         now: Date,
         sources: [String: PointRequest.SourceSeries] = [:],
         runs: [String: Int] = [:],
-        network: String = "ECCC"
+        network: String = "ECCC",
+        timezone: String? = nil
     ) -> NowPayload? {
         guard let hourlyRoot = try? JSONSerialization.jsonObject(with: hourlyData) as? [String: Any],
               let rawFeatures = hourlyRoot["features"] as? [Any]
@@ -426,7 +424,8 @@ nonisolated enum PointNow {
             network: network,
             now: now,
             minute: newestMinute,
-            minutes: minuteRecords
+            minutes: minuteRecords,
+            timezone: timezone
         ) else {
             return nil
         }
@@ -543,7 +542,8 @@ nonisolated enum PointNow {
         runs: [String: Int] = [:],
         cache: Cache = PointNow.sharedCache,
         transport: RequestTransport? = nil,
-        sleep: @escaping Sleep = { try await Task.sleep(for: $0) }
+        sleep: @escaping Sleep = { try await Task.sleep(for: $0) },
+        timezone: String? = nil
     ) async -> NowPayload? {
         if let cached = await cache.entry(for: station.id, now: now, maxAge: stationCacheIntervalSeconds) {
             return buildNow(
@@ -554,7 +554,8 @@ nonisolated enum PointNow {
                 station: station,
                 now: now,
                 sources: sources,
-                runs: runs
+                runs: runs,
+                timezone: timezone
             )
         }
 
@@ -574,7 +575,7 @@ nonisolated enum PointNow {
         }
         defer { ownedSession?.finishTasksAndInvalidate() }
 
-        let since = querySince(now: now)
+        let since = querySince(now: now, timezone: timezone)
         let hourlyURL = queryURL(climateID: station.id, since: since)
         let minuteURL = minuteQueryURL(climateID: station.id, since: since)
 
@@ -600,7 +601,8 @@ nonisolated enum PointNow {
             station: station,
             now: now,
             sources: sources,
-            runs: runs
+            runs: runs,
+            timezone: timezone
         ) else {
             return nil
         }
@@ -623,14 +625,15 @@ nonisolated enum PointNow {
         network: String,
         now: Date,
         minute: [String: Any]?,
-        minutes: [[String: Any]]
+        minutes: [[String: Any]],
+        timezone: String?
     ) -> NowPayload? {
         let recs: [(Date, [String: Any])] = records
             .compactMap { props in parseTime(props).map { ($0, props) } }
             .sorted { $0.0 < $1.0 }
         guard let (t, p) = recs.last else { return nil }
 
-        let start = dayStart(now: now)
+        let start = dayStart(now: now, timezone: timezone)
         let nowUnix = Int(floor(now.timeIntervalSince1970))
         let nowDate = Date(timeIntervalSince1970: TimeInterval(nowUnix))
         let window = recs.filter { $0.0 > start && $0.0 <= nowDate }

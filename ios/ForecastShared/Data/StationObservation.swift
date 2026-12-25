@@ -39,7 +39,7 @@ nonisolated struct StationObservation: Codable, Equatable, Sendable {
     /// New snow in cm in the last hour and since `soFarSince`, only when snow alone fell.
     var snow1hCM: Double? = nil
     var snowSoFarCM: Double? = nil
-    /// Start of the climate day (06 UTC).
+    /// Start of the place's day (`ClimateDay`): 06 UTC in BC.
     let soFarSince: Date?
     /// How many hourly records the so-far values cover.
     let soFarHours: Int?
@@ -379,68 +379,5 @@ nonisolated struct ObservationAge: Equatable, Sendable {
         if seconds > Self.hideAfter { return .hidden }
         if seconds > Self.dimAfter { return .dimmed }
         return .fresh
-    }
-}
-
-/// "Feels like": wind chill or humidex, using Environment and Climate Change Canada's formulas, otherwise the air temperature.
-///
-/// Formulas, as printed in ECCC's "Technical documentation: Historical Hourly Climate Station Data"
-/// (https://www.canada.ca/en/environment-climate-change/services/climate-change/canadian-centre-climate-services/display-download/technical-documentation-hourly-data.html,
-/// page dated 2023-05-01, checked 25 Nov 2026):
-/// - Wind chill: W = 13.12 + 0.6215 Tair − 11.37 V^0.16 + 0.3965 Tair V^0.16 (Tair deg C, V wind at 10 m in km/h).
-/// - Humidex: Humidex = Tair + h, h = 0.5555 (e − 10.0), e = 6.11 exp[5417.7530 (1/273.15 − 1/dewpoint)],
-///   dewpoint in kelvins, e in hPa.
-///
-/// When each is shown:
-/// - Wind chill: our own rule (owner decision, 30 Nov 2026): air temperature 10 °C (50 °F) or below and wind 5 km/h
-///   (3 mph) or more, never above the air temperature. The temperature range is the NWS one (wind chill is defined at or
-///   below 50 °F, https://www.weather.gov/safety/cold-wind-chill-chart); the 5 km/h threshold is ECCC's. ECCC itself
-///   shows wind chill only at 0 °C or below
-///   (https://www.canada.ca/en/services/environment/weather/severeweather/wind-chill-index.html). Both checked 30 Nov 2026.
-///   ECCC's second formula for winds under 5 km/h is for its hourly archive, not current conditions, so it is not used.
-/// - Humidex, as ECCC shows it in current conditions: "if the temperature is currently 20°C or higher and the Humidex is at least one degree higher than
-///   the temperature" (https://www.canada.ca/en/services/environment/weather/severeweather/humidex.html, checked 25 Nov 2026).
-nonisolated enum FeelsLike: Equatable, Sendable {
-    case windChill(Double)
-    case humidex(Double)
-    case air(Double)
-
-    /// Wind chill shown at or below this air temperature, deg C (10 °C, 50 °F; our rule from 30 Nov 2026).
-    static let windChillMaxTemp = 10.0
-    /// ... and at or above this wind, km/h.
-    static let windChillMinWind = 5.0
-    /// Humidex shown at or above this air temperature, deg C.
-    static let humidexMinTemp = 20.0
-    /// ... when it is at least this much above the air temperature.
-    static let humidexMinExcess = 1.0
-
-    var value: Double {
-        switch self {
-        case .windChill(let v), .humidex(let v), .air(let v): v
-        }
-    }
-
-    static func windChill(temp: Double, windKMH: Double) -> Double {
-        let v = pow(windKMH, 0.16)
-        return 13.12 + 0.6215 * temp - 11.37 * v + 0.3965 * temp * v
-    }
-
-    static func humidex(temp: Double, dewPoint: Double) -> Double {
-        let e = 6.11 * exp(5417.7530 * (1 / 273.15 - 1 / (dewPoint + 273.15)))
-        return temp + 0.5555 * (e - 10.0)
-    }
-
-    /// Nil only when the air temperature is missing.
-    static func from(temp: Double?, windKMH: Double?, dewPoint: Double?) -> FeelsLike? {
-        guard let temp else { return nil }
-        if temp <= windChillMaxTemp, let windKMH, windKMH >= windChillMinWind {
-            // Never warmer than the air (a guard: at 10 °C or below and 5 km/h or more the formula stays under it).
-            return .windChill(min(windChill(temp: temp, windKMH: windKMH), temp))
-        }
-        if temp >= humidexMinTemp, let dewPoint {
-            let h = humidex(temp: temp, dewPoint: dewPoint)
-            if h - temp >= humidexMinExcess { return .humidex(h) }
-        }
-        return .air(temp)
     }
 }

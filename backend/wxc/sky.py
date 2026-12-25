@@ -30,6 +30,7 @@ import math
 import statistics
 
 from .nowcast import hour_key, sky_class
+from .placeday import hours_of
 
 DAY_HOURS_UTC = (18, 21)
 CLASSES3 = ("clear", "partly", "cloudy")
@@ -250,14 +251,17 @@ PST_OFFSET_H = 8  # Pacific standard time; a local day runs 08 UTC to 08 UTC
 
 
 def local_day_times(lat: float, lon: float, day: dt.date, min_elev: float = 5.0,
-                    hours=range(24)) -> list[dt.datetime]:
+                    hours=range(24), zone: str | None = None) -> list[dt.datetime]:
     """Daylit UTC hours (sun min_elev or higher at HH:05) of one local (PST) day,
     optionally only those whose UTC hour is in `hours` (for example the
-    observer's synoptic hours)."""
-    start = dt.datetime.combine(day, dt.time(0)) + dt.timedelta(hours=PST_OFFSET_H)
+    observer's synoptic hours). zone: a searched place's own day (wxc.placeday)."""
+    if zone is None:
+        start = dt.datetime.combine(day, dt.time(0)) + dt.timedelta(hours=PST_OFFSET_H)
+        times = [start + dt.timedelta(hours=k) for k in range(24)]
+    else:
+        times = hours_of(day, zone)
     out = []
-    for k in range(24):
-        t = start + dt.timedelta(hours=k)
+    for t in times:
         if t.hour in hours and solar_elevation(lat, lon, t + dt.timedelta(minutes=5)) >= min_elev:
             out.append(t)
     return out
@@ -270,14 +274,15 @@ BREAKS_MIN_MODELS = 5
 BREAKS_MAX_CLOUD = 70.0
 
 
-def breaks_count(sources: dict, day: dt.date, lat: float, lon: float, models) -> tuple[int, int]:
+def breaks_count(sources: dict, day: dt.date, lat: float, lon: float, models,
+                 zone: str | None = None) -> tuple[int, int]:
     """Count how many deterministic models show a sunny spell in daylight.
 
     Returns (n, used) for one PST day: n is the number of models in `models`
     whose mean daylit cloud (sun >= 5 deg at HH:05) is 70% or less, and used is
     how many models had at least half of the daylit hours present.
     """
-    hours = local_day_times(lat, lon, day, BREAKS_MIN_ELEV)
+    hours = local_day_times(lat, lon, day, BREAKS_MIN_ELEV, zone=zone)
     if not hours:
         return 0, 0
     keys = [hour_key(t) for t in hours]

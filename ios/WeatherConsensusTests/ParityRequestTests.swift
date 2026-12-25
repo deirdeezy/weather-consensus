@@ -15,10 +15,11 @@ struct ParityRequestTests {
         let lat: String
         let lon: String
         let issueDate: String
+        let timezone: String?
 
         enum CodingKeys: String, CodingKey {
             case lat
-            case lon
+            case lon, timezone
             case issueDate = "issue_date"
         }
     }
@@ -82,7 +83,9 @@ struct ParityRequestTests {
             let issueDate = try #require(LocalDate(meta.issueDate))
             let expected = try decoder.decode(ExpectedFile.self, from: Data(contentsOf: expectedURL))
 
-            let builtURL = PointRequest.url(latitude: meta.lat, longitude: meta.lon, issueDate: issueDate)
+            let builtURL = PointRequest.url(
+                latitude: meta.lat, longitude: meta.lon, issueDate: issueDate, timezone: meta.timezone
+            )
             #expect(builtURL.absoluteString == expected.url, "URL mismatch for \(stem)")
 
             let actualSources = try PointRequest.split(Data(contentsOf: replyURL))

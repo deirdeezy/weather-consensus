@@ -86,8 +86,8 @@ export function createPointService({fetcher = fetch, storage, sleep = wait} = {}
       let raw = observations.get(station.id);
       const fresh = raw && now >= raw.time && now-raw.time < 600_000;
       if (!fresh) {
-        const hourly = await requestJSON(swobURL(station.id, now, false), fetcher, sleep, signal);
-        const minute = await requestJSON(swobURL(station.id, now, true), fetcher, sleep, signal).catch(() => null);
+        const hourly = await requestJSON(swobURL(station.id, now, false, point.timeZone), fetcher, sleep, signal);
+        const minute = await requestJSON(swobURL(station.id, now, true, point.timeZone), fetcher, sleep, signal).catch(() => null);
         raw = {hourly, minute, time: now};
       }
       const block = buildNow(raw.hourly, raw.minute, point, station, now, active);
@@ -110,7 +110,7 @@ export function createPointService({fetcher = fetch, storage, sleep = wait} = {}
     const point = cell(choice.name, choice.lat, choice.lon, choice.timeZone);
     if (!point) throw Error("Invalid forecast point");
     const key = "wxc_forecast_v1_" + point.id;
-    const url = forecastURL(point.lat.toFixed(2), point.lon.toFixed(2), issueDate(now));
+    const url = forecastURL(point.lat.toFixed(2), point.lon.toFixed(2), issueDate(now, point.timeZone), point.timeZone);
     try {
       const [reply, runs, stations] = await Promise.all([requestJSON(url, fetcher, sleep, signal),
         modelRuns(now, signal), stationList(now, signal)]);

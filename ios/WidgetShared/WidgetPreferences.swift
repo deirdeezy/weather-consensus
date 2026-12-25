@@ -56,15 +56,23 @@ nonisolated struct WidgetPreferences: Codable, Equatable, Sendable {
 
     private static var file: URL? { container?.appending(path: "widget-settings.json") }
 
+    /// Before the app has saved anything for the widget: Kitimat, in the region's units.
+    static var fresh: Self { fresh(region: Locale.current.region) }
+
+    static func fresh(region: Locale.Region?) -> Self {
+        let units = UnitChoice.regional(region)
+        return Self(temperature: units.temperature.rawValue, rain: units.rain.rawValue, wind: units.wind.rawValue)
+    }
+
     static func load() -> Self {
-        guard let file, let data = try? Data(contentsOf: file) else { return Self() }
+        guard let file, let data = try? Data(contentsOf: file) else { return .fresh }
         return decode(data)
     }
 
     /// The saved settings, with any place whose id is not a valid published id dropped (to-do #63). A bad selected
     /// place falls back to Kitimat; a map point (no id) stays a map point.
     static func decode(_ data: Data) -> Self {
-        guard var saved = try? JSONDecoder().decode(Self.self, from: data) else { return Self() }
+        guard var saved = try? JSONDecoder().decode(Self.self, from: data) else { return .fresh }
         saved.places = saved.places.filter { $0.id.map(WidgetPlace.isValidID) == true }
         if let id = saved.selected.id, !WidgetPlace.isValidID(id) { saved.selected = .kitimat }
         return saved

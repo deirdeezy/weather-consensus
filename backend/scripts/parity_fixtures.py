@@ -30,8 +30,10 @@ from wxc import hourly as hr  # noqa: E402
 from wxc import nowcast  # noqa: E402
 from wxc import obs  # noqa: E402
 from wxc import openmeteo as om  # noqa: E402
+from wxc import placeday  # noqa: E402
 from wxc import publish  # noqa: E402
 from wxc import refresh  # noqa: E402
+from wxc.region import is_us  # noqa: E402
 from wxc import sky  # noqa: E402
 
 import stations as stations_script  # noqa: E402
@@ -175,9 +177,48 @@ def make_gappy_variant(directory: Path = PARITY_DIR) -> Path:
     return out_reply
 
 
+# Sample documents for places outside BC: the Smithers reply with its hours relabelled to start at the
+# place's own day. The numbers are not a forecast for either city; they test the day and the US rules.
+ABROAD = {
+    "sample-new-york-spring": {"name": "New York (sample)", "lat": "40.71", "lon": "-74.01",
+                               "timezone": "America/New_York", "issued_at": "2026-03-06T15:00:00Z"},
+    "sample-london-autumn": {"name": "London (sample)", "lat": "51.51", "lon": "-0.13",
+                             "timezone": "Europe/London", "issued_at": "2026-10-23T09:00:00Z"},
+}
+
+
+def zone_from(meta: dict) -> str | None:
+    return placeday.zone_of({"id": "point", "timezone": meta.get("timezone", "America/Vancouver")})
+
+
+def make_abroad_variants(directory: Path = PARITY_DIR) -> list[Path]:
+    base = json.loads((directory / "smithers-2026-12-11.json").read_text())
+    runs = json.loads((directory / "smithers-2026-12-11.meta.json").read_text())["runs"]
+    out = []
+    for stem, place in ABROAD.items():
+        issued = dt.datetime.fromisoformat(place["issued_at"]).replace(tzinfo=None)
+        issue = placeday.date_at(issued, place["timezone"])
+        start = placeday.start_of(issue, place["timezone"])
+        end = placeday.start_of(issue + dt.timedelta(days=15), place["timezone"])
+        n = (end - start) // placeday.HOUR + 1
+        old = base["hourly"]["time"]
+        hourly = {k: [v[i % len(old)] for i in range(n)] for k, v in base["hourly"].items() if k != "time"}
+        times = [(start + i * placeday.HOUR).strftime("%Y-%m-%dT%H:%M") for i in range(n)]
+        reply = {**base, "latitude": float(place["lat"]), "longitude": float(place["lon"]),
+                 "hourly": {"time": times, **hourly}}
+        run = int(issued.replace(hour=0, tzinfo=dt.timezone.utc).timestamp())
+        path = directory / f"{stem}.json"
+        path.write_text(_dump_compact(reply))
+        meta = {**place, "issue_date": issue.isoformat(), "runs": {m: run for m in runs},
+                "sky_breaks_k": {"1": 2, "2": 2, "3": 2}}
+        meta_path_for(path).write_text(json.dumps(meta, indent=2) + "\n")
+        out.append(path)
+    return out
+
+
 def build_request_expected(reply: dict, meta: dict, cfg: dict) -> dict:
     issue_date = dt.date.fromisoformat(meta["issue_date"])
-    url = om.point_url(meta["lat"], meta["lon"], issue_date, om.point_models(cfg))
+    url = om.point_url(meta["lat"], meta["lon"], issue_date, om.point_models(cfg), zone_from(meta))
     sources = om.split_point_reply(reply, models_by_source(cfg))
     return {"url": url, "sources": sources}
 
@@ -198,15 +239,15 @@ def _daily_rows(df: pd.DataFrame) -> list[dict]:
     return rows
 
 
-def build_daily_expected(reply: dict, cfg: dict) -> dict:
+def build_daily_expected(reply: dict, cfg: dict, zone: str | None = None) -> dict:
     sources = om.split_point_reply(reply, models_by_source(cfg))
     out: dict[str, dict] = {}
     for source_id, series in sources.items():
         time = series["time"]
         temp = series["temperature_2m"]
         precip = series.get("precipitation")
-        default_df = dy.hourly_to_daily(time, temp, precip, hour_ending_rain=False)
-        hour_ending_df = dy.hourly_to_daily(time, temp, precip, hour_ending_rain=True)
+        default_df = dy.hourly_to_daily(time, temp, precip, hour_ending_rain=False, zone=zone)
+        hour_ending_df = dy.hourly_to_daily(time, temp, precip, hour_ending_rain=True, zone=zone)
         out[source_id] = {
             "default": _daily_rows(default_df),
             "hour_ending": _daily_rows(hour_ending_df),
@@ -226,6 +267,7 @@ def build_days_expected(reply: dict, meta: dict, cfg: dict) -> dict:
             series["temperature_2m"],
             series.get("precipitation"),
             hour_ending_rain=False,
+            zone=zone_from(meta),
         )
         pulls[source_id] = {
             "daily": daily_df,
@@ -238,7 +280,7 @@ def build_days_expected(reply: dict, meta: dict, cfg: dict) -> dict:
         "lat": float(meta["lat"]),
         "lon": float(meta["lon"]),
         "elevation_m": reply.get("elevation"),
-        "timezone": "America/Vancouver",
+        "timezone": meta.get("timezone", "America/Vancouver"),
     })
     doc = publish.build(place, cfg, {}, pulls, None, now_unix)
     return {
@@ -273,7 +315,8 @@ def build_hourly_expected(reply: dict, meta: dict, cfg: dict, now_block: dict | 
     }
 
     days = build_days_expected(reply, meta, cfg)["days"]
-    b = hr.build(sources, hr.PLAIN, {}, now_unix, issue_date, now_block, days)
+    b = hr.build(sources, hr.PLAIN, {}, now_unix, issue_date, now_block, days,
+                 us=is_us(meta.get("timezone")), zone=zone_from(meta))
     meta_fields = {"method": hr.PLAIN_METHOD, "verified": False}
     expected: dict = {
         "hourly": {"from": b["hourly"][0]["time"], "step_h": 1, **meta_fields, **hr._columns(b["hourly"])},
@@ -301,6 +344,7 @@ def _build_pulls(reply: dict, meta: dict, cfg: dict) -> tuple[int, dict[str, dic
             series["temperature_2m"],
             series.get("precipitation"),
             hour_ending_rain=False,
+            zone=zone_from(meta),
         )
         pulls[source_id] = {
             "daily": daily_df,
@@ -349,7 +393,7 @@ def build_conditions_expected(reply: dict, meta: dict, cfg: dict) -> dict:
         "lat": lat,
         "lon": lon,
         "elevation_m": reply.get("elevation"),
-        "timezone": "America/Vancouver",
+        "timezone": meta.get("timezone", "America/Vancouver"),
     }
     place_with_k = publish.as_plain(
         {**base_place, **({"sky_breaks_k": meta["sky_breaks_k"]} if meta.get("sky_breaks_k") else {})}
@@ -364,12 +408,12 @@ def build_conditions_expected(reply: dict, meta: dict, cfg: dict) -> dict:
     sky_rows = []
     for d in doc["days"]:
         day = dt.date.fromisoformat(d["date"])
-        n_brk, used = sky.breaks_count(sources, day, lat, lon, models)
+        n_brk, used = sky.breaks_count(sources, day, lat, lon, models, zone_from(meta))
         sky_rows.append({
             "day": d["day"],
             "date": d["date"],
             "daylit_hours": sky.daylit_hours(lat, lon, day),
-            "local_day_hours": [nowcast.hour_key(t) for t in sky.local_day_times(lat, lon, day)],
+            "local_day_hours": [nowcast.hour_key(t) for t in sky.local_day_times(lat, lon, day, zone=zone_from(meta))],
             "breaks_n": n_brk,
             "breaks_used": used,
         })
@@ -405,6 +449,7 @@ def build_document_expected(reply: dict, meta: dict, cfg: dict) -> dict:
 def run_request(make_variants: bool = False, directory: Path = PARITY_DIR) -> list[Path]:
     if make_variants:
         make_missing_model_variant(directory)
+        make_abroad_variants(directory)
 
     cfg = load_sources_config()
     written: list[Path] = []
@@ -427,7 +472,8 @@ def run_daily(make_variants: bool = False, directory: Path = PARITY_DIR) -> list
     written: list[Path] = []
     for reply_path in reply_files(directory):
         reply = json.loads(reply_path.read_text())
-        expected = build_daily_expected(reply, cfg)
+        meta = json.loads(meta_path_for(reply_path).read_text())
+        expected = build_daily_expected(reply, cfg, zone_from(meta))
         out_path = daily_expected_path_for(reply_path)
         out_path.write_text(_dump_compact(expected))
         written.append(out_path)

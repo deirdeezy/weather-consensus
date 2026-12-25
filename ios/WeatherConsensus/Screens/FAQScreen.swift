@@ -263,7 +263,7 @@ nonisolated enum FAQText {
                     id: "warning-source",
                     question: String(localized: "Where do warnings come from?",
                                      comment: "FAQ question 8"),
-                    answer: String(localized: "Environment and Climate Change Canada (ECCC). We show them as issued, with ECCC's link.",
+                    answer: String(localized: "Environment and Climate Change Canada (ECCC) for our listed places in Canada, and the US National Weather Service for places in the United States. We show them as issued. Other places say that warnings are not covered yet.",
                                    comment: "FAQ answer 8")
                 ),
                 Item(

@@ -1,19 +1,8 @@
-import { HOUR, DAY, dayStart, iso, mean, median, sum, round, phase, skyClass } from "./core.js";
+import { HOUR, addDays, hoursOf, issueDate, startOf, iso, mean, median, sum, round, phase, skyClass } from "./core.js";
+import { feels } from "../feels.js";
+import { isUS } from "../region.js";
 
-export function feelsLike(t, wind, rh) {
-  if (t == null) return null;
-  if (t <= 10 && wind >= 5) {
-    const v = wind ** 0.16;
-    return Math.min(t, 13.12 + 0.6215*t - 11.37*v + 0.3965*t*v);
-  }
-  if (t >= 25 && rh > 0) {
-    const g = Math.log(rh / 100) + 17.625*t / (243.04+t);
-    const dew = 243.04*g / (17.625-g);
-    const humidex = t + 0.5555*(6.11*Math.exp(5417.753*(1/273.16 - 1/(273.15+dew))) - 10);
-    if (humidex - t >= 1) return humidex;
-  }
-  return t;
-}
+export const feelsLike = (t, wind, rh, us = false) => feels(t, wind, {rh, us})?.value ?? null;
 
 function vectorDir(sources, ms) {
   let u = 0, v = 0;
@@ -66,7 +55,7 @@ function nudger(sources, now) {
 
 const percent = v => v == null ? null : round(100*v);
 
-function entry(sources, values, nudge) {
+function entry(sources, values, nudge, us) {
   const times = values.map(v => v.ms), step = times.length;
   const temp = mean(values.map(v => nudge(v.temp, v.ms)).filter(Number.isFinite));
   const published = round(temp, 1);
@@ -85,7 +74,7 @@ function entry(sources, values, nudge) {
   const {chance, share} = precipitationVotes(sources, times, 0.2);
   const rain = values.map(v => v.precip);
   return {time: iso(times[0]), temp: published, condition: chance >= 0.5 ? phase(share, temp) : skyClass(cloud),
-    feels_like: round(feelsLike(temp, mid.wind, mid.rh), 1), precip_chance: percent(chance),
+    feels_like: round(feelsLike(temp, mid.wind, mid.rh, us), 1), precip_chance: percent(chance),
     precip_mm: rain.every(Number.isFinite) ? round(Math.max(0, sum(rain)), 1) : null,
     cloud_pct: round(cloud), wind_kmh: round(mid.wind), wind_dir_deg: mid.dir,
     agreement: published != null && srcTemps.length >= 3 ? Math.min(99, Math.round(100*near/srcTemps.length)) : null, by_source};
@@ -110,15 +99,16 @@ function observedThrough(obs) {
   return Number.isFinite(at) ? Math.floor((at + 600_000) / HOUR) * HOUR : null;
 }
 
-function todayBlock(sources, issued, now, nudge) {
-  const start = dayStart(issued), hour = Math.floor(issued/HOUR)*HOUR;
-  const values = Array.from({length: 24}, (_, i) => hourValues(sources, start+i*HOUR));
+function todayBlock(sources, issued, now, nudge, timeZone) {
+  const date = issueDate(issued, timeZone), start = startOf(date, timeZone), end = startOf(addDays(date, 1), timeZone);
+  const hour = Math.floor(issued/HOUR)*HOUR;
+  const values = hoursOf(date, timeZone).map(t => hourValues(sources, t));
   const temps = values.map(v => nudge(v.temp, v.ms)).filter(Number.isFinite);
   const rest = values.filter(v => v.ms >= hour);
   const obs = now?.so_far_since === iso(start) ? now : null;
   const soFar = obs?.precip_so_far_mm ?? null, seen = soFar == null ? null : observedThrough(obs);
-  // Both are hour-ending: only the hours after the station's last one, up to 06 UTC, so none counts twice.
-  const unseen = seen == null ? rest : Array.from({length: Math.max(0, (start + DAY - seen) / HOUR)},
+  // Both are hour-ending: only the hours after the station's last one, up to the day's end, so none counts twice.
+  const unseen = seen == null ? rest : Array.from({length: Math.max(0, (end - seen) / HOUR)},
     (_, i) => hourValues(sources, seen + (i+1)*HOUR));
   const rain = unseen.map(v => v.precip).filter(Number.isFinite);
   const remaining = rain.length ? Math.max(0, sum(rain)) : null;
@@ -133,20 +123,21 @@ function todayBlock(sources, issued, now, nudge) {
   const [low, low_from] = extreme("low_so_far", Math.min);
   const {chance, share} = precipitationVotes(sources, values.filter(v => v.ms >= issued).map(v => v.ms), 1);
   const cloud = median(sources.map(s => median(rest.map(v => s.value("cloud_cover", v.ms)))));
-  return {date: iso(start).slice(0, 10), hours: {from: iso(start), to: iso(start + DAY)},
+  return {date, hours: {from: iso(start), to: iso(end)},
     high, high_from, low, low_from, precip_so_far_mm: soFar, precip_rest_mm: round(remaining, 1),
     precip_mm: soFar == null && remaining == null ? null : round((soFar ?? 0) + (remaining ?? 0), 1),
     precip_chance_rest: percent(chance), condition: chance >= 0.5 ? phase(share, temps.length ? Math.max(...temps) : null) : skyClass(cloud),
     verified: false};
 }
 
-export function buildHourly(sources, issued, now) {
+export function buildHourly(sources, issued, now, timeZone) {
+  const us = isUS(timeZone);
   issued = Math.floor(issued / 1000) * 1000;
   const base = Math.floor(issued/HOUR)*HOUR;
   const nudge = nudger(sources, now);
   const values = Array.from({length: 96}, (_, i) => hourValues(sources, base + i*HOUR));
-  const hours = values.slice(0, 48).map(v => entry(sources, [v], nudge));
+  const hours = values.slice(0, 48).map(v => entry(sources, [v], nudge, us));
   const blocks = [];
-  for (let i = 48; i < 96; i += 3) blocks.push(entry(sources, values.slice(i, i+3), nudge));
-  return {hourly: columns(hours, 1), blocks: columns(blocks, 3), today: todayBlock(sources, issued, now, nudge)};
+  for (let i = 48; i < 96; i += 3) blocks.push(entry(sources, values.slice(i, i+3), nudge, us));
+  return {hourly: columns(hours, 1), blocks: columns(blocks, 3), today: todayBlock(sources, issued, now, nudge, timeZone)};
 }

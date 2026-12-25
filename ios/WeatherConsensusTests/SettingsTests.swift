@@ -133,7 +133,7 @@ struct SettingsStoreTests {
     @Test func defaultsAreCelsiusMillimetresAndLivingSky() {
         let (defaults, name) = freshDefaults()
         defer { defaults.removePersistentDomain(forName: name) }
-        let settings = AppSettings(defaults: defaults)
+        let settings = AppSettings(defaults: defaults, region: "CA")
         #expect(settings.temperatureUnit == .celsius)
         #expect(settings.rainUnit == .millimetres)
         #expect(settings.windUnit == .kilometresPerHour)
@@ -142,16 +142,44 @@ struct SettingsStoreTests {
         #expect(settings.units == .metric)
     }
 
+    @Test func unitsStartInTheRegionsUnits() {
+        let us = UnitChoice(temperature: .fahrenheit, rain: .inches, wind: .milesPerHour, pressure: .inchesOfMercury)
+        let regions: [(Locale.Region?, UnitChoice)] = [
+            ("US", us), ("PR", us), ("GU", us), ("GB", UnitChoice(wind: .milesPerHour)),
+            ("CA", .metric), ("IE", .metric), ("FR", .metric), (nil, .metric),
+        ]
+        for (region, units) in regions {
+            let (defaults, name) = freshDefaults()
+            defer { defaults.removePersistentDomain(forName: name) }
+            #expect(AppSettings(defaults: defaults, region: region).units == units, "\(region?.identifier ?? "none")")
+            // Starting up is not a choice: nothing is stored.
+            #expect(AppSettings.Key.all.allSatisfy { defaults.object(forKey: $0) == nil })
+        }
+    }
+
+    @Test func aSavedChoiceAlwaysWinsOverTheRegion() {
+        let (defaults, name) = freshDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+        AppSettings(defaults: defaults, region: "US").temperatureUnit = .celsius
+        let reopened = AppSettings(defaults: defaults, region: "US")
+        #expect(reopened.temperatureUnit == .celsius)
+        #expect(reopened.windUnit == .milesPerHour)
+        // The same choice after the device's region changes.
+        #expect(AppSettings(defaults: defaults, region: "FR").temperatureUnit == .celsius)
+        AppSettings(defaults: defaults, region: "FR").temperatureUnit = .fahrenheit
+        #expect(AppSettings(defaults: defaults, region: "CA").temperatureUnit == .fahrenheit)
+    }
+
     @Test func changesAreSavedAndReadBack() {
         let (defaults, name) = freshDefaults()
         defer { defaults.removePersistentDomain(forName: name) }
-        let settings = AppSettings(defaults: defaults)
+        let settings = AppSettings(defaults: defaults, region: "CA")
         settings.temperatureUnit = .fahrenheit
         settings.rainUnit = .inches
         settings.windUnit = .milesPerHour
         settings.pressureUnit = .inchesOfMercury
         settings.livingSky = false
-        let reopened = AppSettings(defaults: defaults)
+        let reopened = AppSettings(defaults: defaults, region: "CA")
         #expect(reopened.temperatureUnit == .fahrenheit)
         #expect(reopened.rainUnit == .inches)
         #expect(reopened.windUnit == .milesPerHour)
@@ -167,7 +195,7 @@ struct SettingsStoreTests {
         defaults.set(42, forKey: AppSettings.Key.rainUnit)
         defaults.set("knots", forKey: AppSettings.Key.windUnit)
         defaults.set("hectopascals", forKey: AppSettings.Key.pressureUnit)
-        let settings = AppSettings(defaults: defaults)
+        let settings = AppSettings(defaults: defaults, region: "CA")
         #expect(settings.windUnit == .kilometresPerHour)
         #expect(settings.pressureUnit == .kilopascals)
         #expect(settings.temperatureUnit == .celsius)
@@ -179,7 +207,7 @@ struct SettingsStoreTests {
     @Test func writesOnlyItsOwnKeys() {
         let (defaults, name) = freshDefaults()
         defer { defaults.removePersistentDomain(forName: name) }
-        let settings = AppSettings(defaults: defaults)
+        let settings = AppSettings(defaults: defaults, region: "CA")
         settings.temperatureUnit = .fahrenheit
         settings.rainUnit = .inches
         settings.windUnit = .milesPerHour

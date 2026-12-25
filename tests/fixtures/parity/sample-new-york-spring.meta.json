@@ -1,0 +1,24 @@
+{
+  "name": "New York (sample)",
+  "lat": "40.71",
+  "lon": "-74.01",
+  "timezone": "America/New_York",
+  "issued_at": "2026-03-06T15:00:00Z",
+  "issue_date": "2026-03-06",
+  "runs": {
+    "ecmwf_ifs": 1772755200,
+    "ecmwf_aifs025_single": 1772755200,
+    "gfs_seamless": 1772755200,
+    "gem_seamless": 1772755200,
+    "icon_seamless": 1772755200,
+    "ukmo_seamless": 1772755200,
+    "jma_seamless": 1772755200,
+    "cma_grapes_global": 1772755200,
+    "meteofrance_seamless": 1772755200
+  },
+  "sky_breaks_k": {
+    "1": 2,
+    "2": 2,
+    "3": 2
+  }
+}

@@ -33,8 +33,8 @@ const properties = ["date_tm-value", "clim_id-value", "data_pvdr-value", "_is-mi
   ...fields.map(k => k + "-qa"), "pcpn_amt_pst10mts", "pcpn_amt_pst10mts-data_flag-value", "rnfl_amt_pst1mt",
   "rnfl_amt_pst1mt-qa", "wetblb_temp", "wetblb_temp-data_flag-value"].join(",");
 
-export function swobURL(stationID, now, minute) {
-  const since = Math.min(dayStart(now), now - 13*HOUR);
+export function swobURL(stationID, now, minute, timeZone) {
+  const since = Math.min(dayStart(now, timeZone), now - 13*HOUR);
   return "https://api.weather.gc.ca/collections/swob-realtime/items?" + new URLSearchParams({
     f: "json", "clim_id-value": stationID, "_is-minutely_obs-value": String(minute), datetime: iso(since) + "/..",
     sortby: minute ? "-date_tm-value" : "date_tm-value", limit: minute ? "15" : "100", properties});
@@ -146,7 +146,7 @@ export function buildNow(hourly, minute, point, station, now, sources = []) {
   const useMinute = Object.values(values_from).includes("minute");
   values_from.minute_at = useMinute ? iso(time(m)) : null;
   values_from.hourly_at = iso(time(p));
-  const start = dayStart(now);
+  const start = dayStart(now, point.timeZone);
   const window = hours.map(f => f.properties).filter(h => time(h) > start && time(h) <= now);
   const column = key => window.map(h => num(h, key)).filter(Number.isFinite);
   const highs = column("max_air_temp_pst1hr"), lows = column("min_air_temp_pst1hr"), rain = column("pcpn_amt_pst1hr");

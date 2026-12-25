@@ -1,8 +1,14 @@
 import Foundation
 
-/// Climate-day daily aggregation (06 UTC to 06 UTC, at least 22 of 24 hourly values).
+/// The day a place's high, low and rain belong to, and daily values over it (at least 22 hourly values).
 ///
-/// Mirrors `hourly_to_daily()`, `CLIMATE_DAY_OFFSET_H` and `MIN_HOURS` in `backend/wxc/daily.py`.
+/// - British Columbia, and a place with no time zone: ECCC's climate day, 06 UTC to 06 UTC, the day the station
+///   readings and the published places there use (https://climate.weather.gc.ca/glossary_e.html).
+/// - United States: midnight to midnight local standard time, all year
+///   (https://www.weather.gov/lot/weather_observations_faq, checked 25 Dec 2026).
+/// - Everywhere else: the place's own calendar day, 23 or 25 hours long when its clocks change.
+///
+/// Mirrors `backend/wxc/placeday.py` and `backend/wxc/daily.py`; `tests/fixtures/region/days.json` keeps them equal.
 nonisolated enum ClimateDay {
     static let offsetHours = -6
     static let minHours = 22
@@ -12,6 +18,66 @@ nonisolated enum ClimateDay {
         let tmax: Double?
         let tmin: Double?
         let pcp: Double?
+    }
+
+    /// The time zone whose day a place uses, or nil for the ECCC climate day.
+    static func zone(_ identifier: String?) -> TimeZone? {
+        guard let identifier, !PlaceRegion.isBC(identifier) else { return nil }
+        return TimeZone(identifier: identifier)
+    }
+
+    private static var utcCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar
+    }
+
+    private static func shiftSeconds(at unix: Int, zone: TimeZone?) -> Int {
+        let date = Date(timeIntervalSince1970: TimeInterval(unix))
+        guard let zone else { return offsetHours * 3600 }
+        guard PlaceRegion.isUS(zone) else { return zone.secondsFromGMT(for: date) }
+        // Local standard time, whatever the clocks say.
+        let calendar = utcCalendar
+        let year: Int = calendar.component(.year, from: date)
+        let offsets: [Int] = [1, 7].compactMap { month -> Int? in
+            calendar.date(from: DateComponents(year: year, month: month, day: 1)).map { zone.secondsFromGMT(for: $0) }
+        }
+        return offsets.min() ?? zone.secondsFromGMT(for: date)
+    }
+
+    /// The date of the day that holds this moment.
+    static func date(at unix: Int, zone: TimeZone?) -> LocalDate {
+        let shifted: Int = unix + shiftSeconds(at: unix, zone: zone)
+        return LocalDate.of(Date(timeIntervalSince1970: TimeInterval(shifted)), in: .gmt)
+    }
+
+    /// The first whole UTC hour of that day. Zones run from UTC-12 to UTC+14.
+    static func start(of day: LocalDate, zone: TimeZone?) -> Int {
+        let midnight: Int = day.utcMidnight.map { Int($0.timeIntervalSince1970) } ?? 0
+        guard zone != nil else { return midnight - offsetHours * 3600 }
+        var unix: Int = midnight - 15 * 3600
+        while date(at: unix, zone: zone) < day { unix += 3600 }
+        return unix
+    }
+
+    static func adding(_ days: Int, to day: LocalDate) -> LocalDate {
+        let midnight: Int = day.utcMidnight.map { Int($0.timeIntervalSince1970) } ?? 0
+        return LocalDate.of(Date(timeIntervalSince1970: TimeInterval(midnight + days * 86_400)), in: .gmt)
+    }
+
+    /// Every whole UTC hour of that day.
+    static func hours(of day: LocalDate, zone: TimeZone?) -> [Int] {
+        let end: Int = start(of: adding(1, to: day), zone: zone)
+        return Array(stride(from: start(of: day, zone: zone), to: end, by: 3600))
+    }
+
+    /// `verification.day_condition_hours` in the document.
+    static func described(zone: TimeZone?) -> String {
+        guard let zone else {
+            return "the climate day, 06 UTC to 06 UTC, the same 24 hours as the day's high, low and precipitation"
+        }
+        let clock = PlaceRegion.isUS(zone) ? "local standard time" : "local time"
+        return "the place's own day, midnight to midnight \(clock), the same hours as the day's high, low and precipitation"
     }
 
     private struct TempAccumulator {
@@ -36,12 +102,13 @@ nonisolated enum ClimateDay {
         }
     }
 
-    /// Aggregate hourly GMT ISO timestamps (`YYYY-MM-DDTHH:MM`) into climate-day daily values.
+    /// Aggregate hourly GMT ISO timestamps (`YYYY-MM-DDTHH:MM`) into daily values, on the climate day or in `zone`.
     static func daily(
         time: [String],
         temp: [Double?],
         precip: [Double?]?,
-        hourEndingRain: Bool = false
+        hourEndingRain: Bool = false,
+        zone: TimeZone? = nil
     ) -> [Daily] {
         var allDates = Set<String>()
         var tempByDate: [String: TempAccumulator] = [:]
@@ -50,7 +117,7 @@ nonisolated enum ClimateDay {
         for i in 0..<time.count {
             guard let parsed = parseISO(time[i]) else { continue }
 
-            let tempDate = shiftedDateString(parsed, shiftHours: offsetHours)
+            let tempDate = dayString(parsed, hoursBack: 0, zone: zone)
             allDates.insert(tempDate)
 
             if i < temp.count, let t = temp[i], !t.isNaN {
@@ -59,7 +126,7 @@ nonisolated enum ClimateDay {
 
             if let precip {
                 let rainDate = hourEndingRain
-                    ? shiftedDateString(parsed, shiftHours: offsetHours - 1)
+                    ? dayString(parsed, hoursBack: 1, zone: zone)
                     : tempDate
                 allDates.insert(rainDate)
 
@@ -123,6 +190,13 @@ nonisolated enum ClimateDay {
             value = value * 10 + Int(b - 48)
         }
         return value
+    }
+
+    private static func dayString(_ dt: ParsedDateTime, hoursBack: Int, zone: TimeZone?) -> String {
+        guard let zone else { return shiftedDateString(dt, shiftHours: offsetHours - hoursBack) }
+        let parts = DateComponents(year: dt.year, month: dt.month, day: dt.day, hour: dt.hour)
+        guard let moment = utcCalendar.date(from: parts) else { return shiftedDateString(dt, shiftHours: 0) }
+        return date(at: Int(moment.timeIntervalSince1970) - hoursBack * 3600, zone: zone).description
     }
 
     /// Shift a GMT date-time by a small negative hour offset (such as -6 or -7) and format as `YYYY-MM-DD`.

@@ -83,21 +83,22 @@ nonisolated enum SkyBreaks {
     }
 
     /// Daylit UTC hours (sun `minElev` or higher at HH:05) of one local (PST) day (`YYYY-MM-DD`),
-    /// optionally restricted to UTC hours in `hours`.
+    /// optionally restricted to UTC hours in `hours`. `zone`: a searched place's own day (`ClimateDay`).
     static func localDayTimes(
         lat: Double,
         lon: Double,
         day: String,
         minElev: Double = minElevation,
-        hours: Set<Int>? = nil
+        hours: Set<Int>? = nil,
+        zone: TimeZone? = nil
     ) -> [Date] {
-        guard let midnightUnix = PointConditions.parseUTCDateMidnight(day) else { return [] }
+        guard let date = LocalDate(day), let midnightUnix = PointConditions.parseUTCDateMidnight(day) else { return [] }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
         let startUnix = midnightUnix + pstOffsetHours * 3600
+        let times: [Int] = zone == nil ? (0..<24).map { startUnix + $0 * 3600 } : ClimateDay.hours(of: date, zone: zone)
         var out: [Date] = []
-        for k in 0..<24 {
-            let tUnix = startUnix + k * 3600
+        for tUnix in times {
             let t = Date(timeIntervalSince1970: TimeInterval(tUnix))
             let utcHour = calendar.component(.hour, from: t)
             if let hours, !hours.contains(utcHour) {
@@ -135,9 +136,10 @@ nonisolated enum SkyBreaks {
         day: String,
         lat: Double,
         lon: Double,
-        models: [String] = PointRequest.sources.map(\.id)
+        models: [String] = PointRequest.sources.map(\.id),
+        zone: TimeZone? = nil
     ) -> (n: Int, used: Int) {
-        let hours = localDayTimes(lat: lat, lon: lon, day: day, minElev: minElevation)
+        let hours = localDayTimes(lat: lat, lon: lon, day: day, minElev: minElevation, zone: zone)
         if hours.isEmpty {
             return (0, 0)
         }

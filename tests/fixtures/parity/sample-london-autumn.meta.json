@@ -1,0 +1,24 @@
+{
+  "name": "London (sample)",
+  "lat": "51.51",
+  "lon": "-0.13",
+  "timezone": "Europe/London",
+  "issued_at": "2026-10-23T09:00:00Z",
+  "issue_date": "2026-10-23",
+  "runs": {
+    "ecmwf_ifs": 1792713600,
+    "ecmwf_aifs025_single": 1792713600,
+    "gfs_seamless": 1792713600,
+    "gem_seamless": 1792713600,
+    "icon_seamless": 1792713600,
+    "ukmo_seamless": 1792713600,
+    "jma_seamless": 1792713600,
+    "cma_grapes_global": 1792713600,
+    "meteofrance_seamless": 1792713600
+  },
+  "sky_breaks_k": {
+    "1": 2,
+    "2": 2,
+    "3": 2
+  }
+}

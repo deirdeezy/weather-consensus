@@ -23,6 +23,10 @@ struct ParityDailyTests {
         }
     }
 
+    private struct FixtureMeta: Decodable {
+        let timezone: String?
+    }
+
     private struct ExpectedDaily: Decodable {
         let date: String
         let tmax: Double?
@@ -66,6 +70,8 @@ struct ParityDailyTests {
             let expectedURL = Self.parityDirectory.appending(path: "\(stem).daily.expected.json")
 
             let actualSources = try PointRequest.split(Data(contentsOf: replyURL))
+            let metaURL = Self.parityDirectory.appending(path: "\(stem).meta.json")
+            let meta = try decoder.decode(FixtureMeta.self, from: Data(contentsOf: metaURL))
             let expectedBySource = try decoder.decode(
                 [String: ExpectedModes].self,
                 from: Data(contentsOf: expectedURL)
@@ -86,7 +92,8 @@ struct ParityDailyTests {
                         time: series.time,
                         temp: temp,
                         precip: precip,
-                        hourEndingRain: hourEnding
+                        hourEndingRain: hourEnding,
+                        zone: ClimateDay.zone(meta.timezone)
                     )
                     #expect(
                         actualRows.map(\.date) == expectedRows.map(\.date),

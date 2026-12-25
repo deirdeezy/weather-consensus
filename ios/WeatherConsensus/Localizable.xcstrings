@@ -1,6 +1,87 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Checking US warnings" : {
+      "comment" : "Weather tab: waiting for the US National Weather Service's first answer"
+    },
+    "Some US warnings could not be read" : {
+      "comment" : "Weather tab: part of the US National Weather Service's answer was damaged"
+    },
+    "Could not check US warnings" : {
+      "comment" : "Weather tab: the US National Weather Service did not answer"
+    },
+    "Could not check US warnings since %@" : {
+      "comment" : "Weather tab: the last good check of US warnings is old, or a later one failed. Value: local time"
+    },
+    "Warnings are not covered here yet" : {
+      "comment" : "Weather tab: the app has no warnings for this place"
+    },
+    "Cedar Sky shows warnings for its own list of places in Canada, and for places in the United States." : {
+      "comment" : "Behind the i button next to 'Warnings are not covered here yet'"
+    },
+    "For this place, check the official weather service. In Canada, that is weather.gc.ca." : {
+      "comment" : "Behind the i button next to 'Warnings are not covered here yet'"
+    },
+    "%@, issued %@" : {
+      "comment" : "US warning card. Values: the issuing office as sent ('NWS Buffalo NY'), then local time"
+    },
+    "Shown exactly as the US National Weather Service sent it. Cedar Sky is an independent app, not the National Weather Service. The card's colour follows the severity the service gives." : {
+      "comment" : "US warning details: repeated as sent; no official status or endorsement"
+    },
+    "Warnings may be in effect. Check weather.gov." : {
+      "comment" : "Weather tab: under 'Could not check US warnings'; plain safety advice"
+    },
+    "US National Weather Service warning: %@. %@.%@" : {
+      "comment" : "VoiceOver: a US warning card. Values: its name as sent, 'NWS Buffalo NY, issued 4:32 AM', then ' Until 7:00 AM.' or nothing"
+    },
+    "Open weather.gov" : {
+      "comment" : "US warnings: opens the US National Weather Service's site"
+    },
+    "About warnings here" : {
+      "comment" : "VoiceOver: the i button next to 'Warnings are not covered here yet'"
+    },
+    "Issued by" : {
+      "comment" : "US warning details: the issuing office"
+    },
+    "Ends" : {
+      "comment" : "US warning details: when the weather ends"
+    },
+    "Severity" : {
+      "comment" : "US warning details: the service's own word, as sent"
+    },
+    "US National Weather Service warnings for the place, shown exactly as sent. Cedar Sky is an independent app." : {
+      "comment" : "About, Data and credits: warnings for a place in the United States"
+    },
+    "National Weather Service" : {
+
+    },
+    "For a place in the United States, the US National Weather Service (api.weather.gov) receives the place's point, rounded to about 1 km (0.6 mi) for searches and your location, and the app version, to return its warnings." : {
+
+    },
+    "Environment and Climate Change Canada (ECCC) for our listed places in Canada, and the US National Weather Service for places in the United States. We show them as issued. Other places say that warnings are not covered yet." : {
+      "comment" : "FAQ answer 8"
+    },
+    "Open the app for warnings" : {
+      "comment" : "Widget: a US place, whose warnings only the app reads"
+    },
+    "Warnings: open app" : {
+      "comment" : "Widget with little room: a US place, whose warnings only the app reads"
+    },
+    "Open app" : {
+      "comment" : "Lock Screen widget: a US place, whose warnings only the app reads"
+    },
+    "Feels like %@ · heat index" : {
+      "comment" : "Now card, under the temperature, at a place in the US. Value: temperature"
+    },
+    "Feels like uses Environment Canada's humidex and wind chill formulas. Wind chill starts at 10 °C (50 °F). Near the edge of each range the effect fades out." : {
+      "comment" : "Info popup on current conditions, at a place outside the US"
+    },
+    "Feels like uses the US National Weather Service heat index and wind chill formulas. Wind chill starts at 10 °C (50 °F). Near the edge of each range the effect fades out." : {
+      "comment" : "Info popup on current conditions, at a place in the US"
+    },
+    "Heat index" : {
+      "comment" : "Feels like at a place in the US: the National Weather Service heat index"
+    },
     "Last refresh problem: %@" : {
       "comment" : "About diagnostic and time"
     },
@@ -912,7 +993,7 @@
       "comment" : "Part of the day, noon to 6 PM"
     },
     "Air temperature" : {
-      "comment" : "Feels like: no wind chill or humidex, so the air temperature"
+      "comment" : "Feels like: no wind chill, humidex or heat index, so the air temperature"
     },
     "Apple Maps search is unavailable. Try again." : {
 

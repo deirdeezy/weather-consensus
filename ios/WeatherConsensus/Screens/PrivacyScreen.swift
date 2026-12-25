@@ -56,6 +56,8 @@ nonisolated enum PrivacyText {
     static let widgetAndMarineDownloads = String(localized: "Widgets also download forecast files for your saved place from GitHub Pages in the background. The Marine tab downloads marine files from the same GitHub Pages site.")
     static let pointForecastDownloads = String(localized: "For a town outside the catalogue or your current location, Open-Meteo receives a grid point rounded to about 1 km (0.6 mi), hourly weather fields (temperature, precipitation, cloud, snowfall, humidity, wind speed and direction), model names, dates, and your internet address, and the app checks when each model last ran. Apple Maps resolves the time zone, and Environment and Climate Change Canada receives the nearest station ID, time range and app version. Open-Meteo logs can hold coordinates and are deleted after 90 days. The app sends no town name or account identifier to Open-Meteo.")
 
+    static let usWarnings = String(localized: "For a place in the United States, the US National Weather Service (api.weather.gov) receives the place's point, rounded to about 1 km (0.6 mi) for searches and your location, and the app version, to return its warnings.")
+
     static let updated = String(localized: "Last updated \(LegalContact.date)")
     #if DEBUG
     static let warnings = Section(title: String(localized: "Warning notifications"), paragraphs: [
@@ -79,6 +81,7 @@ nonisolated enum PrivacyText {
             Section(title: String(localized: "Search and current location"), paragraphs: [
                 String(localized: "Typing filters the places list on this Mac. Pressing Return or choosing Search Apple Maps sends the entered text to Apple. The app adds no location to the search. Apple handles Maps requests under its own policy."),
                 pointForecastDownloads,
+                usWarnings,
                 String(localized: "Location access is optional. Approximate access works. Use current location requests one fix and matches a nearby forecast place when one is available, or loads a forecast for your rounded area. Follow me repeats this when the forecast window becomes active. Only the rounded area is saved for a location or searched town forecast. Switch Follow me off in the sidebar to stop new fixes, select a named place to stop forecasts for the saved area, or revoke access in System Settings.")
             ], links: [
                 Link(title: String(localized: "Open-Meteo privacy"), url: openMeteoPrivacyURL),
@@ -123,6 +126,7 @@ nonisolated enum PrivacyText {
             Section(title: String(localized: "Place search and location"), paragraphs: [
                 String(localized: "Typing filters the named-place list on your phone. Pressing Search on the keyboard or choosing Search Apple Maps sends the entered text to Apple. The app adds no location to the search. Apple handles Maps requests under its own policy."),
                 pointForecastDownloads,
+                usWarnings,
                 String(localized: "Location access is optional. Approximate access works. Use current location requests one fix. Follow me also requests a fix when the app returns to the foreground. Switch it off in Places to stop new fixes. Select a named place to stop forecasts for the saved area. You can revoke permission in iOS Settings or delete the app to remove its local data.")
             ], links: [
                 Link(title: String(localized: "Open-Meteo privacy"), url: openMeteoPrivacyURL),
