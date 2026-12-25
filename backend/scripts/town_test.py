@@ -21,9 +21,18 @@ FIRST, LAST, LEADS = pd.Timestamp("2025-04-15"), pd.Timestamp("2026-12-10"), ran
 OUT = ROOT / "docs" / "research" / "town_stations"
 
 
+def drop_spikes(hours: pd.Series, limit: float = 6.0) -> pd.Series:
+    """Without single false readings: an hour more than `limit` °C from the median of the three hours either side."""
+    s = hours[~hours.index.duplicated()].asfreq("h")
+    around = pd.concat([s.shift(k) for k in (-3, -2, -1, 1, 2, 3)], axis=1).median(axis=1)
+    return s[~((s - around).abs() > limit)].dropna()
+
+
 def rows(place: str, cid: str, town: str, air: pd.DataFrame) -> pd.DataFrame:
     a = air[air.EMS_ID == town].dropna(subset=["RAW_VALUE"])
-    T = tb.town_series({tb.hour_start_utc(t): v for t, v in zip(a.DATE_PST, a.RAW_VALUE)})
+    good = drop_spikes(pd.Series(a.RAW_VALUE.to_numpy(), index=pd.to_datetime(a.DATE_PST)).sort_index())
+    keep = set(good.index)
+    T = tb.town_series({tb.hour_start_utc(t): v for t, v, d in zip(a.DATE_PST, a.RAW_VALUE, pd.to_datetime(a.DATE_PST)) if d in keep})
     folder = ROOT / "data" / "cache" / place
     A = parse_daily(json.loads((folder / f"daily_{cid}.json").read_text()))
     days = pd.date_range("2024-01-01", LAST).date
@@ -38,8 +47,7 @@ def rows(place: str, cid: str, town: str, air: pd.DataFrame) -> pd.DataFrame:
     for lead in LEADS:
         for var in ("tmax", "tmin"):
             X = pd.DataFrame({m: d[var] for (m, L), d in F.items() if L == lead}).reindex(days)
-            now = cs.temperature_consensus(X, A[var], lead, joint=True)
-            now = now[0] if isinstance(now, tuple) else now
+            now = cs.temperature_consensus(X, A[var], lead, joint=True).consensus
             E = X.sub(A[var], axis=0)
             miss = E - cs._trailing(E, lead, cs.BIAS_DAYS, 10)
             mse = cs._trailing(miss.pow(2), lead, cs.WEIGHT_DAYS, 20)
@@ -59,7 +67,7 @@ def change(d: pd.DataFrame) -> tuple[float, float, float]:
 def main() -> None:
     air = pd.read_csv(sys.argv[1], dtype={"EMS_ID": str}, usecols=["DATE_PST", "EMS_ID", "RAW_VALUE"])
     air["RAW_VALUE"] = pd.to_numeric(air.RAW_VALUE, errors="coerce")
-    md = ["# Tuned to the town (run by `backend/scripts/town_test.py`)", "", "Average miss at the town station, °C."]
+    md = ["# Tuned to the town (run by `backend/scripts/town_test.py`)", "", "Average miss at the town station, °C. False single-hour readings are dropped (docs/ALGORITHM.md, second look for Burnaby)."]
     for place, (cid, town, name) in PLACES.items():
         d = rows(place, cid, town, air)
         table, ok = [], True
