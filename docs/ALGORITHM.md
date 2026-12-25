@@ -1263,3 +1263,14 @@ Owner decision, 24 Dec 2026: the percentage beside the adaptive consensus is to 
 - **Pass**, for lead 1: (1) in every 10-point bin with 50 or more test days, both stations together, what came true is within 7 points of what was said; (2) mean said within 3 points of mean came true; (3) Brier score lower than the reference, together and at each station.
 - If T1 fails and T2 passes, T2 may be proposed. T3 and T4 are reported so the owner can see what the exact word costs.
 - Places without a station keep no percentage.
+
+### One percentage for tomorrow's weather: first result (24 Dec 2026)
+Script `backend/scripts/day_certainty.py`, output `docs/research/day_certainty/`. Lead 1, 665 station days, 1 Jan to 7 Dec 2026.
+- **T1 fails.** On average it said 68.4% and 66.2% came true, and its Brier score beat the reference at both stations (0.2085 against 0.2305). But where it said 80 to 90% (159 days, mean 84.5%) only 75.5% came true: too sure on its best days.
+- **T2 fails** the same check in one bin (60 to 70%: said 66.2%, came true 74.0%, 77 days). T3 fails. T4 passes (said 59.8%, came true 62.0%).
+- How often each part came true: high 89.9%, low 87.4%, general weather 84.1%, exact word 67.5%.
+
+### Second rule (pre-registered 24 Dec 2026, before it was run)
+- **One change**: logit(p) = a x logit(q) + b, where a and b are both fitted (same 365 days, same monthly refit). A product of parts spreads too far; a below 1 pulls it in. Nothing else changes.
+- **Judged where nobody has looked yet**: (A) lead 1 on every 2025 day that has an estimate, (B) lead 2 in 2026, (C) lead 3 in 2026. Each must pass the same three checks as above. Lead 1 in 2026 is reported again but marked as seen.
+- T1 ships only if A, B and C all pass and lead 1 in 2026 also passes. If not, T2 under the same rule. If neither, no new percentage: the live record decides later.
