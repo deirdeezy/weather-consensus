@@ -1,6 +1,6 @@
 # Against ECCC's official forecast: early look, 25 Dec 2026 (run by `backend/scripts/eccc_compare.py`)
 
-Morning issues, 7 BC places, 28 Nov to 24 Dec 2026 at Kitimat and from mid-December elsewhere. Average miss in °C; differences are ours minus ECCC with 95% intervals by whole days. ECCC writes one forecast for a city in whole degrees and we tune to the scoring station, which favours us, most of all at Vancouver and Burnaby (Vancouver Harbour station). 11 days at the south coast places prove little.
+Morning issues, 6 BC places (Terrace has no paired station days yet), 28 Nov to 24 Dec 2026 at Kitimat and from mid-December elsewhere. Average miss in °C; differences are ours minus ECCC with 95% intervals by whole days. ECCC writes one forecast for a city in whole degrees and we tune to the scoring station, which favours us, most of all at Vancouver and Burnaby (Vancouver Harbour station). 11 days at the south coast places prove little.
 
 ```
 {'morning': 1079, 'evening': 1038} {True: 1469, False: 648}
