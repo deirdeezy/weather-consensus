@@ -1369,3 +1369,5 @@ Question: is Cedar Sky closer to the station than other published forecasts? Onl
 On top of the live method: each source's habit fades (a day weighs 0.5^(age / 20 days)) instead of a flat 30 days, then a small ridge correction on cloud, wind, humidity, rain, change from the last observed day and source spread. Script `backend/scripts/weather_correction.py`, frozen.
 
 Hidden test (`backend/scripts/weather_correction_test.py`, once): the nine known stations from 1 May 2026, and stations 1018621, 1098941 and 1152105 on every day; days 1, 2, 3 and 5. Pass: average miss falls by 1% or more for the high and for the low, each interval (whole weeks) below zero; at least 9 of 12 stations better for each; no station worse by more than 0.05 °C for either; lows on days below 0 °C not worse.
+
+**Result (25 Dec 2026): PASS on every mark.** 17,084 hidden station-lead-days: highs 1.233 to 1.194 °C (-3.19%, 95% interval -4.14 to -2.21), lows 1.311 to 1.253 °C (-4.46%, -5.62 to -3.28), lows on days below 0 °C 1.674 to 1.627 °C. Lows better at 12 of 12 stations, highs at 11 of 12 (the other +0.002 °C). Table: `docs/research/weather_correction/results.md`. Not live yet.
