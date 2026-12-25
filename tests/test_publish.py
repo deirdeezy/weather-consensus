@@ -358,7 +358,7 @@ ADDED = ("normal", "normals", "fog")
 def without_added(doc):
     """The document minus the fields added on 29 and 30 Nov 2026, serialised as the file is."""
     d = copy.deepcopy(doc)
-    for k in ("normals", "fog", "alerts"):
+    for k in ("normals", "fog", "named_weather", "alerts"):
         d.pop(k, None)
     for day in d["days"]:
         day.pop("normal", None)
@@ -414,6 +414,7 @@ def test_publish_reads_the_saved_city_forecast(tmp_path):
     _write_json(store / PLACE["id"] / citypage.SAVED, {"file": "f", "fetched_at": "2026-11-25T11:10:00Z", **rec})
     doc2 = pb.publish(place, CFG, store, out, now=NOW, echo=lambda *a: None)
     assert doc2["fog"]["mentions"] == [] and doc2["fog"]["issued_at"] == "2026-11-25T11:00:00Z"
+    assert "named_weather" not in doc and doc2["named_weather"]["issued_at"] == "2026-11-25T11:00:00Z"
     validate(json.loads((out / f"{PLACE['id']}.json").read_text()), strict(SCHEMA))
     assert without_added(doc2) == without_added(doc)
 
