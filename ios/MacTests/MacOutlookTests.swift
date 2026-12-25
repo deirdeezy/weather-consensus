@@ -33,18 +33,18 @@ final class MacOutlookTests: XCTestCase {
             }
             try await Task.sleep(for: .milliseconds(400))
         }
-        func page() -> CGFloat { outer.contentView.bounds.origin.y }
+        func position() -> CGFloat { outer.contentView.bounds.origin.y }
 
         // macOS scrolls nothing behind a locked screen, so first see that the empty part of the page moves at all.
-        let start = page()
+        let start = position()
         try await wheel(-40, 0, at: NSPoint(x: 250, y: 20))
-        try XCTSkipUnless(abs(page() - start) > 50, "This Mac is not scrolling windows now (is the screen locked?)")
+        try XCTSkipUnless(abs(position() - start) > 50, "This Mac is not scrolling windows now (is the screen locked?)")
         try await wheel(40, 0, at: NSPoint(x: 250, y: 20))
 
         let columns = strip.convert(NSPoint(x: strip.bounds.midX, y: strip.bounds.midY), to: nil)
-        let top = page()
+        let top = position()
         try await wheel(-40, 0, at: columns)
-        XCTAssertGreaterThan(abs(page() - top), 50, "The page did not move")
+        XCTAssertGreaterThan(abs(position() - top), 50, "The page did not move")
         let left = strip.contentView.bounds.origin.x
         try await wheel(0, -40, at: strip.convert(NSPoint(x: strip.bounds.midX, y: strip.bounds.midY), to: nil))
         XCTAssertGreaterThan(abs(strip.contentView.bounds.origin.x - left), 50, "The columns did not move")
