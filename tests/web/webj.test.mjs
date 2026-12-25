@@ -286,7 +286,7 @@ test("3. The Consensus tab carries the live globe, coloured by tomorrow's source
   assert.match(tabbar, /#FFC531/);
 });
 
-test("4. Hour by hour shows time, weather icon, temp, precip (>=30% / >=0.1 mm / cm for snow), smaller ring, and Dry without drop icon", () => {
+test("4. Hour by hour: each hour has its icon, temperature, chance, snow and rain, and ring, over one wave; Dry has no drop", () => {
   const forecast = decodeForecast(makeSampleForecast());
   const now = new Date("2026-12-22T18:05:00Z");
   const sky = buildSkyStyle("day", "cloudy", "wide");
@@ -308,33 +308,24 @@ test("4. Hour by hour shows time, weather icon, temp, precip (>=30% / >=0.1 mm /
   );
   const hourlySec = html.match(/<section[^>]*aria-label="Hour by hour"[\s\S]*?<\/section>/)?.[0];
   assert.ok(hourlySec);
-  const items = hourlySec.match(/<div class="hourly-h-item">[\s\S]*?<\/div>/g) || [];
-  assert.equal(items.length, 12);
+  const items = hourlySec.split('<div class="ol-col"').slice(1);
+  assert.equal(items.length, 12); // all the sample has
 
-  // Hour 0: dry (10%, 0 mm) -> Dry text only, NO drop icon, has weather icon, temp, compact 26px ring
+  // Hour 0: dry (10%, 0 mm) -> "Dry" as text only, with a weather icon, temperature and ring
   assert.match(items[0], /class="cond-icon"/);
-  assert.match(items[0], /class="hourly-h-temp">−1°/);
-  assert.match(items[0], /class="hourly-h-dry">Dry<\/span>/);
-  assert.doesNotMatch(items[0], /class="hourly-h-chance"/);
-  assert.doesNotMatch(items[0], /<svg[^>]*>[\s\S]*?<\/svg>\s*Dry\b/);
-  assert.match(items[0], /agree-badge is-compact/);
-  assert.match(items[0], /width="26" height="26"/);
+  assert.match(items[0], /class="ol-temp">−1°/);
+  assert.match(items[0], /class="ol-dry">Dry<\/span>/);
+  assert.doesNotMatch(items[0], /class="ol-(rain|snow)"/);
+  assert.match(items[0], /data-action="open-agreement"/);
 
-  // Hour 1: 30% chance, 0.05 mm (< 0.1 mm) -> chance shown, no amount
-  assert.match(items[1], /class="hourly-h-chance">30%<\/span>/);
-  assert.doesNotMatch(items[1], /class="hourly-h-amount"/);
+  // Hour 2: rain, 65%, 1.4 mm. Hour 3: snow, 80%, 2.0 cm. Hour 4: snow, 25%, 0.2 cm.
+  assert.match(items[1], /class="ol-chance">[\s\S]*?30%<\/span>/);
+  assert.match(items[2], new RegExp(`65%<\\/span>[\\s\\S]*aria-label="1\\.4${NBSP}mm of rain"`));
+  assert.match(items[3], new RegExp(`80%<\\/span>[\\s\\S]*aria-label="2\\.0${NBSP}cm of snow"`));
+  assert.match(items[4], new RegExp(`25%<\\/span>[\\s\\S]*aria-label="0\\.2${NBSP}cm of snow"`));
 
-  // Hour 2: rain, 65%, 1.4 mm
-  assert.match(items[2], /class="hourly-h-chance">65%<\/span>/);
-  assert.match(items[2], new RegExp(`class="hourly-h-amount">1\\.4${NBSP}mm<\\/span>`));
-
-  // Hour 3: snow, 80%, 2.0 mm -> cm
-  assert.match(items[3], /class="hourly-h-chance">80%<\/span>/);
-  assert.match(items[3], new RegExp(`class="hourly-h-amount">≈2${NBSP}cm<\\/span>`));
-
-  // Hour 4: snow, 25% (<30%), 0.2 mm (>=0.1 mm) -> cm shown, chance omitted
-  assert.doesNotMatch(items[4], /class="hourly-h-chance"/);
-  assert.match(items[4], new RegExp(`class="hourly-h-amount">&lt;1${NBSP}cm<\\/span>`));
+  // One wave under all of them
+  assert.equal((hourlySec.match(/class="ol-drift"/g) || []).length, 1);
 });
 
 test("The source lines start at staggered points, about half the room on a wide page", () => {
@@ -380,7 +371,7 @@ test("5. The waves feed the thinking mind; the tile has the Certainty ring alone
   assert.match(html, /data-action="open-forecast-high-info"/);
 });
 
-test("6. 14-day rows show weekday with date under it on every row (e.g. Wed over Dec 23)", () => {
+test("6. 14 days show the weekday with the date under it on every column (e.g. Wed over Dec 23)", () => {
   const forecast = decodeForecast(makeSampleForecast());
   const now = new Date("2026-12-22T18:05:00Z");
   const sky = buildSkyStyle("day", "cloudy", "wide");
@@ -400,12 +391,12 @@ test("6. 14-day rows show weekday with date under it on every row (e.g. Wed over
     },
     sky
   );
-  const wds = [...html.matchAll(/<span class="day-wd">([^<]+)<\/span>/g)].map((m) => m[1]);
-  const dms = [...html.matchAll(/<span class="day-dm">([^<]+)<\/span>/g)].map((m) => m[1]);
+  const wds = [...html.matchAll(/<span class="ol-head">([^<]+)<\/span>\s*<span class="ol-date">/g)].map((m) => m[1]);
+  const dms = [...html.matchAll(/<span class="ol-date">([^<]+)<\/span>/g)].map((m) => m[1]);
   assert.equal(wds.length, 14);
   assert.equal(dms.length, 14);
   assert.equal(wds[0], "Tomorrow");
-  assert.equal(dms[0], "Wed, Dec 23");
+  assert.equal(dms[0], "Dec 23");
   assert.equal(wds[1], "Thu");
   assert.equal(dms[1], "Dec 24");
   assert.equal((html.match(/is-tomorrow/g) || []).length, 1);

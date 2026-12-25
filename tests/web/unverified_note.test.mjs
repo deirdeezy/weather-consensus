@@ -84,7 +84,7 @@ test("Weather page with Next 24 hours shows the note only in the Next 24 hours p
 test("Weather page without Next 24 hours falls back to Hour by hour when present", () => {
   const forecast = loadBetaForecast();
   forecast.hourlyStrip = forecast.hourlyStrip.filter((h) => h.hours === 3);
-  const now = new Date(forecast.now.observedAt.getTime() + 30 * 60_000);
+  const now = new Date(forecast.hourlyStrip[0].time.getTime() + 30 * 60_000);
   const html = renderWeatherPage(
     {
       page: "weather",

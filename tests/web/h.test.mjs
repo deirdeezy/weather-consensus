@@ -18,7 +18,7 @@ import {
   certaintyRingClass,
 } from "../../web/js/sky.js";
 import { decodeForecast } from "../../web/js/decode.js";
-import { dayRowAmountLabel, NBSP } from "../../web/js/format.js";
+import { NBSP } from "../../web/js/format.js";
 import {
   renderCertaintyRingSvg,
   renderPageSky,
@@ -326,28 +326,8 @@ test("Certainty ring colour classes map 80 -> high, 60 -> medium, 40 -> low and 
   assert.match(css, /--h-ring-low:\s*#F26B5B/);
 });
 
-test("14-day amount rule enforces rain >= 1 mm and snow >= 1 cm thresholds", () => {
-  // Rain threshold: 1 mm
-  assert.equal(dayRowAmountLabel({ condition: "rain", precipMM: 0 }), null);
-  assert.equal(dayRowAmountLabel({ condition: "rain", precipMM: 0.4 }), null);
-  assert.equal(dayRowAmountLabel({ condition: "rain", precipMM: 0.99 }), null);
-  assert.equal(dayRowAmountLabel({ condition: "rain", precipMM: 1.0 }), `1${NBSP}mm`);
-  assert.equal(dayRowAmountLabel({ condition: "rain", precipMM: 8.2 }), `8${NBSP}mm`);
-  assert.equal(dayRowAmountLabel({ condition: "cloudy", precipMM: 1.2 }), `1${NBSP}mm`);
-
-  // Snow threshold: 1 cm (1 mm water equivalent = 1 cm snow depth)
-  assert.equal(dayRowAmountLabel({ condition: "snow", precipMM: 0 }), null);
-  assert.equal(dayRowAmountLabel({ condition: "snow", precipMM: 0.6 }), null);
-  assert.equal(dayRowAmountLabel({ condition: "snow", precipMM: 0.99 }), null);
-  assert.equal(dayRowAmountLabel({ condition: "snow", precipMM: 1.0 }), `≈1${NBSP}cm`);
-  assert.equal(dayRowAmountLabel({ condition: "snow", precipMM: 4.6 }), `≈5${NBSP}cm`);
-
-  // Mixed precipitation with snowShare
-  assert.equal(dayRowAmountLabel({ condition: "mixed", precipMM: 1.4, snowShare: 0.5 }), null);
-  assert.equal(dayRowAmountLabel({ condition: "mixed", precipMM: 3.0, snowShare: 0.5 }), `2${NBSP}mm · ≈2${NBSP}cm`);
-  assert.equal(dayRowAmountLabel({ condition: "mixed", precipMM: 2.0, snowShare: 0.2 }), `2${NBSP}mm`);
-
-  // Rendered Weather page 14-day rows apply the rule
+test("14 days show whole amounts, and a trace as less than one", () => {
+  // Rendered Weather page 14 days
   const forecast = decodeForecast(makeLookHForecast());
   const now = new Date("2026-12-20T18:55:00Z");
   const sky = buildSkyStyle("day", "cloudy", "wide");
@@ -370,9 +350,11 @@ test("14-day amount rule enforces rain >= 1 mm and snow >= 1 cm thresholds", () 
     sky
   );
 
-  // Day 1 (8.2 mm rain) and Day 3 (2.0 cm snow) show inline amounts; Day 2 (0.4 mm) and Day 4 (0.6 cm) do not
-  const amountMatches = [...html.matchAll(/<span class="day-cond-amount">([^<]+)<\/span>/g)].map((m) => m[1]);
-  assert.deepEqual(amountMatches, [`8${NBSP}mm`, `≈2${NBSP}cm`]);
+  const days = html.match(/aria-label="14-day forecast"[\s\S]*?<\/section>/)[0];
+  const lines = days.split('<button class="ol-col').slice(1, 5)
+    .map((c) => [...c.matchAll(/aria-label="([^"]+) of (rain|snow)"/g)].map((m) => `${m[1]} ${m[2]}`));
+  // 8.2 mm of rain, 0.4 mm on a cold cloudy day, 2.0 cm of snow, 0.6 cm of snow
+  assert.deepEqual(lines, [[`8${NBSP}mm rain`], [`&lt;1${NBSP}cm snow`], [`≈2${NBSP}cm snow`], [`≈1${NBSP}cm snow`]]);
 });
 
 test("nav SVG icons, sidebar tagline, mobile tab bar and noindex/dark meta are present", () => {

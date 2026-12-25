@@ -16,7 +16,7 @@ import { isNight } from "./astronomy.js";
 import { sourceColor, tierColor, tierPillColors, PALETTE } from "./sky.js";
 import { unitsFromSettings } from "./settings.js";
 import { mindIcon } from "./mind.js";
-import { renderParts } from "./outlook.js";
+import { renderDays, renderHours, renderParts } from "./outlook.js";
 import {
   renderCertaintyRingSvg,
   renderForecastHigh,
@@ -32,7 +32,6 @@ import {
   formatShortTemp,
   formatBigTemp,
   formatPrecip,
-  formatSnowDepth,
   snowDepthCM,
   formatPercent,
   formatShare,
@@ -44,7 +43,6 @@ import {
   certaintyOddsSentence,
   conditionWord,
   formatWeekday,
-  formatDayMonth,
   formatSpokenDate,
   formatClock,
   formatHour,
@@ -69,7 +67,6 @@ import {
   agreementVerdictLine,
   shortSourceName,
   dayAmount,
-  dayRowAmountLabel,
   filledDots,
   lastScoredDay,
   hoursForDay,
@@ -141,9 +138,8 @@ export const UNVERIFIED_INFO_NOTE = "Made from the forecast sources. Not yet che
 /** Which Weather-page info modal carries UNVERIFIED_INFO_NOTE (once per page, never on Consensus or Marine). */
 export function unverifiedNoteModalType(forecast, now, units) {
   if (!forecast) return null;
-  const upcoming = upcomingHours(forecast.hourlyStrip, now);
-  if (splitDayParts(upcoming, forecast.place, units?.rain).length > 0) return "next-day-info";
-  if (upcoming.length > 0) return "hourly-info";
+  if (splitDayParts(upcomingHours(forecast.hourlyStrip, now), forecast.place, units?.rain).length > 0) return "next-day-info";
+  if (hourByHour(forecast, now).length > 0) return "hourly-info";
   return "certainty-info";
 }
 
@@ -599,7 +595,7 @@ function renderNextDayCard(forecast, now, agreementStore, units) {
   return renderParts(parts, { units, ring, info, foot: fogHtml + creditHtml });
 }
 
-// MARK: Hour by hour (Look H: next 12 hours, vertical rows on Mac, horizontal scroll on iPhone)
+// MARK: Hour by hour (the next 24 hours in columns)
 
 function renderHourTile(entry, place, sources, reservesAgreement, agreementStore, units) {
   const night = isNight(entry.time, place);
@@ -631,67 +627,26 @@ function renderHourTile(entry, place, sources, reservesAgreement, agreementStore
   </div>`;
 }
 
-function renderHourlyCard(forecast, now, agreementStore, units) {
-  // Twelve hours, not twelve entries: from 48 hours out an entry covers 3 hours.
+/** Twenty-four hours, not 24 entries: from 48 hours out an entry covers 3 hours. */
+function hourByHour(forecast, now) {
   const upcoming = upcomingHours(forecast.hourlyStrip, now);
-  if (!upcoming.length) return "";
-  const end = Math.min(now.getTime(), upcoming[0].time.getTime()) + 12 * 3600_000;
-  const entries = upcoming.filter((h) => h.time.getTime() < end).slice(0, 12);
-  const tz = forecast.place.timeZone;
-
-  const itemsHtml = entries
-    .map((hour) => {
-      const night = isNight(hour.time, forecast.place);
-      const showChance = hour.precipChance != null && hour.precipChance >= 30;
-      const showAmount = hour.precipMM != null && hour.precipMM >= 0.1;
-      const isDry = !showChance && !showAmount && hour.precipMM != null && hour.precipMM < 0.1;
-      let precipHtml = "";
-      if (showChance || showAmount) {
-        const chanceHtml = showChance
-          ? `<span class="hourly-h-chance">${esc(formatPercent(hour.precipChance))}</span>`
-          : "";
-        const amountText = showAmount
-          ? hour.condition === "snow"
-            ? formatSnowDepth(snowDepthCM(hour), units.rain)
-            : formatPrecip(hour.precipMM, units.rain)
-          : null;
-        const amountHtml = amountText ? `<span class="hourly-h-amount">${esc(amountText)}</span>` : "";
-        precipHtml = `${chanceHtml}${amountHtml}`;
-      } else if (isDry) {
-        precipHtml = `<span class="hourly-h-dry">Dry</span>`;
-      }
-
-      const detail = agreementForHour(hour, tz, forecast.sources);
-      let ringHtml = `<span class="hourly-h-ring-empty" aria-hidden="true"></span>`;
-      if (detail) {
-        const key = `ag-${agreementStore.length}`;
-        agreementStore.push(detail);
-        ringHtml = renderAgreementBadge(detail.percent, `data-action="open-agreement" data-ag-key="${key}"`, {
-          compact: true,
-        });
-      }
-      return `<div class="hourly-h-item">
-        <span class="hourly-h-time">${esc(formatHour(hour.time, tz))}</span>
-        <span class="hourly-h-icon">${conditionIconSvg(hour.condition, { night, size: 20, cloudPct: hour.cloudPct, rate: hourlyRate(hour) })}</span>
-        <span class="hourly-h-temp">${esc(formatShortTemp(hour.temp, units.temperature))}</span>
-        <span class="hourly-h-precip">${precipHtml}</span>
-        <span class="hourly-h-ring">${ringHtml}</span>
-      </div>`;
-    })
-    .join("");
-
-  return `<section class="h-section hourly-card" aria-label="Hour by hour">
-    <div class="section-header">
-      <h2>Hour by hour</h2>
-      <button type="button" class="info-icon-btn" data-action="open-hourly-info" aria-label="About Hour by hour">
-        ${uiIcon("info", 15)}
-      </button>
-    </div>
-    <div class="hourly-h-list">${itemsHtml}</div>
-  </section>`;
+  if (!upcoming.length) return [];
+  const end = Math.min(now.getTime(), upcoming[0].time.getTime()) + 24 * 3600_000;
+  return upcoming.filter((h) => h.time.getTime() < end).slice(0, 24);
 }
 
-// MARK: 14-day Forecast Card (Look H)
+function renderHourlyCard(forecast, now, agreementStore, units) {
+  const ring = (hour) => {
+    const detail = agreementForHour(hour, forecast.place.timeZone, forecast.sources);
+    if (!detail) return "";
+    agreementStore.push(detail);
+    return renderAgreementBadge(detail.percent, `data-action="open-agreement" data-ag-key="ag-${agreementStore.length - 1}"`);
+  };
+  const info = `<button type="button" class="info-icon-btn" data-action="open-hourly-info" aria-label="About Hour by hour">${uiIcon("info", 15)}</button>`;
+  return renderHours(hourByHour(forecast, now), { place: forecast.place, units, ring, info });
+}
+
+// MARK: 14-day forecast (columns; a tap opens the day below them)
 
 function renderDayPanel(day, forecast, dayHours, dayFog, now, units, sky) {
   const noStation = forecast.place.consensusOnly;
@@ -823,66 +778,45 @@ function renderDayPanel(day, forecast, dayHours, dayFog, now, units, sky) {
   </div>`;
 }
 
-function renderDayRow(day, idx, forecast, now, expandedDay, units, sky) {
-  const isExpanded = day.day !== 0 && expandedDay === day.day;
-  const noStation = forecast.place.consensusOnly;
-  const emptyRing = day.day === 0 || noStation || !day.highScored || day.certainty == null;
-  const dayHours = hoursForDay(day.date, forecast.hourlyStrip, forecast.place.timeZone, now);
-  const dayFog = forecast.fog ? fogMentionsForDate(forecast.fog, day.date, now) : [];
-  const clouds = dayHours.map((h) => h.cloudPct).filter((v) => v != null);
-  const avgCloud = clouds.length ? Math.round(clouds.reduce((a, b) => a + b, 0) / clouds.length) : null;
-  const rates = dayHours.map(hourlyRate).filter((v) => v != null);
-  const maxRate = rates.length ? Math.max(...rates) : null;
-  const lowStr = formatShortTemp(day.low, units.temperature);
-  const highStr = formatShortTemp(day.high, units.temperature);
-  const amountLabel = dayRowAmountLabel(day, units.rain);
-  const certLabel = emptyRing || day.certainty == null ? MISSING : `${day.certainty}%`;
-
-  // Tomorrow leads the list under its own name (owner, 22 Dec).
-  const localNow = localDateOf(now, forecast.place.timeZone);
-  const leads = Boolean(localNow) && localDateAddDays(localNow, 1).raw === day.date.raw;
-
-  // The issue-date row (day 0) has no panel to open.
-  const fixed = day.day === 0;
-  const empty = fixed && !day.condition && day.high == null && day.low == null && day.precipMM == null;
-  const tag = fixed ? "div" : "button";
-  const opens = fixed ? 'role="group"' : `type="button" data-action="toggle-day" data-day="${day.day}" aria-expanded="${isExpanded ? "true" : "false"}"`;
-
-  return `<div class="day-row-wrap${isExpanded ? " is-expanded" : ""}${leads ? " is-tomorrow" : ""}">
-    <${tag} class="day-row" ${opens} aria-label="${esc(`${leads ? "Tomorrow, " : ""}${formatSpokenDate(day.date)}, ${day.condition ? conditionWord(day.condition, day.hasSunnyBreaks) + ", " : ""}${lowStr} to ${highStr}, Certainty ${certLabel}`)}">
-      <span class="day-date">
-        <span class="day-wd">${leads ? "Tomorrow" : esc(formatWeekday(day.date))}</span>
-        <span class="day-dm">${leads ? `${esc(formatWeekday(day.date))}, ` : ""}${esc(formatDayMonth(day.date))}</span>
-      </span>
-      <span class="day-icon">${conditionIconSvg(day.condition, { size: 22, cloudPct: avgCloud, rate: maxRate, sunnyBreaks: day.hasSunnyBreaks })}</span>
-      <span class="day-cond-wrap">
-        ${day.condition ? `<span class="day-cond-word">${esc(conditionWord(day.condition, day.hasSunnyBreaks))}</span>` : ""}
-        ${empty ? `<span class="day-cond-word">Not available yet</span>` : ""}
-        ${amountLabel ? `<span class="day-cond-amount">${esc(amountLabel)}</span>` : ""}
-        ${dayFog.length ? `<span class="day-fog-mark">${uiIcon("fog", 10)} ${esc(fogShortLabel(dayFog))}</span>` : ""}
-      </span>
-      <span class="day-range">${esc(`${lowStr} to ${highStr}`)}</span>
-      <span class="day-cert-cell${emptyRing ? " is-empty" : ""}">
-        ${renderCertaintyRing(day.certainty, day.certaintyTier, 22, 2.6, emptyRing)}
-        <span class="day-cert-pct">${esc(certLabel)}</span>
-      </span>
-    </${tag}>
-    ${isExpanded ? renderDayPanel(day, forecast, dayHours, dayFog, now, units, sky) : ""}
-  </div>`;
-}
-
 function renderForecastCard(forecast, now, state, units, sky) {
   const days = upcomingDaysFor(forecast, now);
-
-  return `<section class="h-section forecast-card" aria-label="14-day forecast">
-    <div class="section-header forecast-head-row">
+  const tz = forecast.place.timeZone;
+  const localNow = localDateOf(now, tz);
+  const hoursOf = (d) => hoursForDay(d.date, forecast.hourlyStrip, tz, now);
+  const fogOf = (d) => (forecast.fog ? fogMentionsForDate(forecast.fog, d.date, now) : []);
+  const noRing = (d) => d.day === 0 || forecast.place.consensusOnly || !d.highScored || d.certainty == null;
+  const icon = (d) => {
+    const hours = hoursOf(d);
+    const clouds = hours.map((h) => h.cloudPct).filter((v) => v != null);
+    const rates = hours.map(hourlyRate).filter((v) => v != null);
+    return {
+      cloudPct: clouds.length ? Math.round(clouds.reduce((a, b) => a + b, 0) / clouds.length) : null,
+      rate: rates.length ? Math.max(...rates) : null,
+    };
+  };
+  const label = (d, leads, amount) => {
+    const word = d.condition ? `${conditionWord(d.condition, d.hasSunnyBreaks)}, ` : "";
+    const fog = fogOf(d);
+    const chance = d.precipChance == null ? "" : `, ${chanceLabel(units.rain)} ${formatPercent(d.precipChance)}`;
+    return esc(`${leads ? "Tomorrow, " : ""}${formatSpokenDate(d.date)}, ${word}${formatShortTemp(d.low, units.temperature)} to ${formatShortTemp(d.high, units.temperature)}, ${amount}${chance}, Certainty ${noRing(d) ? MISSING : `${d.certainty}%`}${fog.length ? `, ${fogShortLabel(fog)}` : ""}`);
+  };
+  const open = days.find((d) => d.day !== 0 && d.day === state.expandedDay);
+  return renderDays(days, {
+    units,
+    tomorrow: localNow ? localDateAddDays(localNow, 1).raw : null,
+    ring: (d) => renderCertaintyBadge(d, noRing(d)),
+    label,
+    icon,
+    fog: (d) => (fogOf(d).length ? esc(fogShortLabel(fogOf(d))) : ""),
+    open: open?.day ?? null,
+    header: `<div class="section-header forecast-head-row">
       <h2>14-day forecast</h2>
       <button type="button" class="forecast-cert-head-btn" data-action="open-certainty-info" aria-label="What the Certainty rings mean">Certainty</button>
-    </div>
-    <div class="days-list">
-      ${days.map((d, idx) => renderDayRow(d, idx, forecast, now, state.expandedDay, units, sky)).join("")}
-    </div>
-  </section>`;
+    </div>`,
+    panel: open
+      ? `<div class="ol-day-panel"><h3>${esc(formatSpokenDate(open.date))}</h3>${renderDayPanel(open, forecast, hoursOf(open), fogOf(open), now, units, sky)}</div>`
+      : "",
+  });
 }
 
 // MARK: Credits Footer
@@ -978,7 +912,7 @@ export function renderWeatherPage(state, sky) {
   const nextDayHtml = renderNextDayCard(forecast, now, agreementStore, units);
   const hourlyHtml = renderHourlyCard(forecast, now, agreementStore, units);
   const forecastHtml = renderForecastCard(forecast, now, state, units, sky);
-  const threeColItems = [nextDayHtml, hourlyHtml, forecastHtml].filter(Boolean);
+  const outlook = nextDayHtml + hourlyHtml + forecastHtml;
 
   const offlineText = offlineStatusLine(forecast, now, Boolean(state.refreshFailed), place.timeZone);
   const offlineHtml = offlineText
@@ -1004,9 +938,7 @@ export function renderWeatherPage(state, sky) {
       ${alertsHtml}
       ${readingsStripHtml}
     </div>
-    <div class="weather-three-col" style="--col-count:${threeColItems.length}">
-      ${threeColItems.join('<div class="weather-col-divider" aria-hidden="true"></div>')}
-    </div>
+    <div class="weather-outlook">${outlook}</div>
     <div class="weather-status-bar">
       <div class="freshness-line${fresh.isStale ? " is-stale" : ""}">
         ${uiIcon("clock", 13)}
@@ -1072,7 +1004,7 @@ export function renderModal(state) {
   } else if (modal.type === "hourly-info") {
     title = "Hour by hour";
     const note = noteModalType === "hourly-info" ? `<p>${UNVERIFIED_INFO_NOTE}</p>` : "";
-    body = `<p>Each hour is tuned from the same forecast models as the days, with no habit fix and no Certainty.</p>${note}`;
+    body = `<p>Each hour is tuned from the same forecast models as the days, with no habit fix and no Certainty.</p><p>The wave shows how hard it falls. Blue is rain, white is snow.</p><p>The ring shows how closely the forecast sources agree on the temperature. Tap it for details.</p>${note}`;
   } else if (modal.type === "forecast-high-info" && forecast) {
     const day = forecast.days.find((d) => d.day === modal.day) ?? upcomingDaysFor(forecast, now)[0];
     title = modal.title || "Tomorrow’s high";

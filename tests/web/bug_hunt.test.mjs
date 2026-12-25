@@ -95,19 +95,19 @@ test("a file written late in the evening keeps tomorrow, from its own current da
   const [day] = upcomingDaysFor(decodeForecast(late), new Date(now));
   assert.deepEqual([day.day, day.date.raw, day.high, day.low, day.precipChance, day.certainty], [0, "2026-12-31", 3, -2, null, null]);
   const html = page(late, now);
-  assert.match(html, /<div class="day-row" role="group" aria-label="Tomorrow, /);
+  assert.match(html, /<div class="ol-col is-tomorrow" role="group" aria-label="Tomorrow, /);
   assert.doesNotMatch(html, /data-day="0"/);
   delete late.today;
   assert.match(page(late, now), /Not available yet/);
 });
 
-test("Hour by hour covers 12 hours when an old file has only 3-hour blocks left", () => {
+test("Hour by hour covers 24 hours when an old file has only 3-hour blocks left", () => {
   const start = Date.parse("2026-12-24T00:00:00Z");
   const series = (from, step, n) => ({ step_h: step, time: Array.from({ length: n }, (_, i) => iso(from + i * step * HOUR)), temp: Array(n).fill(4), condition: Array(n).fill("cloudy") });
   const doc = sample({ hourly: series(start, 1, 48), blocks: series(start + 48 * HOUR, 3, 16) });
-  const count = (now) => page(doc, now).match(/class="hourly-h-item"/g).length;
-  assert.equal(count(start + 10 * 60_000), 12);
-  assert.equal(count(start + 50 * HOUR), 4);
+  const count = (now) => page(doc, now).match(/aria-label="Hour by hour"[\s\S]*?<\/section>/)[0].match(/class="ol-col"/g).length;
+  assert.equal(count(start + 10 * 60_000), 24);
+  assert.equal(count(start + 50 * HOUR), 8);
 });
 
 test("a time zone the browser does not know falls back instead of stopping the page", () => {

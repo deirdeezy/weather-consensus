@@ -304,7 +304,7 @@ function render() {
   const settingsPage = state.modal?.type === "settings" ? state.settingsStack.at(-1) : null;
   const positions = [];
   if (view === lastView?.view) {
-    for (const selector of [".content-scroll", ".hourly-h-list", ".hourly-scroll", ".sidebar-list", ".settings-body", ".consensus-day-picker"]) {
+    for (const selector of [".content-scroll", ".ol-hours .ol-scroll", ".ol-days .ol-scroll", ".hourly-scroll", ".sidebar-list", ".settings-body", ".consensus-day-picker"]) {
       if (selector === ".settings-body" && settingsPage !== lastView.settingsPage) continue;
       const node = document.querySelector?.(selector);
       if (node) positions.push([selector, node.scrollTop, node.scrollLeft]);

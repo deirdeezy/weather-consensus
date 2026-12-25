@@ -833,29 +833,6 @@ export function dayAmount(day, rainUnit = "millimetres") {
   return { kind: "rain", text: formatRowPrecip(mm, rainUnit), snowText: null };
 }
 
-/** 14-day row inline amount rule: shown only when rain >= 1 mm or snow >= 1 cm. */
-export function dayRowAmountLabel(day, rainUnit = "millimetres") {
-  if (!day || typeof day.precipMM !== "number" || !Number.isFinite(day.precipMM) || day.precipMM <= 0) {
-    return null;
-  }
-  const mm = day.precipMM;
-  if (day.condition === "snow") {
-    // 1 mm water equivalent = 1 cm snow depth (10:1 ratio used across Cedar Sky).
-    const snowCM = snowDepthCM(day);
-    return snowCM < 1 ? null : formatSnowDepth(snowCM, rainUnit);
-  }
-  if (day.condition === "mixed" && day.snowShare != null && day.snowShare >= 0 && day.snowShare <= 1) {
-    const snowCM = snowDepthCM(day, day.snowShare);
-    const rainMM = Math.max(0, mm - snowCM);
-    const parts = [];
-    if (rainMM >= 1) parts.push(formatRowPrecip(rainMM, rainUnit));
-    if (snowCM >= 1) parts.push(formatSnowDepth(snowCM, rainUnit));
-    return parts.length ? parts.join(" · ") : null;
-  }
-  if (mm < 1) return null;
-  return formatRowPrecip(mm, rainUnit);
-}
-
 export function filledDots(certainty) {
   if (certainty == null) return 0;
   return Math.min(10, Math.max(0, Math.round(certainty / 10)));

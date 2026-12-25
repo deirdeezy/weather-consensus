@@ -131,8 +131,7 @@ body.is-marine {
 }
 
 /* Inter's tabular alternates also widen punctuation. Keep them out of names and links. */
-.day-row, .hour-tile, .agree-badge, .miss-val, .miss-weight, .cons-legend-share,
-.hourly-h-item, .source-wt-row, .cert-badge-text, .cons-big-ring-text, .day-cert-cell, .day-range {
+.hour-tile, .agree-badge, .miss-val, .miss-weight, .cons-legend-share, .source-wt-row, .cert-badge-text, .cons-big-ring-text {
   font-variant-numeric: tabular-nums;
 }
 
@@ -1246,7 +1245,6 @@ a {
 .card-columns > .card:only-child { grid-column: 1 / -1; }
 .card-columns > .card { padding-inline: 12px; }
 .card-columns .card-header { padding-inline: 4px; }
-.forecast-card { padding: 16px 12px 8px; }
 .forecast-head .info-icon-btn { width: 40px; height: 32px; }
 
 .part-marks {
@@ -1474,32 +1472,6 @@ a {
   flex: 0 0 14px;
 }
 
-.hourly-day-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.hourly-day-title {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--text-body);
-  padding-left: 2px;
-}
-
-.hourly-day-divider {
-  width: 1px;
-  background: rgba(255, 255, 255, 0.18);
-  margin: 2px 8px 0;
-  flex-shrink: 0;
-}
-
-.hourly-tiles-row {
-  display: flex;
-  gap: 6px;
-}
-
 .hour-tile {
   width: 56px;
   flex-shrink: 0;
@@ -1670,82 +1642,12 @@ a {
   gap: 0 24px;
 }
 
-.day-row-wrap {
-  transition: background 0.15s ease;
-  box-shadow: inset 0 1px rgba(255,255,255,0.1);
-}
-
-.day-row-wrap.is-expanded {
-  background: var(--row-open);
-  margin: 4px 0;
-  padding-bottom: 10px;
-  border-radius: 16px;
-}
-
-.day-row {
-  width: 100%;
-  min-height: 62px;
-  padding: 6px 2px 6px 4px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  text-align: left;
-}
-
-.day-row:hover {
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 16px;
-}
-
-.day-date {
-  min-width: 44px;
-  display: flex;
-  flex-direction: column;
-  line-height: 1.18;
-}
-
-.day-wd {
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.day-dm {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.day-icon {
-  display: flex;
-  flex-shrink: 0;
-}
-
 .day-mid {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
-}
-
-.day-cond-line {
-  display: flex;
-  align-items: center;
-  gap: 2px 8px;
-  flex-wrap: wrap;
-}
-
-.day-cond-word {
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.day-fog-mark {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--text-secondary);
 }
 
 .day-precip {
@@ -1784,17 +1686,6 @@ a {
   font-size: 13px;
   font-weight: 700;
   text-align: left;
-}
-
-.day-hilo {
-  min-width: 34px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  font-size: 14.5px;
-  font-weight: 800;
-  line-height: 1.21;
-  gap: 2px;
 }
 
 .day-lo {
@@ -2567,7 +2458,6 @@ a {
   .mobile-brand-name { display: none; }
   .page-tab { padding-inline: clamp(5px, 2.4vw, 12px); }
   .now-tiles-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .day-row { gap: 3px; }
   .day-mid { overflow-wrap: anywhere; }
   .day-precip { flex-wrap: wrap; }
   .now-temp-num { font-size: min(18vw, 84px); }
@@ -2579,9 +2469,6 @@ a {
 
 @media (max-width: 360px) {
   .page-tab .page-tab-icon { display: none; }
-  .day-row .day-icon { display: none; }
-  .day-row .day-date { min-width: 38px; }
-  .day-row .day-hilo { min-width: 28px; }
   .part-name { font-size: 10px; }
   .part-word { font-size: 9px; padding-inline: 2px; }
 }
@@ -5364,111 +5251,11 @@ a {
   opacity: 1;
 }
 
-.weather-three-col {
-  display: flex;
-  align-items: stretch;
-  gap: 22px;
-  padding-top: 6px;
-}
-
-.weather-three-col > .next-day-card {
-  flex: 1.16 1 0;
-}
-
-.weather-three-col > .hourly-card {
-  flex: 1 1 0;
-}
-
-.weather-three-col > .forecast-card {
-  flex: 1.44 1 0;
-}
-
-.weather-col-divider {
-  width: 1px;
-  align-self: stretch;
-  background: var(--h-hairline);
-  flex-shrink: 0;
-}
-
 .next-day-fog-credit {
   margin-top: 12px;
   color: var(--h-text-secondary);
 }
 
-/* Hour by hour: vertical rows (next 12 hours) on Mac, horizontal scroll on narrow/iPhone */
-
-.hourly-h-list {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-
-.hourly-h-item {
-  display: grid;
-  grid-template-columns: 44px 22px 32px minmax(0, 1fr) 26px;
-  align-items: center;
-  gap: 8px;
-  min-height: 30px;
-}
-
-.hourly-h-time {
-  font-size: 13px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.84);
-  white-space: nowrap;
-}
-
-.hourly-h-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.hourly-h-temp {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--h-text-primary);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.hourly-h-precip {
-  display: inline-flex;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: 5px;
-  min-width: 0;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.hourly-h-chance {
-  font-weight: 600;
-  color: #7CC8FF;
-}
-
-.hourly-h-amount {
-  font-weight: 500;
-  color: var(--h-text-secondary);
-}
-
-.hourly-h-dry {
-  font-weight: 400;
-  color: var(--h-text-secondary);
-}
-
-.hourly-h-ring {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-}
-
-.hourly-h-ring-empty {
-  width: 26px;
-  height: 26px;
-  display: inline-block;
-}
 
 /* Agreement / Hour Certainty Ring */
 
@@ -5524,125 +5311,6 @@ a {
 .forecast-cert-head-btn:hover {
   background: var(--h-hover);
   color: var(--h-text-primary);
-}
-
-.days-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.day-row-wrap {
-  box-shadow: none;
-  border-top: 0;
-  border-radius: 10px;
-  margin: 0;
-}
-
-.day-row-wrap.is-expanded {
-  background: var(--h-glass-bg);
-  border: 1px solid var(--h-hairline);
-  margin: 6px 0;
-  padding: 4px 10px 12px;
-  border-radius: 16px;
-}
-
-.day-row {
-  width: 100%;
-  min-height: 40px;
-  padding: 6px 4px;
-  display: grid;
-  grid-template-columns: 44px 24px minmax(0, 1fr) auto 64px;
-  align-items: center;
-  gap: 8px;
-  border-radius: 8px;
-  text-align: left;
-}
-
-.day-row:hover {
-  background: var(--h-hover);
-  border-radius: 8px;
-}
-
-.day-date {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-}
-
-.day-wd {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--h-text-primary);
-}
-
-.day-dm {
-  font-size: 10.5px;
-  font-weight: 500;
-  color: var(--h-text-secondary);
-  white-space: nowrap;
-}
-
-.day-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.day-cond-wrap {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 6px;
-  min-width: 0;
-}
-
-.day-cond-word {
-  font-size: 13.5px;
-  font-weight: 400;
-  color: var(--h-text-secondary);
-}
-
-.day-cond-amount {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--h-text-secondary);
-  opacity: 0.9;
-  white-space: nowrap;
-}
-
-.day-fog-mark {
-  color: var(--h-text-secondary);
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.day-range {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--h-text-primary);
-  white-space: nowrap;
-  text-align: right;
-}
-
-.day-cert-cell {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-}
-
-.day-cert-pct {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--h-text-primary);
-  min-width: 30px;
-  text-align: right;
-}
-
-.day-cert-cell.is-empty .day-cert-pct {
-  color: var(--h-text-secondary);
 }
 
 .cert-badge {
@@ -6270,66 +5938,6 @@ a {
   }
 }
 
-/* Next 24 hours, Hour by hour and 14 days stand side by side only from 1280px. Beside the sidebar, their rows
-   overlap in a window narrower than about 1200px. */
-@media (max-width: 1279px) {
-  .weather-three-col {
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .weather-three-col > .h-section {
-    width: 100%;
-    flex: none;
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--h-hairline);
-  }
-
-  .weather-three-col > .h-section:last-child {
-    border-bottom: 0;
-  }
-
-  .weather-col-divider {
-    display: none;
-  }
-
-  .hourly-h-list {
-    flex-direction: row;
-    overflow-x: auto;
-    gap: 14px;
-    scrollbar-width: none;
-    padding-bottom: 4px;
-  }
-
-  .hourly-h-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    min-width: 56px;
-    flex-shrink: 0;
-  }
-
-  .hourly-h-time {
-    font-size: 11.5px;
-    color: var(--h-text-secondary);
-  }
-
-  .hourly-h-temp {
-    font-size: 14.5px;
-    text-align: center;
-  }
-
-  .hourly-h-precip {
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 1px;
-    min-height: 26px;
-    font-size: 11px;
-    line-height: 1.15;
-  }
-}
 
 /* iPhone / phone-width layout (< 768px) */
 @media (max-width: 767px) {
@@ -6467,30 +6075,6 @@ a {
     font-size: 16px;
   }
 
-  .day-row {
-    grid-template-columns: 42px 22px minmax(0, 1fr) auto 60px;
-    gap: 6px;
-    padding: 6px 2px;
-  }
-
-  .day-row .day-icon {
-    display: inline-flex;
-  }
-
-  .day-wd,
-  .day-range,
-  .day-cert-pct {
-    font-size: 13px;
-  }
-
-  .day-cond-word {
-    font-size: 12.5px;
-  }
-
-  .day-cond-amount {
-    font-size: 11px;
-  }
-
   /* Bottom Tab Bar (dark navy translucent, selected in accent) */
   .mobile-tabbar {
     display: flex;
@@ -6578,7 +6162,6 @@ a {
 
   .sidebar-page-tab,
   .place-row-wrap,
-  .day-row-wrap,
   .follow-switch,
   .follow-switch::after,
   .page-sky-img,
@@ -6607,17 +6190,6 @@ a {
   }
 }
 
-/* Tomorrow leads the 14-day forecast (owner, 22 Dec). */
-.is-tomorrow .day-row {
-  grid-template-columns: 78px 24px minmax(0, 1fr) auto 64px;
-  padding-top: 10px;
-  padding-bottom: 10px;
-}
-.is-tomorrow .day-wd,
-.is-tomorrow .day-range { font-size: 15px; font-weight: 700; }
-@media (max-width: 767px) {
-  .is-tomorrow .day-row { grid-template-columns: 76px 22px minmax(0, 1fr) auto 60px; }
-}
 
 /* Crisp pass (owner, 22 Dec): the app's own sizes, weights and spacing. */
 html {
@@ -6627,7 +6199,6 @@ html {
 }
 .waves-drawn :is(.source-wave-path, .source-wave-meeting, .source-wave-halo, .source-wave-brand-group) { animation: none; }
 .source-wave-item { filter: drop-shadow(0 0 3px var(--wave-color)); }
-.day-row-wrap:not(.is-expanded):not(:last-child) { border-bottom: 1px solid var(--h-hairline); border-radius: 0; }
 
 @media (max-width: 767px) {
   .page-sky { height: 560px; }
@@ -6651,15 +6222,6 @@ html {
   .weighted-consensus-ring-text { font-size: 14px; }
   .weighted-consensus-cert { gap: 8px; }
   .section-header h2 { font-size: 18px; }
-  .hourly-h-list { gap: 0; }
-  .hourly-h-item { min-width: 84px; padding: 0 8px; border-right: 1px solid var(--h-hairline); }
-  .hourly-h-item:last-child { border-right: 0; }
-  .hourly-h-time { font-size: 14px; color: #FFFFFF; }
-  .hourly-h-temp { font-size: 17px; }
-  .hourly-h-precip { font-size: 12px; min-height: 30px; }
-  .day-wd, .day-range, .day-cert-pct { font-size: 14px; }
-  .day-cond-word { font-size: 13px; color: #FFFFFF; }
-  .day-row { padding-top: 9px; padding-bottom: 9px; }
 
   .mobile-tabbar, body.theme-night .mobile-tabbar {
     left: 14px;
@@ -6749,47 +6311,68 @@ html {
   .moon-block { flex-basis: 94px; }
 }
 
-/* Outlook columns: Hour by hour, Next 24 hours, 14 days */
-.ol-card { min-width: 0; }
-.ol-note { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; margin: 9px 2px 0; font-size: 14px; color: var(--h-text-body); }
-.ol-ring-name { margin-left: auto; font-size: 12.5px; color: var(--h-text-secondary); }
-.ol-scroll { overflow-x: auto; border-radius: 14px; background: var(--h-glass-inner); border: 1px solid var(--h-hairline); scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
-.ol-track { min-width: calc(var(--n) * var(--ol-w)); }
-/* Next 24 hours: four columns over one wave, each lit a little like its time of day. */
-.ol-panel { position: relative; overflow: hidden; border: 1px solid var(--h-hairline); border-radius: 18px; }
-.ol-panel > * { position: relative; }
-.ol-panel > .ol-tints { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
-.ol-tints i[data-slot="0"] { background: linear-gradient(#060F27, #0A1836); }
-.ol-tints i[data-slot="1"] { background: linear-gradient(#16315F, #112A55); }
-.ol-tints i[data-slot="2"] { background: linear-gradient(#1A3C74, #143162); }
-.ol-tints i[data-slot="3"] { background: linear-gradient(#122449, #0C1B3D); }
-.ol-tints i + i { border-left: 1px solid rgba(255, 255, 255, .12); }
-.ol-panel .ol-col + .ol-col, .ol-panel .ol-rings > span + span { border-left: 0; }
-.ol-panel .ol-icon { height: 42px; margin-top: 5px; }
-.ol-dry { font-weight: 500; color: var(--h-text-secondary); }
-.ol-drift { display: block; width: 100%; height: 66px; margin-top: -3px; }
+/* The outlook in columns. From 1280px, Next 24 hours stands beside Hour by hour, with the 14 days across the page below. */
+.weather-outlook { display: grid; gap: 24px; padding-top: 6px; }
+.weather-outlook > * { min-width: 0; }
+@media (min-width: 1280px) {
+  .weather-outlook { grid-template-columns: minmax(312px, 1fr) minmax(0, 2.1fr); column-gap: 22px; }
+  .weather-outlook > .ol-days, .weather-outlook > :only-child { grid-column: 1 / -1; }
+  .weather-outlook > .ol-hours:first-child { grid-column: 1 / -1; }
+}
+.ol-panel, .ol-scroll { border: 1px solid var(--h-hairline); border-radius: 18px; overflow: hidden; }
+.ol-scroll { overflow-x: auto; background: var(--h-glass-inner); scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .28) transparent; overscroll-behavior-x: contain; }
+@media (max-width: 767px) { .ol-scroll { scrollbar-width: none; } }
+.ol-track { position: relative; min-width: calc(var(--n) * var(--ol-w)); }
 .ol-hours { --ol-w: 78px; }
-.ol-days { --ol-w: 78px; }
+.ol-days { --ol-w: 80px; }
 .ol-cols, .ol-rings { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
-.ol-col { display: flex; flex-direction: column; align-items: center; padding: 12px 2px 8px; border: 0; background: none; color: var(--h-text-primary); font: inherit; font-variant-numeric: tabular-nums; }
-.ol-col + .ol-col, .ol-rings > span + span { border-left: 1px solid rgba(255, 255, 255, .09); }
-button.ol-col { cursor: pointer; }
-button.ol-col:hover { background: var(--h-hover); }
-.ol-head { font-size: 13.5px; font-weight: 600; }
+.ol-col { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 12px 0 0; border: 0; border-radius: 0; background: none; color: var(--h-text-primary); font: inherit; font-variant-numeric: tabular-nums; }
+.ol-col + .ol-col { border-left: 1px solid rgba(255, 255, 255, .09); }
+.ol-head { font-size: 13.5px; font-weight: 600; white-space: nowrap; }
 .ol-date { font-size: 12px; color: var(--h-text-secondary); }
-.ol-icon { height: 46px; margin-top: 6px; display: inline-flex; align-items: center; }
+.ol-icon { position: relative; height: 42px; margin-top: 5px; display: inline-flex; align-items: center; }
+.ol-fog { position: absolute; right: -7px; bottom: 0; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #17305F; border: 1px solid rgba(255, 255, 255, .3); }
 .ol-temp { font-size: 23px; line-height: 28px; font-weight: 700; letter-spacing: -.4px; margin-top: 3px; }
 .ol-low { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--h-text-secondary); }
-.ol-sub { font-size: 12px; line-height: 17px; color: var(--h-text-secondary); }
+.ol-sub { font-size: 12px; line-height: 17px; min-height: 17px; color: var(--h-text-secondary); }
 .ol-chance { display: inline-flex; align-items: center; gap: 4px; height: 18px; margin-top: 8px; font-size: 12.5px; color: var(--h-text-body); }
 .ol-chance svg { color: #9FC6F5; }
 .ol-amounts { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; height: 38px; margin-top: 5px; }
-.ol-amounts span { display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 13.5px; line-height: 18px; font-weight: 700; white-space: nowrap; }
+.ol-amounts span { display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-size: 13.5px; line-height: 18px; font-weight: 700; white-space: nowrap; }
+.ol-none { margin-top: 14px; padding: 0 6px; font-size: 12px; line-height: 16px; text-align: center; color: var(--h-text-secondary); }
 .ol-snow svg { color: #FFFFFF; }
 .ol-rain { color: #8CC4FF; }
-.ol-fill { display: block; width: 100%; height: 74px; }
+.ol-amounts .ol-dry { font-weight: 500; color: var(--h-text-secondary); }
+.ol-drift { display: block; width: 100%; height: 66px; }
+/* Each column leaves room for the wave, then holds its ring. The wave lies across all of them. */
+.ol-gap { flex: 1 0 71px; }
+.is-dry .ol-gap { flex-basis: 10px; }
+.ol-ring { align-self: stretch; display: flex; justify-content: center; align-items: center; height: 50px; background: rgba(5, 14, 36, .55); }
+.ol-track > .ol-drift { position: absolute; left: 0; bottom: 50px; pointer-events: none; }
+.no-rings .ol-track > .ol-drift { bottom: 0; }
+/* A little of the light at that time of day. */
+[data-slot="0"] { --light: linear-gradient(#060F27, #0A1836); }
+[data-slot="1"] { --light: linear-gradient(#16315F, #112A55); }
+[data-slot="2"] { --light: linear-gradient(#1A3C74, #143162); }
+[data-slot="3"] { --light: linear-gradient(#122449, #0C1B3D); }
+.ol-hours .ol-col, .ol-tints i { background: var(--light); }
+/* Next 24 hours: four columns, one wave of every hour. */
+.ol-panel { position: relative; }
+.ol-panel > * { position: relative; }
+.ol-panel > .ol-tints { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.ol-tints i + i { border-left: 1px solid rgba(255, 255, 255, .12); }
+.ol-panel .ol-col + .ol-col { border-left: 0; }
+.ol-panel .ol-amounts { margin-bottom: 5px; }
 .ol-rings { background: rgba(5, 14, 36, .55); }
 .ol-rings > span { display: flex; justify-content: center; align-items: center; min-height: 50px; }
+/* 14 days: tomorrow leads, and a tap opens a day under the columns. */
+button.ol-col { cursor: pointer; }
+button.ol-col:hover { background: var(--h-hover); }
+.ol-days .is-tomorrow .ol-head { font-weight: 700; }
+.ol-days .is-open, .ol-days button.is-open:hover { background: rgba(140, 196, 255, .2); box-shadow: inset 0 3px 0 #8CC4FF; }
+.ol-days .cert-badge { width: 40px; height: 40px; }
+.ol-day-panel { margin-top: 12px; padding: 14px 14px 16px; border: 1px solid var(--h-hairline); border-radius: 18px; background: var(--h-glass-bg); }
+.ol-day-panel > h3 { margin: 0 0 6px; font-size: 17px; font-weight: 700; }
 
 /* White numbers over a pale snow drift. */
 .snow-amount text { paint-order: stroke; stroke: rgba(12, 28, 66, .55); stroke-width: 2.5px; stroke-linejoin: round; }
