@@ -662,7 +662,7 @@ function renderHourlyCard(forecast, now, agreementStore, units) {
 
 // MARK: 14-day forecast (columns; a tap opens the day below them)
 
-function renderDayPanel(day, forecast, dayHours, dayFog, now, units, sky) {
+function renderDayPanel(day, forecast, dayHours, dayFog, now, units, sky, state) {
   const noStation = forecast.place.consensusOnly;
   const emptyRing = noStation || !day.highScored;
   const winds = dayHours.map((h) => h.windKMH).filter((v) => v != null);
@@ -746,6 +746,7 @@ function renderDayPanel(day, forecast, dayHours, dayFog, now, units, sky) {
           forecast,
           units,
           infoDay: day.day,
+          onPlot: (draw) => { state.wavePlots?.push(draw); },
         })}
         ${renderSourceWeights(day, {
           sources: forecast.sources,
@@ -830,7 +831,7 @@ function renderForecastCard(forecast, now, state, units, sky) {
       <button type="button" class="forecast-cert-head-btn" data-action="open-certainty-info" aria-label="What the Certainty rings mean">Certainty</button>
     </div>`,
     panel: open
-      ? `<div class="ol-day-panel"><h3>${esc(formatSpokenDate(open.date))}</h3>${renderDayPanel(open, forecast, hoursOf(open), fogOf(open), now, units, sky)}</div>`
+      ? `<div class="ol-day-panel"><h3>${esc(formatSpokenDate(open.date))}</h3>${renderDayPanel(open, forecast, hoursOf(open), fogOf(open), now, units, sky, state)}</div>`
       : "",
   });
 }
@@ -917,7 +918,7 @@ export function renderWeatherPage(state, sky) {
           units,
           infoDay: tomorrow.day,
           compact: state.compact === true,
-          onPlot: (draw) => { state.drawWaves = draw; },
+          onPlot: (draw) => { state.wavePlots?.push(state.compact === true ? null : draw); },
         })
       : "";
 

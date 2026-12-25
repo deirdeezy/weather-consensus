@@ -33,8 +33,8 @@ struct SourceWavesTests {
     @Test func startsAreShorterAndStaggered() throws {
         let layout = try #require(WaveLayout(day(high: 1, values: [0, 2, 1, 1, 5])))
         // Shared with tests/web/webj.test.mjs, so the phone, the Mac and the website draw the same lines.
-        #expect(layout.lengths(room: 900).map { ($0 * 10).rounded() / 10 } == [398.8, 483.3, 422.1, 459.9, 445.5])
-        // A phone keeps most of its room; a wide page uses about half.
+        #expect(layout.lengths(room: 900).map { ($0 * 10).rounded() / 10 } == [802.8, 888.2, 826.4, 864.6, 850.0])
+        // A phone's lines stagger less.
         #expect(layout.lengths(room: 150).allSatisfy { $0 > 119 && $0 <= 150 })
     }
 

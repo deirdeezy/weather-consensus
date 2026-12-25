@@ -129,13 +129,11 @@ export function drawMind(g, { x, y, r: R, waves, icon = false }, t) {
   g.globalCompositeOperation = "source-over";
 }
 
-let running = null; // the hero canvas being drawn
+let globes = []; // the canvases over source lines being drawn
 let icons = []; // the small globes on the Consensus tabs
-let onScreen = true;
 let lastFrame = 0;
 let request = 0;
-let eye = null;
-let ruler = null;
+let watchers = [];
 
 /** The live globe at icon size, for the Consensus tab. `sources`: [{ c: colour, w: weight }]. */
 export function mindIcon(sources, size) {
@@ -157,8 +155,7 @@ function paintIcon(canvas, t) {
   drawMind(g, { x: size / 2, y: size / 2, r: size * 0.375, waves: canvas.mindWaves, icon: true }, t);
 }
 
-function paint(t) {
-  const canvas = running;
+function paint(canvas, t) {
   const svg = canvas.parentElement?.querySelector(".source-waves-svg");
   const g = canvas.getContext("2d");
   if (!svg || !g) return;
@@ -182,11 +179,11 @@ function paint(t) {
 
 function tick(ms) {
   request = 0;
-  const hero = Boolean(running?.isConnected && onScreen);
-  if (!hero && !icons.some((icon) => icon.isConnected)) return; // stops by itself on another page
+  const seen = globes.filter((canvas) => canvas.isConnected && canvas.mindSeen);
+  if (!seen.length && !icons.some((icon) => icon.isConnected)) return; // stops by itself on another page
   if (ms - lastFrame > 30) {
     lastFrame = ms;
-    if (hero) paint(ms / 1000);
+    for (const canvas of seen) paint(canvas, ms / 1000);
     for (const icon of icons) paintIcon(icon, ms / 1000);
   }
   request = requestAnimationFrame(tick);
@@ -208,25 +205,27 @@ export function startMind(root) {
   } else if (still) {
     for (const icon of icons) paintIcon(icon, now); // one may have come into view with a new width
   }
-  const canvas = root.querySelector(".mind-canvas");
-  if (canvas === running) return;
-  eye?.disconnect();
-  ruler?.disconnect();
-  running = canvas;
-  if (!canvas?.getContext) return;
-  onScreen = true;
-  eye = new IntersectionObserver((entries) => {
-    onScreen = entries.at(-1).isIntersecting;
-    if (!onScreen) return;
-    if (still) paint(STILL);
-    else wake();
-  });
-  eye.observe(canvas);
-  ruler = new ResizeObserver(() => {
-    canvas.mindScene = null;
-    if (still) paint(STILL);
-  });
-  ruler.observe(canvas);
-  paint(now); // no empty frame after a redraw
-  wake();
+  const canvases = [...root.querySelectorAll(".mind-canvas")].filter((canvas) => canvas.getContext);
+  if (canvases.length === globes.length && canvases.every((canvas, i) => canvas === globes[i])) return;
+  for (const watcher of watchers) watcher.disconnect();
+  watchers = [];
+  globes = canvases;
+  for (const canvas of globes) {
+    canvas.mindSeen = true;
+    const eye = new IntersectionObserver((entries) => {
+      canvas.mindSeen = entries.at(-1).isIntersecting;
+      if (!canvas.mindSeen) return;
+      if (still) paint(canvas, STILL);
+      else wake();
+    });
+    eye.observe(canvas);
+    const ruler = new ResizeObserver(() => {
+      canvas.mindScene = null;
+      if (still) paint(canvas, STILL);
+    });
+    ruler.observe(canvas);
+    watchers.push(eye, ruler);
+    paint(canvas, now); // no empty frame after a redraw
+  }
+  if (globes.length) wake();
 }

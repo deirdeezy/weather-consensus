@@ -4,21 +4,21 @@ import SwiftUI
 private struct SourceWaves: View {
     let layout: WaveLayout
     let drawn: Bool
-    var mark: CGFloat = 28
-    /// Beside the Certainty tile the lines feed the thinking mind: the logo is in the tile (owner, 23 Dec 2026).
-    var mind = false
+    /// The globe's size where there is room; it gives way to the lines in a narrow chart.
+    let globe: CGFloat
 
     var body: some View {
         GeometryReader { proxy in
-            let w = max(0, proxy.size.width - 8 - mark / 2 - (mind ? 5 : 0))
+            let mark = min(globe, max(52, proxy.size.width * 0.24))
+            let w = max(0, proxy.size.width - 13 - mark / 2)
             let h = proxy.size.height
             let end = CGPoint(x: w + 8, y: h * layout.meeting)
-            let tip = CGPoint(x: mind ? end.x - mark / 2 : end.x, y: end.y) // lines stop at the globe's edge
-            let lengths = mind ? layout.lengths(room: max(0, tip.x - 8)) : []
+            let tip = CGPoint(x: end.x - mark / 2, y: end.y) // lines stop at the globe's edge
+            let lengths = layout.lengths(room: max(0, tip.x - 8))
             let paths = layout.sources.enumerated().map { i, row in
                 let y = h * layout.curve(row).start.y
                 let lift = (i.isMultiple(of: 2) ? -1.0 : 1.0) * h * (0.06 + 0.018 * Double(i % 4))
-                let x = mind ? tip.x - lengths[i] : 8
+                let x = tip.x - lengths[i]
                 return [CGPoint(x: x, y: y), CGPoint(x: x + (end.x - x) * 0.36, y: y + lift),
                         CGPoint(x: x + (end.x - x) * 0.53, y: end.y - lift), tip]
             }
@@ -41,16 +41,10 @@ private struct SourceWaves: View {
             }
             // One flat picture: as separate layers, all 18 glows can be blurred again for every frame of the dots above them.
             .padding(ThinkingMind.bleed).drawingGroup().padding(-ThinkingMind.bleed)
-            Group {
-                if mind {
-                    ThinkingMind(waves: zip(layout.sources, paths).map {
-                        .init(points: $1, color: Palette.source($0.id), weight: $0.weight)
-                    }, center: end, radius: mark / 2)
-                } else {
-                    BrandCircles().frame(width: mark, height: mark).shadow(color: .white.opacity(0.6), radius: 6)
-                        .position(end)
-                }
-            }
+            // The lines feed the live globe, on every page (owner, 25 Dec 2026).
+            ThinkingMind(waves: zip(layout.sources, paths).map {
+                .init(points: $1, color: Palette.source($0.id), weight: $0.weight)
+            }, center: end, radius: mark / 2)
             .opacity(drawn ? 1 : 0)
         }
         .accessibilityHidden(true)
@@ -117,7 +111,7 @@ struct ForecastHigh: View {
             .frame(height: large ? 166 : strip ? 70 : 106)
             .overlay {
                 SourceWaves(layout: chart,
-                            drawn: reduceMotion || drawnDay == day.date, mark: strip ? (large ? 80 : 52) : large ? 44 : 28, mind: strip)
+                            drawn: reduceMotion || drawnDay == day.date, globe: large ? 80 : 52)
             }
     }
 

@@ -860,6 +860,7 @@ function renderConsensusExplorer(forecast, state, sky, units) {
         forecast,
         units,
         infoDay: choice.day,
+        onPlot: (draw) => { state.wavePlots?.push(draw); },
       })}
       ${pickerHtml}
       ${renderSourceWeights(choice, {

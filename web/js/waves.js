@@ -184,16 +184,16 @@ export function renderCertaintyRingSvg(certainty, tier, size = 34, strokeWidth =
 
 /** The three-circle logo, drawn on a 1024 grid centred on 512, 510. */
 /**
- * Where each line starts beside the thinking mind, as a distance before the globe with `room` to its left. On a wide
- * page the lines take about half the room, and no two neighbours start together (owner, 23 Dec 2026).
+ * Where each line starts beside the thinking mind, as a distance before the globe with `room` to its left. They
+ * use all of it (owner, 25 Dec 2026), and no two neighbours start together (23 Dec), by 100 points at most.
  * Same rule as `WaveLayout.lengths` in the apps.
  */
 export function waveLengths(layout, room) {
-  const longest = Math.min(room, Math.max(0.55 * room, 240));
+  const spread = Math.min(0.2 * room, 100);
   const ys = layout.sources.map((row) => layout.curve(row).start.y);
   const lengths = [];
   ys.map((_, i) => i).sort((a, b) => ys[a] - ys[b] || a - b) // top to bottom
-    .forEach((i, place) => { lengths[i] = longest * (1 - 0.2 * ((0.5 + place * 0.618034) % 1)); });
+    .forEach((i, place) => { lengths[i] = room - spread * ((0.5 + place * 0.618034) % 1); });
   return lengths;
 }
 
@@ -334,7 +334,7 @@ export function renderWeightedConsensusWaves(
   onPlot?.(plot);
   return `<div class="weighted-consensus-band">
     <div class="weighted-consensus-main">
-      <div class="weighted-consensus-plot">
+      <div class="weighted-consensus-plot wave-plot">
         ${plot(0)}
       </div>
       <div class="weighted-consensus-summary">
@@ -369,6 +369,7 @@ export function renderForecastHigh(
     forecast = null,
     units,
     infoDay = null,
+    onPlot = null, // given a function (width) that draws the lines for the room they really have
   } = {}
 ) {
   if (!day || day.high == null) return "";
@@ -389,16 +390,19 @@ export function renderForecastHigh(
     </button>
   </div>`;
 
-  const waveSvg = layout
-    ? `<div class="forecast-high-plot">${renderSourceWavesSvg(day, {
-        title: spokenTitle || title,
-        sources: forecast?.sources ?? [],
-        placeName: forecast?.place?.name ?? "",
-        tempUnit,
-        noStation,
-        large,
-      })}</div>`
-    : "";
+  // The live globe, as the owner asked on 25 Dec 2026; the three-circle logo no longer marks where the lines meet.
+  const plot = (width) => renderSourceWavesSvg(day, {
+    title: spokenTitle || title,
+    sources: forecast?.sources ?? [],
+    placeName: forecast?.place?.name ?? "",
+    tempUnit,
+    noStation,
+    large,
+    brandMark: true,
+    width: width >= 420 ? width : 0, // on a phone the drawing's own shape fits
+  });
+  if (layout) onPlot?.(plot);
+  const waveSvg = layout ? `<div class="forecast-high-plot wave-plot">${plot(0)}</div>` : "";
 
   const resultHtml = `<div class="forecast-high-result${large && !besideReading ? " is-stacked" : ""}">
     <div class="forecast-high-temp">${escHtml(formatShortTemp(day.high, tempUnit))}</div>

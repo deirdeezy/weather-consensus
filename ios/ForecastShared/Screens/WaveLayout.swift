@@ -29,15 +29,15 @@ nonisolated struct WaveLayout {
         1 + 4 * min(1, max(0, (weight - 0.02) / (0.35 - 0.02)))
     }
 
-    /// Where each line starts beside the thinking mind, as a distance before the globe with `room` to its left. On a wide
-    /// page the lines take about half the room, and no two neighbours start together (owner, 23 Dec 2026).
+    /// Where each line starts beside the thinking mind, as a distance before the globe with `room` to its left. They
+    /// use all of it (owner, 25 Dec 2026), and no two neighbours start together (23 Dec), by 100 points at most.
     /// Same rule as `waveLengths` in web/js/waves.js.
     func lengths(room: Double) -> [Double] {
-        let longest = min(room, max(0.55 * room, 240))
+        let spread = min(0.2 * room, 100)
         let order = sources.indices.sorted { (y(sources[$0].high), $0) < (y(sources[$1].high), $1) } // top to bottom
-        var lengths = [Double](repeating: longest, count: sources.count)
+        var lengths = [Double](repeating: room, count: sources.count)
         for (place, i) in order.enumerated() {
-            lengths[i] = longest * (1 - 0.2 * (0.5 + Double(place) * 0.618034).truncatingRemainder(dividingBy: 1))
+            lengths[i] = room - spread * (0.5 + Double(place) * 0.618034).truncatingRemainder(dividingBy: 1)
         }
         return lengths
     }

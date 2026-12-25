@@ -232,14 +232,15 @@ function sizeMarineCharts() {
   });
 }
 
-/** The hero lines, drawn for the room they have, so dots, lines and logo keep the app's size. */
+/** Every chart's lines, drawn for the room they have, so dots, lines and globe keep the app's size. */
 function sizeWaves() {
-  const plot = !state.compact && state.drawWaves && appRoot.querySelector?.(".weather-hero-waves .weighted-consensus-plot");
-  const width = plot ? Math.floor(plot.clientWidth) : 0;
-  if (width >= 200 && width !== Number(plot.dataset.width)) {
+  (appRoot.querySelectorAll?.(".wave-plot") ?? []).forEach((plot, i) => {
+    const draw = state.wavePlots?.[i];
+    const width = Math.floor(plot.clientWidth);
+    if (!draw || width < 200 || width === Number(plot.dataset.width)) return;
     plot.dataset.width = String(width);
-    plot.innerHTML = state.drawWaves(width);
-  }
+    plot.innerHTML = draw(width);
+  });
   startMind(appRoot);
   startMoon(appRoot);
 }
@@ -335,7 +336,7 @@ function render({ edited = null } = {}) {
 
   let mainContent = "";
   marineCharts.length = 0;
-  state.drawWaves = null;
+  state.wavePlots = [];
   if (state.page === "weather") mainContent = renderWeatherPage(state, sky);
   else if (state.page === "consensus") mainContent = renderConsensusPage(state, sky);
   else if (state.page === "places") mainContent = renderPlacesPage(state);
