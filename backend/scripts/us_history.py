@@ -96,8 +96,15 @@ def main():
     parser.add_argument("--first-year", type=int, default=now.year - 2)
     parser.add_argument("--station", choices=stations, action="append")
     args = parser.parse_args()
+    bad = []
     for key in args.station or stations:
-        history(args.folder, stations[key], args.first_year)
+        try:
+            history(args.folder, stations[key], args.first_year)
+        except ValueError as e:      # this airport's file; a refusal or a lost connection still stops the run
+            bad.append(key)
+            print(key, "skipped:", e, flush=True)
+    if bad:
+        sys.exit("skipped: " + ", ".join(bad))
 
 
 if __name__ == "__main__":

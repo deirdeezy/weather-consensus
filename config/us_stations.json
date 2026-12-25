@@ -7,7 +7,7 @@
   {"icao": "KRNO", "ghcn_id": "USW00023185", "name": "RENO AP", "lat": 39.5078, "lon": -119.7683, "elevation_m": 1342.6, "timezone": "America/Los_Angeles", "standard_offset_h": -8},
   {"icao": "KPHX", "ghcn_id": "USW00023183", "name": "PHOENIX AP", "lat": 33.4278, "lon": -112.0036, "elevation_m": 339.2, "timezone": "America/Phoenix", "standard_offset_h": -7},
   {"icao": "KTUS", "ghcn_id": "USW00023160", "name": "TUCSON INTL AP", "lat": 32.1317, "lon": -110.9564, "elevation_m": 777.5, "timezone": "America/Phoenix", "standard_offset_h": -7},
-  {"icao": "KABQ", "ghcn_id": "USW00023050", "name": "ALBUQUERQUE INTL AP", "lat": 35.0419, "lon": -106.6156, "elevation_m": 1618.5, "timezone": "America/Denver", "standard_offset_h": -7},
+  {"icao": "KELP", "ghcn_id": "USW00023044", "name": "EL PASO INTL AP", "lat": 31.8122, "lon": -106.3775, "elevation_m": 1202.1, "timezone": "America/Denver", "standard_offset_h": -7},
   {"icao": "KSLC", "ghcn_id": "USW00024127", "name": "SALT LAKE CITY INTL AP", "lat": 40.7706, "lon": -111.965, "elevation_m": 1288.4, "timezone": "America/Denver", "standard_offset_h": -7},
   {"icao": "KMSO", "ghcn_id": "USW00024153", "name": "MISSOULA INTL AP", "lat": 46.9208, "lon": -114.0939, "elevation_m": 973.8, "timezone": "America/Denver", "standard_offset_h": -7},
   {"icao": "KDEN", "ghcn_id": "USW00003017", "name": "DENVER INTL AP", "lat": 39.8467, "lon": -104.6561, "elevation_m": 1647.1, "timezone": "America/Denver", "standard_offset_h": -7},
