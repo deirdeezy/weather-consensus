@@ -1287,3 +1287,9 @@ Script `backend/scripts/day_certainty.py`, output `docs/research/day_certainty/`
 - **Where the next-day call misses** (Kitimat and Terrace, 1 Jan to 7 Dec 2026, the word as rebuilt above, one vote per source): 106 general misses in 665 days. 81 are "wet" on a day under 1.0 mm (0.04 in); 46 of those had a trace (0.2 to 0.9 mm). Only 7 are wet days we called dry.
 - **Data handed out**: 12 BC stations, 9 models, leads 1, 2, 3 and 5, daily values. **Kept back**: every day from 1 May 2026, and stations 1018621, 1098941 and 1152105 entirely.
 - **How an idea is judged here**: written down with its settings frozen, then scored once on the kept-back days and stations against the shipped rule. To ship it must (a) get wet or dry right more often, or the exact sky word, with a 95% week-block interval above zero, (b) leave no station more than 2 points worse, (c) not miss more than 1 extra wet day of 5 mm (0.2 in) or more per 100 such days, (d) not raise the average rain miss.
+
+### Sky word: rule S1 (built by Perplexity, GPT-6.3 Astra, on days up to April 2026; judged as follows, written before scoring)
+- Rule: `backend/scripts/sky_word.py`, unchanged. Daylight cloud, how far the models differ, solid overcast, season and each model's own lean, fitted each month on earlier satellite days of all four places.
+- Against: the shipped word (24-hour median cloud class, then sunny breaks with `sky_breaks_k`), same days, before any wet call.
+- Days: 1 May 2026 to the last satellite day, dry at the gauge (under 1.0 mm; Kitimat's gauge also for MK Bay Marina, Terrace's for Lakelse Lake). Each lead judged on its own, four places together, 10,000 draws of whole weeks.
+- A lead passes if: exact word right more often with the interval above zero; no place more than 2 points worse; "Cloudy with sunny breaks" right no less often when said.
