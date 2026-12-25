@@ -1293,3 +1293,5 @@ Script `backend/scripts/day_certainty.py`, output `docs/research/day_certainty/`
 - Against: the shipped word (24-hour median cloud class, then sunny breaks with `sky_breaks_k`), same days, before any wet call.
 - Days: 1 May 2026 to the last satellite day, dry at the gauge (under 1.0 mm; Kitimat's gauge also for MK Bay Marina, Terrace's for Lakelse Lake). Each lead judged on its own, four places together, 10,000 draws of whole weeks.
 - A lead passes if: exact word right more often with the interval above zero; no place more than 2 points worse; "Cloudy with sunny breaks" right no less often when said.
+
+**Result (24 Dec 2026, [table](research/sky_word/results.md)): S1 passes for lead 1 only.** 562 dry place-days, 1 May to 3 Dec 2026. Exact word 62.8% to 73.3% (+10.5 points, +4.5 to +16.5), better at all four places; two or more steps wrong 3.0% to 2.5%; right when it says sunny breaks 54.8% to 66.0%. Lead 2 (+2.1, -3.7 to +8.3) and lead 3 (+4.3, -3.7 to +11.9) fail and keep the shipped rule. Not in the app yet.
