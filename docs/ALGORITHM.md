@@ -1453,3 +1453,12 @@ Boosted trees on top of rule T1, trained again each month on earlier days only, 
 - **Unseen test now** (`docs/research/trained_correction/held_back.py`, one run, nothing changed after it): the builder never had stations 1018621, 1098941 and 1152105, nor any day after 30 April 2026. Scored: those three from 1 July 2025 and the nine others from 1 May 2026.
 - **Marks, the same as for the Canadian test**: highs and lows each 2% or more below T1, both 95% intervals below zero, better at 3 of 4 stations or more, no station worse by over 0.05 °C, days with a low below 0 °C not worse.
 - **What follows**: a pass lets C1 be built for the live forecast but switched off until the 13 Canadian stations are scored once. A fail stops it here. The Canadian stations stay untouched either way.
+- **Result, 25 Dec 2026: PASS on every mark.** 14,340 station-lead-days, days 1, 2, 3 and 5:
+
+| | T1 to C1, °C | Against T1 (95%) | Against the live method (95%) | Stations better than T1 | Worst station | Low below 0 °C |
+|---|---|---|---|---|---|---|
+| Highs | 1.198 to 1.153 | -3.76% (-4.72 to -2.83) | -7.29% (-8.79 to -5.82) | 11 of 12 | +0.030 | -0.056 |
+| Lows | 1.211 to 1.183 | -2.32% (-3.28 to -1.44) | -6.87% (-8.57 to -5.20) | 12 of 12 | -0.004 | -0.035 |
+
+  - The three held-back stations alone: highs -4.31%, lows -1.76%. With none of their own days ever in training: highs -3.75% (-5.22 to -2.18), lows -0.79% (-1.99 to +0.39), so a brand new place gains on highs at once and on lows only after its own days are in.
+  - Its spread is honest here: day 1 highs within 2 °C, 89.8% said, 90.3% seen.
