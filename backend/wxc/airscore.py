@@ -83,13 +83,17 @@ def _merge(old: dict | None, new: dict, first: str) -> dict:
     return {"hourly": {"time": times, **{c: [rows[t][k] for t in times] for k, c in enumerate(cols)}}}
 
 
-def forecasts(place: dict, cfg: dict, store: Path, issue: dt.date, get=om.get_json, log=print) -> dict:
-    """{source: Previous Runs payload} for wind and humidity; a refused source keeps its saved copy."""
-    first = issue - dt.timedelta(days=DAYS + 2)
-    started, before = time.monotonic(), _spent[0]
+def forecasts(place: dict, cfg: dict, store: Path, issue: dt.date, get=om.get_json, log=print, *,
+              variables=tuple(VARIABLES.values()), name: str = "air", days: int = DAYS, leads=LEADS,
+              spent: list | None = None) -> dict:
+    """{source: Previous Runs payload} for wind and humidity; a refused source keeps its saved copy.
+    The keywords are for rule T1's cloud, wind and humidity history (score.fetch_sky), kept apart."""
+    spent = _spent if spent is None else spent
+    first = issue - dt.timedelta(days=days + 2)
+    started, before = time.monotonic(), spent[0]
 
     def one(m):
-        path = store / place["id"] / "history" / f"prev_air_{m}.json"
+        path = store / place["id"] / "history" / f"prev_{name}_{m}.json"
         try:
             old = json.loads(path.read_text())
             begin = max(first, dt.date.fromisoformat(old["hourly"]["time"][-1][:10]) - dt.timedelta(days=OVERLAP))
@@ -102,18 +106,18 @@ def forecasts(place: dict, cfg: dict, store: Path, issue: dt.date, get=om.get_js
                 raise TimeoutError("tonight's time for this is used up; the next run carries on")
             new = get(om.previous_runs_url(place["lat"], place["lon"], place["elevation_m"],
                                            api_id(cfg, m), begin.isoformat(), issue.isoformat(),
-                                           leads=LEADS, variables=tuple(VARIABLES.values())))
+                                           leads=leads, variables=variables))
             new = _merge(old, new, first.isoformat())
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(new, separators=(",", ":")))
             return m, new
         except Exception as e:
-            log(f"  {place['id']} {m}: wind and humidity history not refreshed: {e}")
+            log(f"  {place['id']} {m}: {'wind and humidity' if name == 'air' else name} history not refreshed: {e}")
             return m, old
 
     with ThreadPoolExecutor(2) as pool:  # Open-Meteo refuses more at once
         out = {m: p for m, p in pool.map(one, cfg["deterministic_pool"]) if p}
-    _spent[0] = before + time.monotonic() - started
+    spent[0] = before + time.monotonic() - started
     return out
 
 

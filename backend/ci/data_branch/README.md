@@ -8,6 +8,7 @@ Saved state for the hourly and nightly jobs on `main` (`.github/workflows/`). Th
 - `<place>/single/<source>/<YYYY-MM-DD>.json`: archived 00 UTC runs (Open-Meteo Single Runs) for days 8 to 14. A `.missing` file marks a run Open-Meteo does not have.
 - `<place>/history/normal_records_<id>.json`: station records for the 1991 to 2020 normal.
 - `<place>/scores.json`: nightly habit fixes, errors and weights per source, lead and variable.
+- `<place>/weather_rows.json`, `weather_slopes.json` (from 25 Dec 2026): rule T1. Each place's days for the weather-day correction, and the slopes pooled from all places scored that night (`score.pool_weather`), read by the hourly publish.
 - `<place>/now.json`: the latest observation at the place's approved station (ECCC real-time SWOB), replaced every hour; places without an approved station have none.
 - `<place>/hourly/<YYYY-MM-DD>/<HHMMSS>Z_<source>.json`: shadow collection (from 27 Nov 2026), the extra hourly variables (wind, gusts, cloud, weather code, snowfall, humidity, visibility) for lead 0 to 144 h of each deterministic run pulled. Not used by the forecast yet.
 - `<place>/swob/`: shadow collection (from 27 Nov 2026), every field of every hourly record from the place's approved station (ECCC real-time SWOB keeps only about 30 days). `fields.json` plus `hourly-<YYYY-MM>.jsonl`; format in `docs/JSON_SCHEMA.md` on `main`.

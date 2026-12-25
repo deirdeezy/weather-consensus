@@ -1372,6 +1372,24 @@ Hidden test (`backend/scripts/weather_correction_test.py`, once): the nine known
 
 **Result (25 Dec 2026): PASS on every mark.** 17,084 hidden station-lead-days: highs 1.233 to 1.194 °C (-3.19%, 95% interval -4.14 to -2.21), lows 1.311 to 1.253 °C (-4.46%, -5.62 to -3.28), lows on days below 0 °C 1.674 to 1.627 °C. Lows better at 12 of 12 stations, highs at 11 of 12 (the other +0.002 °C). Table: `docs/research/weather_correction/results.md`. Not live yet.
 
+### Rule T1 in the live forecast (25 Dec 2026)
+Live for the high and the low on days 1 to 5, where the nightly scoring has saved its numbers. The one-day code gives what the frozen script gives on the sample data to 1e-6 °C (`tests/test_live_rules.py`). Switch: `weather_correction` in `config/sources.json`.
+
+- **Nightly** (`score.py`): per place, day and variable, the faded habits, the faded averages of cloud, wind, humidity, rain and source spread, and the last observed day (`scores.json`, `t1`). It needs each source's past cloud, wind and humidity by lead: one more Previous Runs download per source.
+- **Slopes** (`score.pool_weather`, once a night after the places): pooled over the places scored that night, each place then shrunk toward the pool, as the script does over stations. One file, `data/store/weather_slopes.json`.
+- **Hourly** (`publish.py`): the faded habit in place of the flat 30 days, then the correction, never more than 1.5 °C (2.7 °F).
+- **The pool now**: nine places (Kitimat, MK Bay Marina, Victoria, Powell River, Squamish, Burnaby, Vancouver, Ottawa, Yuma). Burnaby and Vancouver are scored at the same station, so it counts twice. Ottawa and Yuma are outside the BC stations of the test. A lead and variable with fewer than 200 pooled days gets no correction.
+- **A new place**: its history is downloaded on its first night, so it has faded habits and its own days in the pool from then. Before that night it is published as before. With few days of its own its slopes are close to the pooled ones.
+- **When the rule waits**: it needs the scores of the same issue date (they hold yesterday's observation) and that night's slopes. From the new issue date at 06:00 UTC until the scoring (about 4 hours), and wherever slopes are missing, the method before T1 is published: the faded habit alone did not pass its test. If only one of the six values is missing, the faded habit alone is used, as the script does.
+- **Order on a low**: faded habit, then the halving or the valley-lows easing on that habit fix, then the correction. The combination with the easing was not in the hidden test; `backtest.py --t1 --valley` prints it.
+- **Terrace's town forecast**: unchanged. Its weights come from the airport and its habit from a town series, which the script has no equal for.
+- **Certainty**: from the corrected consensus's own 60-day miss (each past day with the slopes known at its issue time) and its own usual disagreement.
+- **Hours**: unchanged, value for value. They read the same saved shares and 30-day fixes as before and do not get rule T1 (it was tested on highs and lows only). So on days 1 to 5 the hourly curve can sit further from the day's high and low: on the sample data (nine stations, 20,519 station-lead-days) rule T1 moves a high by 0.27 °C (0.49 °F) and a low by 0.37 °C (0.67 °F) on average. Moving the hours with it needs its own test.
+- **200 days of history, checked 25 Dec 2026** (the live window; the script used its whole record): 12 stations, days 1, 2, 3 and 5 from 1 June 2025, 26,504 values each: highs 1.277 to 1.235 °C (-3.3%, -4.3 to -2.3), lows 1.330 to 1.274 (-4.3%, -5.3 to -3.2). The whole record gives -3.9% and -5.0%. Not a hidden test: part of these days built the rule.
+- **With the valley-lows easing at Kitimat, checked the same way**: eased lows 1.107 to 1.004 °C (-9.3%, -12.2 to -6.4; 2,240 values), on days below 0 °C 1.470 to 1.362 (-7.4%, -12.6 to -2.5).
+- **Not tested**: day 4 (the hidden test used days 1, 2, 3 and 5).
+- **Backtest**: `backend/scripts/backtest.py --t1` prints the average miss before and after for days 1 to 5. It does not write the published card.
+
 ### Sky word for tomorrow: rule S2 (built by Perplexity, Claude Fable 5.2; pre-registered 25 Dec 2026, before it was scored on the kept-back days)
 The live word stays the base. For day 1 only, the chance of each word is fitted weekly from eight forecast numbers on earlier satellite days, and the word may move one step, never across the 70% cloud line, when that scores better (bad misses count double). Script `backend/scripts/sky_word2.py`, frozen. Days 2 and 3 keep the live word.
 

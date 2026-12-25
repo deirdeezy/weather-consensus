@@ -3,6 +3,7 @@
 Run from the repo root:
     uv run python backend/scripts/backtest.py            # scores + Certainty check
     uv run python backend/scripts/backtest.py --align    # climate-day offset check
+    uv run python backend/scripts/backtest.py --t1       # rule T1 before and after, days 1 to 5; prints only
     uv run python backend/scripts/backtest.py --place terrace --fetch   # download Terrace's inputs once
     uv run python backend/scripts/backtest.py --place terrace           # Terrace A (airport), to-do #71
 
@@ -28,6 +29,7 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,7 +37,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from wxc import certainty as cert  # noqa: E402
 from wxc import consensus as cs  # noqa: E402
-from wxc.daily import previous_runs_daily  # noqa: E402
+from wxc.daily import SKY, previous_runs_daily, previous_runs_means  # noqa: E402
 from wxc.eccc import parse_daily  # noqa: E402
 
 CACHE = ROOT / "data" / "cache"
@@ -130,6 +132,65 @@ def fetch(place_id: str) -> None:
             p["daily"].write_text(json.dumps(eccc.fetch_daily(cid, "2024-01-01", end)))
         print("saved", p["daily"].relative_to(ROOT))
     print(om.usage_summary())
+
+
+def fetch_sky(place_id: str) -> None:
+    """Download what --t1 needs into the git-ignored cache, once: each source's cloud, wind and humidity,
+    one Open-Meteo Previous Runs call a model (three variables, leads 1 to 5) at the place's backtest
+    point, over the days its saved temperature history covers. Files already there are kept."""
+    from wxc import openmeteo as om
+    place = next(x for x in json.loads((ROOT / "config" / "places.json").read_text())["places"] if x["id"] == place_id)
+    lat, lon, elev = PLACES[place_id].get("point") or (place["lat"], place["lon"], place["elevation_m"])
+    times = json.loads((PREV / f"{POOL[0]}.json").read_text())["hourly"]["time"]
+    ids = json.loads((ROOT / "config" / "sources.json").read_text()).get("docs_ids", {})
+    PREV.with_name("prev_sky").mkdir(parents=True, exist_ok=True)
+    for m in POOL:
+        path = PREV.with_name("prev_sky") / f"{m}.json"
+        if path.exists():
+            continue
+        url = om.previous_runs_url(lat, lon, elev, ids.get(m, m), times[0][:10], times[-1][:10],
+                                   leads=cs.T1_LEADS, variables=tuple(SKY.values()))
+        path.write_text(json.dumps(om.get_json(url)))
+        print("saved", path.relative_to(ROOT))
+    print(om.usage_summary())
+
+
+def t1_scores(valley=False):
+    """Rule T1 (wxc.consensus, as the live code) against the live method on the same days, leads 1 to 5.
+    Prints only: no results file, no card. One place, so the slopes are pooled from its own days alone.
+    Without the cloud, wind and humidity history (--fetch --t1) only the faded habit can show.
+    valley: lows eased as publish does, on the habit fix, before the weather-day correction."""
+    from wxc.score import sky_frame
+    obs, models = load()
+    sky = {m: previous_runs_means(json.loads(path.read_text()), cs.T1_LEADS)
+           for m in POOL if (path := PREV.with_name("prev_sky") / f"{m}.json").exists()}
+    dates = pd.Index(sorted(obs.index))
+    rows = []
+    for var in ("tmax", "tmin"):
+        for lead in cs.T1_LEADS:
+            F, o = frame(models, lead, var, dates), obs[var].reindex(dates)
+            tc = cs.temperature_consensus(F, o, lead, joint=True)
+            t = cs.weather_frame(F, o, lead, tc, sky_frame(sky, models, lead))
+            said = cs.weather_walk((t["a"] - o.to_numpy(float))[:, None], t["X"][:, None, :], lead)[:, 0]
+            off = np.clip(np.where(np.isfinite(said), said, 0.0), -cs.LARGEST, cs.LARGEST)
+            ev = pd.DataFrame({"o": o, "before": tc.consensus, "faded": t["a"], "off": off, "said": np.isfinite(said)})
+            if valley and var == "tmin":
+                raw = (F * tc.filter(regex="^w_").rename(columns=lambda c: c[2:])).sum(axis=1, min_count=1)
+                ev["before"], ev["faded"] = raw.combine(ev.before, cs.ease_low), raw.combine(ev.faded, cs.ease_low)
+            ev = ev[ev.index >= EVAL_FROM].dropna()
+            miss = {k: (x - ev.o).abs().mean() for k, x in (("before", ev.before), ("faded_habit", ev.faded),
+                                                           ("after", ev.faded - ev.off))}
+            rows.append({"var": var, "lead": lead, "n": len(ev), **miss, "change": miss["after"] - miss["before"],
+                         "days_corrected": int(ev.said.sum()), "largest_correction": ev.off.abs().max()})
+    R = pd.DataFrame(rows)
+    pd.set_option("display.width", 220)
+    print(f"{PLACE}: rule T1 against the live method, average miss (deg C), scored {EVAL_FROM} on"
+          + (", lows eased" if valley else "") + f"; cloud, wind and humidity history for {len(sky)} of {len(POOL)} sources\n")
+    for var in ("tmax", "tmin"):
+        print("==", var)
+        print(R[R["var"] == var].drop(columns="var").round(3).to_string(index=False), "\n")
+    print("printed only, no results file written")
+    return R
 
 
 def load(offset_h: int = -6):
@@ -349,6 +410,9 @@ if __name__ == "__main__":
     ap.add_argument("--half-cooling", action="store_true", help="halve cooling on lows 1 to 5, print only")
     ap.add_argument("--valley", action="store_true", help="ease freezing lows after any halving, print only")
     ap.add_argument("--align", action="store_true")
+    ap.add_argument("--t1", action="store_true",
+                    help="rule T1 against the live method, days 1 to 5, print only (with --valley: lows eased; "
+                         "with --fetch: download its cloud, wind and humidity history)")
     ap.add_argument("--place", choices=sorted(PLACES), default="kitimat")
     ap.add_argument("--fetch", action="store_true", help="download the place's inputs into data/cache")
     ap.add_argument("--from", dest="eval_from", help="score from this date (default 2026-01-01); prints only")
@@ -357,6 +421,8 @@ if __name__ == "__main__":
         EVAL_FROM = pd.Timestamp(args.eval_from).date()
     use_place(args.place)
     if args.fetch:
-        fetch(args.place)
+        fetch_sky(args.place) if args.t1 else fetch(args.place)
+    elif args.t1:
+        t1_scores(args.valley)
     else:
         align() if args.align else scores(args.half_cooling, args.valley)

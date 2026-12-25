@@ -60,6 +60,7 @@ import os
 import time
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from . import airscore
@@ -72,7 +73,7 @@ from . import openmeteo as om
 from . import previous_history
 from . import townblend as tb
 from .retention import pull_paths, read_pull
-from .daily import CLIMATE_DAY_OFFSET_H, hourly_to_daily, previous_runs_daily
+from .daily import CLIMATE_DAY_OFFSET_H, SKY, hourly_to_daily, previous_runs_daily, previous_runs_means
 from .refresh import _write_json, api_id, iso, pull_problem, refusal_logger
 
 HISTORY_DAYS = 200  # 60-day windows on top of 60 + 30 days of windows, plus leads
@@ -107,12 +108,13 @@ def windows(issue: dt.date) -> dict:
             for name, n in (("miss", cs.WEIGHT_DAYS), ("bias", cs.BIAS_DAYS))}
 
 
-def _num(x):
+def _num(x, nd: int | None = 4):
+    """nd=None: as it is (rule T1 is checked against its script to 1e-6)."""
     try:
         x = float(x)
     except (TypeError, ValueError):
         return None
-    return None if math.isnan(x) or math.isinf(x) else round(x, 4)
+    return None if math.isnan(x) or math.isinf(x) else x if nd is None else round(x, nd)
 
 
 # --- downloads ---------------------------------------------------------------
@@ -377,6 +379,53 @@ def _joint(C: pd.DataFrame | None) -> dict:
     return {} if C is None else {"joint": {"sources": list(C.columns), "matrix": [[_num(v) for v in r] for r in C.to_numpy()]}}
 
 
+SKY_SPENT = [0.0]  # seconds this run spent on rule T1's downloads, for all places together (airscore.BUDGET_S)
+
+
+def fetch_sky(place: dict, cfg: dict, store: Path, issue: dt.date, get=om.get_json, log=print) -> dict:
+    """Each source's daily cloud, wind and humidity by lead over the history window, for rule T1.
+    Open-Meteo Previous Runs, three variables on T1's leads, kept as history/prev_sky_<source>.json the
+    way airscore keeps wind and humidity: a normal night asks for the last days only, a refused source
+    keeps its saved copy, and the downloads have their own time limit. {} when nothing could be read."""
+    got = airscore.forecasts(place, cfg, store, issue, get, log, variables=tuple(SKY.values()), name="sky",
+                             days=HISTORY_DAYS, leads=cs.T1_LEADS, spent=SKY_SPENT)
+    sky = {m: previous_runs_means(p, cs.T1_LEADS) for m, p in got.items()}
+    return {m: d for m, d in sky.items() if d}
+
+
+def sky_frame(sky: dict, models: dict, lead: int) -> pd.DataFrame:
+    """Rule T1's weather by target day at one lead: the median source's cloud, wind and humidity, and
+    log(1 + the median source's rain)."""
+    out = {k: pd.DataFrame({m: d[lead][k] for m, d in sky.items() if lead in d and k in d[lead]}).median(axis=1)
+           for k in SKY}
+    rain = pd.DataFrame({m: d[lead]["pcp"] for m, d in models.items() if lead in d and "pcp" in d[lead]}).median(axis=1)
+    return pd.DataFrame({**out, "rain": np.log1p(rain.clip(lower=0))})
+
+
+def _weather(st: dict, names: list[str]) -> dict:
+    """{"t1": rule T1's numbers for publish} for scores.json, {} without them. Unrounded, and with the
+    flat habit, squared misses and pair matrix again, so the live day equals the tested script to 1e-6.
+    last: the station's value on the day before the issue date."""
+    t = st.get("t1")
+    if t is None:
+        return {}
+    C = st["joint"]
+    return {"t1": {"sources": names, "flat": [_num(st["habit_fix"][m], None) for m in names],
+                   "habit": [_num(t["habit"][m], None) for m in names],
+                   "mse": [_num(st["mse"][m], None) for m in names],
+                   "joint": None if C is None else [[_num(v, None) for v in r]
+                                                    for r in C.reindex(index=names, columns=names).to_numpy()],
+                   "usual": {k: _num(v, None) for k, v in t["usual"].items()}, "last": _num(t["last"], None),
+                   "consensus_mae": _num(t["consensus_mae"]), "consensus_days": _int(t["consensus_days"]),
+                   "spread_ref": _num(t["spread_ref"])}}
+
+
+def _weather_rows(t: dict) -> dict:
+    """One lead and variable of weather_rows.json: the place's sums and newest days for pool_weather."""
+    return {"n": t["n"], "G": [[_num(v, None) for v in r] for r in t["G"]], "h": [_num(v, None) for v in t["h"]],
+            "rows": [[_num(v, 6) for v in r] for r in t["rows"]]}
+
+
 def _rain_source(st: dict, m: str) -> dict:
     return {"mae": _num(st["mae"][m]), "mse": _num(st["mse"][m]), "brier": _num(st["brier"][m]),
             **({"cut": _num(st["cut"][m]), "cut_brier": _num(st["cut_brier"][m])} if "cut" in st else {})}
@@ -386,10 +435,11 @@ def build_scores(obs: pd.DataFrame, prev: dict, pool: list[str], issue: dt.date,
                  long: dict | None = None, normal: pd.DataFrame | None = None,
                  rain_chance_mode: str | None = None, *,
                  hour_ending_rain: bool = False, freshest_day: bool = False,
-                 rain_trim: bool = False) -> dict:
+                 rain_trim: bool = False, sky: dict | None = None, rows: dict | None = None) -> dict:
     """Stats per lead and variable as known on the issue date.
     Days 1 to 7 from Previous Runs, days 8 to 14 from Single Runs, plus the
-    normal as one more source from NORMAL_FROM_LEAD."""
+    normal as one more source from NORMAL_FROM_LEAD. sky (fetch_sky): adds rule T1's
+    numbers ("t1") to highs and lows on its leads, and fills rows for pool_weather."""
     short = {m: previous_runs_daily(p, leads=LEADS, hour_ending_rain=hour_ending_rain) for m, p in prev.items()}
     long = long or {}
     start = obs.index.min()
@@ -402,6 +452,7 @@ def build_scores(obs: pd.DataFrame, prev: dict, pool: list[str], issue: dt.date,
             continue
         out = {}
         raw = {}
+        weather = sky_frame(sky, models, lead) if sky and lead in cs.T1_LEADS else None
         for var in ("tmax", "tmin", "pcp"):
             first = hz.PCP_NORMAL_FROM_LEAD if var == "pcp" else hz.NORMAL_FROM_LEAD
             use_normal = N is not None and lead >= first
@@ -424,16 +475,18 @@ def build_scores(obs: pd.DataFrame, prev: dict, pool: list[str], issue: dt.date,
                     out[var]["trim"] = st["trim"]
             else:
                 raw[var] = F
-                st = cs.temperature_stats(F, obs[var], lead, issue)
+                st = cs.temperature_stats(F, obs[var], lead, issue, weather)
                 w = cs.temperature_weights(st["mse"], st["mse"].notna(), st["joint"])
                 out[var] = {"consensus_mae": _num(st["consensus_mae"]),
                             "consensus_days": _int(st["consensus_days"]),
-                            "spread_ref": _num(st["spread_ref"]), **_joint(st["joint"]),
+                            "spread_ref": _num(st["spread_ref"]), **_joint(st["joint"]), **_weather(st, names),
                             "sources": {m: {"habit_fix": _num(st["habit_fix"][m]),
                                             "mse": _num(st["mse"][m]), "weight": _num(w[m]),
                                             "mae": _num(st["mae"][m]), "days": _int(st["days"][m]),
                                             "bias_days": _int(st["bias_days"][m])}
                                         for m in names}}
+                if rows is not None and "t1" in st:
+                    rows.setdefault(str(lead), {})[var] = _weather_rows(st["t1"])
         if rain_chance_mode == "learned" and lead >= hz.RAIN_TEST_FROM_LEAD and N is not None:
             rain = pd.DataFrame({m: daily[lead]["pcp"] for m, daily in models.items()
                                  if lead in daily and "pcp" in daily[lead]})
@@ -856,8 +909,10 @@ def score(place: dict, cfg: dict, store: Path, issue: dt.date | None = None,
         long, normal = fetch_long(place, cfg, store, issue, get, fetch_normal, log, echo, stale)
     flags = {k: bool(cfg.get(k, False)) for k in CLIMATE_DAY_FLAGS}
     flags["rain_trim"] = bool(cfg.get("rain_trim") and not place.get("light"))
+    rows: dict = {}  # rule T1: without its cloud, wind and humidity history a place keeps the method before it
+    sky = fetch_sky(place, cfg, store, issue, get, echo) if cfg.get("weather_correction") else None
     scores = build_scores(obs, prev, cfg["deterministic_pool"], issue, long, normal,
-                          rain_chance_mode=place.get("experimental_long_rain_chance"), **flags)
+                          rain_chance_mode=place.get("experimental_long_rain_chance"), sky=sky, rows=rows, **flags)
     if place.get("light"):  # job 31: only days 1 to 7 are scored (wxc.townblend.scored)
         scores["scored"] = {"leads": list(tb.SCORED_LEADS), "vars": ["tmax", "tmin", "pcp"]}
     if rebuild["due"]:
@@ -872,7 +927,7 @@ def score(place: dict, cfg: dict, store: Path, issue: dt.date | None = None,
         _append_drift(store, pid, drift_record(rebuild, issue, now, change))
     return _finish(place, cfg, store, issue, now, scores, obs, stale, log,
                    {"truth": place["truth"], "credit": [om.CREDIT, src["credit"]]},
-                   hours=(get, fetch_hours) if fetch_hours else None)
+                   hours=(get, fetch_hours) if fetch_hours else None, rows=rows)
 
 
 def _nearby_scores(place, cfg, store, issue, get, log, stale, now, fetch_hours) -> dict:
@@ -885,13 +940,15 @@ def _nearby_scores(place, cfg, store, issue, get, log, stale, now, fetch_hours) 
     if obs.empty:
         raise RuntimeError("no hours from the nearby station, scores not updated")
     flags = {k: bool(cfg.get(k, False)) for k in CLIMATE_DAY_FLAGS}
-    scores = build_scores(obs, prev, cfg["deterministic_pool"], issue, **flags)
+    rows: dict = {}
+    sky = fetch_sky(place, cfg, store, issue, get) if cfg.get("weather_correction") else None
+    scores = build_scores(obs, prev, cfg["deterministic_pool"], issue, sky=sky, rows=rows, **flags)
     for lead in scores["leads"].values():
         lead.pop("pcp", None)  # no gauge
     scores["scored"] = {"leads": list(tb.SCORED_LEADS), "vars": list(tb.SCORED_VARS)}
     return _finish(place, cfg, store, issue, now, scores, obs, stale, log,
                    {"truth": place["truth"], "credit": [om.CREDIT, tb.CREDIT]},
-                   hours=(get, fetch_hours) if fetch_hours else None)
+                   hours=(get, fetch_hours) if fetch_hours else None, rows=rows)
 
 
 def _town_blend_scores(place, cfg, store, issue, get, fetch_obs, log, stale, now) -> tuple:
@@ -924,8 +981,9 @@ def _town_blend_scores(place, cfg, store, issue, get, fetch_obs, log, stale, now
     return scores, town
 
 
-def _finish(place, cfg, store, issue, now, scores, obs, stale, log, about: dict, hours=None) -> dict:
-    """Live record, promotion rule and the score files, the same for every place."""
+def _finish(place, cfg, store, issue, now, scores, obs, stale, log, about: dict, hours=None, rows=None) -> dict:
+    """Live record, promotion rule and the score files, the same for every place.
+    rows: the place's days for rule T1's pooled slopes, written beside its scores."""
     pid = place["id"]
     flags = {k: bool(cfg.get(k, False)) for k in CLIMATE_DAY_FLAGS}
     live = live_scores(store, pid, obs, hour_ending_rain=flags["hour_ending_rain"])
@@ -965,9 +1023,64 @@ def _finish(place, cfg, store, issue, now, scores, obs, stale, log, about: dict,
     files[store / pid / "live_scores.csv"] = live.to_csv(index=False).encode()
     files[store / pid / "live_consensus.csv"] = ours.to_csv(index=False).encode()
     files[store / pid / "live_issues.csv"] = issues.to_csv(index=False).encode()
+    if rows:
+        files[store / pid / WEATHER_ROWS] = json.dumps(
+            {"issue_date": issue.isoformat(), "through": (issue - dt.timedelta(days=1)).isoformat(), "leads": rows},
+            separators=(",", ":")).encode()
     replace_together(files)
     (store / pid / REJECTED).unlink(missing_ok=True)
     return {"scores": scores, "live": live, "hourly": hourly}
+
+
+WEATHER_ROWS = "weather_rows.json"      # per place, beside scores.json: its days for rule T1's slopes
+WEATHER_SLOPES = "weather_slopes.json"  # one file for all places, read by publish.py
+
+
+def pool_weather(store: Path, place_ids: list[str], issue: dt.date, now: int | None = None) -> dict | None:
+    """Rule T1's slopes, once a night after the places are scored. Per lead and variable: one pooled set
+    over every place scored for this issue date with weather rows, and each place's own (the pooled set
+    plus its offset, consensus.pooled_slopes). Each place also gets the recent miss of the rule as it
+    would have run on the newest WEIGHT_DAYS known days, every day with the slopes known at its issue
+    time: Certainty reads that. Writes data/store/weather_slopes.json; None when no place has rows."""
+    now = int(time.time() if now is None else now)
+    saved = {pid: r for pid in place_ids
+             if (r := _read(store / pid / WEATHER_ROWS)) and r.get("issue_date") == issue.isoformat()}
+    if not saved:
+        return None
+    out = {"issue_date": issue.isoformat(), "computed_at": iso(now), "pooled_from": sorted(saved),
+           "method": {"half_life_days": cs.HALF_LIFE, "pool_penalty": cs.POOL_PENALTY,
+                      "place_penalty": cs.STATION_PENALTY, "least_rows": cs.LEAST_ROWS, "largest_c": cs.LARGEST,
+                      "values": list(cs.T1_SCALES)}, "leads": {}}
+    for lead in cs.T1_LEADS:
+        for var in ("tmax", "tmin"):
+            cells = {pid: c for pid, r in saved.items() if (c := (r["leads"].get(str(lead)) or {}).get(var))}
+            if not cells:
+                continue
+            G, h, n = (np.array([c[k] for c in cells.values()], float) for k in ("G", "h", "n"))
+            width = max(len(c["rows"]) for c in cells.values())
+            R = np.full((width, len(cells), 2 + len(cs.T1_SCALES)), np.nan)  # days ending the day before the issue date
+            for j, c in enumerate(cells.values()):
+                if c["rows"]:
+                    R[width - len(c["rows"]):, j] = np.array(c["rows"], float)
+            y, X = R[:, :, 0] - R[:, :, 1], R[:, :, 2:]
+            ok = np.isfinite(y) & np.isfinite(X).all(axis=2)
+            Xz = np.where(ok[:, :, None], X, 0.0)
+            before = (G - np.einsum("tsp,tsq->spq", Xz, Xz), h - (Xz * np.where(ok, y, 0.0)[:, :, None]).sum(axis=0),
+                      n - ok.sum(axis=0))                                    # the sums before the first row
+            said = cs.weather_walk(y, X, lead, before)
+            miss = np.abs(y - np.clip(np.where(np.isfinite(said), said, 0.0), -cs.LARGEST, cs.LARGEST))[-cs.WEIGHT_DAYS:]
+            tonight = cs.pooled_slopes(G, h, n)
+            entry = {"rows": int(n.sum()), "pooled": None if tonight is None else [_num(v, None) for v in tonight[0]],
+                     "places": {}}
+            for j, pid in enumerate(cells):
+                days = int(np.isfinite(miss[:, j]).sum())
+                entry["places"][pid] = {
+                    "slopes": None if tonight is None else [_num(v, None) for v in tonight[1][j]],
+                    "consensus_mae": _num(np.nanmean(miss[:, j])) if days >= LIVE_MIN_DAYS else None,
+                    "consensus_days": days}
+            out["leads"].setdefault(str(lead), {})[var] = entry
+    _write_json(store / WEATHER_SLOPES, out)
+    return out
 
 
 def replace_together(files: dict[Path, bytes]) -> None:

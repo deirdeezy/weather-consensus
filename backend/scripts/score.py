@@ -33,7 +33,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 from wxc import places as catalogue_places
 from wxc import openmeteo as om  # noqa: E402
 from wxc import eccc_shadow, hourly, nowcast  # noqa: E402
-from wxc.score import already_scored, issue_date_now, score  # noqa: E402
+from wxc.score import already_scored, issue_date_now, pool_weather, score  # noqa: E402
 
 STORE = ROOT / "data" / "store"
 
@@ -180,7 +180,7 @@ def main(argv=None) -> int:
     cfg["fast_nightly"] = args.fast_nightly
     places = catalogue_places.selected(args.place)
 
-    ok = True
+    ok, scored = True, 0
     for place in places:
         print(f"{place['name']}:")
         if catalogue_places.plain(place):
@@ -201,11 +201,20 @@ def main(argv=None) -> int:
             print(f"  not scored: {e}")
             ok = False
             continue
+        scored += 1
         for line in summary_lines(r["scores"]):
             print("  " + line)
         print(f"  live pulls scored: {len(r['live'])} rows")
         score_hourly(place, cfg, issue, done=r)
         score_eccc_shadow(place)
+    if cfg.get("weather_correction") and scored:  # rule T1's slopes, pooled over the places scored for this date
+        try:
+            ids = [p["id"] for p in json.loads((ROOT / "config" / "places.json").read_text())["places"]]
+            w = pool_weather(STORE, ids, args.issue or issue_date_now())
+            print("Weather slopes: " + (f"pooled from {', '.join(w['pooled_from'])}" if w else "no place has weather rows yet"))
+        except Exception as e:
+            print(f"Weather slopes not written: {e}")
+            ok = False
     print(om.usage_summary())
     return 0 if ok else 1
 

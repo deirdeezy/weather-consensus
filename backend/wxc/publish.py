@@ -72,9 +72,9 @@ from . import bcair, citypage, geomet_alerts, nowblend, nowcast, obs, sky
 from . import sky_habit as sh
 from . import sky_store
 from . import townblend as tb
-from .daily import CLIMATE_DAY_OFFSET_H
+from .daily import CLIMATE_DAY_OFFSET_H, SKY, hourly_means
 from .refresh import _write_json, iso, load_state, refusal_logger
-from .score import ALL_LEADS, LEDGER, LIVE_MIN_DAYS, NORMAL, _daily_from_pull
+from .score import ALL_LEADS, LEDGER, LIVE_MIN_DAYS, NORMAL, WEATHER_SLOPES, _daily_from_pull, _read
 
 SCHEMA_VERSION = 1
 STALE_AFTER_H = 6     # no new pull for this long: stale (CLAUDE.md, reliability)
@@ -128,7 +128,7 @@ def _certainty_pct(p):
 
 def load_pulls(store: Path, place_id: str, pool: list[str], log=None, *, hour_ending_rain: bool = False) -> dict:
     """Newest saved pull of every deterministic source: daily values, run and
-    fetch time (Unix seconds)."""
+    fetch time (Unix seconds), and its daily mean cloud, wind and humidity (rule T1)."""
     state = load_state(store, place_id)
     out = {}
     for m in pool:
@@ -138,6 +138,8 @@ def load_pulls(store: Path, place_id: str, pool: list[str], log=None, *, hour_en
         try:
             rec = json.loads((store / s["file"]).read_text())
             daily = _daily_from_pull(rec, hour_ending_rain=hour_ending_rain)
+            h = rec["response"]["hourly"]
+            means = hourly_means(h["time"], {k: h[v] for k, v in SKY.items() if v in h})
         except Exception as e:
             if log:
                 log(m, "publish", f"saved pull unreadable: {e}")
@@ -145,7 +147,7 @@ def load_pulls(store: Path, place_id: str, pool: list[str], log=None, *, hour_en
         if daily is None:
             continue
         runs = s.get("runs") or {}
-        out[m] = {"daily": daily, "run_unix": max(runs.values()) if runs else s["fetched_unix"],
+        out[m] = {"daily": daily, "sky": means, "run_unix": max(runs.values()) if runs else s["fetched_unix"],
                   "fetched_unix": s["fetched_unix"]}
     return out
 
@@ -175,6 +177,37 @@ def _temperature(F: pd.Series, st: dict, joint: pd.DataFrame | None = None):
     mse = pd.Series({m: v.get("mse") for m, v in st.items()}, dtype=float)
     F = F[[m for m in F.index if m in st]]
     return cs.blend(F, hf, mse, joint=joint)
+
+
+def _weather(scores: dict, lead: int, var: str) -> dict | None:
+    """Rule T1's numbers for a lead and variable as score.py saved them; None without them."""
+    return (scores.get("leads", {}).get(str(lead)) or {}).get(var, {}).get("t1")
+
+
+def _slopes(slopes: dict | None, scores: dict, place_id: str, lead: int, var: str) -> dict | None:
+    """The place's slopes and the rule's own recent miss from the nightly pooling (score.pool_weather);
+    None unless they were made from these scores."""
+    if not slopes or slopes.get("issue_date") != scores.get("issue_date"):
+        return None
+    return (((slopes.get("leads") or {}).get(str(lead)) or {}).get(var) or {}).get("places", {}).get(place_id)
+
+
+def _sky(used: dict, T, rain: pd.Series) -> dict:
+    """Rule T1's weather for one day: the median source's cloud, wind, humidity and log(1 + rain)."""
+    out = {k: pd.Series({m: p["sky"][k].get(T, np.nan) for m, p in used.items()
+                         if p.get("sky") is not None and k in p["sky"]}, dtype=float).median() for k in SKY}
+    return {**out, "rain": np.log1p(max(rain.median(), 0.0))}
+
+
+def _weathered(F: pd.Series, t: dict, weather: dict, own: dict):
+    """Rule T1 for one day: the consensus after the faded habit, its own spread, the shares, each source's
+    habit, and the deg C the weather-day correction takes off (None when one of its six values is missing)."""
+    flat, habit, mse = (pd.Series(t[k], t["sources"], dtype=float) for k in ("flat", "habit", "mse"))
+    joint = pd.DataFrame(t["joint"], t["sources"], t["sources"], dtype=float) if t.get("joint") else None
+    a, spread, w, live_spread = cs.faded_blend(F[[m for m in F.index if m in t["sources"]]], flat, habit, mse, joint)
+    usual = {**t["usual"], "change": t["last"]}
+    off = cs.weather_correction({**weather, "change": a, "spread": live_spread}, usual, own["slopes"])
+    return a, spread, w, habit, off
 
 
 def _add_source_highs(day, values, stats):
@@ -225,7 +258,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
           now: int, now_block: dict | None = None, backtest: dict | None = None,
           used_out: dict | None = None, hourly_inputs: dict | None = None,
           station_block: dict | None = None, fog: dict | None = None,
-          alerts: dict | None = None, words: dict | None = None) -> dict:
+          alerts: dict | None = None, words: dict | None = None, slopes: dict | None = None) -> dict:
     """The public document for one place. Pure: no reading or writing.
     used_out, if given, gets the weights and any pre-trim amount per lead for
     the issue ledger. hourly_inputs ({"sources", "hourly_scores"}, from
@@ -236,7 +269,8 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
     nudge and today's so-far values use it, so a blended "now" leaves every
     forecast unchanged. Default: now_block. fog: the "fog" block, words: the
     "named_weather" block (citypage.words_block), alerts: the
-    "alerts" block (backend/wxc/citypage.py), each added as is when given."""
+    "alerts" block (backend/wxc/citypage.py), each added as is when given.
+    slopes: weather_slopes.json (score.pool_weather) for rule T1's weather-day correction."""
     pool = cfg["deterministic_pool"]
     issue = issue_date_at(now)
     newest_run = max((p["run_unix"] for p in pulls.values()), default=None)
@@ -307,6 +341,27 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
                                        cs.saved_joint(scores, L, "tmin"))
             mm, w_pcp = _precip(_with_normal(row["pcp"], N, T, "pcp", L, hz.PCP_NORMAL_FROM_LEAD),
                                 _stats(scores, L, "pcp"), L in cs.ADAPTIVE_RAIN_LEADS)
+        # Rule T1 (docs/ALGORITHM.md, 25 Dec 2026), where score.py saved its numbers: the faded habit in
+        # place of the flat one, then the weather-day correction. A low is halved or eased first, on its
+        # habit fix alone, and corrected after.
+        off, own_high = {}, None
+        if L in cs.T1_LEADS and not unverified:
+            weather = _sky(used, T, row["pcp"])
+            for var in ("tmax", "tmin"):
+                t = _weather(scores, L, var)
+                if not t or (partial and not tb.scored(place, L, var)):
+                    continue
+                own = _slopes(slopes, scores, place["id"], L, var)
+                if not (own or {}).get("slopes") or scores.get("issue_date") != issue.isoformat():
+                    continue  # the faded habit alone did not pass its test: the method before T1 until tonight's scoring
+                a, own_spread, wt, habit, off[var] = _weathered(row[var], t, weather, own)
+                if var == "tmin":
+                    lo, w_lo = a, wt
+                    continue
+                hi, spread, w = a - (off[var] or 0.0), own_spread, wt
+                high_stats = {m: {"habit_fix": habit[m] + (off[var] or 0.0)} for m in wt.dropna().index}
+                # Certainty: the recent miss and usual disagreement of the consensus shown, not the one before T1.
+                own_high = {"consensus_mae": own["consensus_mae"], "spread_ref": t["spread_ref"]}
         used_weights[L] = {"tmax": w, "tmin": w_lo, "pcp": w_pcp}
         low_scored = not partial or tb.scored(place, L, "tmin")
         halve = half_enabled and low_scored
@@ -320,6 +375,11 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
                 eased = cs.ease_low(raw, lo)
                 used_weights[L]["low_before_easing_c"] = _r(lo, 1) if eased != lo else None
                 lo = eased
+        if off.get("tmin") is not None:
+            lo -= off["tmin"]
+        for var, key in (("tmax", "high_weather_correction_c"), ("tmin", "low_weather_correction_c")):
+            if var in off:  # the correction applied, deg C; null when rule T1 ran on its faded habit alone
+                used_weights[L][key] = None if off[var] is None else _r(-off[var], 2) + 0.0
         if trim_enabled and L in cs.RAIN_LEADS:
             trim = scores.get("leads", {}).get(str(L), {}).get("pcp", {}).get("trim")
             if trim:
@@ -351,7 +411,7 @@ def build(place: dict, cfg: dict, scores: dict, pulls: dict, normal: pd.DataFram
         # Certainty is about the high: no high, no Certainty (review finding 3).
         c = None
         if not unverified and not math.isnan(hi) and (not partial or tb.scored(place, L, "tmax")):
-            st = (scores.get("leads", {}).get(str(L)) or {}).get("tmax", {})
+            st = own_high or (scores.get("leads", {}).get(str(L)) or {}).get("tmax", {})
             p = cert.certainty(pd.Series([st.get("consensus_mae")], dtype=float),
                                pd.Series([spread], dtype=float),
                                pd.Series([st.get("spread_ref")], dtype=float)).iloc[0]
@@ -705,7 +765,7 @@ def ledger_line(doc: dict, used: dict, pulls: dict, now: int) -> dict:
             "days": days}
     if any("precip_before_trim_mm" in u for u in used.values()):
         line["precip_before_trim_mm"] = [used[d["day"]].get("precip_before_trim_mm") for d in doc["days"]]
-    for key in ("low_before_halving_c", "low_before_easing_c"):
+    for key in ("low_before_halving_c", "low_before_easing_c", "high_weather_correction_c", "low_weather_correction_c"):
         if any(key in u for u in used.values()):
             line[key] = [(used.get(d["day"]) or {}).get(key) for d in doc["days"]]
     if any("condition" in d for d in doc["days"]):
@@ -924,7 +984,8 @@ def publish(place: dict, cfg: dict, store: Path, out_dir: Path, now: int | None 
                 hourly_inputs={"sources": sources, "hourly_scores": hscores, "store": store, "sky_habit": sky_in,
                                "wind_bias_kmh": hr.wind_bias(hourly_wind_fit, place, now)},
                 station_block=now_station, fog=fog, words=citypage.load_words(store, place, now),
-                alerts=geomet_alerts.enrich(citypage.load_alerts(store, place, now), store, place, now))
+                alerts=geomet_alerts.enrich(citypage.load_alerts(store, place, now), store, place, now),
+                slopes=_read(store / WEATHER_SLOPES))
     if backtest:  # written first, so the pointer never names a file that is not there yet
         path = out_dir / BACKTEST_DIR / f"{pid}.json"
         path.parent.mkdir(parents=True, exist_ok=True)

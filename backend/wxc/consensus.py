@@ -245,10 +245,11 @@ def saved_joint(scores: dict, lead: int, var: str) -> pd.DataFrame | None:
     return pd.DataFrame(j["matrix"], j["sources"], j["sources"], dtype=float) if j else None
 
 
-def temperature_stats(F: pd.DataFrame, obs: pd.Series, lead: int, issue) -> dict:
+def temperature_stats(F: pd.DataFrame, obs: pd.Series, lead: int, issue, sky: pd.DataFrame | None = None) -> dict:
     """Habit fix and mean squared error per source, plus the consensus's own
     recent miss and usual disagreement, as known on the issue date for a
-    forecast `lead` days ahead. Same windows as temperature_consensus."""
+    forecast `lead` days ahead. Same windows as temperature_consensus.
+    sky (the sources' median cloud, wind, rh and rain by day): adds rule T1's numbers on T1_LEADS."""
     F, obs, target = _as_of_frame(F, obs, issue, lead)
     E = F.sub(obs, axis=0)
     bias = _trailing(E, lead, BIAS_DAYS, 10)
@@ -257,13 +258,16 @@ def temperature_stats(F: pd.DataFrame, obs: pd.Series, lead: int, issue) -> dict
     ce = tc.consensus - obs
     # For the track record only (not used by the blend): the raw average miss
     # before the habit fix, and how many days each window holds.
-    return {"habit_fix": bias.loc[target], "mse": mse.loc[target], "joint": joint_at(E - bias, lead),
-            "consensus_mae": consensus_trailing_mae(tc.consensus, obs, lead).loc[target],
-            "spread_ref": spread_reference(tc.spread, lead).loc[target],
-            "mae": _trailing(E.abs(), lead, WEIGHT_DAYS, 20).loc[target],
-            "days": _trailing_count(E, lead, WEIGHT_DAYS).loc[target],
-            "bias_days": _trailing_count(E, lead, BIAS_DAYS).loc[target],
-            "consensus_days": _trailing_count(ce, lead, WEIGHT_DAYS).loc[target]}
+    stats = {"habit_fix": bias.loc[target], "mse": mse.loc[target], "joint": joint_at(E - bias, lead),
+             "consensus_mae": consensus_trailing_mae(tc.consensus, obs, lead).loc[target],
+             "spread_ref": spread_reference(tc.spread, lead).loc[target],
+             "mae": _trailing(E.abs(), lead, WEIGHT_DAYS, 20).loc[target],
+             "days": _trailing_count(E, lead, WEIGHT_DAYS).loc[target],
+             "bias_days": _trailing_count(E, lead, BIAS_DAYS).loc[target],
+             "consensus_days": _trailing_count(ce, lead, WEIGHT_DAYS).loc[target]}
+    if sky is not None and lead in T1_LEADS:
+        stats["t1"] = weather_stats(F, obs, lead, tc, sky)
+    return stats
 
 
 LOW_LEADS = range(1, 6)
@@ -379,3 +383,139 @@ def blend(forecasts: pd.Series, habit_fix: pd.Series, mse: pd.Series,
     cons = float((fbc * w).sum())
     spread = float(np.sqrt((w * (fbc - cons).pow(2)).sum()))
     return cons, spread, w
+
+
+# --- Rule T1: a faded habit and a weather-day correction (docs/ALGORITHM.md, 25 Dec 2026) ---
+# Settings frozen with backend/scripts/weather_correction.py; tests/test_live_rules.py checks that the
+# live path (score.py's saved numbers, then publish) and that script agree to 1e-6.
+T1_LEADS = range(1, 6)    # tested on days 1, 2, 3 and 5
+HALF_LIFE = 20.0          # days; a day weighs 0.5 ** (age / HALF_LIFE) in the habit and in the usual weather
+FADED_LEAST = 10          # days a faded average needs
+T1_SCALES = {"cloud": 30.0, "wind": 4.0, "rh": 13.0, "rain": 1.0, "change": 4.0, "spread": 1.0}
+T1_CLIP = 3.0             # scaled units
+POOL_PENALTY = 300.0      # ridge penalty on the pooled slopes
+STATION_PENALTY = 300.0   # ridge penalty on a place's offsets from them
+LEAST_ROWS = 200          # pooled place-days before the correction says anything
+LARGEST = 1.5             # deg C, limit on the correction
+USUAL = ("cloud", "wind", "rh", "rain", "spread")  # the values with a faded average
+
+
+def faded_mean(X: np.ndarray, lead: int) -> np.ndarray:
+    """For each row t, the average of the rows up to t - lead - 1 (the days known at issue time), a row
+    weighing 0.5 ** (age in days / HALF_LIFE). Missing values are skipped. Empty until FADED_LEAST
+    values exist. X is days by columns."""
+    X = np.asarray(X, float)
+    keep = 0.5 ** (1.0 / HALF_LIFE)
+    total, weight, count = (np.zeros(X.shape[1]) for _ in range(3))
+    out = np.full(X.shape, np.nan)
+    for t in range(lead + 1, len(X)):
+        row = X[t - lead - 1]
+        ok = np.isfinite(row)
+        total = keep * total + np.where(ok, row, 0.0)
+        weight = keep * weight + ok
+        count = count + ok
+        with np.errstate(invalid="ignore", divide="ignore"):
+            out[t] = np.where(count >= FADED_LEAST, total / weight, np.nan)
+    return out
+
+
+def weather_frame(F: pd.DataFrame, obs: pd.Series, lead: int, tc: pd.DataFrame, sky: pd.DataFrame) -> dict:
+    """Rule T1 day by day, as weather_correction.run. habit: each source's faded habit (the flat one until
+    FADED_LEAST days are known; missing where the flat one is). a: the consensus with it and the live
+    shares in tc (step A). spread: a's own. usual: the faded averages of USUAL (spread: the live one).
+    X: step B's six values in T1_SCALES order. sky: cloud, wind, rh and rain (log(1 + mm)) by day."""
+    Fv, o = F.to_numpy(float), obs.to_numpy(float)
+    flat = _trailing(F.sub(obs, axis=0), lead, BIAS_DAYS, 10).to_numpy(float)
+    faded = faded_mean(Fv - o[:, None], lead)
+    habit = np.where(np.isfinite(flat) & np.isfinite(faded), faded, flat)
+    W = tc[["w_" + str(m) for m in F.columns]].to_numpy(float)
+    has = np.isfinite(W)
+    a = np.where(has.any(axis=1), np.nansum(np.where(has, W * (Fv - habit), 0.0), axis=1), np.nan)
+    with np.errstate(invalid="ignore"):
+        spread = np.where(has.any(axis=1), np.sqrt(np.where(has, W * (Fv - habit - a[:, None]) ** 2, 0.0).sum(axis=1)), np.nan)
+    V = np.column_stack([sky.reindex(index=F.index, columns=USUAL[:4]).to_numpy(float), tc["spread"].to_numpy(float)])
+    usual = faded_mean(V, lead)
+    last = np.full(len(o), np.nan)
+    last[lead + 1:] = o[:max(0, len(o) - lead - 1)]                       # the observation of day t - lead - 1
+    scale = list(T1_SCALES.values())
+    X = np.column_stack([(V[:, :4] - usual[:, :4]) / scale[:4], (a - last) / scale[4], (V[:, 4] - usual[:, 4]) / scale[5]])
+    return {"habit": habit, "a": a, "spread": spread, "usual": usual, "last": last, "X": np.clip(X, -T1_CLIP, T1_CLIP)}
+
+
+def weather_stats(F: pd.DataFrame, obs: pd.Series, lead: int, tc: pd.DataFrame, sky: pd.DataFrame) -> dict:
+    """Rule T1's numbers for the last row of F (the target day) as known at issue time (observations from
+    the issue date on already hidden). For publish: habit, usual, last (the observation of the day before
+    the issue date), and the habit-fixed consensus's own recent miss and usual disagreement. For the
+    pooled slopes: this place's sums over its complete days (n, G = x x', h = x miss) and the newest
+    WEIGHT_DAYS + lead + 1 known days as rows of [consensus, observed, the six values]."""
+    t = weather_frame(F, obs, lead, tc, sky)
+    a, o = pd.Series(t["a"], F.index), obs.to_numpy(float)
+    ok = np.isfinite(t["a"] - o) & np.isfinite(t["X"]).all(axis=1)
+    X = t["X"][ok]
+    known = len(o) - lead - 1                                              # rows before the issue date
+    return {"habit": pd.Series(t["habit"][-1], F.columns), "usual": dict(zip(USUAL, t["usual"][-1])),
+            "last": t["last"][-1], "consensus_mae": consensus_trailing_mae(a, obs, lead).iloc[-1],
+            "consensus_days": _trailing_count(a - obs, lead, WEIGHT_DAYS).iloc[-1],
+            "spread_ref": spread_reference(pd.Series(t["spread"], F.index), lead).iloc[-1],
+            "n": int(ok.sum()), "G": X.T @ X, "h": X.T @ (t["a"] - o)[ok],
+            "rows": np.column_stack([t["a"], o, t["X"]])[max(0, known - WEIGHT_DAYS - lead - 1):max(0, known)]}
+
+
+def pooled_slopes(G: np.ndarray, h: np.ndarray, n) -> tuple[np.ndarray, np.ndarray] | None:
+    """Step B's slopes from each place's sums (G: places x 6 x 6, h: places x 6, n: its days): the pooled
+    set, and each place's own (pooled plus its offset), both shrunk. None under LEAST_ROWS pooled days."""
+    if np.sum(n) < LEAST_ROWS:
+        return None
+    P = G.shape[1]
+    eye = np.eye(P)
+    # A place's offset, given the pooled slopes b: (G + k I)^-1 (h - G b). Put back into the pooled equations.
+    solved = [np.linalg.solve(g + STATION_PENALTY * eye, np.c_[g, x]) for g, x in zip(G, h)]
+    A, b = POOL_PENALTY * eye, np.zeros(P)
+    for g, x, own in zip(G, h, solved):
+        A = A + g - g @ own[:, :P]
+        b = b + x - g @ own[:, P]
+    pooled = np.linalg.solve(A, b)
+    return pooled, np.array([pooled + own[:, P] - own[:, :P] @ pooled for own in solved])
+
+
+def weather_walk(y: np.ndarray, X: np.ndarray, lead: int, base=None) -> np.ndarray:
+    """Step B's forecast of the miss y (days x places) from X (days x places x six values), each day from
+    the days known at its issue time (up to t - lead - 1), as weather_correction.walk_forward_ridge.
+    base: the places' sums (G, h, n) over the days before the first row. NaN where nothing can be said."""
+    ok = np.isfinite(y) & np.isfinite(X).all(axis=2)
+    Xz, yz = np.where(ok[:, :, None], X, 0.0), np.where(ok, y, 0.0)
+    G0, h0, n0 = base if base is not None else (0.0, 0.0, 0.0)
+    G = G0 + np.cumsum(np.einsum("tsp,tsq->tspq", Xz, Xz), axis=0)
+    h = h0 + np.cumsum(Xz * yz[:, :, None], axis=0)
+    n = n0 + np.cumsum(ok, axis=0)
+    out = np.full(y.shape, np.nan)
+    for t in range(lead + 1, len(y)):
+        slopes = pooled_slopes(G[t - lead - 1], h[t - lead - 1], n[t - lead - 1])
+        if slopes is not None:
+            full = np.isfinite(X[t]).all(axis=1)
+            out[t, full] = (X[t, full] * slopes[1][full]).sum(axis=1)
+    return out
+
+
+def faded_blend(forecasts: pd.Series, flat: pd.Series, habit: pd.Series, mse: pd.Series,
+                joint: pd.DataFrame | None = None) -> tuple[float, float, pd.Series, float]:
+    """Step A for one day: the live shares (blend, with the flat habit) on each source less its faded
+    habit. Returns the consensus, its own spread, the shares and the live spread, which step B reads.
+    Matches weather_frame row by row."""
+    _, live_spread, w = blend(forecasts, flat, mse, joint=joint)
+    if w.notna().sum() == 0:
+        return float("nan"), float("nan"), w, live_spread
+    fbc = forecasts - habit.reindex(forecasts.index)
+    cons = float((fbc * w).sum())
+    return cons, float(np.sqrt((w * (fbc - cons).pow(2)).sum())), w, live_spread
+
+
+def weather_correction(day: dict, usual: dict, slopes) -> float | None:
+    """Step B for one day: deg C to take off the habit-fixed consensus, at most LARGEST. day and usual hold
+    the six values of T1_SCALES (change: the habit-fixed consensus against the last observed day; spread:
+    the live disagreement against its faded average). None when the slopes or one of the six is missing."""
+    x = np.array([(day.get(k), usual.get(k)) for k in T1_SCALES], float)   # None becomes missing
+    x = np.clip((x[:, 0] - x[:, 1]) / list(T1_SCALES.values()), -T1_CLIP, T1_CLIP)
+    if slopes is None or not np.isfinite(x).all():
+        return None
+    return float(np.clip(x @ np.asarray(slopes, float), -LARGEST, LARGEST))

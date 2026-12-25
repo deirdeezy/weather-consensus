@@ -3,6 +3,7 @@
   "rain_trim": true,
   "valley_lows": true,
   "half_cooling_lows": true,
+  "weather_correction": true,
   "deterministic_pool": [
     "ecmwf_ifs",
     "ecmwf_aifs025_single",

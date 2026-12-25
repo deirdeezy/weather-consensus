@@ -13,6 +13,7 @@ import pandas as pd
 
 CLIMATE_DAY_OFFSET_H = -6
 MIN_HOURS = 22  # a day needs at least 22 of 24 hourly values
+SKY = {"cloud": "cloud_cover", "wind": "wind_speed_10m", "rh": "relative_humidity_2m"}  # rule T1's daily means
 
 
 def hourly_to_daily(times, temp, precip=None, offset_h: int = CLIMATE_DAY_OFFSET_H,
@@ -50,4 +51,25 @@ def previous_runs_daily(payload: dict, offset_h: int = CLIMATE_DAY_OFFSET_H,
         if t is None or all(v is None for v in t):
             continue
         out[lead] = hourly_to_daily(h["time"], t, p, offset_h, hour_ending_rain=hour_ending_rain)
+    return out
+
+
+def hourly_means(times, series: dict, offset_h: int = CLIMATE_DAY_OFFSET_H, min_hours: int = MIN_HOURS) -> pd.DataFrame:
+    """Each hourly series as its mean over the climate day (rule T1's cloud, wind and humidity);
+    a day needs min_hours values, as the high and the low."""
+    if not series:
+        return pd.DataFrame()
+    df = pd.DataFrame({k: pd.to_numeric(pd.Series(v, dtype="object"), errors="coerce") for k, v in series.items()})
+    g = df.groupby((pd.to_datetime(times) + pd.Timedelta(hours=offset_h)).date)
+    return g.mean().where(g.count() >= min_hours)
+
+
+def previous_runs_means(payload: dict, leads, offset_h: int = CLIMATE_DAY_OFFSET_H) -> dict[int, pd.DataFrame]:
+    """Daily means per lead day of the SKY values a Previous Runs response holds."""
+    h = payload["hourly"]
+    out: dict[int, pd.DataFrame] = {}
+    for lead in leads:
+        got = {k: h[f"{v}_previous_day{lead}"] for k, v in SKY.items() if h.get(f"{v}_previous_day{lead}")}
+        if got:
+            out[lead] = hourly_means(h["time"], got, offset_h)
     return out
