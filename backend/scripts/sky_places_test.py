@@ -52,8 +52,8 @@ def main() -> None:
     for x in (new, live):
         x["date"] = pd.to_datetime(x.date).dt.date
     d = new.merge(live.rename(columns={"word": "live"}), on=["place", "date", "lead"]).merge(T.rename(columns={"word": "truth"}), on=["place", "date"])
-    rain = {p: dc.truth(p).pcp for p in pts}
-    d = d[(d.lead == 1) & (d.date >= START) & (d.date <= END) & [rain[p].get(day, np.nan) < wc.WET_MM for p, day in zip(d.place, d.date)]].copy()
+    rain = {p: dc.parse_daily(json.loads(gzip.decompress((dc.HISTORY / "eccc" / f"daily_{p}.json.gz").read_bytes()))).pcp for p in pts}
+    d = d[(d.lead == 1) & (d.date >= START) & (d.date <= END) & np.array([rain[p].get(day, np.nan) < wc.WET_MM for p, day in zip(d.place, d.date)])].copy()
     order = {w: i for i, w in enumerate(wc.SKY_WORDS)}
     for c in ("live", "word"):
         step = (d[c].map(order) - d.truth.map(order)).abs()
