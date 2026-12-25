@@ -2,7 +2,7 @@
 
   uv run pytest tests/test_trained_correction.py
 
-They run on made-up data, so they need no file. With forecasts.csv.gz and truth.csv.gz beside the repo root
+They run on made-up data, so they need no file. With forecasts.csv.gz and truth.csv.gz in data/cache/t1_sample
 (or WXC_DATA pointing at their folder) the look-ahead test also runs on the real stations.
 """
 import os
@@ -270,7 +270,7 @@ def test_empty_input():
 
 
 def _real():
-    for d in (os.environ.get("WXC_DATA"), ROOT, ROOT / "data"):
+    for d in (os.environ.get("WXC_DATA"), ROOT / "data/cache/t1_sample"):
         if d and (Path(d) / "forecasts.csv.gz").exists() and (Path(d) / "truth.csv.gz").exists():
             return Path(d)
     return None
@@ -278,12 +278,12 @@ def _real():
 
 @pytest.mark.skipif(_real() is None, reason="forecasts.csv.gz and truth.csv.gz not found")
 def test_no_look_ahead_real_stations():
-    """The same proof on three real stations with the frozen settings (about two minutes)."""
+    """The same proof on the nine real stations with the frozen settings. Three stations never reach MIN_ROWS, so the
+    learned part would stay off and prove nothing."""
     d = _real()
     f = pd.read_csv(d / "forecasts.csv.gz", dtype={"station": str})
     t = pd.read_csv(d / "truth.csv.gz", dtype={"station": str})
-    keep = sorted(f["station"].unique())[:3]
-    f, t = f[f["station"].isin(keep) & (f["date"] <= "2025-11-30")], t[t["station"].isin(keep) & (t["date"] <= "2025-11-30")]
+    f, t = f[f["date"] <= "2025-10-31"], t[t["date"] <= "2025-10-31"]
     K = pd.Timestamp("2025-09-14")
     f2, t2 = _alter(f, t, K)
     a = tc.predict(tc.fit(f, t, "2025-08-31"), f, t)

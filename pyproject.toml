@@ -13,6 +13,7 @@ dependencies = [
 dev = [
     "jsonschema>=4.26.0",
     "pytest>=8",
+    "scikit-learn>=1.10.0",
 ]
 
 [tool.pytest.ini_options]
