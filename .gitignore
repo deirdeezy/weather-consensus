@@ -40,3 +40,8 @@ docs/display/69-audit/
 
 # Codex builds (AGENTS.md)
 .build/
+
+# Browser tests (tests/e2e)
+tests/e2e/node_modules/
+test-results/
+playwright-report/

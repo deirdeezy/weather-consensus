@@ -195,6 +195,7 @@ function renderModalOverlay(sky) {
 const controls = placeControls(state, {read: readStorageJson, write: writeStorageJson, render, load: loadPlace});
 let forecastRequest;
 let lastAttempt = null; // when the last forecast load started, in ms
+let marineRequest = null;
 let lastMarineAttempt = null;
 
 // Reflow only the charts so changing the window width leaves the trip pickers alone.
@@ -246,7 +247,37 @@ function focusAgain(key) {
   return Boolean(node);
 }
 
-function render() {
+/**
+ * Puts `html` in `root` around `kept`, which never leaves the page: a date field that is taken out and put back
+ * forgets which part of the date was being typed. False if the new page has no such field.
+ */
+function redrawAround(root, html, kept) {
+  if (!root.contains?.(kept)) return false;
+  const fresh = document.createElement("template");
+  fresh.innerHTML = html;
+  let into = kept;
+  let from = fresh.content.querySelector(`[data-trip-field="${kept.dataset.tripField}"]`);
+  if (!from) return false;
+  // The time offered moves with the clock. A field someone has typed in is left alone, even its attributes.
+  if (kept.value === kept.defaultValue && kept.value !== from.value) kept.value = kept.defaultValue = from.value;
+  while (into !== root) {
+    const [parent, source] = [into.parentNode, from.parentNode];
+    if (into !== kept) {
+      for (const { name } of [...into.attributes]) if (!from.hasAttribute(name)) into.removeAttribute(name);
+      for (const { name, value } of [...from.attributes]) into.setAttribute(name, value);
+    }
+    for (const node of [...parent.childNodes]) if (node !== into) node.remove();
+    const nodes = [...source.childNodes];
+    const at = nodes.indexOf(from);
+    into.before(...nodes.slice(0, at));
+    into.after(...nodes.slice(at + 1));
+    [into, from] = [parent, source];
+  }
+  return true;
+}
+
+/** `edited`: the date field that just changed. While the cursor moves on inside it, the browser says nothing has focus. */
+function render({ edited = null } = {}) {
   // The sheet stays with its own alert: closed once that alert has ended, never swapped for another.
   if (state.modal?.type === "alert" && !activeAlerts(state.forecast?.alerts, state.now).some((e) => e.id === state.modal.id)) {
     state.modal = null;
@@ -312,7 +343,7 @@ function render() {
   }
   lastView = { view, settingsPage, modal: state.modal?.type };
 
-  appRoot.innerHTML = `<div class="shell${state.drawerOpen ? " is-drawer-open" : ""}">
+  const html = `<div class="shell${state.drawerOpen ? " is-drawer-open" : ""}">
     ${renderFeedbackButton(true)}
     <div class="sidebar-container">${renderSidebar(state)}</div>
     <main class="main-pane">
@@ -329,6 +360,9 @@ function render() {
     </main>
     ${renderMobileTabBar(state.page, globeSources(state.forecast, state.now))}
   </div>`;
+  const typing = edited ?? (document.activeElement?.dataset?.tripField ? document.activeElement : null);
+  const kept = Boolean(typing) && redrawAround(appRoot, html, typing);
+  if (!kept) appRoot.innerHTML = html;
 
   // A redraw of the same page keeps its painting and waves in place, with no flash or replay.
   const skyImage = document.querySelector?.(".page-sky-img");
@@ -369,6 +403,8 @@ function render() {
   } else if (!state.modal && hadModal) {
     focusAgain(modalOpener);
     modalOpener = null;
+  } else if (kept) {
+    // The field never lost the focus, and giving it again would forget a half-typed number.
   } else if (!focusAgain(focused) && state.modal && focused) {
     modalRoot.querySelector?.(".modal-close-btn")?.focus(); // a settings page change took the control away
   }
@@ -389,12 +425,16 @@ async function loadBacktest(placeId, ref) {
 }
 
 async function loadMarine() {
-  if (state.marineLoading) return;
+  // A request that never answers must not block the next one, or a new warning would never arrive.
+  if (marineRequest && Date.now() - lastMarineAttempt < RECHECK_MS) return;
+  marineRequest?.abort();
+  const request = new AbortController();
+  marineRequest = request;
   state.marineLoading = true;
   lastMarineAttempt = Date.now();
   render();
   try {
-    const res = await fetch(`../marine/${encodeURIComponent(DOUGLAS_CHANNEL.id)}.json`, { cache: "no-cache" });
+    const res = await fetch(`../marine/${encodeURIComponent(DOUGLAS_CHANNEL.id)}.json`, { cache: "no-cache", signal: request.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const raw = await res.json();
     const doc = decodeMarine(raw, DOUGLAS_CHANNEL);
@@ -402,8 +442,11 @@ async function loadMarine() {
   } catch {
     // Keep any previous valid doc; otherwise Marine page shows unavailable banner and official links.
   } finally {
-    state.marineLoading = false;
-    render();
+    if (marineRequest === request) {
+      marineRequest = null;
+      state.marineLoading = false;
+      render();
+    }
   }
 }
 
@@ -580,15 +623,28 @@ function refreshIfDue() {
   if (refreshDue(state.forecast?.issuedAt, lastAttempt, new Date())) loadPlace(state.selectedId, { silent: true });
 }
 
+async function loadPlaces() {
+  const res = await fetch("../places.json", { cache: "no-cache" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const raw = await res.json();
+  state.places = decodePlacesCatalogue(raw);
+  writeStorageJson(STORAGE_PLACES, raw);
+}
+
 async function init() {
   render();
+  if (state.page === "marine") loadMarine();
   let catalogueRead = true;
   try {
-    const res = await fetch("../places.json", { cache: "no-cache" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const raw = await res.json();
-    state.places = decodePlacesCatalogue(raw);
-    writeStorageJson(STORAGE_PLACES, raw);
+    const list = loadPlaces();
+    // With a list kept from last time, a slow one is not worth waiting for. It is used when it does arrive.
+    if (readStorageJson(STORAGE_PLACES, null)) {
+      let late = false;
+      list.then(() => late && render(), () => {});
+      await Promise.race([list, new Promise((_, reject) => window.setTimeout(() => { late = true; reject(); }, 4000))]);
+    } else {
+      await list;
+    }
   } catch {
     try {
       state.places = decodePlacesCatalogue(readStorageJson(STORAGE_PLACES, null));
@@ -636,11 +692,6 @@ async function init() {
       if (!params.get("now")) refreshIfDue();
     },
   });
-  await firstLoad;
-  if (state.page === "marine") {
-    loadMarine();
-  }
-
   if (!params.get("now")) {
     window.setInterval(() => {
       state.now = new Date();
@@ -648,6 +699,7 @@ async function init() {
       refreshIfDue();
     }, 60_000);
   }
+  await firstLoad;
 }
 
 window.addEventListener("resize", () => {
@@ -991,10 +1043,11 @@ document.addEventListener("change", (event) => {
     const val = target.value;
     if (!val) return;
     const parsed = fromLocalInputValue(val, DOUGLAS_CHANNEL.timeZone);
-    if (!parsed) return;
+    // Half-typed years arrive too: 0002 on the way to 2026.
+    if (!parsed || !(Math.abs(parsed - state.now) < 366 * 86400_000)) return;
     if (target.dataset.tripField === "launch") state.marineLaunch = parsed;
     if (target.dataset.tripField === "back") state.marineBack = parsed;
-    render();
+    render({ edited: target });
   }
 });
 

@@ -68,6 +68,8 @@ ios/                SwiftUI app (stage 3)
 ```
 uv sync                                          # set up Python 3.12 and packages
 uv run pytest -q                                 # tests
+node --test 'tests/web/*.mjs'                    # website unit tests
+cd tests/e2e && npm test                         # website in a real browser (set-up: tests/e2e/README.md)
 uv run python backend/scripts/backtest.py        # must show day 1 high about 1.00
 uv run python backend/scripts/backtest.py --align
 uv run python backend/scripts/refresh.py --dry-run  # which sources have a new run

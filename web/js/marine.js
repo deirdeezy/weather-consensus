@@ -829,6 +829,7 @@ export function fromLocalInputValue(value, tz) {
   if (!Number.isFinite(wall)) return null;
   const offset = (t) => Date.parse(`${toLocalInputValue(new Date(t), tz)}Z`) - Math.floor(t / 60_000) * 60_000;
   const t = wall - offset(wall);
+  if (!Number.isFinite(t)) return null; // a year still being typed, such as 0002
   return new Date(wall - offset(t));
 }
 
