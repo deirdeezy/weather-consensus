@@ -1280,3 +1280,10 @@ Script `backend/scripts/day_certainty.py`, output `docs/research/day_certainty/`
 - **What does hold**: the average. In all four sets, T1's mean said and mean came true are within 1 point (66.9% against 66.2% for lead 1 in 2026), and Brier beats the reference at both stations.
 - Lead 1 in 2026, how often high, low and general weather all came true: Kitimat 70.1% (338 days), Terrace 62.1% (327 days).
 - Not tuned a third time on the same days. Next judgement: the live record.
+
+- **Owner decision, 24 Dec 2026**: the percentage beside the adaptive consensus stays as it was, tomorrow's high alone. The measured rate for high, low and weather together (70% and 62%) is not shown. The work goes into making the weather call itself better.
+
+## Outside look at the day's weather call (set up 24 Dec 2026, before any idea was scored)
+- **Where the next-day call misses** (Kitimat and Terrace, 1 Jan to 7 Dec 2026, the word as rebuilt above, one vote per source): 106 general misses in 665 days. 81 are "wet" on a day under 1.0 mm (0.04 in); 46 of those had a trace (0.2 to 0.9 mm). Only 7 are wet days we called dry.
+- **Data handed out**: 12 BC stations, 9 models, leads 1, 2, 3 and 5, daily values. **Kept back**: every day from 1 May 2026, and stations 1018621, 1098941 and 1152105 entirely.
+- **How an idea is judged here**: written down with its settings frozen, then scored once on the kept-back days and stations against the shipped rule. To ship it must (a) get wet or dry right more often, or the exact sky word, with a 95% week-block interval above zero, (b) leave no station more than 2 points worse, (c) not miss more than 1 extra wet day of 5 mm (0.2 in) or more per 100 such days, (d) not raise the average rain miss.
