@@ -1301,3 +1301,18 @@ Script `backend/scripts/day_certainty.py`, output `docs/research/day_certainty/`
 - **Rule R1**: over the 60 days of habit-fixed misses that feed today's weights, measure how pairs of sources miss together (mean product of misses, pairs with 20 days or more), halve the off-diagonal values, solve for the lowest-error weights, set negatives to zero, then the same 2% and 35% limits. Fewer than 20 days: today's weights.
 - **Test**: the 12 BC stations with full history (Sep 2024 to 19 Dec 2026), leads 1, 2, 3 and 5, leaving out any station in the no-station study. Against `consensus.temperature_consensus`, same rows, 10,000 draws of whole weeks.
 - **Pass**: highs and lows each at least 1% closer, both intervals below zero; three quarters of stations better on each; no station more than 0.05 C (0.09 F) worse; days with a low under 0 C no worse.
+
+### Wet or dry: rule M (built by Perplexity, Claude Fable 5.2, on nine stations up to April 2026)
+Each model votes "wet" at its own cut-off, the amount it reached as often as the gauge reached 1.0 mm over the last 120 days, instead of 1.0 mm for all. A live wet call also stays wet when two models show 3.0 mm (0.12 in) or more. On a dry word the amount is 0. Script `backend/scripts/wet_day.py`.
+
+**Result on kept-back days and stations (24 Dec 2026, [table](research/wet_day/results.md)): PASS on all four marks.** 17,476 station-lead-days, leads 1, 2, 3 and 5:
+
+| | Before | After | Change, 95% interval |
+|---|---:|---:|---|
+| Wet or dry right | 85.8% | 87.1% | +1.25 points (+0.88 to +1.62) |
+| Said wet, stayed dry | 1,746 | 1,404 | |
+| Said dry, was wet | 728 | 851 | |
+| Days of 5 mm (0.2 in) or more missed, per 100 | 4.7 | 5.4 | +0.61 |
+| Average rain miss | 1.32 mm (0.052 in) | 1.22 mm (0.048 in) | -0.096 (-0.109 to -0.086) |
+
+No station worse over all leads. At Kitimat and Terrace for tomorrow alone the gain is small and not certain: 85.2% to 85.7% (+0.4, -1.1 to +2.2, 460 days). Not in the app yet.
