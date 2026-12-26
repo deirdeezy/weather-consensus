@@ -4074,3 +4074,4 @@
 {"time": "2026-12-26T00:03:46Z", "place": "victoria", "source": "meteofrance_seamless", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure southcentralus (runner setup record)"}
 {"time": "2026-12-26T00:05:22Z", "place": "tsawwassen", "source": "ecmwf_aifs025_single", "kind": "network", "detail": "try 1/8: <urlopen error _ssl.c:983: The handshake operation timed out>", "runner": "Azure southcentralus (runner setup record)"}
 {"time": "2026-12-26T00:05:48Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure southcentralus (runner setup record)"}
+{"time": "2026-12-26T00:11:12Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus (runner setup record)"}
