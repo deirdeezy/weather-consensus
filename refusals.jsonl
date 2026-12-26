@@ -4125,3 +4125,6 @@
 {"time": "2026-12-26T06:00:25Z", "place": "kitimat", "source": "eccc_citypage", "kind": "network", "detail": "try 2/3: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
 {"time": "2026-12-26T06:01:55Z", "place": "kitimat", "source": "eccc_citypage", "kind": "network", "detail": "try 3/3: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
 {"time": "2026-12-26T06:01:55Z", "place": "kitimat", "source": "eccc_citypage", "kind": "network", "detail": "no answer after 3 tries: <urlopen error timed out>", "runner": "AWS us-east-1 (runner setup record)"}
+{"time": "2026-12-26T06:10:28Z", "place": "kitimat", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure eastus (runner setup record)"}
+{"time": "2026-12-26T06:10:31Z", "place": "terrace", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure eastus (runner setup record)"}
+{"time": "2026-12-26T06:11:08Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure eastus (runner setup record)"}
