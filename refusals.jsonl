@@ -4160,3 +4160,6 @@
 {"time": "2026-12-26T10:59:15Z", "place": "burnaby", "source": "eccc_citypage", "kind": "network", "detail": "no answer after 3 tries: <urlopen error timed out>", "runner": "AWS us-west-2 (runner setup record)"}
 {"time": "2026-12-26T10:59:15Z", "place": "vancouver", "source": "eccc_citypage", "kind": "network", "detail": "no answer after 3 tries: <urlopen error timed out>", "runner": "AWS us-west-2 (runner setup record)"}
 {"time": "2026-12-26T10:59:15Z", "place": "tsawwassen", "source": "eccc_citypage", "kind": "network", "detail": "no answer after 3 tries: <urlopen error timed out>", "runner": "AWS us-west-2 (runner setup record)"}
+{"time": "2026-12-26T11:10:35Z", "place": "kitimat", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus2 (runner setup record)"}
+{"time": "2026-12-26T11:10:37Z", "place": "terrace", "source": "gfs_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus2 (runner setup record)"}
+{"time": "2026-12-26T11:11:11Z", "place": "yuma", "source": "gem_seamless", "kind": "same_run", "detail": "answer identical to the saved pull; not saved, run not recorded", "runner": "Azure westus2 (runner setup record)"}
