@@ -88,3 +88,5 @@
 {"date":"2026-12-23","source":"observer","cloud":100.0,"cls":"cloudy","sun":false,"word":"cloudy","sun_dsr":null,"hours":2,"scans_missing":0}
 {"date":"2026-12-24","source":"goes","cloud":85.0,"cls":"cloudy","sun":true,"word":"breaks","sun_dsr":null,"hours":6,"scans_missing":0}
 {"date":"2026-12-24","source":"observer","cloud":100.0,"cls":"cloudy","sun":false,"word":"cloudy","sun_dsr":null,"hours":2,"scans_missing":0}
+{"date":"2026-12-25","source":"goes","cloud":97.3,"cls":"cloudy","sun":true,"word":"breaks","sun_dsr":null,"hours":6,"scans_missing":0}
+{"date":"2026-12-25","source":"observer","cloud":100.0,"cls":"cloudy","sun":false,"word":"cloudy","sun_dsr":null,"hours":2,"scans_missing":0}
