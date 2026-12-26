@@ -40,6 +40,23 @@ import Testing
         #expect(layers(try #require(view.layer)).allSatisfy { $0.animation(forKey: "position") == nil })
     }
 
+    @Test func sourcesCircleTheGlobe() async throws {
+        let sources = [0.3, 0.2, 0.2, 0.1, 0.1, 0.1].map { OrbitScene.Source(color: RGB(0x3DD68C), weight: $0) }
+        let scene = OrbitScene(sources: sources, share: 89, word: "Certainty", counts: true, zoom: 1)
+        let started = ContinuousClock.now
+        scene.build(in: CALayer(), moving: true)
+        #expect(ContinuousClock.now - started < .milliseconds(250)) // built once, so the page opens without a stall
+        let (window, view) = try await show(FrameClock(make: { LayerSceneView<OrbitScene>() }) { $0.scene = scene }
+            .frame(width: OrbitScene.size.width, height: 190))
+        defer { window.orderOut(nil) }
+        try #require(!view.still)
+        func turning() throws -> Int { layers(try #require(view.layer)).filter { $0.animation(forKey: "transform.rotation.z") != nil }.count }
+        #expect(try turning() >= sources.count + 3) // each source's dot, the ring's two layers and the tag's rim
+        #expect(layers(try #require(view.layer)).contains { $0.animation(forKey: "zPosition") != nil }) // links pass the number
+        view.still = true
+        #expect(try turning() == 0)
+    }
+
     @Test func moonTurns() async throws {
         let (window, view) = try await show(TurningMoon(elongation: 180).frame(width: 72, height: 72))
         defer { window.orderOut(nil) }

@@ -6286,44 +6286,33 @@ button.ol-col:hover { background: var(--h-hover); }
 /* The live globe on the Consensus tab, on a deep blue disc so its colours read on any bar. */
 .mind-icon { display: block; border-radius: 50%; background: #081C50; }
 
-/* The Certainty tile (owner, 25 Dec 2026): above the sun and moon. Wide pages put it at the right of the sky. */
-.certainty-tile { padding: 14px 18px 16px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-.certainty-tile-head { display: flex; align-items: center; gap: 9px; }
-.certainty-tile-head h2 { flex: 1; margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.2px; color: #FFFFFF; }
-.certainty-tile-head .info-icon-btn { color: #FFFFFF; }
+/* The Certainty tile (owner, 26 Dec 2026): small, above the sun and moon. Tablets and computers put it at the right of the sky. */
+.certainty-tile { position: relative; width: 230px; margin-inline: auto; padding: 0; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.certainty-tile-head { position: absolute; z-index: 1; inset: 11px 6px auto 13px; display: flex; align-items: center; gap: 6px; height: 22px; }
+.certainty-tile-head h2 { flex: 1; margin: 0; font-size: 15px; line-height: 22px; font-weight: 700; letter-spacing: 0; white-space: nowrap; color: #FFFFFF; }
+.certainty-tile-head .info-icon-btn { flex: none; color: #FFFFFF; }
 .certainty-tile-logo { flex-shrink: 0; }
-.certainty-tile-body { display: flex; align-items: center; justify-content: center; gap: clamp(18px, 8%, 40px); margin-top: 6px; }
-.mind-dial { flex: 0 0 auto; width: 176px; height: 176px; }
-.certainty-tile-number { display: flex; align-items: flex-start; font-size: 76px; line-height: .95; font-weight: 800; letter-spacing: -2.5px; font-variant-numeric: tabular-nums; }
-.certainty-tile-number small { margin: 5px 0 0 5px; font-size: 34px; line-height: 1; font-weight: 700; letter-spacing: 0; }
-.certainty-tile-label { margin-top: 4px; font-size: 20px; font-weight: 600; letter-spacing: -.3px; color: var(--h-text-body); }
-@media (max-width: 767px) {
-  .certainty-tile { padding: 12px 14px 14px; }
-  .mind-dial { width: 150px; height: 150px; }
-  .certainty-tile-number { font-size: 64px; }
-  .certainty-tile-number small { font-size: 29px; }
-  .certainty-tile-label { font-size: 18px; }
-}
-@media (min-width: 1024px) {
+.certainty-orbit { display: block; width: 100%; height: 206px; }
+@media (min-width: 768px) {
   .weather-top-grid.has-tomorrow {
     display: grid;
-    grid-template: "hero hero" "offline offline" "alerts alerts" "dials dials" "tile sky" / minmax(0, 1fr) minmax(0, 1fr);
+    grid-template: "hero tile" "offline tile" "alerts tile" "strip strip" / minmax(0, 1fr) 230px;
     gap: 0 14px;
-    padding-bottom: 18px;
-    border-bottom: 1px solid var(--h-hairline);
   }
   .has-tomorrow > .weather-hero-reading { grid-area: hero; }
   .has-tomorrow > .offline-status { grid-area: offline; margin-top: 14px; }
   .has-tomorrow > .alerts-section { grid-area: alerts; margin-top: 14px; }
-  .has-tomorrow > .certainty-tile { grid-area: tile; margin-top: 14px; }
-  .has-tomorrow > .now-readings-strip { display: contents; }
-  .has-tomorrow > .now-readings-strip.is-dimmed > * { opacity: var(--h-dim-opacity); }
-  .has-tomorrow .instruments { grid-area: dials; margin-top: 14px; }
-  .has-tomorrow .sky-panel { grid-area: sky; margin-top: 14px; }
+  .has-tomorrow > .certainty-tile { grid-area: tile; align-self: end; justify-self: end; margin: 0; }
+  .has-tomorrow > .now-readings-strip { grid-area: strip; margin-top: 14px; }
 }
 @media (min-width: 1180px) {
   .weather-top-grid.has-tomorrow {
     grid-template: "hero tile" "offline tile" "alerts tile" "dials sky" / minmax(0, 1fr) minmax(0, 456px);
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--h-hairline);
   }
-  .has-tomorrow > .certainty-tile { align-self: end; margin-top: 0; }
+  .has-tomorrow > .now-readings-strip { display: contents; }
+  .has-tomorrow > .now-readings-strip.is-dimmed > * { opacity: var(--h-dim-opacity); }
+  .has-tomorrow .instruments { grid-area: dials; margin-top: 14px; }
+  .has-tomorrow .sky-panel { grid-area: sky; margin-top: 14px; }
 }

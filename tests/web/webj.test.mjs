@@ -1,4 +1,5 @@
 import test from "node:test";
+import { orbitSeat } from "../../web/js/orbit.js";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -335,24 +336,36 @@ test("The source lines start at staggered points, about half the room on a wide 
   assert.ok(waveLengths(waveLayout(day), 150).every((v) => v > 119 && v <= 150));
 });
 
-test("5. The Certainty tile: logo and Adaptive consensus on top, the live globe in a ring of the sources, the number beside it", () => {
+test("5. The Certainty tile: logo and Adaptive Consensus on top, the sources circling the live globe with the number inside", () => {
   const forecast = decodeForecast(makeSampleForecast());
   const day = forecast.days[0];
   const units = unitsFromSettings(DEFAULT_SETTINGS);
   const html = renderCertaintyTile(day, { forecast, units, infoDay: 1 });
 
-  assert.match(html, /certainty-tile-logo[\s\S]*Adaptive consensus[\s\S]*data-action="open-forecast-high-info"[\s\S]*mind-dial[\s\S]*certainty-tile-count">87<\/span><small>%<\/small>[\s\S]*Certainty/);
-  const dial = html.match(/data-share="(\d+)" data-key="[^"]+" data-sources="([^"]+)"/);
-  assert.equal(dial[1], "87");
-  assert.deepEqual(JSON.parse(dial[2].replaceAll("&quot;", '"')).map((s) => s.w), day.highBySource.map((h) => h.weight));
+  assert.match(html, /certainty-tile-logo[\s\S]*Adaptive Consensus[\s\S]*data-action="open-forecast-high-info"[\s\S]*certainty-orbit/);
+  const orbit = html.match(/data-share="(\d+)" data-key="[^"]+" data-sources="([^"]+)"/);
+  assert.equal(orbit[1], "87");
+  assert.deepEqual(JSON.parse(orbit[2].replaceAll("&quot;", '"')).map((s) => s.w), day.highBySource.map((h) => h.weight));
   assert.doesNotMatch(html, /source-waves-svg|mind-canvas/); // no lines on the main page (owner, 25 Dec 2026)
+  // The picture is a canvas, so the words are on it for a screen reader.
   assert.match(html, /role="img" aria-label="Tomorrow’s high[^"]*Certainty 87%/);
 
-  // Never a full ring, and an empty one where nothing was measured.
+  // Never 100, and no number where nothing was measured.
   assert.match(renderCertaintyTile({ ...day, certainty: 100 }, { forecast, units }), /data-share="99"/);
-  const none = renderCertaintyTile({ ...day, certainty: null }, { forecast, units });
-  assert.match(none, /data-share="0"/);
-  assert.doesNotMatch(none, /<small>%/);
+  assert.match(renderCertaintyTile({ ...day, certainty: null }, { forecast, units }), /data-share=""/);
+});
+
+test("5a. Every source has its own seat on the ring, evenly spaced, with the two heaviest well apart", () => {
+  for (let count = 1; count <= 14; count++) {
+    const seats = Array.from({ length: count }, (_, i) => orbitSeat(i, count));
+    assert.deepEqual([...seats].sort((a, b) => a - b).map((s) => Math.round(s * count)), [...Array(count).keys()]);
+    if (count < 5) continue;
+    const gap = Math.abs(seats[1] - seats[0]);
+    assert.ok(Math.min(gap, 1 - gap) >= 0.15, `${count} sources: ${gap}`);
+  }
+  // Shared with ios/WeatherConsensusTests/SourceWavesTests.swift.
+  assert.deepEqual([...Array(9).keys()].map((i) => Math.round(orbitSeat(i, 9) * 9)), [0, 4, 8, 3, 7, 2, 6, 1, 5]);
+  assert.deepEqual([...Array(6).keys()].map((i) => Math.round(orbitSeat(i, 6) * 6)), [0, 1, 2, 3, 4, 5]);
 });
 
 test("5b. The Consensus chart runs its lines into the live globe, not the logo", () => {

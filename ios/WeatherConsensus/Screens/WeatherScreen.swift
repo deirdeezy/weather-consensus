@@ -69,13 +69,13 @@ struct WeatherScreen: View {
                                 WeatherHero(forecast: forecast, now: now, desktop: true)
                                 WeatherWarnings(forecast: forecast, alerts: model.alerts, now: now)
                             }
-                            TomorrowTile(forecast: forecast, now: now)
+                            TomorrowTile(forecast: forecast, now: now).frame(maxWidth: .infinity, alignment: .trailing)
                         }
                     } else {
                         header(style: style, now: now)
                         WeatherHero(forecast: forecast, now: now, desktop: false)
                         WeatherWarnings(forecast: forecast, alerts: model.alerts, now: now)
-                        TomorrowTile(forecast: forecast, now: now).padding(.vertical, 4)
+                        TomorrowTile(forecast: forecast, now: now).frame(maxWidth: .infinity).padding(.vertical, 4)
                     }
                     WeatherReadings(forecast: forecast, now: now)
                 }

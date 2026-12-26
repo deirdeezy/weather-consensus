@@ -267,12 +267,12 @@ test("Adaptive consensus waves show three-circle mark, Certainty ring only and i
     units: unitsFromSettings(DEFAULT_SETTINGS),
     infoDay: 1,
   });
-  assert.match(tile, /certainty-tile-count">87<\/span>/);
-  assert.match(tile, /Adaptive consensus/);
+  assert.match(tile, /data-share="87"/);
+  assert.match(tile, /Adaptive Consensus/);
   assert.match(tile, /data-action="open-forecast-high-info"/);
 
   const weatherHtml = renderWeatherPage(state, sky);
-  assert.match(weatherHtml, /Adaptive consensus/);
+  assert.match(weatherHtml, /Adaptive Consensus/);
   assert.match(weatherHtml, /data-action="open-forecast-high-info"/);
   assert.doesNotMatch(weatherHtml, /\bSample\b/);
   assert.match(weatherHtml, /models via <a[^>]*>Open-Meteo\.com<\/a>/);

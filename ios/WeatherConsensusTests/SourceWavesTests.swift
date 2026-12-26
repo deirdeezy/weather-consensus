@@ -45,6 +45,13 @@ struct SourceWavesTests {
         #expect(CertaintyTile.share(day(certainty: nil), noStation: false) == nil)
         #expect(CertaintyTile.share(day(certainty: 86), noStation: true) == nil)
     }
+    /// Shared with tests/web/webj.test.mjs, so both platforms seat the sources the same way round the ring.
+    @MainActor @Test func orbitSeats() {
+        #expect((0..<9).map { Int((OrbitScene.seat($0, of: 9) * 9).rounded()) } == [0, 4, 8, 3, 7, 2, 6, 1, 5])
+        #expect((0..<6).map { Int((OrbitScene.seat($0, of: 6) * 6).rounded()) } == [0, 1, 2, 3, 4, 5])
+        for count in 1...14 { #expect(Set((0..<count).map { OrbitScene.seat($0, of: count) }).count == count) }
+    }
+
     @Test func mindColoursFollowTheWeights() {
         let weights = [0.35, 0.3, 0.2, 0.1, 0.05]
         var counts = [Int](repeating: 0, count: 5)

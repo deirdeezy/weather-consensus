@@ -29,9 +29,9 @@ final class UIJRenderTests: XCTestCase {
             .modifier(ForecastTabAppearance())
             .environment(\.nowOverride, sample.clock)
             let name = night ? "night" : "day"
-            try await capture(tabs, window, name, wait: 3500) // the Certainty ring has filled
+            try await capture(tabs, window, name, wait: 3500) // the Certainty number has counted up
             if !night { try await capture(tabs.dynamicTypeSize(.accessibility2), window, "day-large-type") }
-            try await capture(tabs, window, name + "-again") // the ring stays full the second time
+            try await capture(tabs, window, name + "-again") // the number does not count again
             let scroll = try XCTUnwrap(verticalScroll(window))
             scroll.setContentOffset(CGPoint(x: 0, y: night ? 570 : 530), animated: false)
             try await Task.sleep(for: .milliseconds(350))

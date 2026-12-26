@@ -288,14 +288,13 @@ export function renderSourceWavesSvg(
   </svg>${mindCanvas}`;
 }
 
-/** The Certainty tile above the sun and moon (owner, 25 Dec 2026): the logo and "Adaptive consensus" on top, then the live
- * globe inside a ring filled to the Certainty of tomorrow's high. The ring's pieces are the sources, each as long as its
- * weight. The number stands beside it, set like the big temperature. */
+/** The Certainty tile above the sun and moon (owner, 26 Dec 2026): the logo and "Adaptive Consensus" on top, then the
+ * sources circling the live globe with the Certainty of tomorrow's high inside it (js/orbit.js). */
 export function renderCertaintyTile(day, { title = "Tomorrow’s high", noStation = false, forecast = null, units, infoDay = null } = {}) {
   const layout = day?.high != null ? waveLayout(day) : null;
   if (!layout) return "";
   const empty = noStation || day.certainty == null || day.highScored === false;
-  const share = empty ? 0 : Math.max(0, Math.min(99, Math.round(day.certainty)));
+  const share = empty ? "" : Math.max(0, Math.min(99, Math.round(day.certainty)));
   const sources = layout.sources.map((row) => ({ c: sourceColor(row.id), w: row.weight }));
   const label = waveAccessibleLabel(title, day, layout, {
     sources: forecast?.sources ?? [],
@@ -306,17 +305,11 @@ export function renderCertaintyTile(day, { title = "Tomorrow’s high", noStatio
   const dayAttr = escHtml(infoDay ?? day.day);
   return `<section class="certainty-tile readings-panel">
     <div class="certainty-tile-head">
-      <svg class="certainty-tile-logo" width="24" height="24" viewBox="205 215 614 590" aria-hidden="true">${consensusLogo()}</svg>
-      <h2>Adaptive consensus</h2>
+      <svg class="certainty-tile-logo" width="21" height="21" viewBox="205 215 614 590" aria-hidden="true">${consensusLogo()}</svg>
+      <h2>Adaptive Consensus</h2>
       <button type="button" class="info-icon-btn" data-action="open-forecast-high-info" data-day="${dayAttr}" data-title="${escHtml(title)}" aria-label="About adaptive consensus">${uiIcon("info", 16)}</button>
     </div>
-    <div class="certainty-tile-body" role="img" aria-label="${escHtml(label)}">
-      <canvas class="mind-dial" data-share="${share}" data-key="${escHtml(`${forecast?.place?.id ?? ""} ${share}`)}" data-sources="${escHtml(JSON.stringify(sources))}"></canvas>
-      <div class="certainty-tile-words">
-        <div class="certainty-tile-number">${empty ? MISSING : `<span class="certainty-tile-count">${share}</span><small>%</small>`}</div>
-        <div class="certainty-tile-label">Certainty</div>
-      </div>
-    </div>
+    <canvas class="certainty-orbit" role="img" aria-label="${escHtml(label)}" data-share="${share}" data-key="${escHtml(`${forecast?.place?.id ?? ""} ${share}`)}" data-sources="${escHtml(JSON.stringify(sources))}"></canvas>
   </section>`;
 }
 

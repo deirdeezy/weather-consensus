@@ -3,66 +3,15 @@
 // fills a share of the links and points equal to its real weight for that day.
 // Same drawing as ios/WeatherConsensus/Screens/ThinkingMind.swift; keep the two in step.
 
-const TURN = Math.PI * 2;
-const WHITE = "#EAF3FF";
+import { WHITE, noise, shapeOf, sourceShare, spark } from "./mind-parts.js";
+import { drawOrbit } from "./orbit.js";
+
+export { sourceShare };
+
 const STILL = 4.5; // the frame shown under Reduce Motion
 
-const noise = (n) => {
-  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-};
-
-/** The globe's points and links. */
-function shapeOf(count, reach) {
-  const nodes = Array.from({ length: count }, (_, i) => {
-    const y = 1 - (2 * (i + 0.5)) / count;
-    const r = Math.sqrt(1 - y * y);
-    return [Math.cos(i * 2.39996) * r, y, Math.sin(i * 2.39996) * r];
-  });
-  const links = [];
-  nodes.forEach((a, i) => nodes.forEach((b, j) => {
-    if (j > i && (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2 < reach) links.push([i, j]);
-  }));
-  return { nodes, links };
-}
 const GLOBE = shapeOf(30, 0.42);
 const ICON = shapeOf(14, 0.95); // fewer points, so it reads at icon size
-
-/** Which source colours item `i`: spread evenly, so each source's share of the items follows its weight. */
-export function sourceShare(i, weights) {
-  const total = weights.reduce((sum, w) => sum + w, 0);
-  if (!(total > 0)) return weights.length ? i % weights.length : 0;
-  let left = (((i + 0.5) * 0.618034) % 1) * total;
-  for (let k = 0; k < weights.length; k++) {
-    left -= weights[k];
-    if (left < 0) return k;
-  }
-  return weights.length - 1;
-}
-
-const sprites = new Map();
-function sprite(color) {
-  if (!sprites.has(color)) {
-    const s = document.createElement("canvas");
-    s.width = s.height = 64;
-    const g = s.getContext("2d");
-    const glow = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    glow.addColorStop(0, "#FFFFFF");
-    glow.addColorStop(0.14, color);
-    glow.addColorStop(0.4, `${color}55`);
-    glow.addColorStop(1, `${color}00`);
-    g.fillStyle = glow;
-    g.fillRect(0, 0, 64, 64);
-    sprites.set(color, s);
-  }
-  return sprites.get(color);
-}
-
-function spark(g, x, y, r, color, alpha) {
-  g.globalAlpha = Math.min(1, Math.max(0, alpha));
-  g.drawImage(sprite(color), x - r, y - r, r * 2, r * 2);
-  g.globalAlpha = 1;
-}
 
 /** One frame. `waves`: [{ p: [x0,y0,x1,y1,x2,y2,x3,y3], c: colour, w: weight }]. */
 export function drawMind(g, { x, y, r: R, waves, icon = false }, t) {
@@ -129,7 +78,7 @@ export function drawMind(g, { x, y, r: R, waves, icon = false }, t) {
   g.globalCompositeOperation = "source-over";
 }
 
-let globes = []; // the canvases over source lines, and the Certainty ring
+let globes = []; // the canvases over source lines, and the Certainty tile
 let icons = []; // the small globes on the Consensus tabs
 let lastFrame = 0;
 let request = 0;
@@ -155,66 +104,35 @@ function paintIcon(canvas, t) {
   drawMind(g, { x: size / 2, y: size / 2, r: size * 0.375, waves: canvas.mindWaves, icon: true }, t);
 }
 
-const DIAL_S = 1; // seconds for the ring to fill
-let dialKey = null; // the place and Certainty last shown, so a redraw does not fill the ring again
-let dialFrom = -99;
+const FILL_S = 1.2; // seconds for the number to count up
+let orbitKey = null; // the place and Certainty last shown, so a redraw does not count up again
+let orbitFrom = -99;
 
-/** The Certainty ring round the globe. `share` is how full it is, 0 to 1; its pieces follow the sources' weights. */
-function drawDial(g, size, waves, share, t) {
-  const c = size / 2;
-  const R = size * 0.452;
-  drawMind(g, { x: c, y: c, r: size * 0.315, waves }, t);
-  g.lineCap = "butt";
-  g.lineWidth = size * 0.06;
-  g.strokeStyle = "rgba(255, 255, 255, 0.14)";
-  g.beginPath();
-  g.arc(c, c, R, 0, TURN);
-  g.stroke();
-  const total = waves.reduce((sum, wave) => sum + wave.w, 0);
-  if (!(total > 0) || !(share > 0)) return;
-  let from = -TURN / 4;
-  waves.forEach((wave, i) => {
-    const sweep = (TURN * share * wave.w) / total;
-    g.strokeStyle = wave.c;
-    g.beginPath();
-    g.arc(c, c, R, from, from + sweep - Math.min(0.03, sweep / 3));
-    g.stroke();
-    for (let j = 0; j < 2; j++) { // sparks from each piece into the globe
-      const f = (t * (0.2 + wave.w) + j / 2 + noise(i)) % 1;
-      const at = from + sweep * (0.3 + 0.4 * j);
-      const reach = R - size * (0.03 + 0.13 * f);
-      spark(g, c + Math.cos(at) * reach, c + Math.sin(at) * reach, size * 0.03, wave.c, Math.sin(f * Math.PI));
-    }
-    from += sweep;
-  });
-}
-
-function paintDial(canvas, t) {
+function paintOrbit(canvas, t) {
   const g = canvas.getContext("2d");
-  const size = canvas.clientWidth;
-  if (!g || !size) return;
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  if (!g || !width || !height) return;
   if (!canvas.mindScene) {
     const density = Math.min(3, window.devicePixelRatio || 1);
-    canvas.width = canvas.height = Math.round(size * density);
-    canvas.mindScene = { waves: JSON.parse(canvas.dataset.sources), density };
+    canvas.width = Math.round(width * density);
+    canvas.height = Math.round(height * density);
+    canvas.mindScene = { density, sources: JSON.parse(canvas.dataset.sources), ink: document.createElement("canvas") };
   }
-  if (canvas.dataset.key !== dialKey) {
-    dialKey = canvas.dataset.key;
-    dialFrom = t === STILL ? -99 : t;
+  if (canvas.dataset.key !== orbitKey) {
+    orbitKey = canvas.dataset.key;
+    orbitFrom = t === STILL ? -99 : t;
   }
-  const filled = 1 - (1 - Math.min(1, Math.max(0, (t - dialFrom) / DIAL_S))) ** 3;
-  const share = Number(canvas.dataset.share);
-  const { waves, density } = canvas.mindScene;
+  const { density, sources, ink } = canvas.mindScene;
+  const share = canvas.dataset.share === "" ? null : Number(canvas.dataset.share);
   g.setTransform(density, 0, 0, density, 0, 0);
-  g.clearRect(0, 0, size, size);
-  drawDial(g, size, waves, (share / 100) * filled, t);
-  const count = canvas.parentElement?.querySelector(".certainty-tile-count");
-  const text = String(Math.round(share * filled));
-  if (count && count.textContent !== text) count.textContent = text;
+  g.clearRect(0, 0, width, height);
+  const filled = 1 - (1 - Math.min(1, Math.max(0, (t - orbitFrom) / FILL_S))) ** 3;
+  drawOrbit(g, { width, height, density, ink, sources, share, filled }, t);
 }
 
 function paint(canvas, t) {
-  if (canvas.classList.contains("mind-dial")) return paintDial(canvas, t);
+  if (canvas.classList.contains("certainty-orbit")) return paintOrbit(canvas, t);
   const svg = canvas.parentElement?.querySelector(".source-waves-svg");
   const g = canvas.getContext("2d");
   if (!svg || !g) return;
@@ -264,7 +182,7 @@ export function startMind(root) {
   } else if (still) {
     for (const icon of icons) paintIcon(icon, now); // one may have come into view with a new width
   }
-  const canvases = [...root.querySelectorAll(".mind-canvas, .mind-dial")].filter((canvas) => canvas.getContext);
+  const canvases = [...root.querySelectorAll(".mind-canvas, .certainty-orbit")].filter((canvas) => canvas.getContext);
   if (canvases.length === globes.length && canvases.every((canvas, i) => canvas === globes[i])) return;
   for (const watcher of watchers) watcher.disconnect();
   watchers = [];
@@ -287,4 +205,5 @@ export function startMind(root) {
     paint(canvas, now); // no empty frame after a redraw
   }
   if (globes.length) wake();
+  if (still) document.fonts?.ready.then(() => globes.forEach((canvas) => canvas.isConnected && paint(canvas, STILL))); // the number needs Inter
 }
