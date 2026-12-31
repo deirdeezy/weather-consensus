@@ -1,0 +1,87 @@
+name: Send
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Test case
+        type: choice
+        required: true
+        options: [one, two, upgrade, ended]
+  workflow_call:
+    inputs:
+      publisher:
+        type: string
+        required: true
+    secrets:
+      CODE_KEY:
+        required: true
+      DATA_KEY:
+        required: true
+      CODE_REPO:
+        required: true
+      DATA_REPO:
+        required: true
+      OPTS:
+        required: true
+      CLOUDKIT_PRIVATE_KEY:
+        required: false
+      CLOUDKIT_KEY_ID:
+        required: false
+
+permissions: {}
+
+jobs:
+  send:
+    if: inputs.publisher != '' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    environment: cloudkit-development
+    timeout-minutes: 5
+    continue-on-error: true
+    concurrency:
+      group: warning-push
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Get
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run
+        env:
+          CODE_KEY: ${{ secrets.CODE_KEY }}
+          DATA_KEY: ${{ secrets.DATA_KEY }}
+          CODE_REPO: ${{ secrets.CODE_REPO }}
+          DATA_REPO: ${{ secrets.DATA_REPO }}
+          OPTS: ${{ secrets.OPTS }}
+          PUBLISHER: ${{ inputs.publisher }}
+          CLOUDKIT_PRIVATE_KEY: ${{ secrets.CLOUDKIT_PRIVATE_KEY }}
+          CLOUDKIT_KEY_ID: ${{ secrets.CLOUDKIT_KEY_ID }}
+          LIMIT: "210"
+        run: bash run.sh send
+
+  test:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publisher == '' && inputs.scenario != ''
+    runs-on: ubuntu-24.04
+    environment: cloudkit-development
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - name: Get
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run
+        env:
+          CODE_KEY: ${{ secrets.CODE_KEY }}
+          DATA_KEY: ${{ secrets.DATA_KEY }}
+          CODE_REPO: ${{ secrets.CODE_REPO }}
+          DATA_REPO: ${{ secrets.DATA_REPO }}
+          OPTS: ${{ secrets.OPTS }}
+          SCENARIO: ${{ inputs.scenario }}
+          CLOUDKIT_PRIVATE_KEY: ${{ secrets.CLOUDKIT_PRIVATE_KEY }}
+          CLOUDKIT_KEY_ID: ${{ secrets.CLOUDKIT_KEY_ID }}
+          LIMIT: "110"
+        run: bash run.sh test

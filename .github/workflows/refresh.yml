@@ -1,0 +1,77 @@
+name: Refresh
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+# Runs wait their turn; none is dropped or cancelled.
+concurrency:
+  group: data-branch
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - name: Get
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run
+        env:
+          CODE_KEY: ${{ secrets.CODE_KEY }}
+          DATA_KEY: ${{ secrets.DATA_KEY }}
+          CODE_REPO: ${{ secrets.CODE_REPO }}
+          DATA_REPO: ${{ secrets.DATA_REPO }}
+          OPTS: ${{ secrets.OPTS }}
+          LIMIT: "630"
+        run: bash run.sh refresh --site
+      - name: Upload
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f  # v7.0.0
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
+
+  send:
+    needs: run
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/send.yml
+    with:
+      publisher: refresh
+    secrets:
+      CODE_KEY: ${{ secrets.CODE_KEY }}
+      DATA_KEY: ${{ secrets.DATA_KEY }}
+      CODE_REPO: ${{ secrets.CODE_REPO }}
+      DATA_REPO: ${{ secrets.DATA_REPO }}
+      OPTS: ${{ secrets.OPTS }}
+      CLOUDKIT_PRIVATE_KEY: ${{ secrets.CLOUDKIT_PRIVATE_KEY }}
+      CLOUDKIT_KEY_ID: ${{ secrets.CLOUDKIT_KEY_ID }}
+
+  deploy:
+    needs: run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1

@@ -1,0 +1,40 @@
+name: Daily
+
+on:
+  workflow_dispatch:
+    inputs:
+      flag:
+        description: "Flag"
+        type: boolean
+        default: false
+
+permissions: {}
+
+# Its own queue: no other workflow waits for this one.
+concurrency:
+  group: daily
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Get
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run
+        env:
+          CODE_KEY: ${{ secrets.CODE_KEY }}
+          DATA_KEY: ${{ secrets.DATA_KEY }}
+          CODE_REPO: ${{ secrets.CODE_REPO }}
+          DATA_REPO: ${{ secrets.DATA_REPO }}
+          OPTS: ${{ secrets.OPTS }}
+          FLAG: ${{ inputs.flag }}
+          LIMIT: "810"
+        run: bash run.sh daily

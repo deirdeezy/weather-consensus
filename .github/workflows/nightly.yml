@@ -1,0 +1,145 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: "47 9 * * *"
+    - cron: "47 15 * * *"
+  workflow_dispatch:
+    inputs:
+      flag:
+        description: "Flag"
+        type: boolean
+        default: false
+
+permissions: {}
+
+# Runs wait their turn; none is dropped or cancelled.
+concurrency:
+  group: data-branch
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    outputs:
+      again: ${{ steps.run.outputs.again }}
+      idle: ${{ steps.run.outputs.idle }}
+    steps:
+      - name: Get
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run
+        id: run
+        env:
+          CODE_KEY: ${{ secrets.CODE_KEY }}
+          DATA_KEY: ${{ secrets.DATA_KEY }}
+          CODE_REPO: ${{ secrets.CODE_REPO }}
+          DATA_REPO: ${{ secrets.DATA_REPO }}
+          OPTS: ${{ secrets.OPTS }}
+          FLAG: ${{ inputs.flag }}
+          LIMIT: "1980"
+        run: bash run.sh nightly --site
+      - name: Upload
+        if: steps.run.outputs.idle != 'true'
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f  # v7.0.0
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
+
+  # A second try on a new runner when the first asks for one.
+  retry:
+    needs: run
+    if: needs.run.outputs.again == 'true' && needs.run.outputs.idle != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    outputs:
+      site: ${{ steps.up.outcome == 'success' }}
+    steps:
+      - name: Get
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run
+        id: run
+        env:
+          CODE_KEY: ${{ secrets.CODE_KEY }}
+          DATA_KEY: ${{ secrets.DATA_KEY }}
+          CODE_REPO: ${{ secrets.CODE_REPO }}
+          DATA_REPO: ${{ secrets.DATA_REPO }}
+          OPTS: ${{ secrets.OPTS }}
+          LIMIT: "1980"
+        run: bash run.sh retry --site
+      - name: Upload
+        id: up
+        if: ${{ !cancelled() && steps.run.outputs.site == 'true' }}
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f  # v7.0.0
+        with:
+          name: github-pages-retry
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
+
+  # Takes the second try's site when there is one.
+  deploy:
+    needs: [run, retry]
+    if: ${{ !cancelled() && needs.run.result == 'success' && needs.run.outputs.idle != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
+        with:
+          artifact_name: ${{ needs.retry.outputs.site == 'true' && 'github-pages-retry' || 'github-pages' }}
+
+  # Starts the next workflow once this one has done its part. Never fails this run.
+  next:
+    needs: [run, retry]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.run.result == 'success' && (needs.retry.result == 'success' || needs.retry.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - name: Next
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api --silent -X POST "repos/$REPO/actions/workflows/daily.yml/dispatches" -f ref=main
+
+  # Scheduled workflows are turned off after 60 days without repository activity.
+  # Turn both on again every night (no change while they are on).
+  keepalive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Keep
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          for wf in refresh.yml nightly.yml; do
+            gh api --silent -X PUT "repos/$REPO/actions/workflows/$wf/enable"
+          done
